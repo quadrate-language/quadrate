@@ -77,8 +77,8 @@ See [CONTRIBUTING.md](./CONTRIBUTING.md) for the full release workflow.
 
 ## License
 
-Compiler: GNU General Public License v3.0 — see [LICENSE](./LICENSE)
+Compiler: GNU General Public License v3.0 or later. The front end (`lib/qc`) and code generator (`lib/llvmgen`) carry the Quadrate Embedding Exception.
 
-Standard library and runtime: Apache License 2.0
+Standard library, runtime and embedding API (`libqd`): Apache License 2.0
 
-Embedding API (`libqd`) and interpreter (`libinterp`): their sources are Apache-2.0, but the built libraries link the GPL-3.0-or-later compiler front end and the u8t tokenizer, so applications that link them must be distributed under GPL-3.0-or-later. See [LICENSE](./LICENSE).
+`libqd` also contains `lib/qc`, `lib/llvmgen` and the u8t tokenizer, which are covered by the [Quadrate Embedding Exception](./LICENSE-EXCEPTION), so programs that embed Quadrate through `qd.h` may be distributed under any license. See [LICENSE](./LICENSE) and [LICENSE-EXCEPTION](./LICENSE-EXCEPTION).

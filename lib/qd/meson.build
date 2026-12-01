@@ -14,10 +14,6 @@ else
 	qd_cpp_args = ['-DMESON_BUILD_ROOT=""']
 endif
 
-# Licensing: qc, llvmgen and u8t are GPL-3.0-or-later, so libqd and
-# libqd_static (and anything linking them) are GPL-3.0-or-later combined
-# works even though qd.cc itself is Apache-2.0. See LICENSE.
-
 # Shared library - depends on qdrt, qc, llvmgen
 qd_shared = shared_library('qd',
 		qd_sources,

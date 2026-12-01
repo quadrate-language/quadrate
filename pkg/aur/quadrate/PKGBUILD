@@ -5,7 +5,7 @@ pkgrel=1
 pkgdesc="Stack-based programming language that compiles to native code via LLVM"
 arch=('x86_64')
 url="https://github.com/quadrate-language/quadrate"
-license=('GPL-3.0-or-later')
+license=('GPL-3.0-or-later' 'Apache-2.0' 'LicenseRef-Quadrate-Embedding-Exception')
 depends=('llvm-libs' 'jansson' 'openssl')
 makedepends=('meson' 'ninja' 'clang' 'llvm' 'git')
 optdepends=(
@@ -25,4 +25,5 @@ build() {
 package() {
     cd "$pkgname-$pkgver"
     make install DESTDIR="$pkgdir" PREFIX=/usr
+    install -Dm644 LICENSE LICENSE-EXCEPTION LICENSE-STDLIB -t "$pkgdir/usr/share/licenses/$pkgname/"
 }

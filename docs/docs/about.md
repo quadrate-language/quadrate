@@ -65,6 +65,6 @@ Quadrate wouldn't exist without these projects:
 
 ## License
 
-Quadrate is free software released under the [GPL-3.0 License](https://www.gnu.org/licenses/gpl-3.0.html).
+The Quadrate compiler is free software under the [GPL-3.0 License](https://www.gnu.org/licenses/gpl-3.0.html). The standard library, runtime and embedding API (`libqd`) are under the Apache License 2.0, and the compiler parts that `libqd` contains are covered by the [Quadrate Embedding Exception](https://github.com/quadrate-language/quadrate/blob/master/LICENSE-EXCEPTION), so programs that embed Quadrate may use any license. See [LICENSE](https://github.com/quadrate-language/quadrate/blob/master/LICENSE) and [LICENSE-EXCEPTION](https://github.com/quadrate-language/quadrate/blob/master/LICENSE-EXCEPTION).
 
-You're free to use, modify, and distribute Quadrate. If you distribute modified versions, share your improvements with the community.
+Programs compiled with `quadc` link only the Apache-2.0 runtime and standard library, so you may distribute them under any license too.

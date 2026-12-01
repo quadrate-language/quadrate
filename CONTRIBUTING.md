@@ -226,4 +226,6 @@ Include:
 
 ## License
 
-By contributing, you agree that your contributions will be licensed under the same license as the project (see LICENSE).
+By contributing, you agree that your contributions will be licensed under the license of the part of the project they touch (see [LICENSE](./LICENSE)).
+
+Contributions to `lib/qc` and `lib/llvmgen` are accepted under GPL-3.0-or-later WITH the [Quadrate Embedding Exception](./LICENSE-EXCEPTION) (`GPL-3.0-or-later WITH AdditionRef-Quadrate-Embedding-Exception`), so the exception keeps covering all of that code.

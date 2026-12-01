@@ -1,0 +1,20 @@
+Quadrate Embedding Exception
+
+As an additional permission under section 7 of the GNU General Public
+License, version 3, the copyright holders of lib/qc, lib/llvmgen and
+libu8t give you permission to convey a work that combines this code
+with other material, under terms of your choice, without the
+requirements of the GPL applying to the combined work or to this
+code as part of it, provided that:
+
+  a) this code is included only as part of libqd (shared or static),
+     and the other material uses it only through the public libqd
+     API declared in qd.h; and
+  b) the combined work is not primarily a compiler, translator or
+     development tool for the Quadrate language offered to third
+     parties.
+
+All other uses of this code, including the quadc compiler and
+modified versions of it, remain under GPL-3.0-or-later.
+
+SPDX identifier: AdditionRef-Quadrate-Embedding-Exception

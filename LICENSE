@@ -10,10 +10,21 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 This includes:
 - cmd/         (compiler, tools)
-- lib/qc/      (parser, AST)
-- lib/llvmgen/ (code generator)
 - lib/cli/     (CLI utilities)
-- subprojects/u8t (third-party tokenizer, libu8t, GPL-3.0-or-later)
+
+The compiler front end and code generator are licensed under the
+GNU General Public License v3.0 or later with the Quadrate Embedding
+Exception, an additional permission under section 7 of the GPL.
+See LICENSE-EXCEPTION for its text.
+
+SPDX-License-Identifier:
+GPL-3.0-or-later WITH AdditionRef-Quadrate-Embedding-Exception
+
+This includes:
+- lib/qc/      (parser, AST, checks)
+- lib/llvmgen/ (code generator)
+- subprojects/u8t (tokenizer, libu8t 1.5.1 or later, same terms;
+  fetched at build time, not part of this repository)
 
 
 Quadrate Standard Library
@@ -43,13 +54,14 @@ the Apache License 2.0:
 - lib/qd/      (embedding API: libqd, libqd_static)
 - lib/interp/  (interpreter: libinterp)
 
-However, both libraries parse and compile Quadrate source at run time,
-so the built libraries link the GPL-3.0-or-later front end (lib/qc,
-lib/llvmgen for lib/qd) and the GPL-3.0-or-later u8t tokenizer.
-A binary that links libqd, libqd_static or libinterp (for example an
-application embedding Quadrate, or quadrepl) is therefore a combined
-work that, as a whole, must be distributed under the terms of the
-GNU General Public License v3.0 or later.
+SPDX-License-Identifier: Apache-2.0
 
-SPDX-License-Identifier (combined libqd / libinterp binaries):
-GPL-3.0-or-later
+libqd (shared or static) also contains lib/qc, lib/llvmgen and u8t
+(1.5.1 or later), which are GPL-3.0-or-later with the Quadrate Embedding
+Exception (see LICENSE-EXCEPTION). Programs that embed Quadrate through
+the public libqd API in qd.h may therefore be distributed under any
+license you choose.
+
+The exception covers libqd only. libinterp links the GPL-3.0-or-later
+front end (lib/qc) and u8t outside libqd, so binaries that link
+libinterp (such as quadrepl) are distributed under GPL-3.0-or-later.

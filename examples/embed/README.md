@@ -1,6 +1,6 @@
 # Embedding Example
 
-Demonstrates embedding Quadrate in a C/C++ application.
+Demonstrates embedding Quadrate in a C/C++ application. A program that embeds Quadrate through `qd.h` may use any license: see [LICENSE](../../LICENSE) and the [Quadrate Embedding Exception](../../LICENSE-EXCEPTION).
 
 ## Build
 

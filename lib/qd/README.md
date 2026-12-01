@@ -6,6 +6,8 @@ High-level embedding API for Quadrate.
 
 Provides a simplified C API for embedding Quadrate scripts in applications. Handles module management, script compilation, and function execution.
 
+Programs that embed Quadrate through `qd.h` may use any license: see [LICENSE](../../LICENSE) and the [Quadrate Embedding Exception](../../LICENSE-EXCEPTION).
+
 ## Key functions
 
 - `qd_create_context()` - Create execution context
