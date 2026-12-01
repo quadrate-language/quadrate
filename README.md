@@ -79,4 +79,6 @@ See [CONTRIBUTING.md](./CONTRIBUTING.md) for the full release workflow.
 
 Compiler: GNU General Public License v3.0 — see [LICENSE](./LICENSE)
 
-Standard library: Apache License 2.0
+Standard library and runtime: Apache License 2.0
+
+Embedding API (`libqd`) and interpreter (`libinterp`): their sources are Apache-2.0, but the built libraries link the GPL-3.0-or-later compiler front end and the u8t tokenizer, so applications that link them must be distributed under GPL-3.0-or-later. See [LICENSE](./LICENSE).

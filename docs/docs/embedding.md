@@ -7,6 +7,14 @@ This guide shows how to embed Quadrate as a scripting language in your C/C++ app
 - Provides a clean C API
 - Supports registering native functions
 
+> **Licensing:** `libqd`, `libqd_static` and `libinterp` compile Quadrate
+> source at run time, so they link the GPL-3.0-or-later compiler front end
+> (`lib/qc`, `lib/llvmgen`) and the GPL-3.0-or-later u8t tokenizer. An
+> application that links them is a combined work that must be distributed
+> under GPL-3.0-or-later. Programs compiled ahead of time with `quadc` link
+> only the Apache-2.0 runtime and standard library and carry no such
+> requirement. See [LICENSE](https://github.com/quadrate-language/quadrate/blob/master/LICENSE).
+
 ## Quick Start
 
 Here's the minimal code to embed Quadrate:

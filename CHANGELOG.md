@@ -74,6 +74,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Licensing of `libqd` and `libinterp` stated correctly.** Both link the GPL-3.0-or-later front end (`lib/qc`, and `lib/llvmgen` for `libqd`) and the GPL-3.0-or-later u8t tokenizer, so an application that embeds them is a GPL-3.0-or-later combined work. `LICENSE` listed `lib/qd` as Apache-2.0 without saying so. Programs compiled with `quadc` still link only the Apache-2.0 runtime and standard library.
 - **`regex::find` leaves `start end`, as its signature always said**, so `-> end -> start` binds them. It left them the other way round; code that bound `-> start -> end` to get the right values has to swap.
 - **`call` on raw memory and a pointer of the wrong kind in an array are run-time errors** rather than a crash or a wrong release: `call` says it expected a function value, and an array of function values or structs refuses raw memory (and the other way round).
 - **wc, sha256sum and csvcut exit 1 when a file cannot be read**, as the tools they model do.

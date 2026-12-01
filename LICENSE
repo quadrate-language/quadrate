@@ -13,6 +13,7 @@ This includes:
 - lib/qc/      (parser, AST)
 - lib/llvmgen/ (code generator)
 - lib/cli/     (CLI utilities)
+- subprojects/u8t (third-party tokenizer, libu8t, GPL-3.0-or-later)
 
 
 Quadrate Standard Library
@@ -25,10 +26,30 @@ See LICENSE-STDLIB for the full text.
 SPDX-License-Identifier: Apache-2.0
 
 This includes:
-- lib/rt/      (runtime library)
-- lib/qd/      (embedding API)
-- lib/*/       (standard library modules: io, strings, math, etc.)
+- lib/rt/       (runtime library)
+- lib/platform/ (platform helpers)
+- stdlib/       (standard library modules: io, strings, math, etc.)
 
 Programs compiled with Quadrate link against the standard library and
-runtime, which are permissively licensed. You may distribute your
+runtime only, which are permissively licensed. You may distribute your
 compiled programs under any license you choose.
+
+
+Embedding API and interpreter
+=============================
+
+The source files of these libraries are first-party code offered under
+the Apache License 2.0:
+- lib/qd/      (embedding API: libqd, libqd_static)
+- lib/interp/  (interpreter: libinterp)
+
+However, both libraries parse and compile Quadrate source at run time,
+so the built libraries link the GPL-3.0-or-later front end (lib/qc,
+lib/llvmgen for lib/qd) and the GPL-3.0-or-later u8t tokenizer.
+A binary that links libqd, libqd_static or libinterp (for example an
+application embedding Quadrate, or quadrepl) is therefore a combined
+work that, as a whole, must be distributed under the terms of the
+GNU General Public License v3.0 or later.
+
+SPDX-License-Identifier (combined libqd / libinterp binaries):
+GPL-3.0-or-later
