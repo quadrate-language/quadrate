@@ -133,12 +133,7 @@ namespace Qd {
 
 		// Slow path: defer to the runtime helper, which handles mixed/float/string operands.
 		builder->SetInsertPoint(toc.slowPath);
-		llvm::Function* fn = module->getFunction(runtimeFnName);
-		if (!fn) {
-			auto fnTy = llvm::FunctionType::get(execResultTy, {contextPtrTy}, false);
-			fn = llvm::Function::Create(fnTy, llvm::Function::ExternalLinkage, runtimeFnName, *module);
-		}
-		builder->CreateCall(fn, {ctx});
+		builder->CreateCall(declareRuntimeFunction(runtimeFnName), {ctx});
 		builder->CreateBr(toc.endBlock);
 
 		builder->SetInsertPoint(toc.endBlock);
@@ -193,12 +188,7 @@ namespace Qd {
 		builder->CreateBr(toc.endBlock);
 
 		builder->SetInsertPoint(toc.slowPath);
-		llvm::Function* divFn = module->getFunction("qd_div");
-		if (!divFn) {
-			auto fnTy = llvm::FunctionType::get(execResultTy, {contextPtrTy}, false);
-			divFn = llvm::Function::Create(fnTy, llvm::Function::ExternalLinkage, "qd_div", *module);
-		}
-		builder->CreateCall(divFn, {ctx});
+		builder->CreateCall(declareRuntimeFunction("qd_div"), {ctx});
 		builder->CreateBr(toc.endBlock);
 
 		builder->SetInsertPoint(toc.endBlock);
@@ -229,12 +219,7 @@ namespace Qd {
 		builder->CreateBr(toc.endBlock);
 
 		builder->SetInsertPoint(toc.slowPath);
-		llvm::Function* modFn = module->getFunction("qd_mod");
-		if (!modFn) {
-			auto fnTy = llvm::FunctionType::get(execResultTy, {contextPtrTy}, false);
-			modFn = llvm::Function::Create(fnTy, llvm::Function::ExternalLinkage, "qd_mod", *module);
-		}
-		builder->CreateCall(modFn, {ctx});
+		builder->CreateCall(declareRuntimeFunction("qd_mod"), {ctx});
 		builder->CreateBr(toc.endBlock);
 
 		builder->SetInsertPoint(toc.endBlock);

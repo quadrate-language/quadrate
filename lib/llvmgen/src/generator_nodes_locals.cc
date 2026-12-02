@@ -548,13 +548,7 @@ namespace Qd {
 				llvm::Value* arrPtr = builder->CreateLoad(ptrTy, ptrValuePtr, varName + "_cleanup_arr");
 
 				// Call qd_array_release() on the array
-				llvm::Function* arrayReleaseFn = module->getFunction("qd_array_release");
-				if (!arrayReleaseFn) {
-					auto arrayReleaseFnTy = llvm::FunctionType::get(builder->getVoidTy(), {ptrTy}, false);
-					arrayReleaseFn = llvm::Function::Create(
-							arrayReleaseFnTy, llvm::Function::ExternalLinkage, "qd_array_release", *module);
-				}
-				builder->CreateCall(arrayReleaseFn, {arrPtr});
+				builder->CreateCall(releaseArrayFn, {arrPtr});
 				builder->CreateBr(skipFreeBlock);
 			} else {
 				// Non-array, non-closure pointer - could be a struct pointer

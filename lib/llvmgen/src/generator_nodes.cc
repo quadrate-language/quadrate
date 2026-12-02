@@ -1476,23 +1476,15 @@ namespace Qd {
 			}
 			const uint64_t depth = casts.size() - 1 - i;
 			if (check) {
-				llvm::Function* checkFn = module->getFunction("qd_check_param");
-				if (!checkFn) {
-					checkFn = llvm::Function::Create(llvm::FunctionType::get(execResultTy,
-															 {contextPtrTy, int64Ty, int64Ty, int64Ty, ptrTy}, false),
-							llvm::Function::ExternalLinkage, "qd_check_param", *module);
-				}
+				llvm::Function* checkFn = declareRuntimeFunction("qd_check_param",
+						llvm::FunctionType::get(execResultTy, {contextPtrTy, int64Ty, int64Ty, int64Ty, ptrTy}, false));
 				const uint64_t param = receiverFirst ? i : i + 1;
 				builder->CreateCall(checkFn, {ctx, builder->getInt64(depth), builder->getInt64(type),
 													 builder->getInt64(param), getOrCreateGlobalString(callee)});
 				continue;
 			}
-			llvm::Function* castFn = module->getFunction("qd_cast_param");
-			if (!castFn) {
-				castFn = llvm::Function::Create(
-						llvm::FunctionType::get(execResultTy, {contextPtrTy, int64Ty, int64Ty}, false),
-						llvm::Function::ExternalLinkage, "qd_cast_param", *module);
-			}
+			llvm::Function* castFn = declareRuntimeFunction(
+					"qd_cast_param", llvm::FunctionType::get(execResultTy, {contextPtrTy, int64Ty, int64Ty}, false));
 			builder->CreateCall(castFn, {ctx, builder->getInt64(depth), builder->getInt64(type)});
 		}
 	}

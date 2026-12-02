@@ -106,12 +106,17 @@ namespace Qd {
 		}
 	}
 
-	// The runtime function `name`, int name(qd_context*), declared on first use
-	llvm::Function* LlvmGenerator::Impl::declareRuntimeFunction(const char* name) {
-		llvm::Function* fn = module->getFunction(name);
+	// The runtime function `name`, declared on first use. Its type defaults to
+	// int name(qd_context*). Like the functions setupRuntimeDeclarations declares up front,
+	// it is marked nounwind: runtime functions don't throw C++ exceptions.
+	llvm::Function* LlvmGenerator::Impl::declareRuntimeFunction(const llvm::Twine& name, llvm::FunctionType* type) {
+		llvm::Function* fn = module->getFunction(name.str());
 		if (!fn) {
-			auto fnTy = llvm::FunctionType::get(execResultTy, {contextPtrTy}, false);
-			fn = llvm::Function::Create(fnTy, llvm::Function::ExternalLinkage, name, *module);
+			if (!type) {
+				type = llvm::FunctionType::get(execResultTy, {contextPtrTy}, false);
+			}
+			fn = llvm::Function::Create(type, llvm::Function::ExternalLinkage, name, *module);
+			fn->addFnAttr(llvm::Attribute::NoUnwind);
 		}
 		return fn;
 	}
@@ -209,12 +214,7 @@ namespace Qd {
 			break;
 		}
 
-		llvm::Function* castFn = module->getFunction(fnName);
-		if (!castFn) {
-			auto fnTy = llvm::FunctionType::get(execResultTy, {contextPtrTy}, false);
-			castFn = llvm::Function::Create(fnTy, llvm::Function::ExternalLinkage, fnName, *module);
-		}
-		builder->CreateCall(castFn, {ctx});
+		builder->CreateCall(declareRuntimeFunction(fnName), {ctx});
 		return;
 	}
 
@@ -242,11 +242,8 @@ namespace Qd {
 			return;
 		}
 
-		llvm::Function* qdPopPFn = module->getFunction("qd_pop_p");
-		if (!qdPopPFn) {
-			auto fnTy = llvm::FunctionType::get(execResultTy, {contextPtrTy, ptrTy}, false);
-			qdPopPFn = llvm::Function::Create(fnTy, llvm::Function::ExternalLinkage, "qd_pop_p", *module);
-		}
+		llvm::Function* qdPopPFn = declareRuntimeFunction(
+				"qd_pop_p", llvm::FunctionType::get(execResultTy, {contextPtrTy, ptrTy}, false));
 		llvm::Function* currentFn = builder->GetInsertBlock()->getParent();
 		llvm::IRBuilder<> entryBuilder(&currentFn->getEntryBlock(), currentFn->getEntryBlock().begin());
 		llvm::Value* slot = entryBuilder.CreateAlloca(ptrTy, nullptr, "clone_src");
@@ -716,12 +713,7 @@ namespace Qd {
 			} else {
 				generateInlinePushIntValue(ctx, val);
 			}
-			llvm::Function* printFn = module->getFunction("qd_print");
-			if (!printFn) {
-				auto fnTy = llvm::FunctionType::get(execResultTy, {contextPtrTy}, false);
-				printFn = llvm::Function::Create(fnTy, llvm::Function::ExternalLinkage, "qd_print", *module);
-			}
-			builder->CreateCall(printFn, {ctx});
+			builder->CreateCall(declareRuntimeFunction("qd_print"), {ctx});
 			return true;
 		}
 		if (name == "nl") {

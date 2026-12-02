@@ -529,7 +529,7 @@ namespace Qd {
 		void generateRuntimeInstruction(AstNodeInstruction* inst, llvm::Value* ctx);
 		bool generateMachineInstruction(const std::string& name, const std::function<llvm::Value*()>& pop,
 				const std::function<void(llvm::Value*)>& push);
-		llvm::Function* declareRuntimeFunction(const char* name);
+		llvm::Function* declareRuntimeFunction(const llvm::Twine& name, llvm::FunctionType* type = nullptr);
 		std::pair<llvm::Value*, llvm::Value*> popPromotedOperands();
 		bool generateLocalPush(const std::string& name, llvm::Value* ctx);
 		void generateD128Literal(const std::string& text, llvm::Value* ctx);

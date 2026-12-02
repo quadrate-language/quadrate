@@ -989,12 +989,7 @@ namespace Qd {
 	// Builds an array of `elemType` from the size already on the Quadrate stack.
 	void LlvmGenerator::Impl::callArrayMake(const std::string& elemType, llvm::Value* ctx) {
 		const std::string fnName = arrayMakeFunction(elemType);
-		llvm::Function* makeFn = module->getFunction(fnName);
-		if (!makeFn) {
-			auto fnTy = llvm::FunctionType::get(execResultTy, {contextPtrTy}, false);
-			makeFn = llvm::Function::Create(fnTy, llvm::Function::ExternalLinkage, fnName, *module);
-		}
-		builder->CreateCall(makeFn, {ctx});
+		builder->CreateCall(declareRuntimeFunction(fnName), {ctx});
 	}
 
 	// Emits `[n]T` for a T whose zero is a value that has to be built rather than a bit pattern
@@ -1010,17 +1005,9 @@ namespace Qd {
 		llvm::Value* count = generateInlinePopInt(ctx);
 		builder->CreateCall(pushIntFn, {ctx, count});
 
-		auto declare = [&](const char* name) {
-			llvm::Function* fn = module->getFunction(name);
-			if (!fn) {
-				auto fnTy = llvm::FunctionType::get(execResultTy, {contextPtrTy}, false);
-				fn = llvm::Function::Create(fnTy, llvm::Function::ExternalLinkage, name, *module);
-			}
-			return fn;
-		};
-		llvm::Function* makepFn = declare("qd_makep");
-		llvm::Function* dupFn = declare("qd_dup");
-		llvm::Function* setFn = declare("qd_set");
+		llvm::Function* makepFn = declareRuntimeFunction("qd_makep");
+		llvm::Function* dupFn = declareRuntimeFunction("qd_dup");
+		llvm::Function* setFn = declareRuntimeFunction("qd_set");
 
 		builder->CreateCall(makepFn, {ctx});
 
@@ -1128,16 +1115,14 @@ namespace Qd {
 			return;
 		}
 
+		// qd_array* qd_array_create(size_t capacity, qd_array_type type)
+		llvm::Function* createArrayFn = declareRuntimeFunction(
+				"qd_array_create", llvm::FunctionType::get(ptrTy, {int64Ty, int32Ty}, false));
+
 		if (numElements == 0) {
 			// Empty array - element type unknown until the first append (QD_ARRAY_TYPE_ANY = 4).
 			// Creating it as INT meant `[] "x" append` failed at run time, and made a generic
 			// `map<T, U>` impossible to write: the result array could only ever hold integers.
-			llvm::Function* createArrayFn = module->getFunction("qd_array_create");
-			if (!createArrayFn) {
-				auto fnTy = llvm::FunctionType::get(ptrTy, {int64Ty, int32Ty}, false);
-				createArrayFn =
-						llvm::Function::Create(fnTy, llvm::Function::ExternalLinkage, "qd_array_create", *module);
-			}
 			llvm::Value* arrPtr =
 					builder->CreateCall(createArrayFn, {builder->getInt64(8), builder->getInt32(4)}, "empty_arr");
 			builder->CreateCall(pushArrayFn, {ctx, arrPtr});
@@ -1168,20 +1153,10 @@ namespace Qd {
 		}
 
 		if (!allScalarLiterals) {
-			llvm::Function* createAnyArrayFn = module->getFunction("qd_array_create");
-			if (!createAnyArrayFn) {
-				auto fnTy = llvm::FunctionType::get(ptrTy, {int64Ty, int32Ty}, false);
-				createAnyArrayFn =
-						llvm::Function::Create(fnTy, llvm::Function::ExternalLinkage, "qd_array_create", *module);
-			}
-			llvm::Function* appendFn = module->getFunction("qd_append");
-			if (!appendFn) {
-				auto fnTy = llvm::FunctionType::get(int32Ty, {ptrTy}, false);
-				appendFn = llvm::Function::Create(fnTy, llvm::Function::ExternalLinkage, "qd_append", *module);
-			}
+			llvm::Function* appendFn = declareRuntimeFunction("qd_append");
 
 			llvm::Value* dynArr = builder->CreateCall(
-					createAnyArrayFn, {builder->getInt64(numElements), builder->getInt32(4)}, "arr_dyn");
+					createArrayFn, {builder->getInt64(numElements), builder->getInt32(4)}, "arr_dyn");
 			builder->CreateCall(pushArrayFn, {ctx, dynArr});
 			for (const auto& elemPtr : elements) {
 				generateNode(elemPtr.get(), ctx);
@@ -1205,30 +1180,12 @@ namespace Qd {
 		}
 
 		// Declare array functions if not already declared
-		llvm::Function* createArrayFn = module->getFunction("qd_array_create");
-		if (!createArrayFn) {
-			auto fnTy = llvm::FunctionType::get(ptrTy, {int64Ty, int32Ty}, false);
-			createArrayFn = llvm::Function::Create(fnTy, llvm::Function::ExternalLinkage, "qd_array_create", *module);
-		}
-
-		llvm::Function* pushIntArrFn = module->getFunction("qd_array_push_int");
-		if (!pushIntArrFn) {
-			auto fnTy = llvm::FunctionType::get(int32Ty, {ptrTy, int64Ty}, false);
-			pushIntArrFn = llvm::Function::Create(fnTy, llvm::Function::ExternalLinkage, "qd_array_push_int", *module);
-		}
-
-		llvm::Function* pushFloatArrFn = module->getFunction("qd_array_push_float");
-		if (!pushFloatArrFn) {
-			auto fnTy = llvm::FunctionType::get(int32Ty, {ptrTy, builder->getDoubleTy()}, false);
-			pushFloatArrFn =
-					llvm::Function::Create(fnTy, llvm::Function::ExternalLinkage, "qd_array_push_float", *module);
-		}
-
-		llvm::Function* pushPtrArrFn = module->getFunction("qd_array_push_ptr");
-		if (!pushPtrArrFn) {
-			auto fnTy = llvm::FunctionType::get(int32Ty, {ptrTy, ptrTy}, false);
-			pushPtrArrFn = llvm::Function::Create(fnTy, llvm::Function::ExternalLinkage, "qd_array_push_ptr", *module);
-		}
+		llvm::Function* pushIntArrFn = declareRuntimeFunction(
+				"qd_array_push_int", llvm::FunctionType::get(int32Ty, {ptrTy, int64Ty}, false));
+		llvm::Function* pushFloatArrFn = declareRuntimeFunction(
+				"qd_array_push_float", llvm::FunctionType::get(int32Ty, {ptrTy, builder->getDoubleTy()}, false));
+		llvm::Function* pushPtrArrFn = declareRuntimeFunction(
+				"qd_array_push_ptr", llvm::FunctionType::get(int32Ty, {ptrTy, ptrTy}, false));
 
 		// Create array with initial capacity
 		llvm::Value* arrPtr = builder->CreateCall(createArrayFn,
@@ -1267,12 +1224,8 @@ namespace Qd {
 				} else if (lit->literalType() == AstNodeLiteral::LiteralType::STRING) {
 					const std::string strVal = decodeStringLiteral(lit->value());
 					// Create qd_string and push
-					llvm::Function* createStrFn = module->getFunction("qd_string_create");
-					if (!createStrFn) {
-						auto fnTy = llvm::FunctionType::get(ptrTy, {ptrTy}, false);
-						createStrFn = llvm::Function::Create(
-								fnTy, llvm::Function::ExternalLinkage, "qd_string_create", *module);
-					}
+					llvm::Function* createStrFn =
+							declareRuntimeFunction("qd_string_create", llvm::FunctionType::get(ptrTy, {ptrTy}, false));
 					llvm::Value* strConstant = builder->CreateGlobalString(strVal, "arr_str");
 					llvm::Value* qdStr = builder->CreateCall(createStrFn, {strConstant}, "qd_str");
 					builder->CreateCall(pushPtrArrFn, {arrPtr, qdStr});
