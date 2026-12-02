@@ -2,6 +2,7 @@
 
 #include <math.h>
 #include <quadrate/rt/context.h>
+#include <quadrate/rt/d128.h>
 #include <quadrate/rt/qd_string.h>
 #include <quadrate/rt/runtime.h>
 #include <quadrate/rt/stack.h>
@@ -3388,6 +3389,73 @@ TEST(NegNegativeTest) {
 	qd_stack_element_t elem;
 	qd_stack_pop(ctx->st, &elem);
 	ASSERT_EQ((int)elem.value.i, 42, "-42 negated should be 42");
+
+	destroy_test_context(ctx);
+}
+
+TEST(NegInt64MinWrapsTest) {
+	qd_context* ctx = create_test_context();
+
+	qd_push_i(ctx, INT64_MIN);
+	qd_neg(ctx);
+
+	qd_stack_element_t elem;
+	qd_stack_pop(ctx->st, &elem);
+	ASSERT_EQ(elem.type, QD_STACK_TYPE_INT, "should remain int");
+	ASSERT(elem.value.i == INT64_MIN, "negating INT64_MIN should wrap to INT64_MIN");
+
+	destroy_test_context(ctx);
+}
+
+TEST(IncDecWrapAtLimitsTest) {
+	qd_context* ctx = create_test_context();
+
+	qd_stack_element_t elem;
+	qd_push_i(ctx, INT64_MAX);
+	qd_inc(ctx);
+	qd_stack_pop(ctx->st, &elem);
+	ASSERT(elem.value.i == INT64_MIN, "inc(INT64_MAX) should wrap to INT64_MIN");
+
+	qd_push_i(ctx, INT64_MIN);
+	qd_dec(ctx);
+	qd_stack_pop(ctx->st, &elem);
+	ASSERT(elem.value.i == INT64_MAX, "dec(INT64_MIN) should wrap to INT64_MAX");
+
+	destroy_test_context(ctx);
+}
+
+TEST(IncDecD128Test) {
+	qd_context* ctx = create_test_context();
+
+	qd_stack_element_t elem;
+	qd_push_d(ctx, qd_d128_from_i64(41));
+	qd_inc(ctx);
+	qd_stack_pop(ctx->st, &elem);
+	ASSERT_EQ(elem.type, QD_STACK_TYPE_D128, "inc should preserve d128 type");
+	ASSERT(qd_d128_compare(elem.value.d, qd_d128_from_i64(42)) == 0, "inc(41d) should be 42d");
+
+	qd_push_d(ctx, qd_d128_from_i64(41));
+	qd_dec(ctx);
+	qd_stack_pop(ctx->st, &elem);
+	ASSERT_EQ(elem.type, QD_STACK_TYPE_D128, "dec should preserve d128 type");
+	ASSERT(qd_d128_compare(elem.value.d, qd_d128_from_i64(40)) == 0, "dec(41d) should be 40d");
+
+	destroy_test_context(ctx);
+}
+
+TEST(WithinLargeIntsExactTest) {
+	qd_context* ctx = create_test_context();
+
+	// 2^53 + 1 and 2^53 are the same double, but not the same int: 2^53+1 is not <= 2^53.
+	const int64_t big = (int64_t)1 << 53;
+	qd_push_i(ctx, big + 1);
+	qd_push_i(ctx, 0);
+	qd_push_i(ctx, big);
+	qd_within(ctx);
+
+	qd_stack_element_t elem;
+	qd_stack_pop(ctx->st, &elem);
+	ASSERT_EQ((int)elem.value.i, 0, "2^53+1 within [0, 2^53] should be 0");
 
 	destroy_test_context(ctx);
 }

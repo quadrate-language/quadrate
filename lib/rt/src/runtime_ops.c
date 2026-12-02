@@ -165,176 +165,79 @@ int qd_div(qd_context* ctx) {
 }
 
 int qd_mod(qd_context* ctx) {
-	size_t stack_size = qd_stack_size(ctx->st);
-	if (stack_size < 2) {
-		qdrt_fatal_raise(ctx, "mod", "Stack underflow (required 2 elements, have %zu)", stack_size);
+	qd_stack_element_t v[2];
+	qdrt_peek_operands(ctx, "mod", 2, v);
+	if (v[0].type != QD_STACK_TYPE_INT || v[1].type != QD_STACK_TYPE_INT) {
+		QDRT_FATAL(ctx, "mod", "Type error (expected int for modulo)");
 	}
+	qdrt_pop_operands(ctx, "mod", 2, v);
 
-	// Check types
-	qd_stack_element_t check_b, check_a;
-	qd_stack_error check_err = qd_stack_element(ctx->st, stack_size - 1, &check_b);
-	if (check_err == QD_STACK_OK) {
-		check_err = qd_stack_element(ctx->st, stack_size - 2, &check_a);
-	}
-	if (check_err != QD_STACK_OK) {
-		qdrt_fatal_raise(ctx, "mod", "Failed to access stack elements");
-	}
-
-	if (check_a.type != QD_STACK_TYPE_INT || check_b.type != QD_STACK_TYPE_INT) {
-		qdrt_fatal_raise(ctx, "mod", "Type error (expected int for modulo)");
-	}
-
-	qd_stack_element_t b, a;
-	qd_stack_error err = qd_stack_pop(ctx->st, &b);
-	if (err != QD_STACK_OK) {
-		QDRT_FATAL(ctx, "mod", "Failed to pop value (stack changed unexpectedly)");
-	}
-	err = qd_stack_pop(ctx->st, &a);
-	if (err != QD_STACK_OK) {
-		QDRT_FATAL(ctx, "mod", "Failed to pop value (stack changed unexpectedly)");
-	}
-
-	if (b.value.i == 0) {
+	if (v[1].value.i == 0) {
 		QDRT_FATAL(ctx, "mod", "Division by zero");
 	}
+	return qd_push_i(ctx, (v[1].value.i == -1) ? 0 : v[0].value.i % v[1].value.i);
+}
 
-	int64_t result = (b.value.i == -1) ? 0 : a.value.i % b.value.i;
-
-	err = qd_stack_push_int(ctx->st, result);
-	if (err != QD_STACK_OK) {
-		QDRT_FATAL(ctx, "mod", "Stack overflow pushing result");
+// Pop the one operand of a unary numeric op (int, float or d128), type-checked before the pop
+// so a type error leaves the stack as it was.
+static void qdrt_pop_unary_numeric(qd_context* ctx, const char* name, qd_stack_element_t* v) {
+	qdrt_peek_operands(ctx, name, 1, v);
+	if (!qdrt_is_numeric_type(v->type) && v->type != QD_STACK_TYPE_D128) {
+		QDRT_FATAL(ctx, name, "Type error (expected int, float or d128)");
 	}
+	qdrt_pop_operands(ctx, name, 1, v);
+}
 
-	return (int){0};
+// Shared implementation for ++ and --: add `delta`, keeping the operand's type. Ints wrap
+// like + and - do, rather than overflowing (undefined behaviour) at the i64 limits.
+static int qdrt_step_op(qd_context* ctx, const char* name, int64_t delta) {
+	qd_stack_element_t v;
+	qdrt_pop_unary_numeric(ctx, name, &v);
+	switch (v.type) {
+	case QD_STACK_TYPE_INT:
+		return qd_push_i(ctx, (int64_t)((uint64_t)v.value.i + (uint64_t)delta));
+	case QD_STACK_TYPE_FLOAT:
+		return qd_push_f(ctx, v.value.f + (double)delta);
+	default:
+		return qd_push_d(ctx, qd_d128_add(v.value.d, qd_d128_from_i64(delta)));
+	}
 }
 
 int qd_inc(qd_context* ctx) {
-	// Pop one numeric value, add 1, push result with same type
-	size_t stack_size = qd_stack_size(ctx->st);
-	if (stack_size < 1) {
-		qdrt_fatal_raise(ctx, "inc", "Stack underflow (requires 1 value)");
-	}
-
-	qd_stack_element_t elem;
-	qd_stack_error err = qd_stack_pop(ctx->st, &elem);
-	if (err != QD_STACK_OK) {
-		qdrt_fatal_raise(ctx, "inc", "Failed to pop value");
-	}
-
-	if (elem.type == QD_STACK_TYPE_INT) {
-		int64_t result = elem.value.i + 1;
-		err = qd_stack_push_int(ctx->st, result);
-	} else if (elem.type == QD_STACK_TYPE_FLOAT) {
-		double result = elem.value.f + 1.0;
-		err = qd_stack_push_float(ctx->st, result);
-	} else {
-		qdrt_fatal_raise(ctx, "inc", "Invalid type (expected int or float)");
-	}
-
-	if (err != QD_STACK_OK) {
-		QDRT_FATAL(ctx, "inc", "Stack operation failed");
-	}
-
-	return (int){0};
+	return qdrt_step_op(ctx, "inc", 1);
 }
 
 int qd_dec(qd_context* ctx) {
-	// Pop one numeric value, subtract 1, push result with same type
-	size_t stack_size = qd_stack_size(ctx->st);
-	if (stack_size < 1) {
-		qdrt_fatal_raise(ctx, "dec", "Stack underflow (requires 1 value)");
-	}
-
-	qd_stack_element_t elem;
-	qd_stack_error err = qd_stack_pop(ctx->st, &elem);
-	if (err != QD_STACK_OK) {
-		qdrt_fatal_raise(ctx, "dec", "Failed to pop value");
-	}
-
-	if (elem.type == QD_STACK_TYPE_INT) {
-		int64_t result = elem.value.i - 1;
-		err = qd_stack_push_int(ctx->st, result);
-	} else if (elem.type == QD_STACK_TYPE_FLOAT) {
-		double result = elem.value.f - 1.0;
-		err = qd_stack_push_float(ctx->st, result);
-	} else {
-		qdrt_fatal_raise(ctx, "dec", "Invalid type (expected int or float)");
-	}
-
-	if (err != QD_STACK_OK) {
-		QDRT_FATAL(ctx, "dec", "Stack operation failed");
-	}
-
-	return (int){0};
+	return qdrt_step_op(ctx, "dec", -1);
 }
 
 int qd_neg(qd_context* ctx) {
-	size_t stack_size = qd_stack_size(ctx->st);
-	if (stack_size < 1) {
-		qdrt_fatal_raise(ctx, "neg", "Stack underflow (required 1 element, have %zu)", stack_size);
+	qd_stack_element_t v;
+	qdrt_pop_unary_numeric(ctx, "neg", &v);
+	switch (v.type) {
+	case QD_STACK_TYPE_INT:
+		// Unsigned negate: -INT64_MIN wraps to INT64_MIN, as in div, instead of being UB.
+		return qd_push_i(ctx, (int64_t)(0 - (uint64_t)v.value.i));
+	case QD_STACK_TYPE_FLOAT:
+		return qd_push_f(ctx, -v.value.f);
+	default:
+		return qd_push_d(ctx, qd_d128_neg(v.value.d));
 	}
-
-	qd_stack_element_t check_val;
-	qd_stack_error check_err = qd_stack_element(ctx->st, stack_size - 1, &check_val);
-	if (check_err != QD_STACK_OK) {
-		qdrt_fatal_raise(ctx, "neg", "Failed to access stack element");
-	}
-
-	if (check_val.type == QD_STACK_TYPE_D128) {
-		qd_stack_element_t val;
-		if (qd_stack_pop(ctx->st, &val) != QD_STACK_OK) {
-			QDRT_FATAL(ctx, "neg", "Failed to pop value (stack changed unexpectedly)");
-		}
-		qd_push_d(ctx, qd_d128_neg(val.value.d));
-		return (int){0};
-	}
-
-	if (check_val.type != QD_STACK_TYPE_INT && check_val.type != QD_STACK_TYPE_FLOAT) {
-		qdrt_fatal_raise(ctx, "neg", "Type error (expected numeric type)");
-	}
-
-	qd_stack_element_t val;
-	qd_stack_error err = qd_stack_pop(ctx->st, &val);
-	if (err != QD_STACK_OK) {
-		QDRT_FATAL(ctx, "neg", "Failed to pop value (stack changed unexpectedly)");
-	}
-
-	if (val.type == QD_STACK_TYPE_INT) {
-		val.value.i = -val.value.i;
-		err = qd_stack_push_int(ctx->st, val.value.i);
-	} else {
-		val.value.f = -val.value.f;
-		err = qd_stack_push_float(ctx->st, val.value.f);
-	}
-
-	if (err != QD_STACK_OK) {
-		QDRT_FATAL(ctx, "neg", "Stack overflow pushing result");
-	}
-
-	return (int){0};
 }
 
 // Shared implementation for == and !=. Supports string comparison, ptr/int
 // null-checks, and numeric comparison. want_equal selects == (true) or !=.
 static int qdrt_equality_op(qd_context* ctx, const char* name, bool want_equal) {
-	size_t stack_size = qd_stack_size(ctx->st);
-	if (stack_size < 2) {
-		qdrt_fatal_raise(ctx, name, "Stack underflow (required 2 elements, have %zu)", stack_size);
-	}
+	qd_stack_element_t v[2];
+	qdrt_peek_operands(ctx, name, 2, v);
 
 	if (d128_operand(ctx->st, 2)) {
 		qdrt_d128_compare(ctx, name, want_equal ? d128_eq : d128_ne);
 		return (int){0};
 	}
 
-	qd_stack_element_t check_b, check_a;
-	qd_stack_error check_err = qd_stack_element(ctx->st, stack_size - 1, &check_b);
-	if (check_err == QD_STACK_OK) {
-		check_err = qd_stack_element(ctx->st, stack_size - 2, &check_a);
-	}
-	if (check_err != QD_STACK_OK) {
-		qdrt_fatal_raise(ctx, name, "Failed to access stack elements");
-	}
+	const qd_stack_element_t check_a = v[0];
+	const qd_stack_element_t check_b = v[1];
 
 	int is_string_compare = (check_a.type == QD_STACK_TYPE_STR && check_b.type == QD_STACK_TYPE_STR);
 
@@ -357,16 +260,9 @@ static int qdrt_equality_op(qd_context* ctx, const char* name, bool want_equal) 
 		qdrt_fatal_raise(ctx, name, "Type error (expected numeric, string or pointer types for comparison)");
 	}
 
-	qd_stack_element_t b;
-	qd_stack_error err = qd_stack_pop(ctx->st, &b);
-	if (err != QD_STACK_OK) {
-		QDRT_FATAL(ctx, "equality op", "Failed to pop value (stack changed unexpectedly)");
-	}
-	qd_stack_element_t a;
-	err = qd_stack_pop(ctx->st, &a);
-	if (err != QD_STACK_OK) {
-		QDRT_FATAL(ctx, "equality op", "Failed to pop value (stack changed unexpectedly)");
-	}
+	qdrt_pop_operands(ctx, name, 2, v);
+	qd_stack_element_t a = v[0];
+	qd_stack_element_t b = v[1];
 
 	int equal;
 	if (is_string_compare) {
@@ -391,13 +287,7 @@ static int qdrt_equality_op(qd_context* ctx, const char* name, bool want_equal) 
 	qdrt_release_element(&a);
 	qdrt_release_element(&b);
 
-	int64_t result = (equal == (int)want_equal) ? 1 : 0;
-	err = qd_stack_push_int(ctx->st, result);
-	if (err != QD_STACK_OK) {
-		QDRT_FATAL(ctx, "equality op", "Stack overflow pushing result");
-	}
-
-	return (int){0};
+	return qd_push_i(ctx, (equal == (int)want_equal) ? 1 : 0);
 }
 
 // Ordering comparison kinds for qdrt_order_op.
@@ -430,48 +320,20 @@ static inline int qdrt_order_cmp(const qd_stack_element_t* a, const qd_stack_ele
 
 // Shared implementation for the numeric-only ordering operators (<, >, <=, >=).
 static int qdrt_order_op(qd_context* ctx, const char* name, qdrt_order_kind kind) {
-	size_t stack_size = qd_stack_size(ctx->st);
-	if (stack_size < 2) {
-		qdrt_fatal_raise(ctx, name, "Stack underflow (required 2 elements, have %zu)", stack_size);
-	}
+	qd_stack_element_t v[2];
+	qdrt_peek_operands(ctx, name, 2, v);
 
 	if (d128_operand(ctx->st, 2)) {
 		qdrt_d128_compare(ctx, name, qdrt_order_d128[kind]);
 		return (int){0};
 	}
 
-	qd_stack_element_t check_b, check_a;
-	qd_stack_error check_err = qd_stack_element(ctx->st, stack_size - 1, &check_b);
-	if (check_err == QD_STACK_OK) {
-		check_err = qd_stack_element(ctx->st, stack_size - 2, &check_a);
+	if (!qdrt_is_numeric_type(v[0].type) || !qdrt_is_numeric_type(v[1].type)) {
+		QDRT_FATAL(ctx, name, "Type error (expected numeric types for comparison)");
 	}
-	if (check_err != QD_STACK_OK) {
-		qdrt_fatal_raise(ctx, name, "Failed to access stack elements");
-	}
+	qdrt_pop_operands(ctx, name, 2, v);
 
-	if (!qdrt_is_numeric_type(check_a.type) || !qdrt_is_numeric_type(check_b.type)) {
-		qdrt_fatal_raise(ctx, name, "Type error (expected numeric types for comparison)");
-	}
-
-	qd_stack_element_t b;
-	qd_stack_error err = qd_stack_pop(ctx->st, &b);
-	if (err != QD_STACK_OK) {
-		QDRT_FATAL(ctx, "comparison op", "Failed to pop value (stack changed unexpectedly)");
-	}
-	qd_stack_element_t a;
-	err = qd_stack_pop(ctx->st, &a);
-	if (err != QD_STACK_OK) {
-		QDRT_FATAL(ctx, "comparison op", "Failed to pop value (stack changed unexpectedly)");
-	}
-
-	int64_t result = qdrt_order_d128[kind](qdrt_order_cmp(&a, &b)) ? 1 : 0;
-
-	err = qd_stack_push_int(ctx->st, result);
-	if (err != QD_STACK_OK) {
-		QDRT_FATAL(ctx, "comparison op", "Stack overflow pushing result");
-	}
-
-	return (int){0};
+	return qd_push_i(ctx, qdrt_order_d128[kind](qdrt_order_cmp(&v[0], &v[1])) ? 1 : 0);
 }
 
 // Bitwise binary operation kinds for qdrt_bitwise_op.
@@ -561,60 +423,19 @@ int qd_gte(qd_context* ctx) {
 	return qdrt_order_op(ctx, "gte", QDRT_ORDER_GTE);
 }
 
+// value min max within: whether min <= value <= max. Compared the way >= and <= compare, so
+// large i64 values are exact rather than rounded through double.
 int qd_within(qd_context* ctx) {
-	// Check we have at least 3 elements
-	size_t stack_size = qd_stack_size(ctx->st);
-	if (stack_size < 3) {
-		qdrt_fatal_raise(ctx, "within", "Stack underflow (required 3 elements, have %zu)", stack_size);
+	qd_stack_element_t v[3]; // value, min, max
+	qdrt_peek_operands(ctx, "within", 3, v);
+	if (!qdrt_is_numeric_type(v[0].type) || !qdrt_is_numeric_type(v[1].type) || !qdrt_is_numeric_type(v[2].type)) {
+		QDRT_FATAL(ctx, "within", "Type error (expected numeric types for comparison)");
 	}
+	qdrt_pop_operands(ctx, "within", 3, v);
 
-	// Check all three are numeric types
-	qd_stack_element_t check_max, check_min, check_value;
-	qd_stack_error check_err = qd_stack_element(ctx->st, stack_size - 1, &check_max);
-	if (check_err == QD_STACK_OK) {
-		check_err = qd_stack_element(ctx->st, stack_size - 2, &check_min);
-	}
-	if (check_err == QD_STACK_OK) {
-		check_err = qd_stack_element(ctx->st, stack_size - 3, &check_value);
-	}
-	if (check_err != QD_STACK_OK) {
-		qdrt_fatal_raise(ctx, "within", "Failed to access stack elements");
-	}
-
-	if ((check_value.type != QD_STACK_TYPE_INT && check_value.type != QD_STACK_TYPE_FLOAT) ||
-			(check_min.type != QD_STACK_TYPE_INT && check_min.type != QD_STACK_TYPE_FLOAT) ||
-			(check_max.type != QD_STACK_TYPE_INT && check_max.type != QD_STACK_TYPE_FLOAT)) {
-		qdrt_fatal_raise(ctx, "within", "Type error (expected numeric types for comparison)");
-	}
-
-	// Pop the three values
-	qd_stack_element_t max, min, value;
-	qd_stack_error err = qd_stack_pop(ctx->st, &max);
-	if (err != QD_STACK_OK) {
-		QDRT_FATAL(ctx, "within", "Failed to pop value (stack changed unexpectedly)");
-	}
-	err = qd_stack_pop(ctx->st, &min);
-	if (err != QD_STACK_OK) {
-		QDRT_FATAL(ctx, "within", "Failed to pop value (stack changed unexpectedly)");
-	}
-	err = qd_stack_pop(ctx->st, &value);
-	if (err != QD_STACK_OK) {
-		QDRT_FATAL(ctx, "within", "Failed to pop value (stack changed unexpectedly)");
-	}
-
-	// Convert to double for comparison
-	double value_f = qdrt_to_double(&value);
-	double min_f = qdrt_to_double(&min);
-	double max_f = qdrt_to_double(&max);
-
-	// Check if value is within [min, max]
-	int64_t result = (value_f >= min_f && value_f <= max_f) ? 1 : 0;
-	err = qd_stack_push_int(ctx->st, result);
-	if (err != QD_STACK_OK) {
-		QDRT_FATAL(ctx, "within", "Stack overflow pushing result");
-	}
-
-	return (int){0};
+	bool above_min = d128_ge(qdrt_order_cmp(&v[0], &v[1]));
+	bool below_max = d128_le(qdrt_order_cmp(&v[0], &v[2]));
+	return qd_push_i(ctx, (above_min && below_max) ? 1 : 0);
 }
 
 int qd_and(qd_context* ctx) {

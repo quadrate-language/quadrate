@@ -607,6 +607,25 @@ void qdrt_pop_two_values(qd_context* ctx, qd_stack_element_t* a, qd_stack_elemen
 	}
 }
 
+void qdrt_peek_operands(qd_context* ctx, const char* op, size_t n, qd_stack_element_t* out) {
+	size_t have = qd_stack_size(ctx->st);
+	if (have < n) {
+		QDRT_FATAL_UNDERFLOW(ctx, op, n, have);
+	}
+	for (size_t i = 0; i < n; i++) {
+		qdrt_copy_element(&out[i], &ctx->st->data[have - n + i]);
+	}
+}
+
+void qdrt_pop_operands(qd_context* ctx, const char* op, size_t n, qd_stack_element_t* out) {
+	QDRT_CHECK_STACK(ctx, op, n);
+	for (size_t i = n; i-- > 0;) {
+		if (qd_stack_pop(ctx->st, &out[i]) != QD_STACK_OK) {
+			QDRT_FATAL(ctx, op, "Failed to pop value (stack changed unexpectedly)");
+		}
+	}
+}
+
 // Helper function to push a stack element, taking a reference to what it holds
 qd_stack_error qdrt_push_element(qd_stack* stack, const qd_stack_element_t* elem) {
 	qd_stack_error err;

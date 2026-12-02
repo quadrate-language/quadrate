@@ -65,6 +65,15 @@ bool qdrt_validate_binary_numeric_op(qd_context* ctx, const char* op_name);
 // Pop two values from stack for binary operations
 void qdrt_pop_two_values(qd_context* ctx, qd_stack_element_t* a, qd_stack_element_t* b);
 
+// The top `n` stack elements, in push order: out[0] is the deepest, out[n-1] the top. Raises
+// a stack underflow for `op` when there are fewer than `n`. Peeked copies borrow the stack's
+// references -- they are for type checks before qdrt_pop_operands and must not be released.
+void qdrt_peek_operands(qd_context* ctx, const char* op, size_t n, qd_stack_element_t* out);
+
+// Pop the top `n` stack elements into out[], in the same order as qdrt_peek_operands. The
+// popped elements own their references. Raises a stack underflow for `op` when short.
+void qdrt_pop_operands(qd_context* ctx, const char* op, size_t n, qd_stack_element_t* out);
+
 // Convert stack element to double
 static inline double qdrt_to_double(const qd_stack_element_t* elem) {
 	return (elem->type == QD_STACK_TYPE_INT) ? (double)elem->value.i : elem->value.f;
