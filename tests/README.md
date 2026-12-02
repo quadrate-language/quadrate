@@ -50,7 +50,7 @@ make tests SUITE=args
 
 ```bash
 # Run specific test by name
-make tests TEST=arrays/make_basic
+make tests TEST=arrays/basic
 
 # Run only previously failed tests
 make tests-failed
@@ -72,7 +72,7 @@ make valgrind SUITE=qd
 ### Fuzzing
 
 ```bash
-# Run fuzzer (10 seconds by default)
+# Run fuzzer (60 seconds by default)
 make fuzz
 
 # Custom duration and max input length

@@ -112,7 +112,7 @@ Writes use the same `-> name` syntax as locals — if `name` matches a module-le
 | `true` | 1 | i64 | Boolean true |
 | `false` | 0 | i64 | Boolean false |
 | `Ok` | 0 | i64 | The status of a call that succeeded |
-| `Err` | 1 | i64 | The status of a call that failed |
+| `Err` | 1 | i64 | The generic error code (a failed call's status is its own error code, which may be another value) |
 | `null` | 0 | ptr | Null pointer |
 
 Use `null` for pointer fields in structs:

@@ -96,7 +96,7 @@ be called:
 | `unicode` | Unicode utilities |
 | `base64` | Base64 encoding/decoding |
 | `crypto` | Cryptographic functions |
-| `ct` | Compile-time utilities |
+| `ct` | Generic containers (Vec, Map, Set, Queue, Deque, Pair) |
 | `decimal` | `d128` decimal arithmetic beyond the operators |
 | `error` | Errors as values |
 | `fuzzy` | Fuzzy string matching |

@@ -80,7 +80,7 @@ fn main() {
 
 ### String interpolation
 
-Use `$"..."` to embed expressions directly in strings:
+Use `$"..."` to embed values directly in strings:
 
 ```qd
 "World" -> name
@@ -88,7 +88,7 @@ Use `$"..."` to embed expressions directly in strings:
 $"Hello, {name}! Age: {age}" print nl
 ```
 
-Expressions inside `{...}` are evaluated and converted to strings automatically. The `sb` module is auto-imported when `$"..."` is used.
+Each `{...}` names a local, global or constant (`{name}` or `{mod::Name}`), whose value is converted to a string automatically. It is a name, not an expression: compute the value into a local first. The `sb` module is auto-imported when `$"..."` is used.
 
 ### Debug output
 

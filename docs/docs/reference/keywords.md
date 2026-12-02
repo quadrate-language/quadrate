@@ -433,7 +433,7 @@ null 0 == if { "true" print nl }   // true
 
 ### String interpolation
 
-The `$"..."` syntax embeds expressions in strings. Expressions inside `{...}` are evaluated and converted to strings.
+The `$"..."` syntax embeds values in strings. Each `{...}` names a local, global or constant (`{name}` or `{mod::Name}`), whose value is converted to a string. It is a name, not an expression: compute the value into a local first.
 
 ```qd
 "World" -> name

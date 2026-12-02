@@ -47,7 +47,7 @@ Names bound with `->` and declarations (`fn`, `struct`, `enum`, `const`, `type`,
 ```
 
 ```bash
-echo '2 3 add' | quadrepl   # 5 — the final stack is printed at end of input
+echo '2 3 +' | quadrepl   # 5 — the final stack is printed at end of input
 ```
 
 `quadrepl --help` is the authoritative option list. Every Quadrate tool accepts

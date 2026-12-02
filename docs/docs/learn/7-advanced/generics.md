@@ -86,7 +86,7 @@ Use `strconv::atoi` or `strconv::parse_float`, which are fallible.
 
 ## How it works
 
-The compiler uses **monomorphization**: it generates a specialized version of each generic function for every type combination used. This means generic code has the same performance as hand-written specialized functions.
+Generics are **erased**: one version of a generic function is compiled, and values of a type parameter travel as ordinary tagged stack values. Types are checked at compile time at each call site.
 
 ## What's next?
 

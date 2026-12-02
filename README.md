@@ -62,7 +62,7 @@ make fuzz                           # Fuzz testing (requires clang)
 ## Releasing
 
 ```bash
-make tag BUMP=patch                 # Bump version, commit, tag (0.2.0 -> 0.2.1)
+make tag BUMP=patch                 # Create an annotated tag for the next version (0.2.0 -> 0.2.1)
 git push && git push origin 0.2.1  # CI builds tarballs on tagged commits
 ```
 

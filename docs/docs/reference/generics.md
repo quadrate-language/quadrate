@@ -100,4 +100,4 @@ fn main() {
 
 ## Implementation
 
-Generics use monomorphization: the compiler generates specialized versions for each type combination used. This provides the same performance as hand-written specialized functions.
+Generics are erased: one version of a generic function is compiled, and values of a type parameter travel as ordinary tagged stack values. Types are checked at compile time at each call site.

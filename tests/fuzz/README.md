@@ -17,8 +17,8 @@ and it is run without the corpus.
 Fuzz tests are integrated into the test runner:
 
 ```bash
-# Run quick 10-second fuzz test (part of make tests)
-make tests
+# Run quick 10-second fuzz test
+make tests SUITE=fuzz
 
 # Run fuzz tests only (all three targets)
 bash tests/run_all.sh --suite fuzz

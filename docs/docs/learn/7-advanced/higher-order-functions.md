@@ -2,7 +2,8 @@
 
 A **combinator** runs function values in a pattern that stack code keeps repeating: run this
 under the top value, run that and keep the value, run both of these on the same value. Quadrate
-has ten built in, and the `hof` module has a few more.
+has nineteen built in (plus `call`), and the `hof` module has a few more (`when`, `unless`,
+`fold_right`).
 
 ## Why combinators?
 

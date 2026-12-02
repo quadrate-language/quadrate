@@ -63,7 +63,7 @@ Tests are organized across multiple locations:
 - Embedding tests: `tests/embed/`
 - LSP tests: `cmd/quadlsp/tests/` (Python)
 
-Run specific tests with `make tests TEST=arrays/make_basic` or suites with `make tests SUITE=qd`.
+Run specific tests with `make tests TEST=arrays/basic` or suites with `make tests SUITE=qd`.
 Use `bash tests/run_all.sh --list` to see all available tests.
 
 ## Code style
