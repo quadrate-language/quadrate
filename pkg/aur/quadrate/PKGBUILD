@@ -13,8 +13,8 @@ optdepends=(
     'python: for LSP server'
 )
 options=('!debug' '!lto')
-_gittag=0.3.1
-source=("$pkgname-$pkgver::git+https://github.com/quadrate-language/quadrate.git#tag=$_gittag")
+_commit=c1bd6f12641bd5436488891b19e3343d2d68913b  # 0.3.1; aur-publish.sh rewrites this from the pushed tag
+source=("$pkgname-$pkgver::git+https://github.com/quadrate-language/quadrate.git#commit=$_commit")
 sha256sums=('SKIP')
 
 build() {
