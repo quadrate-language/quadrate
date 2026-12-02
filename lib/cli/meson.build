@@ -4,6 +4,7 @@ qdcli_sources = files(
 	'src/file_utils.cc',
 	'src/cli.cc',
 	'src/help.cc',
+	'src/quadc_args.cc',
 )
 
 qdcli_inc = include_directories('include')

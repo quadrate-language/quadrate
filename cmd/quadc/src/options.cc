@@ -1,13 +1,11 @@
 #include "options.h"
 #include "version.h"
 #include <cstdio>
-#include <filesystem>
 #include <iostream>
 #include <quadrate/cli/cli.h>
 #include <quadrate/cli/help.h>
+#include <quadrate/cli/quadc_args.h>
 #include <unistd.h>
-
-namespace fs = std::filesystem;
 
 static constexpr size_t MAX_STACK_SIZE = 1ULL << 26;
 
@@ -65,6 +63,13 @@ bool parseArgs(int argc, char* argv[], Options& opts) {
 			break;
 		}
 
+		// Which options take a value is decided by one shared table, which quad
+		// also uses to split the arguments it forwards here.
+		if (qdcli::quadcOptionTakesValue(arg) && i + 1 >= argc) {
+			qdcli::usageError("quadc", "option '" + arg + "' requires an argument");
+			return false;
+		}
+
 		if (arg == "-h" || arg == "--help") {
 			opts.help = true;
 			return true;
@@ -72,10 +77,6 @@ bool parseArgs(int argc, char* argv[], Options& opts) {
 			opts.version = true;
 			return true;
 		} else if (arg == "-o" || arg == "--output") {
-			if (i + 1 >= argc) {
-				qdcli::usageError("quadc", "option '-o' requires an argument");
-				return false;
-			}
 			opts.outputName = argv[++i];
 			opts.outputNameSet = true;
 		} else if (arg == "--save-temps") {
@@ -104,16 +105,8 @@ bool parseArgs(int argc, char* argv[], Options& opts) {
 		} else if (arg == "-g" || arg == "--debug") {
 			opts.debugInfo = true;
 		} else if (arg == "-I" || arg == "--include") {
-			if (i + 1 >= argc) {
-				qdcli::usageError("quadc", "option '-I' requires an argument");
-				return false;
-			}
 			opts.includePaths.push_back(argv[++i]);
 		} else if (arg == "-l" || arg == "--module") {
-			if (i + 1 >= argc) {
-				qdcli::usageError("quadc", "option '-l' requires an argument (module@version)");
-				return false;
-			}
 			std::string moduleSpec = argv[++i];
 
 			// Parse module@version format
@@ -130,10 +123,6 @@ bool parseArgs(int argc, char* argv[], Options& opts) {
 		} else if (arg == "--werror") {
 			opts.werror = true;
 		} else if (arg == "--default-float") {
-			if (i + 1 >= argc) {
-				qdcli::usageError("quadc", "option '--default-float' requires an argument");
-				return false;
-			}
 			const std::string type = argv[++i];
 			if (type != "f64" && type != "d128") {
 				qdcli::usageError("quadc", "option '--default-float' takes f64 or d128, not '" + type + "'");
@@ -141,10 +130,6 @@ bool parseArgs(int argc, char* argv[], Options& opts) {
 			}
 			opts.floatsAreD128 = type == "d128";
 		} else if (arg == "--target") {
-			if (i + 1 >= argc) {
-				qdcli::usageError("quadc", "option '--target' requires an argument");
-				return false;
-			}
 			opts.targetTriple = argv[++i];
 		} else if (arg == "-O0") {
 			opts.optLevel = 0;
@@ -155,10 +140,6 @@ bool parseArgs(int argc, char* argv[], Options& opts) {
 		} else if (arg == "-O3") {
 			opts.optLevel = 3;
 		} else if (arg == "-s" || arg == "--stack-size") {
-			if (i + 1 >= argc) {
-				qdcli::usageError("quadc", "option '-s' requires an argument");
-				return false;
-			}
 			std::string value = argv[++i];
 			if (value.empty() || value.find_first_not_of("0123456789") != std::string::npos) {
 				qdcli::usageError("quadc", "invalid stack size: '" + value + "' (expected a positive integer)");
@@ -181,23 +162,13 @@ bool parseArgs(int argc, char* argv[], Options& opts) {
 			qdcli::usageError("quadc", "unknown option: " + arg);
 			return false;
 		} else {
-			// If argument is a directory, look for main.qd inside it.
-			// error_code overloads throughout: the throwing is_directory() aborts
-			// the process on a path longer than NAME_MAX, before any diagnostic.
-			// Anything that is not a readable directory falls through and is
-			// reported later as the missing file it is.
-			std::error_code ec;
-			if (fs::is_directory(arg, ec) && !ec) {
-				fs::path mainQd = fs::path(arg) / "main.qd";
-				if (fs::exists(mainQd, ec) && !ec) {
-					opts.files.push_back(mainQd.string());
-				} else {
-					qdcli::usageError("quadc", "no main.qd found in directory '" + arg + "'");
-					return false;
-				}
-			} else {
-				opts.files.push_back(arg);
+			// A directory stands for the main.qd inside it.
+			std::string input;
+			if (!qdcli::resolveProgramInput(arg, input)) {
+				qdcli::usageError("quadc", "no main.qd found in directory '" + arg + "'");
+				return false;
 			}
+			opts.files.push_back(input);
 		}
 	}
 

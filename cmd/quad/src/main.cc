@@ -6,6 +6,7 @@
 #include <iostream>
 #include <quadrate/cli/cli.h>
 #include <quadrate/cli/help.h>
+#include <quadrate/cli/quadc_args.h>
 #include <quadrate/qc/colors.h>
 #include <string>
 #include <sys/stat.h>
@@ -143,11 +144,6 @@ std::vector<std::string> findQdFiles() {
 	return files;
 }
 
-static bool quadcOptionTakesValue(const std::string& arg) {
-	return arg == "-o" || arg == "--output" || arg == "-I" || arg == "--include" || arg == "-l" || arg == "--module" ||
-		   arg == "--target" || arg == "-s" || arg == "--stack-size";
-}
-
 struct QuadcArgs {
 	std::vector<std::string> options;
 	std::vector<std::string> inputs;
@@ -166,7 +162,7 @@ static QuadcArgs splitQuadcArgs(const std::vector<std::string>& args) {
 		}
 		if (arg.size() > 1 && arg[0] == '-') {
 			split.options.push_back(arg);
-			if (quadcOptionTakesValue(arg) && i + 1 < args.size()) {
+			if (qdcli::quadcOptionTakesValue(arg) && i + 1 < args.size()) {
 				split.options.push_back(args[++i]);
 			}
 			continue;
@@ -193,17 +189,12 @@ static bool resolveQuadcInputs(const QuadcArgs& split, std::vector<std::string>&
 		return true;
 	}
 	for (const auto& arg : split.inputs) {
-		if (arg != "-" && fs::is_directory(arg)) {
-			fs::path mainQd = fs::path(arg) / "main.qd";
-			if (fs::exists(mainQd)) {
-				files.push_back(mainQd.string());
-			} else {
-				std::cerr << "quad: no main.qd found in directory '" << arg << "'\n";
-				return false;
-			}
-		} else {
-			files.push_back(arg);
+		std::string input;
+		if (!qdcli::resolveProgramInput(arg, input)) {
+			std::cerr << "quad: no main.qd found in directory '" << arg << "'\n";
+			return false;
 		}
+		files.push_back(input);
 	}
 	return true;
 }

@@ -5,6 +5,8 @@
 
 #include "../src/options.h"
 #include <cstring>
+#include <quadrate/cli/quadc_args.h>
+#include <string>
 #include <unit-check/uc.h>
 #include <vector>
 
@@ -526,6 +528,64 @@ TEST(ComplexCommandLine) {
 	ASSERT(opts.stackSize == 8192, "stack size should be 8192");
 	ASSERT(opts.werror, "werror should be enabled");
 	ASSERT(opts.files.size() == 2, "should have two files");
+}
+
+// The shared table of value-taking options (quad splits forwarded arguments
+// with it) must agree with what this parser actually consumes.
+
+TEST(ValueOptionTableMatchesParser) {
+	struct Case {
+		const char* option;
+		const char* value;
+	};
+	const Case cases[] = {
+			{"-o", "out"},
+			{"--output", "out"},
+			{"-I", "inc"},
+			{"--include", "inc"},
+			{"-l", "mod@1.0.0"},
+			{"--module", "mod@1.0.0"},
+			{"-s", "2048"},
+			{"--stack-size", "2048"},
+			{"--target", "aarch64-linux-gnu"},
+			{"--default-float", "d128"},
+	};
+	for (const Case& c : cases) {
+		ASSERT(qdcli::quadcOptionTakesValue(c.option), "option should be in the shared value-option table");
+
+		ArgBuilder missing;
+		missing.add(c.option);
+		Options missingOpts;
+		ASSERT(!parseArgs(missing.argc(), missing.argv(), missingOpts), "option without its value should fail");
+
+		ArgBuilder given;
+		given.add(c.option).add(c.value).add("main.qd");
+		Options givenOpts;
+		ASSERT(parseArgs(given.argc(), given.argv(), givenOpts), "option with its value should parse");
+		ASSERT(givenOpts.files.size() == 1 && givenOpts.files[0] == "main.qd", "value should not be taken as an input");
+	}
+
+	const char* flags[] = {"-r", "--run", "-g", "--debug", "--test", "--werror", "--no-jit", "-O2", "-", "main.qd"};
+	for (const char* flag : flags) {
+		ASSERT(!qdcli::quadcOptionTakesValue(flag), "flag should not be in the shared value-option table");
+	}
+}
+
+TEST(ParseDefaultFloat) {
+	ArgBuilder ab;
+	ab.add("--default-float").add("d128").add("main.qd");
+	Options opts;
+	ASSERT(parseArgs(ab.argc(), ab.argv(), opts), "should parse --default-float");
+	ASSERT(opts.floatsAreD128, "floats should be d128");
+}
+
+TEST(ResolveProgramInputPassesThroughNonDirectories) {
+	std::string resolved;
+	ASSERT(qdcli::resolveProgramInput("-", resolved) && resolved == "-", "stdin marker passes through");
+	ASSERT(qdcli::resolveProgramInput("no/such/file.qd", resolved) && resolved == "no/such/file.qd",
+			"missing file passes through");
+	const std::string longName(5000, 'x');
+	ASSERT(qdcli::resolveProgramInput(longName, resolved) && resolved == longName, "overlong path does not throw");
 }
 
 // Main - required for test executable
