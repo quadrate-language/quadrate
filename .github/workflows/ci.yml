@@ -6,6 +6,11 @@ on:
   pull_request:
   workflow_dispatch:
 
+# The jobs only check out the code and run ci-checks.sh; they never write
+# back to the repository, so the token needs nothing beyond read access.
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
