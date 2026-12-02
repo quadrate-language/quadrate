@@ -1,6 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include <quadrate/rt/qd_string.h>
+#include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -307,34 +308,59 @@ qd_string_builder_t* qd_sb_create(size_t initial_capacity) {
 	return sb;
 }
 
-bool qd_sb_append(qd_string_builder_t* sb, const char* str, size_t len) {
-	if (sb == NULL || str == NULL) {
+// Make room for `extra` more bytes plus the terminator, growing geometrically. Fails rather
+// than wrapping when the size would overflow.
+static bool sb_reserve(qd_string_builder_t* sb, size_t extra) {
+	if (extra >= SIZE_MAX - sb->length) {
 		return false;
 	}
-
-	// Check if we need to grow the buffer
-	size_t required = sb->length + len + 1; // +1 for null terminator
-	if (required > sb->capacity) {
-		// Grow capacity by factor of 2 until it fits
-		size_t new_capacity = sb->capacity;
-		while (new_capacity < required) {
-			new_capacity *= QD_SB_GROWTH_FACTOR;
-		}
-
-		char* new_data = (char*)realloc(sb->data, new_capacity);
-		if (new_data == NULL) {
-			return false;
-		}
-
-		sb->data = new_data;
-		sb->capacity = new_capacity;
+	const size_t required = sb->length + extra + 1; // +1 for the terminator
+	if (required <= sb->capacity) {
+		return true;
 	}
+	size_t new_capacity = sb->capacity ? sb->capacity : QD_SB_DEFAULT_CAPACITY;
+	while (new_capacity < required) {
+		new_capacity = new_capacity > SIZE_MAX / QD_SB_GROWTH_FACTOR ? required : new_capacity * QD_SB_GROWTH_FACTOR;
+	}
+	char* new_data = (char*)realloc(sb->data, new_capacity);
+	if (new_data == NULL) {
+		return false;
+	}
+	sb->data = new_data;
+	sb->capacity = new_capacity;
+	return true;
+}
 
-	// Append the string
-	memcpy(sb->data + sb->length, str, len);
+bool qd_sb_append(qd_string_builder_t* sb, const char* str, size_t len) {
+	if (sb == NULL || (str == NULL && len > 0)) {
+		return false;
+	}
+	if (!sb_reserve(sb, len)) {
+		return false;
+	}
+	if (len > 0) {
+		memcpy(sb->data + sb->length, str, len);
+	}
 	sb->length += len;
 	sb->data[sb->length] = '\0';
+	return true;
+}
 
+bool qd_sb_appendf(qd_string_builder_t* sb, const char* fmt, ...) {
+	if (sb == NULL || fmt == NULL) {
+		return false;
+	}
+	va_list args;
+	va_start(args, fmt);
+	const int n = vsnprintf(NULL, 0, fmt, args);
+	va_end(args);
+	if (n < 0 || !sb_reserve(sb, (size_t)n)) {
+		return false;
+	}
+	va_start(args, fmt);
+	vsnprintf(sb->data + sb->length, (size_t)n + 1, fmt, args);
+	va_end(args);
+	sb->length += (size_t)n;
 	return true;
 }
 

@@ -157,26 +157,6 @@ static bool check_spec(const fmt_spec_t* spec, void* data) {
 	return ok;
 }
 
-__attribute__((format(printf, 2, 3))) static bool append_printf(qd_string_builder_t* sb, const char* spec, ...) {
-	va_list args;
-	va_start(args, spec);
-	const int n = vsnprintf(NULL, 0, spec, args);
-	va_end(args);
-	if (n < 0) {
-		return false;
-	}
-	char* text = malloc((size_t)n + 1);
-	if (!text) {
-		return false;
-	}
-	va_start(args, spec);
-	vsnprintf(text, (size_t)n + 1, spec, args);
-	va_end(args);
-	const bool ok = qd_sb_append(sb, text, (size_t)n);
-	free(text);
-	return ok;
-}
-
 typedef struct {
 	qd_string_builder_t* sb;
 	const qd_stack_element_t* args;
@@ -205,22 +185,22 @@ static bool write_spec(const fmt_spec_t* spec, void* data) {
 	switch (want) {
 	case 'i':
 		if (conv == 'c') {
-			w->ok = w->ok && append_printf(w->sb, printf_spec, (int)arg->value.i);
+			w->ok = w->ok && qd_sb_appendf(w->sb, printf_spec, (int)arg->value.i);
 		} else if (conv == 'd' || conv == 'i') {
-			w->ok = w->ok && append_printf(w->sb, printf_spec, (long long)arg->value.i);
+			w->ok = w->ok && qd_sb_appendf(w->sb, printf_spec, (long long)arg->value.i);
 		} else {
-			w->ok = w->ok && append_printf(w->sb, printf_spec, (unsigned long long)arg->value.i);
+			w->ok = w->ok && qd_sb_appendf(w->sb, printf_spec, (unsigned long long)arg->value.i);
 		}
 		break;
 	case 'f':
 		w->ok = w->ok &&
-				append_printf(w->sb, printf_spec, arg->type == QD_STACK_TYPE_INT ? (double)arg->value.i : arg->value.f);
+				qd_sb_appendf(w->sb, printf_spec, arg->type == QD_STACK_TYPE_INT ? (double)arg->value.i : arg->value.f);
 		break;
 	case 's':
-		w->ok = w->ok && append_printf(w->sb, printf_spec, qd_string_data(arg->value.s));
+		w->ok = w->ok && qd_sb_appendf(w->sb, printf_spec, qd_string_data(arg->value.s));
 		break;
 	default:
-		w->ok = w->ok && append_printf(w->sb, printf_spec, arg->value.p);
+		w->ok = w->ok && qd_sb_appendf(w->sb, printf_spec, arg->value.p);
 		break;
 	}
 	return true;

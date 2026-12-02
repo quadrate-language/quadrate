@@ -22,54 +22,11 @@
 #include <strings.h>
 #include <sys/types.h>
 
-bool http_buf_add(http_buf_t* b, const char* s, size_t n) {
-	if (n >= SIZE_MAX - b->len) {
-		return false;
-	}
-	const size_t need = b->len + n + 1;
-	if (need > b->cap) {
-		size_t cap = b->cap ? b->cap : 256;
-		while (cap < need) {
-			cap = cap > SIZE_MAX / 2 ? need : cap * 2;
-		}
-		char* data = realloc(b->data, cap);
-		if (!data) {
-			return false;
-		}
-		b->data = data;
-		b->cap = cap;
-	}
-	memcpy(b->data + b->len, s, n);
-	b->len += n;
-	b->data[b->len] = '\0';
-	return true;
-}
-
-bool http_buf_printf(http_buf_t* b, const char* fmt, ...) {
-	va_list args;
-	va_start(args, fmt);
-	const int n = vsnprintf(NULL, 0, fmt, args);
-	va_end(args);
-	if (n < 0) {
-		return false;
-	}
-	char* text = malloc((size_t)n + 1);
-	if (!text) {
-		return false;
-	}
-	va_start(args, fmt);
-	vsnprintf(text, (size_t)n + 1, fmt, args);
-	va_end(args);
-	const bool ok = http_buf_add(b, text, (size_t)n);
-	free(text);
-	return ok;
-}
-
 /** HTTP Request structure */
 typedef struct {
 	char* url;
 	char* method;
-	http_buf_t headers; // "Name: value\r\n" lines
+	qd_string_builder_t headers; // "Name: value\r\n" lines
 	char* body;			// NULL when no body was set
 	char* client_cert;	// Path to client certificate for mTLS
 	char* client_key;	// Path to client private key for mTLS
@@ -251,7 +208,7 @@ int usr_http_header(qd_context* ctx) {
 		qd_fatal_raise(ctx, "http::header", "a header name or value contains a line break, or the name a colon");
 	}
 	http_request_t* req = (http_request_t*)handle;
-	const bool ok = http_buf_printf(&req->headers, "%s: %s\r\n", qd_string_data(name), qd_string_data(value));
+	const bool ok = qd_sb_appendf(&req->headers, "%s: %s\r\n", qd_string_data(name), qd_string_data(value));
 	qd_string_release(name);
 	qd_string_release(value);
 	if (!ok) {
@@ -345,21 +302,21 @@ static void conn_close(conn_t* c) {
 	net_platform_close(c->fd);
 }
 
-static bool build_request(http_buf_t* out, const http_request_t* req, const url_parts_t* url) {
+static bool build_request(qd_string_builder_t* out, const http_request_t* req, const url_parts_t* url) {
 	const int default_port = url->is_https ? 443 : 80;
-	bool ok = http_buf_printf(out, "%s %s HTTP/1.1\r\nHost: %s", req->method, url->path, url->host);
+	bool ok = qd_sb_appendf(out, "%s %s HTTP/1.1\r\nHost: %s", req->method, url->path, url->host);
 	if (ok && url->port != default_port) {
-		ok = http_buf_printf(out, ":%d", url->port);
+		ok = qd_sb_appendf(out, ":%d", url->port);
 	}
-	ok = ok && http_buf_printf(out, "\r\nConnection: close\r\n");
-	if (ok && req->headers.len > 0) {
-		ok = http_buf_add(out, req->headers.data, req->headers.len);
+	ok = ok && qd_sb_appendf(out, "\r\nConnection: close\r\n");
+	if (ok && req->headers.length > 0) {
+		ok = qd_sb_append(out, req->headers.data, req->headers.length);
 	}
 	if (ok && req->body) {
-		ok = http_buf_printf(out, "Content-Length: %zu\r\n\r\n", strlen(req->body)) &&
-			 http_buf_add(out, req->body, strlen(req->body));
+		ok = qd_sb_appendf(out, "Content-Length: %zu\r\n\r\n", strlen(req->body)) &&
+			 qd_sb_append(out, req->body, strlen(req->body));
 	} else if (ok) {
-		ok = http_buf_add(out, "\r\n", 2);
+		ok = qd_sb_append(out, "\r\n", 2);
 	}
 	return ok;
 }
@@ -477,7 +434,7 @@ static int send_request(qd_context* ctx, const char* op, const http_request_t* r
 		return qd_fail(ctx, HTTP_ERR_INVALID_URL, "%s: invalid URL: %s", op, req->url);
 	}
 
-	http_buf_t request = {0};
+	qd_string_builder_t request = {0};
 	if (!build_request(&request, req, &url)) {
 		free(request.data);
 		return qd_fail(ctx, HTTP_ERR_MEMORY, "%s: out of memory", op);
@@ -503,18 +460,18 @@ static int send_request(qd_context* ctx, const char* op, const http_request_t* r
 		}
 	}
 
-	const bool sent = conn_write_all(&conn, request.data, request.len);
+	const bool sent = conn_write_all(&conn, request.data, request.length);
 	free(request.data);
 	if (!sent) {
 		conn_close(&conn);
 		return qd_fail(ctx, HTTP_ERR_SEND, "%s: could not send the request to %s", op, url.host);
 	}
 
-	http_buf_t response = {0};
+	qd_string_builder_t response = {0};
 	char chunk[8192];
 	ssize_t got;
 	while ((got = conn_read(&conn, chunk, sizeof(chunk))) > 0) {
-		if (!http_buf_add(&response, chunk, (size_t)got)) {
+		if (!qd_sb_append(&response, chunk, (size_t)got)) {
 			conn_close(&conn);
 			free(response.data);
 			return qd_fail(ctx, HTTP_ERR_MEMORY, "%s: out of memory", op);
@@ -524,7 +481,7 @@ static int send_request(qd_context* ctx, const char* op, const http_request_t* r
 
 	char nothing[1] = "";
 	http_response_t* resp;
-	const int status = parse_response(response.data ? response.data : nothing, response.len, got == 0, &resp);
+	const int status = parse_response(response.data ? response.data : nothing, response.length, got == 0, &resp);
 	free(response.data);
 	switch (status) {
 	case HTTP_OK:

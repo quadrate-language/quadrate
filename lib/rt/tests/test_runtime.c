@@ -1357,6 +1357,25 @@ TEST(NativeRegistryClear) {
 	qd_free_context(ctx);
 }
 
+TEST(StringBuilderZeroInitAndAppendf) {
+	qd_string_builder_t sb = {0};
+	ASSERT(qd_sb_append(&sb, NULL, 0), "empty append to a zero builder succeeds");
+	ASSERT(sb.data != NULL && sb.data[0] == '\0', "and leaves it NUL-terminated");
+	ASSERT(!qd_sb_append(&sb, NULL, 1), "NULL with a length is refused");
+
+	for (int i = 0; i < 100; i++) {
+		ASSERT(qd_sb_appendf(&sb, "%d,", i), "appendf succeeds");
+	}
+	ASSERT(sb.length == strlen(sb.data), "length tracks the text");
+	ASSERT(strncmp(sb.data, "0,1,2,", 6) == 0, "appendf writes in order");
+	ASSERT(strcmp(sb.data + sb.length - 3, "99,") == 0, "and ends with the last value");
+
+	ASSERT(!qd_sb_append(&sb, "x", SIZE_MAX - sb.length), "an overflowing size fails instead of wrapping");
+	ASSERT(!qd_sb_append(&sb, "x", SIZE_MAX), "SIZE_MAX fails");
+	ASSERT(sb.length == strlen(sb.data), "a failed append leaves the builder as it was");
+	free(sb.data);
+}
+
 int main(void) {
 	return UC_PrintResults();
 }

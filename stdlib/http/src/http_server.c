@@ -88,7 +88,7 @@ typedef struct {
 	int64_t socket;
 	int64_t responded;
 	// Internal, not exposed to Quadrate: the headers `http::set_header` added
-	http_buf_t response_headers;
+	qd_string_builder_t response_headers;
 	// Internal: SSE mode flag (1 = SSE started, connection kept open)
 	int sse_mode;
 } http_ctx_t;
@@ -358,32 +358,32 @@ static bool send_all(int socket, const char* data, size_t len) {
 
 // A response's head; `body_len` < 0 sends no Content-Length, for an event stream
 static bool send_head(int socket, int status, const char* content_type, long long body_len, const char* extra,
-		const http_buf_t* headers) {
-	http_buf_t head = {0};
-	bool ok = http_buf_printf(
+		const qd_string_builder_t* headers) {
+	qd_string_builder_t head = {0};
+	bool ok = qd_sb_appendf(
 			&head, "HTTP/1.1 %d %s\r\nContent-Type: %s\r\n", status, http_status_text(status), content_type);
 	if (ok && body_len >= 0) {
-		ok = http_buf_printf(&head, "Content-Length: %lld\r\nConnection: close\r\n", body_len);
+		ok = qd_sb_appendf(&head, "Content-Length: %lld\r\nConnection: close\r\n", body_len);
 	}
 	if (ok && extra) {
-		ok = http_buf_add(&head, extra, strlen(extra));
+		ok = qd_sb_append(&head, extra, strlen(extra));
 	}
-	if (ok && headers && headers->len > 0) {
-		ok = http_buf_add(&head, headers->data, headers->len);
+	if (ok && headers && headers->length > 0) {
+		ok = qd_sb_append(&head, headers->data, headers->length);
 	}
-	ok = ok && http_buf_add(&head, "\r\n", 2) && send_all(socket, head.data, head.len);
+	ok = ok && qd_sb_append(&head, "\r\n", 2) && send_all(socket, head.data, head.length);
 	free(head.data);
 	return ok;
 }
 
 /** Send HTTP response */
-static bool send_response(int socket, int status, const http_buf_t* headers, const char* content_type, const char* body,
+static bool send_response(int socket, int status, const qd_string_builder_t* headers, const char* content_type, const char* body,
 		size_t body_len) {
 	return send_head(socket, status, content_type, (long long)body_len, NULL, headers) &&
 		   send_all(socket, body, body_len);
 }
 
-static bool send_text(int socket, int status, const http_buf_t* headers, const char* body) {
+static bool send_text(int socket, int status, const qd_string_builder_t* headers, const char* body) {
 	return send_response(socket, status, headers, "text/plain", body, strlen(body));
 }
 
@@ -485,11 +485,11 @@ static int request_thread_func(void* arg) {
 // its Content-Length gives. The body may arrive after the head, and a client that sent
 // `Expect: 100-continue` sends it only once told to go on. 0 when the request is all
 // there, -1 when the client went away, otherwise the status to refuse it with.
-static int read_request(int fd, http_buf_t* req, size_t* head_len) {
+static int read_request(int fd, qd_string_builder_t* req, size_t* head_len) {
 	char chunk[8192];
 	const char* end;
-	while (!(end = req->len ? memmem(req->data, req->len, "\r\n\r\n", 4) : NULL)) {
-		if (req->len > HTTP_MAX_HEADERS) {
+	while (!(end = req->length ? memmem(req->data, req->length, "\r\n\r\n", 4) : NULL)) {
+		if (req->length > HTTP_MAX_HEADERS) {
 			return 431;
 		}
 		const ssize_t got = recv(fd, chunk, sizeof(chunk), 0);
@@ -499,7 +499,7 @@ static int read_request(int fd, http_buf_t* req, size_t* head_len) {
 		if (got <= 0) {
 			return -1;
 		}
-		if (!http_buf_add(req, chunk, (size_t)got)) {
+		if (!qd_sb_append(req, chunk, (size_t)got)) {
 			return 500;
 		}
 	}
@@ -524,13 +524,13 @@ static int read_request(int fd, http_buf_t* req, size_t* head_len) {
 	}
 
 	const char* expect = http_find_header(req->data, *head_len, "Expect", &value_len);
-	if (req->len - *head_len < body_len && expect && value_len == 12 && strncasecmp(expect, "100-continue", 12) == 0) {
+	if (req->length - *head_len < body_len && expect && value_len == 12 && strncasecmp(expect, "100-continue", 12) == 0) {
 		static const char go_on[] = "HTTP/1.1 100 Continue\r\n\r\n";
 		if (!send_all(fd, go_on, sizeof(go_on) - 1)) {
 			return -1;
 		}
 	}
-	while (req->len - *head_len < body_len) {
+	while (req->length - *head_len < body_len) {
 		const ssize_t got = recv(fd, chunk, sizeof(chunk), 0);
 		if (got < 0 && errno == EINTR) {
 			continue;
@@ -538,12 +538,12 @@ static int read_request(int fd, http_buf_t* req, size_t* head_len) {
 		if (got <= 0) {
 			return -1;
 		}
-		if (!http_buf_add(req, chunk, (size_t)got)) {
+		if (!qd_sb_append(req, chunk, (size_t)got)) {
 			return 500;
 		}
 	}
-	req->len = *head_len + body_len;
-	req->data[req->len] = '\0';
+	req->length = *head_len + body_len;
+	req->data[req->length] = '\0';
 	return 0;
 }
 
@@ -583,7 +583,7 @@ static void run_callback(qd_context* ctx, http_ctx_t* c, void* fn) {
 
 /** Internal: Handle a single client request */
 static void handle_request(http_engine_t* engine, int client_fd, qd_context* ctx) {
-	http_buf_t req = {0};
+	qd_string_builder_t req = {0};
 	size_t head_len = 0;
 	const int refused = read_request(client_fd, &req, &head_len);
 	http_ctx_t c = {0};
@@ -598,7 +598,7 @@ static void handle_request(http_engine_t* engine, int client_fd, qd_context* ctx
 		const char* headers = (const char*)memmem(req.data, head_len, "\r\n", 2) + 2;
 		const char* headers_end = req.data + head_len - 4;
 		c.headers = qd_string_create_with_length(headers, headers < headers_end ? (size_t)(headers_end - headers) : 0);
-		c.body = qd_string_create_with_length(req.data + head_len, req.len - head_len);
+		c.body = qd_string_create_with_length(req.data + head_len, req.length - head_len);
 
 		// Find matching route
 		http_route_t* matched_route = NULL;
@@ -858,7 +858,7 @@ int usr_http_set_header(qd_context* ctx) {
 	qd_args(ctx, "http::set_header", "pss", &handle, &name, &value);
 	reject_line_break(ctx, "http::set_header", name, value);
 	http_ctx_t* c = (http_ctx_t*)handle;
-	const bool ok = http_buf_printf(&c->response_headers, "%s: %s\r\n", qd_string_data(name), qd_string_data(value));
+	const bool ok = qd_sb_appendf(&c->response_headers, "%s: %s\r\n", qd_string_data(name), qd_string_data(value));
 	qd_string_release(name);
 	qd_string_release(value);
 	if (!ok) {
@@ -1064,23 +1064,23 @@ static const char* get_mime_type(const char* path) {
 }
 
 /** Send a file as the response; false when it cannot be read */
-static bool send_file_response(int socket, const char* filepath, const http_buf_t* headers) {
+static bool send_file_response(int socket, const char* filepath, const qd_string_builder_t* headers) {
 	FILE* f = fopen(filepath, "rb");
 	if (!f) {
 		return false;
 	}
-	http_buf_t data = {0};
+	qd_string_builder_t data = {0};
 	char chunk[8192];
 	size_t got;
 	bool ok = true;
 	while (ok && (got = fread(chunk, 1, sizeof(chunk), f)) > 0) {
-		ok = http_buf_add(&data, chunk, got);
+		ok = qd_sb_append(&data, chunk, got);
 	}
 	ok = ok && !ferror(f);
 	fclose(f);
 	if (ok) {
 		// The file was read; a failure from here on is the client's connection
-		send_response(socket, 200, headers, get_mime_type(filepath), data.data ? data.data : "", data.len);
+		send_response(socket, 200, headers, get_mime_type(filepath), data.data ? data.data : "", data.length);
 	}
 	free(data.data);
 	return ok;
@@ -1210,23 +1210,23 @@ int usr_http_sse_start(qd_context* ctx) {
 // field, so each line of data goes in its own data: field (the spec's multi-line form)
 // and cannot start a new field or event
 static void send_event(qd_context* ctx, const char* op, http_ctx_t* c, const char* name, const char* data) {
-	http_buf_t event = {0};
-	bool built = !name || http_buf_printf(&event, "event: %s\n", name);
+	qd_string_builder_t event = {0};
+	bool built = !name || qd_sb_appendf(&event, "event: %s\n", name);
 	const char* line = data;
 	while (built) {
 		const size_t len = strcspn(line, "\r\n");
-		built = http_buf_printf(&event, "data: %.*s\n", (int)len, line);
+		built = qd_sb_appendf(&event, "data: %.*s\n", (int)len, line);
 		if (line[len] == '\0') {
 			break;
 		}
 		line += len + (line[len] == '\r' && line[len + 1] == '\n' ? 2 : 1);
 	}
-	built = built && http_buf_printf(&event, "\n");
+	built = built && qd_sb_appendf(&event, "\n");
 	if (!built) {
 		free(event.data);
 		qd_fatal_raise(ctx, op, "Out of memory");
 	}
-	if (!send_all((int)c->socket, event.data, event.len)) {
+	if (!send_all((int)c->socket, event.data, event.length)) {
 		c->sse_mode = 0;
 		c->responded = 1;
 	}

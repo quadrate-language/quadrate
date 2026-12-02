@@ -191,6 +191,10 @@ qd_string_t* qd_string_concat_smart(qd_string_t* str1, qd_string_t* str2);
  * Provides O(n) concatenation by using a growable buffer instead of
  * creating a new string on each append. Uses geometric growth (2x)
  * to amortize allocation costs.
+ *
+ * A zero-initialised builder (`qd_string_builder_t sb = {0};`) is also valid: append to it
+ * and release it with `free(sb.data)`. Once anything has been appended, `data` is always
+ * NUL-terminated.
  */
 typedef struct qd_string_builder {
 	char* data;		 ///< Buffer for building string (owned)
@@ -212,11 +216,23 @@ qd_string_builder_t* qd_sb_create(size_t initial_capacity);
  * @brief Append a C string to the builder
  *
  * @param sb String builder (must not be NULL)
- * @param str String to append (must not be NULL)
+ * @param str String to append (may be NULL only when len is 0)
  * @param len Length of string to append
- * @return true on success, false on allocation failure
+ * @return true on success, false on allocation failure or size overflow
  */
 bool qd_sb_append(qd_string_builder_t* sb, const char* str, size_t len);
+
+/**
+ * @brief Append printf-formatted text to the builder
+ *
+ * @param sb String builder (must not be NULL)
+ * @param fmt printf format string
+ * @return true on success, false on a formatting error, allocation failure or size overflow
+ */
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((format(printf, 2, 3)))
+#endif
+bool qd_sb_appendf(qd_string_builder_t* sb, const char* fmt, ...);
 
 /**
  * @brief Convert string builder to qd_string_t

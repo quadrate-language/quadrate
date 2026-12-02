@@ -320,35 +320,20 @@ int usr_os_exec(qd_context* ctx) {
 		return fail_errno(ctx, "os::exec", err);
 	}
 
-	size_t buf_cap = 4096;
-	size_t buf_len = 0;
-	char* buf = malloc(buf_cap);
-	if (!buf) {
-		pclose(pipe);
-		return qd_fail(ctx, OS_ERR_OUT_OF_MEMORY, "os::exec: out of memory");
-	}
-
-	char chunk[1024];
+	qd_string_builder_t out = {0};
+	char chunk[4096];
 	size_t bytes_read;
 	while ((bytes_read = fread(chunk, 1, sizeof(chunk), pipe)) > 0) {
-		if (buf_len + bytes_read >= buf_cap) {
-			buf_cap *= 2;
-			char* new_buf = realloc(buf, buf_cap);
-			if (!new_buf) {
-				free(buf);
-				pclose(pipe);
-				return qd_fail(ctx, OS_ERR_OUT_OF_MEMORY, "os::exec: out of memory");
-			}
-			buf = new_buf;
+		if (!qd_sb_append(&out, chunk, bytes_read)) {
+			free(out.data);
+			pclose(pipe);
+			return qd_fail(ctx, OS_ERR_OUT_OF_MEMORY, "os::exec: out of memory");
 		}
-		memcpy(buf + buf_len, chunk, bytes_read);
-		buf_len += bytes_read;
 	}
-	buf[buf_len] = '\0';
 
 	const int64_t code = exit_status(pclose(pipe));
-	qd_push_s(ctx, buf);
-	free(buf);
+	qd_push_s(ctx, out.data ? out.data : "");
+	free(out.data);
 	qd_push_i(ctx, code);
 	qd_push_i(ctx, OS_ERR_OK);
 	return 0;

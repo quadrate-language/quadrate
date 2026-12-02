@@ -315,24 +315,13 @@ int usr_io_read_file(qd_context* ctx) {
 		return fail_errno(ctx, "io::read_file", open_err, IO_ERR_READ);
 	}
 
-	char* data = NULL;
-	size_t len = 0;
-	size_t cap = 0;
+	qd_string_builder_t data = {0};
 	bool out_of_memory = false;
-	for (;;) {
-		if (len == cap) {
-			const size_t new_cap = cap ? cap * 2 : 8192;
-			char* grown = new_cap > cap ? realloc(data, new_cap) : NULL;
-			if (!grown) {
-				out_of_memory = true;
-				break;
-			}
-			data = grown;
-			cap = new_cap;
-		}
-		const size_t got = fread(data + len, 1, cap - len, fp);
-		len += got;
-		if (got == 0) {
+	char chunk[8192];
+	size_t got;
+	while ((got = fread(chunk, 1, sizeof(chunk), fp)) > 0) {
+		if (!qd_sb_append(&data, chunk, got)) {
+			out_of_memory = true;
 			break;
 		}
 	}
@@ -341,12 +330,12 @@ int usr_io_read_file(qd_context* ctx) {
 	fclose(fp);
 
 	if (out_of_memory || failed) {
-		free(data);
+		free(data.data);
 		return out_of_memory ? qd_fail(ctx, IO_ERR_READ, "io::read_file: out of memory")
 							 : fail_errno(ctx, "io::read_file", read_err, IO_ERR_READ);
 	}
-	qd_push_s_len(ctx, data ? data : "", data ? len : 0);
-	free(data);
+	qd_push_s_len(ctx, data.data ? data.data : "", data.length);
+	free(data.data);
 	return qd_push_i(ctx, IO_ERR_OK);
 }
 
