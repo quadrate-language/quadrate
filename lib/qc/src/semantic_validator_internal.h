@@ -275,7 +275,8 @@ inline size_t levenshteinDistance(const std::string& s1, const std::string& s2) 
 	return dp[m][n];
 }
 
-// Find similar names from a set of candidates (returns empty string if no good match)
+// Find similar names from a set of candidates (returns empty string if no good match).
+// Equally distant candidates are broken alphabetically.
 inline std::string findSimilarName(const std::string& name, const std::unordered_set<std::string>& candidates) {
 	std::string bestMatch;
 	size_t bestDistance = SIZE_MAX;
@@ -318,7 +319,10 @@ inline std::string findSimilarName(const std::string& name, const std::unordered
 
 		size_t distance = levenshteinDistance(
 				maxDistance == 0 ? nameLower : name, maxDistance == 0 ? lowered(candidate) : candidate);
-		if (distance < bestDistance && distance <= maxDistance) {
+		// Ties go to the alphabetically first candidate, so the suggestion does not depend on
+		// the (unordered) container's iteration order
+		const bool better = distance < bestDistance || (distance == bestDistance && candidate < bestMatch);
+		if (better && distance <= maxDistance) {
 			bestDistance = distance;
 			bestMatch = candidate;
 		}

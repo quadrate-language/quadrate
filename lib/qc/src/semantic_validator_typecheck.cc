@@ -2849,13 +2849,24 @@ namespace Qd {
 		if (fieldTypes == nullptr) {
 			return;
 		}
+		// Report in declaration order so the diagnostics do not follow the hash table's
+		// iteration order; fall back to alphabetical when no declaration is at hand
+		const size_t angle = lookupKey.find('<');
+		std::optional<std::vector<std::string>> ordered =
+				declaredFieldOrder(angle == std::string::npos ? lookupKey : lookupKey.substr(0, angle));
+		if (!ordered || ordered->size() != fieldTypes->size()) {
+			ordered.emplace();
+			for (const auto& fieldEntry : *fieldTypes) {
+				ordered->push_back(fieldEntry.first);
+			}
+			std::sort(ordered->begin(), ordered->end());
+		}
 		auto defaultsIt = mStructFieldsWithDefaults.find(lookupKey);
-		for (const auto& fieldEntry : *fieldTypes) {
-			const bool hasDefault =
-					defaultsIt != mStructFieldsWithDefaults.end() && defaultsIt->second.count(fieldEntry.first);
-			if (!providedFields.count(fieldEntry.first) && !hasDefault) {
-				std::string errorMsg = "Missing field '" + fieldEntry.first + "' in struct construction '" +
-									   construct->structName() + "'";
+		for (const std::string& field : *ordered) {
+			const bool hasDefault = defaultsIt != mStructFieldsWithDefaults.end() && defaultsIt->second.count(field);
+			if (!providedFields.count(field) && !hasDefault) {
+				std::string errorMsg =
+						"Missing field '" + field + "' in struct construction '" + construct->structName() + "'";
 				reportError(construct, errorMsg.c_str());
 			}
 		}
