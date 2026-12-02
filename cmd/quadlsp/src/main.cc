@@ -37,6 +37,7 @@
 #include <quadrate/qc/type_names.h>
 #include <set>
 #include <sstream>
+#include <unordered_map>
 
 // QuadrateLSP implementation
 
@@ -521,6 +522,61 @@ QuadrateLSP::DispatchResult QuadrateLSP::dispatchMessage(
 	size_t line = 0;
 	size_t character = 0;
 
+	// Requests with a uniform parameter shape are dispatched through these
+	// tables; adding one is a single entry. Anything needing extra params is
+	// special-cased in the chain below.
+	using UriHandler = void (QuadrateLSP::*)(const std::string&, const std::string&);
+	using PositionHandler = void (QuadrateLSP::*)(const std::string&, const std::string&, size_t, size_t);
+	using ItemHandler = void (QuadrateLSP::*)(const std::string&, const std::string&);
+	static const std::unordered_map<std::string, UriHandler> uriHandlers = {
+			{"textDocument/formatting", &QuadrateLSP::handleFormatting},
+			{"textDocument/codeLens", &QuadrateLSP::handleCodeLens},
+			{"textDocument/documentSymbol", &QuadrateLSP::handleDocumentSymbols},
+			{"textDocument/foldingRange", &QuadrateLSP::handleFoldingRange},
+			{"textDocument/semanticTokens/full", &QuadrateLSP::handleSemanticTokens},
+			{"textDocument/documentLink", &QuadrateLSP::handleDocumentLinks},
+	};
+	static const std::unordered_map<std::string, PositionHandler> positionHandlers = {
+			{"textDocument/prepareTypeHierarchy", &QuadrateLSP::handlePrepareTypeHierarchy},
+			{"textDocument/linkedEditingRange", &QuadrateLSP::handleLinkedEditingRange},
+			{"textDocument/completion", &QuadrateLSP::handleCompletion},
+			{"textDocument/hover", &QuadrateLSP::handleHover},
+			{"textDocument/signatureHelp", &QuadrateLSP::handleSignatureHelp},
+			{"textDocument/definition", &QuadrateLSP::handleDefinition},
+			{"textDocument/documentHighlight", &QuadrateLSP::handleDocumentHighlight},
+			{"textDocument/prepareCallHierarchy", &QuadrateLSP::handlePrepareCallHierarchy},
+			{"textDocument/prepareRename", &QuadrateLSP::handlePrepareRename},
+	};
+	static const std::unordered_map<std::string, ItemHandler> itemHandlers = {
+			{"typeHierarchy/supertypes", &QuadrateLSP::handleSupertypes},
+			{"typeHierarchy/subtypes", &QuadrateLSP::handleSubtypes},
+			{"callHierarchy/incomingCalls", &QuadrateLSP::handleIncomingCalls},
+			{"callHierarchy/outgoingCalls", &QuadrateLSP::handleOutgoingCalls},
+	};
+
+	if (auto it = uriHandlers.find(method); it != uriHandlers.end()) {
+		if (!getDocumentUri(params, uri)) {
+			return DispatchResult::InvalidParams;
+		}
+		(this->*it->second)(id, uri);
+		return DispatchResult::Handled;
+	}
+	if (auto it = positionHandlers.find(method); it != positionHandlers.end()) {
+		if (!getDocumentPosition(params, uri, line, character)) {
+			return DispatchResult::InvalidParams;
+		}
+		(this->*it->second)(id, uri, line, character);
+		return DispatchResult::Handled;
+	}
+	if (auto it = itemHandlers.find(method); it != itemHandlers.end()) {
+		std::string itemData;
+		if (!getItemData(params, itemData)) {
+			return DispatchResult::InvalidParams;
+		}
+		(this->*it->second)(id, itemData);
+		return DispatchResult::Handled;
+	}
+
 	if (method == "initialize") {
 		if (params && json_is_object(params)) {
 			std::string rootPath = lspUriToPath(getJsonString(params, "rootUri"));
@@ -596,11 +652,6 @@ QuadrateLSP::DispatchResult QuadrateLSP::dispatchMessage(
 				publishDiagnostics(uri, it->second);
 			}
 		}
-	} else if (method == "textDocument/formatting") {
-		if (!getDocumentUri(params, uri)) {
-			return DispatchResult::InvalidParams;
-		}
-		handleFormatting(id, uri);
 	} else if (method == "textDocument/rangeFormatting") {
 		size_t startLine = 0;
 		size_t startChar = 0;
@@ -611,61 +662,11 @@ QuadrateLSP::DispatchResult QuadrateLSP::dispatchMessage(
 			return DispatchResult::InvalidParams;
 		}
 		handleRangeFormatting(id, uri, startLine, startChar, endLine, endChar);
-	} else if (method == "textDocument/codeLens") {
-		if (!getDocumentUri(params, uri)) {
-			return DispatchResult::InvalidParams;
-		}
-		handleCodeLens(id, uri);
-	} else if (method == "textDocument/prepareTypeHierarchy") {
-		if (!getDocumentPosition(params, uri, line, character)) {
-			return DispatchResult::InvalidParams;
-		}
-		handlePrepareTypeHierarchy(id, uri, line, character);
-	} else if (method == "typeHierarchy/supertypes" || method == "typeHierarchy/subtypes") {
-		std::string itemData;
-		if (!getItemData(params, itemData)) {
-			return DispatchResult::InvalidParams;
-		}
-		if (method == "typeHierarchy/supertypes") {
-			handleSupertypes(id, itemData);
-		} else {
-			handleSubtypes(id, itemData);
-		}
 	} else if (method == "textDocument/onTypeFormatting") {
 		if (!getDocumentPosition(params, uri, line, character)) {
 			return DispatchResult::InvalidParams;
 		}
 		handleOnTypeFormatting(id, uri, line, character, getJsonString(params, "ch"));
-	} else if (method == "textDocument/linkedEditingRange") {
-		if (!getDocumentPosition(params, uri, line, character)) {
-			return DispatchResult::InvalidParams;
-		}
-		handleLinkedEditingRange(id, uri, line, character);
-	} else if (method == "textDocument/completion") {
-		if (!getDocumentPosition(params, uri, line, character)) {
-			return DispatchResult::InvalidParams;
-		}
-		handleCompletion(id, uri, line, character);
-	} else if (method == "textDocument/hover") {
-		if (!getDocumentPosition(params, uri, line, character)) {
-			return DispatchResult::InvalidParams;
-		}
-		handleHover(id, uri, line, character);
-	} else if (method == "textDocument/signatureHelp") {
-		if (!getDocumentPosition(params, uri, line, character)) {
-			return DispatchResult::InvalidParams;
-		}
-		handleSignatureHelp(id, uri, line, character);
-	} else if (method == "textDocument/documentSymbol") {
-		if (!getDocumentUri(params, uri)) {
-			return DispatchResult::InvalidParams;
-		}
-		handleDocumentSymbols(id, uri);
-	} else if (method == "textDocument/definition") {
-		if (!getDocumentPosition(params, uri, line, character)) {
-			return DispatchResult::InvalidParams;
-		}
-		handleDefinition(id, uri, line, character);
 	} else if (method == "textDocument/references") {
 		if (!getDocumentPosition(params, uri, line, character)) {
 			return DispatchResult::InvalidParams;
@@ -674,16 +675,6 @@ QuadrateLSP::DispatchResult QuadrateLSP::dispatchMessage(
 		json_t* includeDeclaration = getJsonObject(context, "includeDeclaration");
 		handleReferences(
 				id, uri, line, character, !json_is_boolean(includeDeclaration) || json_is_true(includeDeclaration));
-	} else if (method == "textDocument/documentHighlight") {
-		if (!getDocumentPosition(params, uri, line, character)) {
-			return DispatchResult::InvalidParams;
-		}
-		handleDocumentHighlight(id, uri, line, character);
-	} else if (method == "textDocument/foldingRange") {
-		if (!getDocumentUri(params, uri)) {
-			return DispatchResult::InvalidParams;
-		}
-		handleFoldingRange(id, uri);
 	} else if (method == "textDocument/codeAction") {
 		size_t startLine = 0;
 		size_t startChar = 0;
@@ -711,31 +702,6 @@ QuadrateLSP::DispatchResult QuadrateLSP::dispatchMessage(
 			return DispatchResult::InvalidParams;
 		}
 		handleInlayHints(id, uri, startLine, endLine);
-	} else if (method == "textDocument/semanticTokens/full") {
-		if (!getDocumentUri(params, uri)) {
-			return DispatchResult::InvalidParams;
-		}
-		handleSemanticTokens(id, uri);
-	} else if (method == "textDocument/documentLink") {
-		if (!getDocumentUri(params, uri)) {
-			return DispatchResult::InvalidParams;
-		}
-		handleDocumentLinks(id, uri);
-	} else if (method == "textDocument/prepareCallHierarchy") {
-		if (!getDocumentPosition(params, uri, line, character)) {
-			return DispatchResult::InvalidParams;
-		}
-		handlePrepareCallHierarchy(id, uri, line, character);
-	} else if (method == "callHierarchy/incomingCalls" || method == "callHierarchy/outgoingCalls") {
-		std::string itemData;
-		if (!getItemData(params, itemData)) {
-			return DispatchResult::InvalidParams;
-		}
-		if (method == "callHierarchy/incomingCalls") {
-			handleIncomingCalls(id, itemData);
-		} else {
-			handleOutgoingCalls(id, itemData);
-		}
 	} else if (method == "textDocument/selectionRange") {
 		json_t* positions = getJsonObject(params, "positions");
 		if (!getDocumentUri(params, uri) || !positions || !json_is_array(positions)) {
@@ -751,11 +717,6 @@ QuadrateLSP::DispatchResult QuadrateLSP::dispatchMessage(
 			posVec.push_back({posLine, posChar});
 		}
 		handleSelectionRange(id, uri, posVec);
-	} else if (method == "textDocument/prepareRename") {
-		if (!getDocumentPosition(params, uri, line, character)) {
-			return DispatchResult::InvalidParams;
-		}
-		handlePrepareRename(id, uri, line, character);
 	} else if (method == "textDocument/rename") {
 		json_t* newName = getJsonObject(params, "newName");
 		if (!getDocumentPosition(params, uri, line, character) || !newName || !json_is_string(newName) ||
