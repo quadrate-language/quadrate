@@ -52,6 +52,52 @@ namespace Qd {
 			}
 			return nullptr;
 		}
+
+		// A builtin that takes `arity` values of any type and leaves one int
+		struct SimpleBuiltin {
+			const char* name;
+			size_t arity;
+		};
+
+		const SimpleBuiltin kSimpleBuiltins[] = {
+				// Logical and, or, and the bitwise forms behind the bits module
+				{"and", 2},
+				{"or", 2},
+				{"__and", 2},
+				{"__or", 2},
+				{"__xor", 2},
+				// Shifts behind bits::shl and bits::shr
+				{"__shl", 2},
+				{"__shr", 2},
+				// Logical 'not', the bitwise form behind the bits module, and 'ok' and 'fail',
+				// which test a fallible call's status
+				{"not", 1},
+				{"__not", 1},
+				{"ok", 1},
+				{"fail", 1},
+				// within ( value min max -- flag )
+				{"within", 3},
+		};
+
+		const SimpleBuiltin* findSimpleBuiltin(const char* name) {
+			for (const SimpleBuiltin& b : kSimpleBuiltins) {
+				if (strcmp(name, b.name) == 0) {
+					return &b;
+				}
+			}
+			return nullptr;
+		}
+
+		// Pop `arity` values and push one int. The struct-type stack is popped only when it holds
+		// all `arity` slots, as each of these words did by hand.
+		void popNPushInt(size_t arity, std::vector<StackValueType>& typeStack, std::vector<std::string>& structTypeStack) {
+			typeStack.resize(typeStack.size() - arity);
+			if (structTypeStack.size() >= arity) {
+				structTypeStack.resize(structTypeStack.size() - arity);
+			}
+			typeStack.push_back(StackValueType::INT);
+			structTypeStack.push_back("");
+		}
 	}
 
 #include "semantic_validator_internal.h"
@@ -95,6 +141,18 @@ namespace Qd {
 					return;
 				}
 			}
+		}
+
+		// Words that take N values of any type and leave an int
+		if (const SimpleBuiltin* simple = findSimpleBuiltin(name)) {
+			if (typeStack.size() < simple->arity) {
+				std::string errorMsg = std::string("Type error in '") + name + "': Stack underflow (requires " +
+									   std::to_string(simple->arity) + (simple->arity == 1 ? " value)" : " values)");
+				reportErrorConditional(node, errorMsg.c_str(), reportErrors);
+				return;
+			}
+			popNPushInt(simple->arity, typeStack, structTypeStack);
+			return;
 		}
 
 		// panic instruction: ( msg code -- ) sets error flag and returns from function
@@ -185,69 +243,6 @@ namespace Qd {
 			checkBuiltinComparison(node, name, typeStack, structTypeStack, reportErrors);
 			return;
 		}
-		// Logical operations: and, or, and the bitwise forms behind the bits module
-		// (consume 2 values, produce int)
-		else if (strcmp(name, "and") == 0 || strcmp(name, "or") == 0 || strcmp(name, "__and") == 0 ||
-				 strcmp(name, "__or") == 0 || strcmp(name, "__xor") == 0) {
-			if (typeStack.size() < 2) {
-				std::string errorMsg = "Type error in '";
-				errorMsg += name;
-				errorMsg += "': Stack underflow (requires 2 values)";
-				reportErrorConditional(node, errorMsg.c_str(), reportErrors);
-				return;
-			}
-			// Pop both operands
-			typeStack.pop_back();
-			typeStack.pop_back();
-			if (structTypeStack.size() >= 2) {
-				structTypeStack.pop_back();
-				structTypeStack.pop_back();
-			}
-			// Push result (always int/bool)
-			typeStack.push_back(StackValueType::INT);
-			structTypeStack.push_back("");
-			return;
-		}
-		// Negation: the logical 'not', and the bitwise form behind the bits module; and 'ok' and
-		// 'fail', which test a fallible call's status (consume 1, produce int)
-		else if (strcmp(name, "not") == 0 || strcmp(name, "__not") == 0 || strcmp(name, "ok") == 0 ||
-				 strcmp(name, "fail") == 0) {
-			if (typeStack.empty()) {
-				std::string msg = std::string("Type error in '") + name + "': Stack underflow (requires 1 value)";
-				reportErrorConditional(node, msg.c_str(), reportErrors);
-				return;
-			}
-			// Pop operand, push result (type stays int)
-			typeStack.pop_back();
-			if (!structTypeStack.empty()) {
-				structTypeStack.pop_back();
-			}
-			typeStack.push_back(StackValueType::INT);
-			structTypeStack.push_back("");
-			return;
-		}
-		// Bitwise shift operations: __shl, __shr, behind bits::shl and bits::shr (consume 2 ints,
-		// produce int)
-		else if (strcmp(name, "__shl") == 0 || strcmp(name, "__shr") == 0) {
-			if (typeStack.size() < 2) {
-				std::string errorMsg = "Type error in '";
-				errorMsg += name;
-				errorMsg += "': Stack underflow (requires 2 values)";
-				reportErrorConditional(node, errorMsg.c_str(), reportErrors);
-				return;
-			}
-			// Pop both operands
-			typeStack.pop_back();
-			typeStack.pop_back();
-			if (structTypeStack.size() >= 2) {
-				structTypeStack.pop_back();
-				structTypeStack.pop_back();
-			}
-			// Push result (always int)
-			typeStack.push_back(StackValueType::INT);
-			structTypeStack.push_back("");
-			return;
-		}
 		// Negation: neg (preserve numeric type)
 		else if (strcmp(name, "neg") == 0) {
 			if (typeStack.empty()) {
@@ -291,16 +286,7 @@ namespace Qd {
 						"use 'decimal::fmod' for the truncating remainder, or 'decimal::remainder' for IEEE's",
 						reportErrors);
 			}
-			// Pop both operands
-			typeStack.pop_back();
-			typeStack.pop_back();
-			if (structTypeStack.size() >= 2) {
-				structTypeStack.pop_back();
-				structTypeStack.pop_back();
-			}
-			// Push result (always int)
-			typeStack.push_back(StackValueType::INT);
-			structTypeStack.push_back("");
+			popNPushInt(2, typeStack, structTypeStack);
 			return;
 		}
 		// Print operations: print, dump
@@ -341,30 +327,6 @@ namespace Qd {
 			StackValueType top = typeStack.back();
 			if (top != StackValueType::PTR && top != StackValueType::STRING) {
 				std::string errorMsg = "Type error in 'len': Expected an array or a string, got ";
-				errorMsg += stackValueTypeToString(top);
-				reportErrorConditional(node, errorMsg.c_str(), reportErrors);
-				return;
-			}
-			// Pop array, push int (length)
-			typeStack.pop_back();
-			if (!structTypeStack.empty()) {
-				structTypeStack.pop_back();
-			}
-			typeStack.push_back(StackValueType::INT);
-			structTypeStack.push_back("");
-			return;
-		}
-		// Array length: len ( arr -- len )
-		// Returns the length of an array, consuming the array reference
-		else if (strcmp(name, "len") == 0) {
-			if (typeStack.empty()) {
-				reportErrorConditional(node, "Type error in 'len': Stack underflow (requires 1 array)", reportErrors);
-				return;
-			}
-			// Verify top is a pointer (array)
-			StackValueType top = typeStack.back();
-			if (top != StackValueType::PTR) {
-				std::string errorMsg = "Type error in 'len': Expected array (ptr), got ";
 				errorMsg += stackValueTypeToString(top);
 				reportErrorConditional(node, errorMsg.c_str(), reportErrors);
 				return;
@@ -443,26 +405,6 @@ namespace Qd {
 			}
 			return;
 		}
-		// within: (value min max -- result:int)
-		else if (strcmp(name, "within") == 0) {
-			if (typeStack.size() < 3) {
-				reportErrorConditional(
-						node, "Type error in 'within': Stack underflow (requires 3 values)", reportErrors);
-				return;
-			}
-			typeStack.pop_back();
-			typeStack.pop_back();
-			typeStack.pop_back();
-			if (structTypeStack.size() >= 3) {
-				structTypeStack.pop_back();
-				structTypeStack.pop_back();
-				structTypeStack.pop_back();
-			}
-			typeStack.push_back(StackValueType::INT);
-			structTypeStack.push_back("");
-			return;
-		}
-
 		// Unhandled instruction — mark stack as unpredictable
 		// so the function output validation is skipped
 		mHasUnpredictableStack = true;
