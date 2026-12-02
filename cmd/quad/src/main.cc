@@ -23,25 +23,38 @@ extern "C" {
 namespace fs = std::filesystem;
 using Qd::Colors;
 
+using CommandHandler = int (*)(const std::vector<std::string>& args);
+
+static int handleBuild(const std::vector<std::string>& args);
+static int handleRun(const std::vector<std::string>& args);
+static int handleTest(const std::vector<std::string>& args);
+static int handleFmt(const std::vector<std::string>& args);
+static int handleLint(const std::vector<std::string>& args);
+static int handleInit(const std::vector<std::string>& args);
+static int handleClean(const std::vector<std::string>& args);
+static int handleVersion(const std::vector<std::string>& args);
+
 struct Command {
 	const char* name;
 	const char* tool;
 	const char* description;
+	// Null means a plain pass-through: run `tool` with the arguments unchanged.
+	CommandHandler handler;
 };
 
 static const Command commands[] = {
-		{"build", "quadc", "Compile Quadrate source files"},
-		{"run", "quadc", "Build and run a Quadrate program"},
-		{"test", "quadc", "Run tests"},
-		{"fmt", "quadfmt", "Format Quadrate source files"},
-		{"lint", "quadlint", "Check code for common issues"},
-		{"repl", "quadrepl", "Start interactive REPL"},
-		{"lsp", "quadlsp", "Start language server"},
-		{"doc", "quaddoc", "Generate HTML documentation"},
-		{"pm", "quadpm", "Manage third-party modules"},
-		{"init", nullptr, "Initialize a new Quadrate project"},
-		{"clean", nullptr, "Remove build artifacts"},
-		{"version", nullptr, "Show version information"},
+		{"build", "quadc", "Compile Quadrate source files", handleBuild},
+		{"run", "quadc", "Build and run a Quadrate program", handleRun},
+		{"test", "quadc", "Run tests", handleTest},
+		{"fmt", "quadfmt", "Format Quadrate source files", handleFmt},
+		{"lint", "quadlint", "Check code for common issues", handleLint},
+		{"repl", "quadrepl", "Start interactive REPL", nullptr},
+		{"lsp", "quadlsp", "Start language server", nullptr},
+		{"doc", "quaddoc", "Generate HTML documentation", nullptr},
+		{"pm", "quadpm", "Manage third-party modules", nullptr},
+		{"init", nullptr, "Initialize a new Quadrate project", handleInit},
+		{"clean", nullptr, "Remove build artifacts", handleClean},
+		{"version", nullptr, "Show version information", handleVersion},
 };
 
 static const size_t NUM_COMMANDS = sizeof(commands) / sizeof(commands[0]);
@@ -79,6 +92,11 @@ void printHelp() {
 
 void printVersion() {
 	qdcli::printVersion("quad");
+}
+
+static int handleVersion(const std::vector<std::string>&) {
+	printVersion();
+	return 0;
 }
 
 // Get the directory where the quad binary is located
@@ -121,6 +139,24 @@ int execTool(const std::string& toolPath, const std::vector<std::string>& args) 
 		return 1;
 	}
 	return result;
+}
+
+// Find a tool, reporting it on stderr when missing. Returns "" if not found.
+static std::string requireTool(const char* tool) {
+	std::string toolPath = findTool(tool);
+	if (toolPath.empty()) {
+		std::cerr << "quad: " << tool << " not found\n";
+	}
+	return toolPath;
+}
+
+// Run a tool with the arguments passed through unchanged.
+static int runTool(const char* tool, const std::vector<std::string>& args) {
+	std::string toolPath = requireTool(tool);
+	if (toolPath.empty()) {
+		return 1;
+	}
+	return execTool(toolPath, args);
 }
 
 const Command* findCommand(const std::string& name) {
@@ -200,9 +236,8 @@ static bool resolveQuadcInputs(const QuadcArgs& split, std::vector<std::string>&
 }
 
 static int runQuadc(const std::vector<std::string>& args, bool run) {
-	std::string toolPath = findTool("quadc");
+	std::string toolPath = requireTool("quadc");
 	if (toolPath.empty()) {
-		std::cerr << "quad: quadc not found\n";
 		return 1;
 	}
 
@@ -225,11 +260,11 @@ static int runQuadc(const std::vector<std::string>& args, bool run) {
 	return execTool(toolPath, toolArgs);
 }
 
-int handleBuild(const std::vector<std::string>& args) {
+static int handleBuild(const std::vector<std::string>& args) {
 	return runQuadc(args, false);
 }
 
-int handleRun(const std::vector<std::string>& args) {
+static int handleRun(const std::vector<std::string>& args) {
 	return runQuadc(args, true);
 }
 
@@ -272,10 +307,9 @@ std::vector<std::string> findTestFilesRecursive(const fs::path& dir) {
 	return files;
 }
 
-int handleTest(const std::vector<std::string>& args) {
-	std::string toolPath = findTool("quadc");
+static int handleTest(const std::vector<std::string>& args) {
+	std::string toolPath = requireTool("quadc");
 	if (toolPath.empty()) {
-		std::cerr << "quad: quadc not found\n";
 		return 1;
 	}
 
@@ -344,10 +378,9 @@ int handleTest(const std::vector<std::string>& args) {
 	return result;
 }
 
-int handleFmt(const std::vector<std::string>& args) {
-	std::string toolPath = findTool("quadfmt");
+static int handleFmt(const std::vector<std::string>& args) {
+	std::string toolPath = requireTool("quadfmt");
 	if (toolPath.empty()) {
-		std::cerr << "quad: quadfmt not found\n";
 		return 1;
 	}
 
@@ -393,10 +426,9 @@ int handleFmt(const std::vector<std::string>& args) {
 	return execTool(toolPath, toolArgs);
 }
 
-int handleLint(const std::vector<std::string>& args) {
-	std::string toolPath = findTool("quadlint");
+static int handleLint(const std::vector<std::string>& args) {
+	std::string toolPath = requireTool("quadlint");
 	if (toolPath.empty()) {
-		std::cerr << "quad: quadlint not found\n";
 		return 1;
 	}
 
@@ -414,43 +446,7 @@ int handleLint(const std::vector<std::string>& args) {
 	return execTool(toolPath, toolArgs);
 }
 
-int handleRepl(const std::vector<std::string>& args) {
-	std::string toolPath = findTool("quadrepl");
-	if (toolPath.empty()) {
-		std::cerr << "quad: quadrepl not found\n";
-		return 1;
-	}
-	return execTool(toolPath, args);
-}
-
-int handlePm(const std::vector<std::string>& args) {
-	std::string toolPath = findTool("quadpm");
-	if (toolPath.empty()) {
-		std::cerr << "quad: quadpm not found\n";
-		return 1;
-	}
-	return execTool(toolPath, args);
-}
-
-int handleLsp(const std::vector<std::string>& args) {
-	std::string toolPath = findTool("quadlsp");
-	if (toolPath.empty()) {
-		std::cerr << "quad: quadlsp not found\n";
-		return 1;
-	}
-	return execTool(toolPath, args);
-}
-
-int handleDoc(const std::vector<std::string>& args) {
-	std::string toolPath = findTool("quaddoc");
-	if (toolPath.empty()) {
-		std::cerr << "quad: quaddoc not found\n";
-		return 1;
-	}
-	return execTool(toolPath, args);
-}
-
-int handleInit(const std::vector<std::string>& args) {
+static int handleInit(const std::vector<std::string>& args) {
 	std::string projectName = fs::current_path().filename().string();
 	if (projectName.empty()) {
 		projectName = "myproject";
@@ -553,7 +549,7 @@ static bool isBuiltExecutable(const fs::path& path) {
 	return isElfFile(path);
 }
 
-int handleClean(const std::vector<std::string>& args) {
+static int handleClean(const std::vector<std::string>& args) {
 	// Parse arguments
 	for (const auto& arg : args) {
 		if (arg == "-h" || arg == "--help") {
@@ -624,15 +620,14 @@ int handleHelp(const std::vector<std::string>& args) {
 			std::cout << "Usage: quad " << command->name << "\n";
 			return 0;
 		}
-		std::string toolPath = findTool(command->tool);
-		if (!toolPath.empty()) {
-			std::cout << "quad " << command->name << " - " << command->description << "\n";
-			std::cout << "Runs " << command->tool << "; all options below are passed through.\n\n";
-			std::cout.flush();
-			return execTool(toolPath, {"--help"});
+		std::string toolPath = requireTool(command->tool);
+		if (toolPath.empty()) {
+			return 1;
 		}
-		std::cerr << "quad: " << command->tool << " not found\n";
-		return 1;
+		std::cout << "quad " << command->name << " - " << command->description << "\n";
+		std::cout << "Runs " << command->tool << "; all options below are passed through.\n\n";
+		std::cout.flush();
+		return execTool(toolPath, {"--help"});
 	}
 
 	return qdcli::usageError("quad", "unknown command '" + cmd + "'");
@@ -689,9 +684,8 @@ int main(int argc, char* argv[]) {
 	// Check if first argument is a .qd file (for shebang support: #!/usr/bin/quad)
 	// If so, run it directly using quadc -r
 	if (command.length() > 3 && command.substr(command.length() - 3) == ".qd") {
-		std::string toolPath = findTool("quadc");
+		std::string toolPath = requireTool("quadc");
 		if (toolPath.empty()) {
-			std::cerr << "quad: quadc not found\n";
 			return 1;
 		}
 		std::vector<std::string> toolArgs;
@@ -709,44 +703,12 @@ int main(int argc, char* argv[]) {
 		return handleHelp(args);
 	}
 
-	if (command == "version" || command == "-v" || command == "--version") {
-		printVersion();
-		return 0;
+	if (command == "-v" || command == "--version") {
+		return handleVersion(args);
 	}
 
-	// Handle subcommands
-	if (command == "build") {
-		return handleBuild(args);
-	}
-	if (command == "run") {
-		return handleRun(args);
-	}
-	if (command == "test") {
-		return handleTest(args);
-	}
-	if (command == "fmt") {
-		return handleFmt(args);
-	}
-	if (command == "lint") {
-		return handleLint(args);
-	}
-	if (command == "repl") {
-		return handleRepl(args);
-	}
-	if (command == "lsp") {
-		return handleLsp(args);
-	}
-	if (command == "doc") {
-		return handleDoc(args);
-	}
-	if (command == "pm") {
-		return handlePm(args);
-	}
-	if (command == "init") {
-		return handleInit(args);
-	}
-	if (command == "clean") {
-		return handleClean(args);
+	if (const Command* cmd = findCommand(command)) {
+		return cmd->handler ? cmd->handler(args) : runTool(cmd->tool, args);
 	}
 
 	if (!command.empty() && command[0] == '-') {
