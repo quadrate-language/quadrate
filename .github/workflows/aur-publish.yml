@@ -35,7 +35,9 @@ jobs:
           useradd -m builder
           install -d -m 700 -o builder -g builder /home/builder/.ssh
           (umask 077 && printf '%s\n' "$AUR_SSH_PRIVATE_KEY" >/home/builder/.ssh/id_ed25519)
-          ssh-keyscan aur.archlinux.org >/home/builder/.ssh/known_hosts 2>/dev/null
+          # Pinned AUR host key; fingerprint SHA256:RFzBCUItH9LZS0cKB5UE6ceAYhBD5C8GeOBip8Z11+4
+          # as published on https://aur.archlinux.org/ ("SSH Key Fingerprints").
+          echo 'aur.archlinux.org ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEuBKrPzbawxA/k2g6NcyV5jmqwJ2s+zpgZGZ7tpLIcN' >/home/builder/.ssh/known_hosts
           chown -R builder:builder /home/builder/.ssh
 
           runuser -u builder -- env TAG="$TAG" .github/scripts/aur-publish.sh
