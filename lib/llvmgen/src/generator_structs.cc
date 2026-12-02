@@ -1116,8 +1116,8 @@ namespace Qd {
 		}
 
 		// qd_array* qd_array_create(size_t capacity, qd_array_type type)
-		llvm::Function* createArrayFn = declareRuntimeFunction(
-				"qd_array_create", llvm::FunctionType::get(ptrTy, {int64Ty, int32Ty}, false));
+		llvm::Function* createArrayFn =
+				declareRuntimeFunction("qd_array_create", llvm::FunctionType::get(ptrTy, {int64Ty, int32Ty}, false));
 
 		if (numElements == 0) {
 			// Empty array - element type unknown until the first append (QD_ARRAY_TYPE_ANY = 4).
@@ -1180,12 +1180,12 @@ namespace Qd {
 		}
 
 		// Declare array functions if not already declared
-		llvm::Function* pushIntArrFn = declareRuntimeFunction(
-				"qd_array_push_int", llvm::FunctionType::get(int32Ty, {ptrTy, int64Ty}, false));
+		llvm::Function* pushIntArrFn =
+				declareRuntimeFunction("qd_array_push_int", llvm::FunctionType::get(int32Ty, {ptrTy, int64Ty}, false));
 		llvm::Function* pushFloatArrFn = declareRuntimeFunction(
 				"qd_array_push_float", llvm::FunctionType::get(int32Ty, {ptrTy, builder->getDoubleTy()}, false));
-		llvm::Function* pushPtrArrFn = declareRuntimeFunction(
-				"qd_array_push_ptr", llvm::FunctionType::get(int32Ty, {ptrTy, ptrTy}, false));
+		llvm::Function* pushPtrArrFn =
+				declareRuntimeFunction("qd_array_push_ptr", llvm::FunctionType::get(int32Ty, {ptrTy, ptrTy}, false));
 
 		// Create array with initial capacity
 		llvm::Value* arrPtr = builder->CreateCall(createArrayFn,

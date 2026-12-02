@@ -90,7 +90,8 @@ namespace Qd {
 
 		// Pop `arity` values and push one int. The struct-type stack is popped only when it holds
 		// all `arity` slots, as each of these words did by hand.
-		void popNPushInt(size_t arity, std::vector<StackValueType>& typeStack, std::vector<std::string>& structTypeStack) {
+		void popNPushInt(
+				size_t arity, std::vector<StackValueType>& typeStack, std::vector<std::string>& structTypeStack) {
 			typeStack.resize(typeStack.size() - arity);
 			if (structTypeStack.size() >= arity) {
 				structTypeStack.resize(structTypeStack.size() - arity);

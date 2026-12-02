@@ -242,8 +242,8 @@ namespace Qd {
 			return;
 		}
 
-		llvm::Function* qdPopPFn = declareRuntimeFunction(
-				"qd_pop_p", llvm::FunctionType::get(execResultTy, {contextPtrTy, ptrTy}, false));
+		llvm::Function* qdPopPFn =
+				declareRuntimeFunction("qd_pop_p", llvm::FunctionType::get(execResultTy, {contextPtrTy, ptrTy}, false));
 		llvm::Function* currentFn = builder->GetInsertBlock()->getParent();
 		llvm::IRBuilder<> entryBuilder(&currentFn->getEntryBlock(), currentFn->getEntryBlock().begin());
 		llvm::Value* slot = entryBuilder.CreateAlloca(ptrTy, nullptr, "clone_src");
