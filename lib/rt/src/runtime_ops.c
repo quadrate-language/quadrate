@@ -285,7 +285,7 @@ int qd_neg(qd_context* ctx) {
 		if (qd_stack_pop(ctx->st, &val) != QD_STACK_OK) {
 			QDRT_FATAL(ctx, "neg", "Failed to pop value (stack changed unexpectedly)");
 		}
-		qdrt_push_d128(ctx, "neg", qd_d128_neg(val.value.d));
+		qd_push_d(ctx, qd_d128_neg(val.value.d));
 		return (int){0};
 	}
 

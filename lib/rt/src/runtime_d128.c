@@ -10,12 +10,6 @@
 #include "runtime_internal.h"
 #include <quadrate/rt/runtime.h>
 
-void qdrt_push_d128(qd_context* ctx, const char* op, qd_d128_t value) {
-	if (qd_stack_push_d128(ctx->st, value) != QD_STACK_OK) {
-		QDRT_FATAL(ctx, op, "Stack overflow pushing result");
-	}
-}
-
 // An operand as a d128: one already, or an i64 widened to one
 static bool as_d128(const qd_stack_element_t* e, qd_d128_t* out) {
 	if (e->type == QD_STACK_TYPE_D128) {
@@ -47,7 +41,7 @@ void qdrt_d128_binary(qd_context* ctx, const char* op, qd_d128_t (*fn)(qd_d128_t
 	qd_d128_t a;
 	qd_d128_t b;
 	pop_two_d128(ctx, op, &a, &b);
-	qdrt_push_d128(ctx, op, fn(a, b));
+	qd_push_d(ctx, fn(a, b));
 }
 
 void qdrt_d128_compare(qd_context* ctx, const char* op, bool (*test)(int order)) {
@@ -82,7 +76,7 @@ int qd_castd(qd_context* ctx) {
 		qdrt_release_element(&elem);
 		QDRT_FATAL(ctx, "castd", "Cannot cast %s to d128", qd_type_name(elem.type));
 	}
-	qdrt_push_d128(ctx, "castd", result);
+	qd_push_d(ctx, result);
 	return (int){0};
 }
 

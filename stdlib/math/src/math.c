@@ -7,27 +7,12 @@
 #include <math.h>
 #include <quadrate/math/math.h>
 #include <quadrate/rt/runtime.h>
-#include <quadrate/rt/stack.h>
 #include <stdint.h>
-
-static int push_f64(qd_context* ctx, const char* op, double value) {
-	if (qd_stack_push_float(ctx->st, value) != QD_STACK_OK) {
-		qd_fatal_raise(ctx, op, "Stack overflow");
-	}
-	return 0;
-}
-
-static int push_i64(qd_context* ctx, const char* op, int64_t value) {
-	if (qd_stack_push_int(ctx->st, value) != QD_STACK_OK) {
-		qd_fatal_raise(ctx, op, "Stack overflow");
-	}
-	return 0;
-}
 
 // ( x -- fn(x) )
 #define MATH_UNARY(word, fn)                                                                                           \
 	int usr_math_##word(qd_context* ctx) {                                                                             \
-		return push_f64(ctx, "math::" #word, fn(qd_arg_f(ctx, "math::" #word)));                                       \
+		return qd_push_f(ctx, fn(qd_arg_f(ctx, "math::" #word)));                                                      \
 	}
 
 // ( a b -- fn(a, b) ): b is on top, so it comes off first
@@ -35,7 +20,7 @@ static int push_i64(qd_context* ctx, const char* op, int64_t value) {
 	int usr_math_##word(qd_context* ctx) {                                                                             \
 		const double b = qd_arg_f(ctx, "math::" #word);                                                                \
 		const double a = qd_arg_f(ctx, "math::" #word);                                                                \
-		return push_f64(ctx, "math::" #word, fn(a, b));                                                                \
+		return qd_push_f(ctx, fn(a, b));                                                                               \
 	}
 
 MATH_UNARY(sin, sin)
@@ -66,7 +51,7 @@ int usr_math_asin(qd_context* ctx) {
 	if (value < -1.0 || value > 1.0) {
 		qd_fatal_raise(ctx, "math::asin", "Domain error (value %f is outside [-1, 1])", value);
 	}
-	return push_f64(ctx, "math::asin", asin(value));
+	return qd_push_f(ctx, asin(value));
 }
 
 int usr_math_acos(qd_context* ctx) {
@@ -74,7 +59,7 @@ int usr_math_acos(qd_context* ctx) {
 	if (value < -1.0 || value > 1.0) {
 		qd_fatal_raise(ctx, "math::acos", "Domain error (value %f is outside [-1, 1])", value);
 	}
-	return push_f64(ctx, "math::acos", acos(value));
+	return qd_push_f(ctx, acos(value));
 }
 
 int usr_math_sqrt(qd_context* ctx) {
@@ -82,7 +67,7 @@ int usr_math_sqrt(qd_context* ctx) {
 	if (value < 0.0) {
 		qd_fatal_raise(ctx, "math::sqrt", "Domain error (requires non-negative value, got %f)", value);
 	}
-	return push_f64(ctx, "math::sqrt", sqrt(value));
+	return qd_push_f(ctx, sqrt(value));
 }
 
 int usr_math_ln(qd_context* ctx) {
@@ -90,7 +75,7 @@ int usr_math_ln(qd_context* ctx) {
 	if (value <= 0.0) {
 		qd_fatal_raise(ctx, "math::ln", "Domain error (requires positive value, got %f)", value);
 	}
-	return push_f64(ctx, "math::ln", log(value));
+	return qd_push_f(ctx, log(value));
 }
 
 int usr_math_log10(qd_context* ctx) {
@@ -98,7 +83,7 @@ int usr_math_log10(qd_context* ctx) {
 	if (value <= 0.0) {
 		qd_fatal_raise(ctx, "math::log10", "Domain error (requires positive value, got %f)", value);
 	}
-	return push_f64(ctx, "math::log10", log10(value));
+	return qd_push_f(ctx, log10(value));
 }
 
 int usr_math_log2(qd_context* ctx) {
@@ -106,7 +91,7 @@ int usr_math_log2(qd_context* ctx) {
 	if (value <= 0.0) {
 		qd_fatal_raise(ctx, "math::log2", "Domain error (requires positive value)");
 	}
-	return push_f64(ctx, "math::log2", log2(value));
+	return qd_push_f(ctx, log2(value));
 }
 
 int usr_math_acosh(qd_context* ctx) {
@@ -114,7 +99,7 @@ int usr_math_acosh(qd_context* ctx) {
 	if (value < 1.0) {
 		qd_fatal_raise(ctx, "math::acosh", "Domain error (requires value >= 1)");
 	}
-	return push_f64(ctx, "math::acosh", acosh(value));
+	return qd_push_f(ctx, acosh(value));
 }
 
 int usr_math_atanh(qd_context* ctx) {
@@ -122,7 +107,7 @@ int usr_math_atanh(qd_context* ctx) {
 	if (value <= -1.0 || value >= 1.0) {
 		qd_fatal_raise(ctx, "math::atanh", "Domain error (requires -1 < value < 1)");
 	}
-	return push_f64(ctx, "math::atanh", atanh(value));
+	return qd_push_f(ctx, atanh(value));
 }
 
 // ( n:i64 -- n!:i64 )
@@ -139,7 +124,7 @@ int usr_math_fac(qd_context* ctx) {
 		}
 		result *= i;
 	}
-	return push_i64(ctx, "math::fac", result);
+	return qd_push_i(ctx, result);
 }
 
 // inf / nan - name the two IEEE 754 values that have no literal spelling.
@@ -148,25 +133,25 @@ int usr_math_fac(qd_context* ctx) {
 // "smallest so far" starts at +infinity, "no result yet" at NaN.
 int usr_math_inf(qd_context* ctx) {
 	// HUGE_VAL, not INFINITY: the latter is a float and -Wdouble-promotion rejects widening it.
-	return push_f64(ctx, "math::inf", HUGE_VAL);
+	return qd_push_f(ctx, HUGE_VAL);
 }
 
 int usr_math_nan(qd_context* ctx) {
 	// nan("") is double; the NAN macro is a float.
-	return push_f64(ctx, "math::nan", nan(""));
+	return qd_push_f(ctx, nan(""));
 }
 
 // Classification predicates. NaN is not equal to itself, so `x x ==` is the only
 // portable NaN test without these, and it reads as a mistake. isnan, isinf and
 // isfinite are macros, so each is written out rather than passed as a function.
 int usr_math_is_nan(qd_context* ctx) {
-	return push_i64(ctx, "math::is_nan", isnan(qd_arg_f(ctx, "math::is_nan")) ? 1 : 0);
+	return qd_push_i(ctx, isnan(qd_arg_f(ctx, "math::is_nan")) ? 1 : 0);
 }
 
 int usr_math_is_inf(qd_context* ctx) {
-	return push_i64(ctx, "math::is_inf", isinf(qd_arg_f(ctx, "math::is_inf")) ? 1 : 0);
+	return qd_push_i(ctx, isinf(qd_arg_f(ctx, "math::is_inf")) ? 1 : 0);
 }
 
 int usr_math_is_finite(qd_context* ctx) {
-	return push_i64(ctx, "math::is_finite", isfinite(qd_arg_f(ctx, "math::is_finite")) ? 1 : 0);
+	return qd_push_i(ctx, isfinite(qd_arg_f(ctx, "math::is_finite")) ? 1 : 0);
 }

@@ -8,45 +8,30 @@
 #include <quadrate/decimal/decimal.h>
 #include <quadrate/rt/d128.h>
 #include <quadrate/rt/runtime.h>
-#include <quadrate/rt/stack.h>
 #include <stdint.h>
-
-static int push_d128(qd_context* ctx, const char* word, qd_d128_t value) {
-	if (qd_stack_push_d128(ctx->st, value) != QD_STACK_OK) {
-		qd_fatal_raise(ctx, word, "Stack overflow");
-	}
-	return 0;
-}
-
-static int push_i64(qd_context* ctx, const char* word, int64_t value) {
-	if (qd_stack_push_int(ctx->st, value) != QD_STACK_OK) {
-		qd_fatal_raise(ctx, word, "Stack overflow");
-	}
-	return 0;
-}
 
 #define D128_UNARY(word)                                                                                               \
 	int usr_decimal_##word(qd_context* ctx) {                                                                          \
 		const qd_d128_t x = qd_arg_d(ctx, "decimal::" #word);                                                          \
-		return push_d128(ctx, "decimal::" #word, qd_d128_##word(x));                                                   \
+		return qd_push_d(ctx, qd_d128_##word(x));                                                                      \
 	}
 
 #define D128_BINARY(word)                                                                                              \
 	int usr_decimal_##word(qd_context* ctx) {                                                                          \
 		const qd_d128_t b = qd_arg_d(ctx, "decimal::" #word);                                                          \
 		const qd_d128_t a = qd_arg_d(ctx, "decimal::" #word);                                                          \
-		return push_d128(ctx, "decimal::" #word, qd_d128_##word(a, b));                                                \
+		return qd_push_d(ctx, qd_d128_##word(a, b));                                                                   \
 	}
 
 #define D128_PREDICATE(word)                                                                                           \
 	int usr_decimal_##word(qd_context* ctx) {                                                                          \
 		const qd_d128_t x = qd_arg_d(ctx, "decimal::" #word);                                                          \
-		return push_i64(ctx, "decimal::" #word, qd_d128_##word(x) ? 1 : 0);                                            \
+		return qd_push_i(ctx, qd_d128_##word(x) ? 1 : 0);                                                              \
 	}
 
 #define D128_CONSTANT(word)                                                                                            \
 	int usr_decimal_##word(qd_context* ctx) {                                                                          \
-		return push_d128(ctx, "decimal::" #word, qd_d128_##word());                                                    \
+		return qd_push_d(ctx, qd_d128_##word());                                                                       \
 	}
 
 D128_UNARY(sqrt)
@@ -97,17 +82,17 @@ int usr_decimal_fma(qd_context* ctx) {
 	const qd_d128_t c = qd_arg_d(ctx, "decimal::fma");
 	const qd_d128_t b = qd_arg_d(ctx, "decimal::fma");
 	const qd_d128_t a = qd_arg_d(ctx, "decimal::fma");
-	return push_d128(ctx, "decimal::fma", qd_d128_fma(a, b, c));
+	return qd_push_d(ctx, qd_d128_fma(a, b, c));
 }
 
 int usr_decimal_scaleb(qd_context* ctx) {
 	const int64_t n = qd_arg_i(ctx, "decimal::scaleb");
 	const qd_d128_t x = qd_arg_d(ctx, "decimal::scaleb");
-	return push_d128(ctx, "decimal::scaleb", qd_d128_scaleb(x, n));
+	return qd_push_d(ctx, qd_d128_scaleb(x, n));
 }
 
 int usr_decimal_total_order(qd_context* ctx) {
 	const qd_d128_t b = qd_arg_d(ctx, "decimal::total_order");
 	const qd_d128_t a = qd_arg_d(ctx, "decimal::total_order");
-	return push_i64(ctx, "decimal::total_order", qd_d128_total_order(a, b));
+	return qd_push_i(ctx, qd_d128_total_order(a, b));
 }

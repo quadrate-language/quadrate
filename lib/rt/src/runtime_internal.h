@@ -126,9 +126,6 @@ static inline void qdrt_retain_element(const qd_stack_element_t* elem) {
 // Push a stack element, taking a reference of its own to what it holds
 qd_stack_error qdrt_push_element(qd_stack* stack, const qd_stack_element_t* elem);
 
-// Push a d128 result, a full stack being fatal
-void qdrt_push_d128(qd_context* ctx, const char* op, qd_d128_t value);
-
 // The d128 cases of the arithmetic and comparison instructions. Each takes the stack
 // with its operands on top, both already known to be d128.
 void qdrt_d128_binary(qd_context* ctx, const char* op, qd_d128_t (*fn)(qd_d128_t, qd_d128_t));
