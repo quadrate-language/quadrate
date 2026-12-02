@@ -540,7 +540,9 @@ int qd_status_fail(qd_context* ctx) {
 
 int qd_neg(qd_context* ctx) {
 	int64_t a = pop_i_inline(ctx);
-	return push_i_inline(ctx, -a);
+	// Negate through uint64_t: -INT64_MIN is signed overflow (UB); this
+	// wraps to INT64_MIN, matching the hosted runtime.
+	return push_i_inline(ctx, (int64_t)(0 - (uint64_t)a));
 }
 
 // Stack underflow / type check used in defensive codegen paths. The
