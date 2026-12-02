@@ -538,6 +538,7 @@ TEST(ValueOptionTableMatchesParser) {
 		const char* option;
 		const char* value;
 	};
+
 	const Case cases[] = {
 			{"-o", "out"},
 			{"--output", "out"},
