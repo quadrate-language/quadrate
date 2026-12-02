@@ -1071,9 +1071,7 @@ namespace Qd {
 		return true;
 	}
 
-	bool LlvmGenerator::Impl::generateFunction(
-			AstNodeFunctionDeclaration* funcNode, bool isMain, const std::string& namePrefix) {
-		// Clear local variables for this function
+	void LlvmGenerator::Impl::resetFunctionState() {
 		localVariables.clear();
 		localVariableStructTypes.clear();
 		localArrayVariables.clear();
@@ -1083,6 +1081,25 @@ namespace Qd {
 		indirectLocalVariables.clear();
 		closureVariables.clear();
 		localVariableTypeHints.clear();
+	}
+
+	llvm::Value* LlvmGenerator::Impl::emitPushCallFrame(
+			llvm::Value* ctx, const std::string& displayName, const std::string& namePrefix, size_t line) {
+		auto funcNameStr = builder->CreateGlobalString(displayName);
+		std::string sourceFile;
+		auto srcIt = moduleSourceFiles.find(namePrefix);
+		if (srcIt != moduleSourceFiles.end()) {
+			sourceFile = srcIt->second;
+		}
+		// All functions in a module share the same path, so the string is cached
+		auto sourceFileStr = getOrCreateGlobalString(sourceFile);
+		builder->CreateCall(pushCallFn, {ctx, funcNameStr, sourceFileStr, builder->getInt64(line)});
+		return funcNameStr;
+	}
+
+	bool LlvmGenerator::Impl::generateFunction(
+			AstNodeFunctionDeclaration* funcNode, bool isMain, const std::string& namePrefix) {
+		resetFunctionState();
 
 		// Populate type hints from function input parameters
 		// This allows debug info to show proper types for locals
@@ -1315,17 +1332,7 @@ namespace Qd {
 		}
 
 		// Push "main::main" onto call stack for debugging
-		std::string fullFuncName = namePrefix + "::" + funcNode->name();
-		auto funcNameStr = builder->CreateGlobalString(fullFuncName);
-		std::string sourceFile;
-		auto srcIt = moduleSourceFiles.find(namePrefix);
-		if (srcIt != moduleSourceFiles.end()) {
-			sourceFile = srcIt->second;
-		}
-		// Use cached source file string
-		auto sourceFileStr = getOrCreateGlobalString(sourceFile);
-		auto lineNum = builder->getInt64(funcNode->line());
-		builder->CreateCall(pushCallFn, {ctx, funcNameStr, sourceFileStr, lineNum});
+		emitPushCallFrame(ctx, namePrefix + "::" + funcNode->name(), namePrefix, funcNode->line());
 
 		// Module global init: run each pending heap initializer -- a struct
 		// construction or a string literal -- and store the resulting pointer into
@@ -1691,19 +1698,7 @@ namespace Qd {
 
 		// Push function name onto call stack for debugging
 		std::string fullFuncName = namePrefix + "::" + funcNode->name();
-		llvm::Value* funcNameStr = nullptr;
-		if (!currentFunctionIsIntegerOnly) {
-			funcNameStr = builder->CreateGlobalString(fullFuncName);
-			std::string sourceFile;
-			auto srcIt = moduleSourceFiles.find(namePrefix);
-			if (srcIt != moduleSourceFiles.end()) {
-				sourceFile = srcIt->second;
-			}
-			// Use cached source file string since all functions in a module share the same path
-			auto sourceFileStr = getOrCreateGlobalString(sourceFile);
-			auto lineNum = builder->getInt64(funcNode->line());
-			builder->CreateCall(pushCallFn, {ctx, funcNameStr, sourceFileStr, lineNum});
-		}
+		llvm::Value* funcNameStr = emitPushCallFrame(ctx, fullFuncName, namePrefix, funcNode->line());
 
 		// Coverage instrumentation: emit qd_coverage_mark(idx) at the
 		// start of every user function body. The matching
@@ -2043,15 +2038,7 @@ namespace Qd {
 	}
 
 	bool LlvmGenerator::Impl::generateTest(AstNodeTest* testNode, const std::string& namePrefix) {
-		// Clear local variables for this test
-		localVariables.clear();
-		localVariableStructTypes.clear();
-		localArrayVariables.clear();
-		lastStructConstructed.clear();
-		lastFieldAccessResultType.clear();
-		heapAllocatedCaptures.clear();
-		indirectLocalVariables.clear();
-		closureVariables.clear();
+		resetFunctionState();
 
 		currentModulePrefix = namePrefix;
 
@@ -2097,17 +2084,7 @@ namespace Qd {
 		currentFunctionReturnBlock = returnBB;
 
 		// Push test function onto call stack
-		std::string testDisplayName = namePrefix + "::test(" + testNode->name() + ")";
-		auto funcNameStr = builder->CreateGlobalString(testDisplayName);
-		std::string sourceFile;
-		auto srcIt = moduleSourceFiles.find(namePrefix);
-		if (srcIt != moduleSourceFiles.end()) {
-			sourceFile = srcIt->second;
-		}
-		// Use cached source file string
-		auto sourceFileStr = getOrCreateGlobalString(sourceFile);
-		auto lineNum = builder->getInt64(testNode->line());
-		builder->CreateCall(pushCallFn, {ctx, funcNameStr, sourceFileStr, lineNum});
+		emitPushCallFrame(ctx, namePrefix + "::test(" + testNode->name() + ")", namePrefix, testNode->line());
 
 		// A variable a closure in the test captures lives in a block, as in a function, so the
 		// closure's release has a refcount to give back

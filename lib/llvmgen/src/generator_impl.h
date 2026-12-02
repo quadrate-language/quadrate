@@ -477,6 +477,11 @@ namespace Qd {
 		void setupRuntimeDeclarations();
 		llvm::Value* getOrCreateGlobalString(const std::string& str);
 		void createForwardingWrapperBody(llvm::Function* wrapperFn, llvm::Function* targetFn);
+		// Clear all per-function codegen state (locals, captures, type hints, ...)
+		void resetFunctionState();
+		// Emit qd_push_call for a function/test frame; returns the display-name string value
+		llvm::Value* emitPushCallFrame(
+				llvm::Value* ctx, const std::string& displayName, const std::string& namePrefix, size_t line);
 		bool generateProgram(IAstNode* root);
 		bool generateFunction(
 				AstNodeFunctionDeclaration* funcNode, bool isMain, const std::string& namePrefix = "main");
