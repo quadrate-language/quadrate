@@ -9,7 +9,7 @@
 #include "http_internal.h"
 #include <ctype.h>
 #include <errno.h>
-#include <netdb.h>
+#include <platform/net_platform.h>
 #include <platform/tls_platform.h>
 #include <quadrate/http/http.h>
 #include <quadrate/rt/runtime.h>
@@ -20,9 +20,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
-#include <sys/socket.h>
 #include <sys/types.h>
-#include <unistd.h>
 
 bool http_buf_add(http_buf_t* b, const char* s, size_t n) {
 	if (n >= SIZE_MAX - b->len) {
@@ -310,48 +308,19 @@ typedef struct {
 	tls_conn_t tls;
 } conn_t;
 
-static int tcp_connect(const char* host, int port) {
-	char service[8];
-	snprintf(service, sizeof(service), "%d", port);
-	struct addrinfo hints = {0};
-	hints.ai_family = AF_UNSPEC;
-	hints.ai_socktype = SOCK_STREAM;
-	struct addrinfo* found = NULL;
-	if (getaddrinfo(host, service, &hints, &found) != 0) {
-		return -1;
-	}
-	int fd = -1;
-	for (struct addrinfo* a = found; a != NULL && fd < 0; a = a->ai_next) {
-		fd = socket(a->ai_family, a->ai_socktype, a->ai_protocol);
-		if (fd >= 0 && connect(fd, a->ai_addr, a->ai_addrlen) != 0) {
-			close(fd);
-			fd = -1;
-		}
-	}
-	freeaddrinfo(found);
-	return fd;
-}
-
-// One write may take only part of the data
+// Plain http goes through the net platform layer, so a server that hangs up mid-request
+// fails the send rather than raising SIGPIPE and ending the process
 static bool conn_write_all(conn_t* c, const char* data, size_t len) {
+	if (c->tls == TLS_CONN_INVALID) {
+		return net_platform_send(c->fd, data, len) == NET_SUCCESS;
+	}
 	size_t off = 0;
 	while (off < len) {
-		if (c->tls != TLS_CONN_INVALID) {
-			int sent = 0;
-			if (tls_platform_send(c->tls, data + off, len - off, &sent) != TLS_OK || sent <= 0) {
-				return false;
-			}
-			off += (size_t)sent;
-		} else {
-			const ssize_t sent = write(c->fd, data + off, len - off);
-			if (sent < 0 && errno == EINTR) {
-				continue;
-			}
-			if (sent <= 0) {
-				return false;
-			}
-			off += (size_t)sent;
+		int sent = 0;
+		if (tls_platform_send(c->tls, data + off, len - off, &sent) != TLS_OK || sent <= 0) {
+			return false;
 		}
+		off += (size_t)sent;
 	}
 	return true;
 }
@@ -366,19 +335,14 @@ static ssize_t conn_read(conn_t* c, char* buf, size_t cap) {
 		}
 		return err == TLS_ERR_CLOSED ? 0 : -1;
 	}
-	for (;;) {
-		const ssize_t got = read(c->fd, buf, cap);
-		if (got >= 0 || errno != EINTR) {
-			return got;
-		}
-	}
+	return net_platform_receive(c->fd, buf, cap);
 }
 
 static void conn_close(conn_t* c) {
 	if (c->tls != TLS_CONN_INVALID) {
 		tls_platform_close(c->tls);
 	}
-	close(c->fd);
+	net_platform_close(c->fd);
 }
 
 static bool build_request(http_buf_t* out, const http_request_t* req, const url_parts_t* url) {
@@ -519,10 +483,12 @@ static int send_request(qd_context* ctx, const char* op, const http_request_t* r
 		return qd_fail(ctx, HTTP_ERR_MEMORY, "%s: out of memory", op);
 	}
 
-	conn_t conn = {tcp_connect(url.host, url.port), TLS_CONN_INVALID};
-	if (conn.fd < 0) {
+	conn_t conn = {net_platform_connect(url.host, url.port), TLS_CONN_INVALID};
+	if (conn.fd == NET_SOCKET_INVALID) {
+		const int err = errno;
 		free(request.data);
-		return qd_fail(ctx, HTTP_ERR_CONNECT, "%s: could not connect to %s:%d", op, url.host, url.port);
+		return qd_fail(
+				ctx, HTTP_ERR_CONNECT, "%s: could not connect to %s:%d: %s", op, url.host, url.port, strerror(err));
 	}
 	if (url.is_https) {
 		const tls_error_t err =
@@ -531,7 +497,7 @@ static int send_request(qd_context* ctx, const char* op, const http_request_t* r
 						: tls_platform_connect(conn.fd, url.host, &conn.tls);
 		if (err != TLS_OK) {
 			free(request.data);
-			close(conn.fd);
+			net_platform_close(conn.fd);
 			return qd_fail(ctx, HTTP_ERR_TLS, "%s: TLS with %s failed: %s: %s", op, url.host,
 					tls_platform_error_string(err), tls_platform_error_detail());
 		}

@@ -12,6 +12,7 @@
 #include <fcntl.h>
 #include <limits.h>
 #include <netinet/in.h>
+#include <platform/net_platform.h>
 #include <poll.h>
 #include <quadrate/http/http.h>
 #include <quadrate/rt/runtime.h>
@@ -349,21 +350,10 @@ static const char* find_query_param(const char* query, const char* name, char* v
 	return NULL;
 }
 
-// One send may take only part of the data. MSG_NOSIGNAL: a client that has hung up must
-// fail the send, not raise SIGPIPE and end the whole server.
+// A client that has hung up must fail the send, not raise SIGPIPE and end the whole
+// server; net_platform_send sees to that
 static bool send_all(int socket, const char* data, size_t len) {
-	size_t off = 0;
-	while (off < len) {
-		const ssize_t sent = send(socket, data + off, len - off, MSG_NOSIGNAL);
-		if (sent < 0 && errno == EINTR) {
-			continue;
-		}
-		if (sent <= 0) {
-			return false;
-		}
-		off += (size_t)sent;
-	}
-	return true;
+	return net_platform_send(socket, data, len) == NET_SUCCESS;
 }
 
 // A response's head; `body_len` < 0 sends no Content-Length, for an event stream
@@ -696,8 +686,8 @@ int usr_http_run(qd_context* ctx) {
 	atomic_store(&engine->running, true);
 
 	while (atomic_load(&engine->running)) {
-		const int client_fd = accept(server_fd, NULL, NULL);
-		if (client_fd < 0) {
+		const int client_fd = net_platform_accept(server_fd);
+		if (client_fd == NET_SOCKET_INVALID) {
 			continue;
 		}
 
@@ -735,8 +725,8 @@ int usr_http_handle_one(qd_context* ctx) {
 	if (poll(&pfd, 1, 0) <= 0) {
 		return qd_push_i(ctx, 0);
 	}
-	const int client_fd = accept(engine->server_fd, NULL, NULL);
-	if (client_fd < 0) {
+	const int client_fd = net_platform_accept(engine->server_fd);
+	if (client_fd == NET_SOCKET_INVALID) {
 		return qd_push_i(ctx, 0);
 	}
 	handle_request(engine, client_fd, ctx);

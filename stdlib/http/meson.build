@@ -21,7 +21,7 @@ qdhttp_static = static_library('http',
 	qdhttp_sources,
 	http_register_c,
 	include_directories: qdhttp_inc,
-	dependencies: [qdrt_static_dep, qdtls_dep],
+	dependencies: [qdrt_static_dep, qdtls_dep, qdnet_dep],
 	c_args: ['-ffunction-sections', '-fdata-sections'],
 	install: false
 )
@@ -29,7 +29,8 @@ qdhttp_static = static_library('http',
 # Dependency declaration for other parts of the build
 qdhttp_dep = declare_dependency(
 	link_with: qdhttp_static,
-	include_directories: qdhttp_inc
+	include_directories: qdhttp_inc,
+	dependencies: qdnet_dep
 )
 
 if get_option('build_tests')

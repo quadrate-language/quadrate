@@ -13,7 +13,8 @@ net_register_c = custom_target('net-register',
 )
 
 
-qdnet_inc = include_directories('include')
+# src/ for platform/net_platform.h, which http sends and receives through
+qdnet_inc = include_directories('include', 'src')
 
 qdnet_extra_deps = []
 if host_machine.system() == 'haiku'

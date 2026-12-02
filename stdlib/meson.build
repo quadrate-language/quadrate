@@ -10,11 +10,14 @@
 # tools/gen_module_register.py.
 gen_module_register = find_program(meson.project_source_root() / 'tools' / 'gen_module_register.py')
 
-# Only the modules asked for, in this order. Only http depends on another: its
-# client speaks TLS through tls's platform layer.
+# Only the modules asked for, in this order. Only http depends on others: it
+# speaks TLS through tls's platform layer and plain TCP through net's.
 stdlib_modules = get_option('stdlib_modules')
 if 'http' in stdlib_modules and 'tls' not in stdlib_modules
 	error('stdlib_modules: http needs tls; add it')
+endif
+if 'http' in stdlib_modules and 'net' not in stdlib_modules
+	error('stdlib_modules: http needs net; add it')
 endif
 
 foreach module : ['decimal', 'fmt', 'io', 'math', 'mem', 'net', 'os', 'signal', 'unicode', 'strings', 'strconv', 'testing', 'time', 'thread', 'tty', 'tls', 'http', 'log']
