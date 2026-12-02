@@ -59,11 +59,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`switch` arm stack-effect rule** (spec §6.5.1).
 - **`qd_stack_truncate(ctx, target)`** in `libqdrt`, and a matching freestanding stub.
 - Regression tests pinning the checks that a call in the body used to switch off — arity, `if`-arm balance and `defer` effect — and the stack rules for the arms of a fallible call.
-- **fish completions** (`completions/quad.fish`), covering all ten tools with per-option descriptions, subcommand dispatch for `quad` and `quadpm`, and passthrough.
-- **zsh completions** (`completions/_quad`), covering all ten tools with per-option descriptions, `.qd`-filtered file arguments, subcommand dispatch and passthrough.
+- **fish completions** (`completions/quad.fish`), covering all eight tools with per-option descriptions, subcommand dispatch for `quad` and `quadpm`, and passthrough.
+- **zsh completions** (`completions/_quad`), covering all eight tools with per-option descriptions, `.qd`-filtered file arguments, subcommand dispatch and passthrough.
 - **`quaddoc` reports files it could not parse**, as `file:line:column: warning: ...`, and carries on documenting what did parse.
 - **`qdcli::Help`** (`lib/cli/src/help.cc`): a shared renderer for the tools' `--help` pages.
-- **`tests/run_cli_surface_test.sh`** (suite `tools`, test `cli_surface_test`): 277 checks pinning what all ten tools share — `--help` shape, `--version` format, how a bad option is reported, and that the bash completions list every documented option.
+- **`tests/run_cli_surface_test.sh`** (suite `tools`, test `cli_surface_test`): 277 checks pinning what all eight tools share — `--help` shape, `--version` format, how a bad option is reported, and that the bash completions list every documented option.
 - **`completions/quad.bash` rewritten** against the tools' actual flags, and covered by `cli_surface_test`.
 - **Long forms for `quadc`'s short options**: `--output`, `--debug`, `--stack-size`, `--include` and `--module`, and `--output` for `quaddoc`'s `-o`.
 - **`--no-color` on `quad` and `quadmcp`**, the last two tools that rejected it.
