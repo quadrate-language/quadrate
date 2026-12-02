@@ -30,15 +30,22 @@ jobs:
 
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.x'
+          # Matches the Python requirements.lock was compiled with.
+          python-version: '3.14'
 
-      # requirements.txt ends in `-e pygments-quadrate`, a path pip resolves
-      # against the working directory rather than against the file, so this has
-      # to run from docs/. Without the lexer installed every Quadrate code block
-      # falls back to plain text.
+      # requirements.lock pins every package, transitive dependencies and
+      # setuptools included, with hashes, so what gets published is built from
+      # reviewed versions rather than whatever PyPI serves today. The local lexer
+      # goes in separately: --require-hashes can't cover an editable path, and
+      # --no-deps / --no-build-isolation stop pip from fetching anything unpinned
+      # for it (its setuptools comes from the lock). Run from docs/ because the
+      # path is resolved against the working directory. Without the lexer every
+      # Quadrate code block falls back to plain text.
       - name: Install MkDocs and the Quadrate lexer
         working-directory: docs
-        run: pip install -r requirements.txt
+        run: |
+          pip install --require-hashes -r requirements.lock
+          pip install --no-deps --no-build-isolation -e pygments-quadrate
 
       # --strict turns MkDocs warnings (a broken internal link, a nav entry with
       # no file behind it) into a failed build, so a pull request that breaks the

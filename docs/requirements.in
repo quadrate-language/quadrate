@@ -1,0 +1,13 @@
+# Direct dependencies of the docs build. Edit this file, then regenerate the
+# lock (see docs/README.md):
+#
+#   pip-compile --generate-hashes --allow-unsafe --strip-extras -o requirements.lock requirements.in
+#
+# CI installs only from requirements.lock, with --require-hashes.
+mkdocs==1.6.1
+pygments>=2.20.0
+
+# Build backend for the local pygments-quadrate package. CI installs that
+# package with --no-build-isolation so pip doesn't fetch an unpinned setuptools
+# behind the lock's back; pinning it here keeps it in the lock.
+setuptools>=84.1.0

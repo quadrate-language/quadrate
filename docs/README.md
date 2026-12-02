@@ -8,7 +8,19 @@ Quadrate documentation built with MkDocs.
 cd docs
 python -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+pip install --require-hashes -r requirements.lock
+pip install --no-deps --no-build-isolation -e pygments-quadrate
+```
+
+`requirements.lock` pins every package the build uses, transitive ones and
+setuptools included, with hashes. The docs site is built from exactly those
+versions, so nothing PyPI serves on the day of a build reaches the live site.
+To add or upgrade a dependency, edit `requirements.in` and regenerate the lock:
+
+```bash
+pip install pip-tools
+pip-compile --generate-hashes --allow-unsafe --strip-extras -o requirements.lock requirements.in            # keep current pins
+pip-compile --generate-hashes --allow-unsafe --strip-extras --upgrade -o requirements.lock requirements.in  # take new releases
 ```
 
 ## Development

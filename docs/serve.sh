@@ -18,13 +18,13 @@ source .venv/bin/activate
 # Install dependencies if needed
 if ! python -c "import mkdocs" 2>/dev/null; then
     echo "Installing dependencies..."
-    pip install -q mkdocs pygments
+    pip install -q --require-hashes -r requirements.lock
 fi
 
 # Install Quadrate lexer if needed
 if ! python -c "from quadrate_lexer import QuadrateLexer" 2>/dev/null; then
     echo "Installing Quadrate syntax highlighter..."
-    pip install -q -e pygments-quadrate
+    pip install -q --no-deps --no-build-isolation -e pygments-quadrate
 fi
 
 echo "Starting MkDocs server..."
