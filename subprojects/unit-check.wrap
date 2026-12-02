@@ -1,6 +1,7 @@
 [wrap-git]
 url = https://github.com/klahr/unit-check.git
-revision = 1.2.0
+# 1.2.0
+revision = fa600afdfe2141e529fbee997a1c29a056f37a63
 patch_directory = unit-check
 
 [provide]

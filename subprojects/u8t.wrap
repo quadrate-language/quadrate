@@ -1,6 +1,7 @@
 [wrap-git]
 url = https://github.com/klahr/libu8t.git
-revision = 1.5.1
+# 1.5.1
+revision = 757b52243de2653d577c4212aefcc931e1bba15d
 patch_directory = u8t
 
 [provide]
