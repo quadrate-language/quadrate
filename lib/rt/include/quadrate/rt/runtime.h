@@ -98,6 +98,20 @@ int qd_push_s(qd_context* ctx, const char* value);
 int qd_push_s_ref(qd_context* ctx, qd_string_t* value);
 
 /**
+ * @brief Push `len` bytes starting at `data` as a new string
+ *
+ * @param ctx Execution context
+ * @param data Bytes to copy (may contain NUL; may be NULL only when len is 0)
+ * @param len Number of bytes
+ * @return 0
+ *
+ * @note The bytes are copied once, straight into the stack's string; the caller keeps `data`.
+ *       This is the one-copy form of malloc + memcpy + qd_push_s + free, and unlike qd_push_s
+ *       it keeps embedded NULs.
+ */
+int qd_push_s_len(qd_context* ctx, const char* data, size_t len);
+
+/**
  * @brief Push a pointer to raw memory: one from malloc, or into a string or a buffer
  *
  * Never an array, a struct or a function value. The slot is marked raw: nothing is retained

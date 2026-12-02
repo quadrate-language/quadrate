@@ -404,6 +404,16 @@ int qd_push_s_ref(qd_context* ctx, qd_string_t* value) {
 	return 0;
 }
 
+int qd_push_s_len(qd_context* ctx, const char* data, size_t len) {
+	qd_string_t* s = qd_string_create_with_length(len == 0 ? "" : data, len);
+	if (s == NULL) {
+		return push_result(ctx, data == NULL ? QD_STACK_ERR_NULL_POINTER : QD_STACK_ERR_ALLOC);
+	}
+	const int result = qd_push_s_ref(ctx, s);
+	qd_string_release(s);
+	return result;
+}
+
 int qd_push_p(qd_context* ctx, void* value) {
 	return push_result(ctx, qd_stack_push_raw(ctx->st, value));
 }

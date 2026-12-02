@@ -77,10 +77,8 @@ int usr_time_format(qd_context* ctx) {
 		return code;
 	}
 	qd_string_release(format);
-	qd_string_t* result = qd_string_create_with_length(buffer, len);
+	qd_push_s_len(ctx, buffer, len);
 	free(buffer);
-	qd_push_s_ref(ctx, result);
-	qd_string_release(result);
 	return qd_push_i(ctx, TIME_ERR_OK);
 }
 

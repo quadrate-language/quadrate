@@ -124,10 +124,8 @@ int usr_net_receive(qd_context* ctx) {
 		return fail_errno(ctx, NET_ERR_RECEIVE, "net::receive", err);
 	}
 	// All of it: the data may hold a NUL byte, which ended the string here before
-	qd_string_t* data = qd_string_create_with_length(buffer, (size_t)bytes_read);
+	qd_push_s_len(ctx, buffer, (size_t)bytes_read);
 	free(buffer);
-	qd_push_s_ref(ctx, data);
-	qd_string_release(data);
 	qd_push_i(ctx, (int64_t)bytes_read);
 	return push_ok(ctx);
 }

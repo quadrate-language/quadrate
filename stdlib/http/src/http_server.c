@@ -772,9 +772,7 @@ int usr_http_free_engine(qd_context* ctx) {
 // ============================================================
 
 static void push_found(qd_context* ctx, const char* value, size_t len) {
-	qd_string_t* s = qd_string_create_with_length(value ? value : "", value ? len : 0);
-	qd_push_s_ref(ctx, s);
-	qd_string_release(s);
+	qd_push_s_len(ctx, value, value ? len : 0);
 }
 
 // Stack signature: ( c:Ctx name:str -- value:str )

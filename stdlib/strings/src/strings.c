@@ -109,6 +109,19 @@ static size_t pad_char_bytes(const char* pad) {
 	return utf8_decode((const unsigned char*)pad, bytes, &cp);
 }
 
+/* Push `s` with every codepoint mapped through `map`, then release `s`. */
+static int push_case_mapped(qd_context* ctx, const char* op, qd_string_t* s, uint32_t (*map)(uint32_t)) {
+	size_t out_bytes = 0;
+	char* result = utf8_map_case(qd_string_data(s), qd_string_length(s), map, &out_bytes);
+	qd_string_release(s);
+	if (!result) {
+		qd_fatal_raise(ctx, op, "Memory allocation failed");
+	}
+	qd_push_s_len(ctx, result, out_bytes);
+	free(result);
+	return (int){0};
+}
+
 // data - get raw char* pointer to string data ( s:str -- p:ptr )
 int usr_strings_data(qd_context* ctx) {
 	qd_string_t* s;
@@ -211,38 +224,26 @@ int usr_strings_upper(qd_context* ctx) {
 	// Per codepoint, not per byte. toupper() on a byte left every non-ASCII letter alone, so
 	// "héllo wörld" uppercased to "HéLLO WöRLD" -- the two letters that most needed it
 	// were the two it skipped.
-	size_t len = qd_string_length(s);
-	char* result = utf8_map_case(qd_string_data(s), len, utf8_to_upper_cp, NULL);
-
-	if (!result) {
-		qd_string_release(s);
-		qd_fatal_raise(ctx, "strings::upper", "Memory allocation failed");
-	}
-
-	qd_string_release(s);
-	qd_push_s(ctx, result);
-	free(result);
-
-	return (int){0};
+	return push_case_mapped(ctx, "strings::upper", s, utf8_to_upper_cp);
 }
 
 // lower - convert string to lowercase ( str:s -- result:s )
 int usr_strings_lower(qd_context* ctx) {
 	qd_string_t* s;
 	qd_args(ctx, "strings::lower", "s", &s);
+	return push_case_mapped(ctx, "strings::lower", s, utf8_to_lower_cp);
+}
 
-	size_t len = qd_string_length(s);
-	char* result = utf8_map_case(qd_string_data(s), len, utf8_to_lower_cp, NULL);
-
-	if (!result) {
-		qd_string_release(s);
-		qd_fatal_raise(ctx, "strings::lower", "Memory allocation failed");
-	}
-
+// The trim family: `trim_left` and `trim_right` select which end of `s` loses its whitespace.
+// Whitespace is decided per codepoint, so Unicode spaces are trimmed too. The result is a
+// slice of `s`, pushed with one copy and then `s` is released.
+static int push_trimmed(qd_context* ctx, qd_string_t* s, int trim_left, int trim_right) {
+	const char* base = qd_string_data(s);
+	const size_t bytes = qd_string_length(s);
+	const size_t begin = trim_left ? utf8_skip_space_forward(base, bytes) : 0;
+	const size_t end = trim_right ? utf8_skip_space_backward(base, bytes, begin) : bytes;
+	qd_push_s_len(ctx, base + begin, end - begin);
 	qd_string_release(s);
-	qd_push_s(ctx, result);
-	free(result);
-
 	return (int){0};
 }
 
@@ -250,34 +251,7 @@ int usr_strings_lower(qd_context* ctx) {
 int usr_strings_trim(qd_context* ctx) {
 	qd_string_t* s;
 	qd_args(ctx, "strings::trim", "s", &s);
-
-	const char* base = qd_string_data(s);
-	const size_t base_bytes = strlen(base);
-
-	// Whitespace is decided per codepoint, so Unicode spaces are trimmed too.
-	const size_t begin_off = utf8_skip_space_forward(base, base_bytes);
-	const size_t end_off = utf8_skip_space_backward(base, base_bytes, begin_off);
-
-	const char* start = base + begin_off;
-	size_t trimmed_len = end_off - begin_off;
-
-	char* result = malloc(trimmed_len + 1);
-
-	if (!result) {
-		qd_string_release(s);
-		qd_fatal_raise(ctx, "strings::trim", "Memory allocation failed");
-	}
-
-	if (trimmed_len > 0) {
-		memcpy(result, start, trimmed_len);
-	}
-	result[trimmed_len] = '\0';
-
-	qd_string_release(s);
-	qd_push_s(ctx, result);
-	free(result);
-
-	return (int){0};
+	return push_trimmed(ctx, s, 1, 1);
 }
 
 // substring - extract substring ( str:s start:i length:i -- result:s )!
@@ -293,46 +267,21 @@ int usr_strings_substring(qd_context* ctx) {
 	// aborted on. It used to abort, which made the `switch` every caller wraps it in dead code:
 	// the process was gone before any arm ran. Use strings::slice for the clamping form that
 	// cannot fail at all.
-	if (start < 0 || length < 0) {
+	if (start < 0 || length < 0 || (size_t)start > str_len) {
 		qd_string_release(s);
-		ctx->error_code = STRINGS_ERR_OUT_OF_BOUNDS;
-		qd_set_error_msg(ctx, "index out of bounds");
-		qd_push_i(ctx, STRINGS_ERR_OUT_OF_BOUNDS);
-		return (int){STRINGS_ERR_OUT_OF_BOUNDS};
-	}
-
-	if ((size_t)start > str_len) {
-		qd_string_release(s);
-		ctx->error_code = STRINGS_ERR_OUT_OF_BOUNDS;
-		qd_set_error_msg(ctx, "index out of bounds");
-		qd_push_i(ctx, STRINGS_ERR_OUT_OF_BOUNDS);
-		return (int){STRINGS_ERR_OUT_OF_BOUNDS};
+		return qd_fail(ctx, STRINGS_ERR_OUT_OF_BOUNDS, "index out of bounds");
 	}
 
 	// `start` and `length` count codepoints, so the cut always lands on a character boundary.
 	// Slicing by byte let a cut fall inside a sequence: "héllo" 0 2 substring produced the two
-	// bytes 'h' 0xC3, a truncated é that is not valid UTF-8.
-	const char* src_data = qd_string_data(s);
-	// Character indices, so a cut always lands on a character boundary. The conversion is
-	// memoised on the string (see qd_string_char_offset), which is what keeps a .qd loop
-	// slicing forward through a large string linear rather than quadratic.
-	(void)src_data;
+	// bytes 'h' 0xC3, a truncated é that is not valid UTF-8. The conversion is memoised on the
+	// string (see qd_string_char_offset), which is what keeps a .qd loop slicing forward through
+	// a large string linear rather than quadratic.
 	const size_t begin = qd_string_char_offset(s, (size_t)start);
 	const size_t end = qd_string_char_offset(s, (size_t)start + (size_t)length);
-	const size_t actual_length = end - begin;
 
-	char* result = malloc(actual_length + 1);
-	if (!result) {
-		qd_string_release(s);
-		qd_fatal_raise(ctx, "strings::substring", "Memory allocation failed");
-	}
-
-	memcpy(result, src_data + begin, actual_length);
-	result[actual_length] = '\0';
-
+	qd_push_s_len(ctx, qd_string_data(s) + begin, end - begin);
 	qd_string_release(s);
-	qd_push_s(ctx, result);
-	free(result);
 	qd_push_i(ctx, STRINGS_ERR_OK); // Success status for fallible function
 
 	return (int){STRINGS_ERR_OK};
@@ -430,7 +379,7 @@ int usr_strings_replace(qd_context* ctx) {
 		// Can't replace empty string, return original
 		qd_string_release(old_s);
 		qd_string_release(new_s);
-		qd_push_s(ctx, qd_string_data(s));
+		qd_push_s_ref(ctx, s);
 		qd_string_release(s);
 		qd_push_i(ctx, STRINGS_ERR_OK); // Success status for fallible function
 		return (int){STRINGS_ERR_OK};
@@ -489,7 +438,7 @@ int usr_strings_replace(qd_context* ctx) {
 	qd_string_release(old_s);
 	qd_string_release(new_s);
 
-	qd_push_s(ctx, result);
+	qd_push_s_len(ctx, result, (size_t)(dest - result) + remaining);
 	free(result);
 	qd_push_i(ctx, STRINGS_ERR_OK); // Success status for fallible function
 
@@ -632,9 +581,7 @@ int usr_strings_from_char(qd_context* ctx) {
 	// of the C string read as empty
 	char result[4];
 	const size_t n = utf8_encode((char_code >= 0 && char_code <= 0x10FFFF) ? (uint32_t)char_code : 0xFFFFFFFFu, result);
-	qd_string_t* s = qd_string_create_with_length(result, n);
-	qd_push_s_ref(ctx, s);
-	qd_string_release(s);
+	qd_push_s_len(ctx, result, n);
 	return 0;
 }
 
@@ -757,10 +704,8 @@ int usr_strings_repeat(qd_context* ctx) {
 		memcpy(dest, qd_string_data(s), str_len);
 		dest += str_len;
 	}
-	*dest = '\0';
-
 	qd_string_release(s);
-	qd_push_s(ctx, result);
+	qd_push_s_len(ctx, result, result_len);
 	free(result);
 
 	return (int){0};
@@ -772,7 +717,7 @@ int usr_strings_reverse(qd_context* ctx) {
 	qd_args(ctx, "strings::reverse", "s", &s);
 
 	size_t len = qd_string_length(s);
-	char* result = malloc(len + 1);
+	char* result = malloc(len > 0 ? len : 1);
 	if (!result) {
 		qd_string_release(s);
 		qd_fatal_raise(ctx, "strings::reverse", "Memory allocation failed");
@@ -791,10 +736,9 @@ int usr_strings_reverse(qd_context* ctx) {
 		memcpy(result + out, src + i, n);
 		i += n;
 	}
-	result[len] = '\0';
 
 	qd_string_release(s);
-	qd_push_s(ctx, result);
+	qd_push_s_len(ctx, result, len);
 	free(result);
 
 	return (int){0};
@@ -804,49 +748,14 @@ int usr_strings_reverse(qd_context* ctx) {
 int usr_strings_trim_left(qd_context* ctx) {
 	qd_string_t* s;
 	qd_args(ctx, "strings::trim_left", "s", &s);
-
-	const char* src = qd_string_data(s);
-	src += utf8_skip_space_forward(src, strlen(src));
-
-	size_t len = strlen(src);
-	char* result = malloc(len + 1);
-	if (!result) {
-		qd_string_release(s);
-		qd_fatal_raise(ctx, "strings::trim_left", "Memory allocation failed");
-	}
-
-	memcpy(result, src, len);
-	result[len] = '\0';
-
-	qd_string_release(s);
-	qd_push_s(ctx, result);
-	free(result);
-
-	return (int){0};
+	return push_trimmed(ctx, s, 1, 0);
 }
 
 // trim_right - remove trailing whitespace ( str:s -- result:s )
 int usr_strings_trim_right(qd_context* ctx) {
 	qd_string_t* s;
 	qd_args(ctx, "strings::trim_right", "s", &s);
-
-	const char* src = qd_string_data(s);
-	size_t len = utf8_skip_space_backward(src, strlen(src), 0);
-
-	char* result = malloc(len + 1);
-	if (!result) {
-		qd_string_release(s);
-		qd_fatal_raise(ctx, "strings::trim_right", "Memory allocation failed");
-	}
-
-	memcpy(result, src, len);
-	result[len] = '\0';
-
-	qd_string_release(s);
-	qd_push_s(ctx, result);
-	free(result);
-
-	return (int){0};
+	return push_trimmed(ctx, s, 0, 1);
 }
 
 // count - count occurrences of substring ( haystack:s needle:s -- count:i )
@@ -981,11 +890,9 @@ static int strings_join(qd_context* ctx, void* parts_array, qd_string_t* delim_s
 			dest += delim_len;
 		}
 	}
-	*dest = '\0';
-
 	qd_string_release(delim_s);
 
-	qd_push_s(ctx, result);
+	qd_push_s_len(ctx, result, total_len);
 	free(result);
 	qd_push_i(ctx, STRINGS_ERR_OK);
 
@@ -1069,14 +976,15 @@ int usr_strings_pad_left(qd_context* ctx) {
 	const size_t pad_bytes = pad_char_bytes(pad_ch);
 
 	if (str_chars >= target_len || pad_bytes == 0) {
-		qd_push_s(ctx, str);
+		qd_push_s_ref(ctx, s);
 		qd_string_release(s);
 		qd_string_release(ch_s);
 		return (int){0};
 	}
 
 	size_t pad_count = (size_t)(target_len - str_chars);
-	char* result = malloc(pad_count * pad_bytes + str_len + 1);
+	const size_t result_len = pad_count * pad_bytes + str_len;
+	char* result = malloc(result_len);
 	if (!result) {
 		qd_fatal_raise(ctx, "strings::pad_left", "Out of memory");
 	}
@@ -1084,11 +992,11 @@ int usr_strings_pad_left(qd_context* ctx) {
 	for (size_t i = 0; i < pad_count; i++) {
 		memcpy(result + i * pad_bytes, pad_ch, pad_bytes);
 	}
-	memcpy(result + pad_count * pad_bytes, str, str_len + 1);
+	memcpy(result + pad_count * pad_bytes, str, str_len);
 
 	qd_string_release(s);
 	qd_string_release(ch_s);
-	qd_push_s(ctx, result);
+	qd_push_s_len(ctx, result, result_len);
 	free(result);
 	return (int){0};
 }
@@ -1109,14 +1017,15 @@ int usr_strings_pad_right(qd_context* ctx) {
 	const size_t pad_bytes = pad_char_bytes(pad_ch);
 
 	if (str_chars >= target_len || pad_bytes == 0) {
-		qd_push_s(ctx, str);
+		qd_push_s_ref(ctx, s);
 		qd_string_release(s);
 		qd_string_release(ch_s);
 		return (int){0};
 	}
 
 	size_t pad_count = (size_t)(target_len - str_chars);
-	char* result = malloc(str_len + pad_count * pad_bytes + 1);
+	const size_t result_len = str_len + pad_count * pad_bytes;
+	char* result = malloc(result_len);
 	if (!result) {
 		qd_fatal_raise(ctx, "strings::pad_right", "Out of memory");
 	}
@@ -1125,11 +1034,10 @@ int usr_strings_pad_right(qd_context* ctx) {
 	for (size_t i = 0; i < pad_count; i++) {
 		memcpy(result + str_len + i * pad_bytes, pad_ch, pad_bytes);
 	}
-	result[str_len + pad_count * pad_bytes] = '\0';
 
 	qd_string_release(s);
 	qd_string_release(ch_s);
-	qd_push_s(ctx, result);
+	qd_push_s_len(ctx, result, result_len);
 	free(result);
 	return (int){0};
 }
@@ -1150,7 +1058,7 @@ int usr_strings_center(qd_context* ctx) {
 	const size_t pad_bytes = pad_char_bytes(pad_ch);
 
 	if (str_chars >= target_len || pad_bytes == 0) {
-		qd_push_s(ctx, str);
+		qd_push_s_ref(ctx, s);
 		qd_string_release(s);
 		qd_string_release(ch_s);
 		return (int){0};
@@ -1160,7 +1068,7 @@ int usr_strings_center(qd_context* ctx) {
 	size_t left_pad = total_pad / 2;
 	size_t right_pad = total_pad - left_pad;
 
-	char* result = malloc(total_pad * pad_bytes + str_len + 1);
+	char* result = malloc(total_pad * pad_bytes + str_len);
 	if (!result) {
 		qd_fatal_raise(ctx, "strings::center", "Out of memory");
 	}
@@ -1176,11 +1084,9 @@ int usr_strings_center(qd_context* ctx) {
 		memcpy(result + w, pad_ch, pad_bytes);
 		w += pad_bytes;
 	}
-	result[w] = '\0';
-
 	qd_string_release(s);
 	qd_string_release(ch_s);
-	qd_push_s(ctx, result);
+	qd_push_s_len(ctx, result, w);
 	free(result);
 	return (int){0};
 }
@@ -1222,10 +1128,8 @@ int usr_strings_capitalize(qd_context* ctx) {
 		first = 0;
 		i += n;
 	}
-	result[w] = '\0';
-
 	qd_string_release(s);
-	qd_push_s(ctx, result);
+	qd_push_s_len(ctx, result, w);
 	free(result);
 	return (int){0};
 }
@@ -1270,10 +1174,8 @@ int usr_strings_title(qd_context* ctx) {
 		}
 		i += n;
 	}
-	result[w] = '\0';
-
 	qd_string_release(s);
-	qd_push_s(ctx, result);
+	qd_push_s_len(ctx, result, w);
 	free(result);
 	return (int){0};
 }
@@ -1290,9 +1192,9 @@ int usr_strings_trim_prefix(qd_context* ctx) {
 	size_t prefix_len = strlen(prefix);
 
 	if (prefix_len <= str_len && strncmp(str, prefix, prefix_len) == 0) {
-		qd_push_s(ctx, str + prefix_len);
+		qd_push_s_len(ctx, str + prefix_len, str_len - prefix_len);
 	} else {
-		qd_push_s(ctx, str);
+		qd_push_s_ref(ctx, s);
 	}
 
 	qd_string_release(s);
@@ -1312,16 +1214,9 @@ int usr_strings_trim_suffix(qd_context* ctx) {
 	size_t suffix_len = strlen(suffix);
 
 	if (suffix_len <= str_len && strcmp(str + str_len - suffix_len, suffix) == 0) {
-		char* result = malloc(str_len - suffix_len + 1);
-		if (!result) {
-			qd_fatal_raise(ctx, "strings::trim_suffix", "Out of memory");
-		}
-		memcpy(result, str, str_len - suffix_len);
-		result[str_len - suffix_len] = '\0';
-		qd_push_s(ctx, result);
-		free(result);
+		qd_push_s_len(ctx, str, str_len - suffix_len);
 	} else {
-		qd_push_s(ctx, str);
+		qd_push_s_ref(ctx, s);
 	}
 
 	qd_string_release(s);
@@ -1344,7 +1239,7 @@ int usr_strings_replace_first(qd_context* ctx) {
 
 	const char* pos = strstr(str, old);
 	if (pos == NULL || old_len == 0) {
-		qd_push_s(ctx, str);
+		qd_push_s_ref(ctx, s);
 	} else {
 		size_t str_len = strlen(str);
 		size_t result_len = str_len - old_len + new_len;
@@ -1356,9 +1251,9 @@ int usr_strings_replace_first(qd_context* ctx) {
 		size_t prefix_len = (size_t)(pos - str);
 		memcpy(result, str, prefix_len);
 		memcpy(result + prefix_len, new, new_len);
-		strcpy(result + prefix_len + new_len, pos + old_len);
+		memcpy(result + prefix_len + new_len, pos + old_len, str_len - prefix_len - old_len);
 
-		qd_push_s(ctx, result);
+		qd_push_s_len(ctx, result, result_len);
 		free(result);
 	}
 
@@ -1377,7 +1272,7 @@ int usr_strings_insert(qd_context* ctx) {
 
 	const char* str = qd_string_data(s);
 	const char* ins = qd_string_data(ins_s);
-	size_t str_len = strlen(str);
+	size_t str_len = qd_string_length(s);
 	size_t ins_len = strlen(ins);
 
 	// `pos` is a codepoint index, so the insertion point is converted to a byte offset -- a
@@ -1395,11 +1290,11 @@ int usr_strings_insert(qd_context* ctx) {
 
 	memcpy(result, str, pos_byte);
 	memcpy(result + pos_byte, ins, ins_len);
-	strcpy(result + pos_byte + ins_len, str + pos_byte);
+	memcpy(result + pos_byte + ins_len, str + pos_byte, str_len - pos_byte);
 
 	qd_string_release(s);
 	qd_string_release(ins_s);
-	qd_push_s(ctx, result);
+	qd_push_s_len(ctx, result, str_len + ins_len);
 	free(result);
 	return (int){0};
 }
@@ -1412,7 +1307,7 @@ int usr_strings_remove_range(qd_context* ctx) {
 	qd_args(ctx, "strings::remove_range", "sii", &s, &start, &remove_len);
 
 	const char* str = qd_string_data(s);
-	size_t str_len = strlen(str);
+	size_t str_len = qd_string_length(s);
 
 	// Both indices count codepoints; the range is turned into byte offsets so the cut lands
 	// on character boundaries at each end.
@@ -1421,7 +1316,7 @@ int usr_strings_remove_range(qd_context* ctx) {
 	}
 	const size_t start_byte = qd_string_char_offset(s, (size_t)start);
 	if (start_byte >= str_len || remove_len <= 0) {
-		qd_push_s(ctx, str);
+		qd_push_s_ref(ctx, s);
 		qd_string_release(s);
 		return (int){0};
 	}
@@ -1434,10 +1329,10 @@ int usr_strings_remove_range(qd_context* ctx) {
 	}
 
 	memcpy(result, str, start_byte);
-	strcpy(result + start_byte, str + end_byte);
+	memcpy(result + start_byte, str + end_byte, str_len - end_byte);
 
 	qd_string_release(s);
-	qd_push_s(ctx, result);
+	qd_push_s_len(ctx, result, result_len);
 	free(result);
 	return (int){0};
 }
@@ -1460,7 +1355,7 @@ int usr_strings_truncate(qd_context* ctx) {
 	const int64_t suffix_chars = (int64_t)qd_string_char_length(suffix_s);
 
 	if (str_chars <= max_len || max_len < 0) {
-		qd_push_s(ctx, str);
+		qd_push_s_ref(ctx, s);
 	} else {
 		int64_t keep_chars = max_len;
 		if (suffix_chars > 0 && keep_chars > suffix_chars) {
@@ -1476,9 +1371,8 @@ int usr_strings_truncate(qd_context* ctx) {
 		if (suffix_len > 0) {
 			memcpy(result + keep_bytes, suffix, suffix_len);
 		}
-		result[keep_bytes + suffix_len] = '\0';
 
-		qd_push_s(ctx, result);
+		qd_push_s_len(ctx, result, keep_bytes + suffix_len);
 		free(result);
 	}
 
@@ -1856,15 +1750,7 @@ int usr_strings_slice(qd_context* ctx) {
 	} else {
 		const size_t begin_byte = qd_string_char_offset(s, (size_t)start);
 		const size_t end_byte = qd_string_char_offset(s, (size_t)end);
-		size_t result_len = end_byte - begin_byte;
-		char* result = malloc(result_len + 1);
-		if (!result) {
-			qd_fatal_raise(ctx, "strings::slice", "Out of memory");
-		}
-		memcpy(result, str + begin_byte, result_len);
-		result[result_len] = '\0';
-		qd_push_s(ctx, result);
-		free(result);
+		qd_push_s_len(ctx, str + begin_byte, end_byte - begin_byte);
 	}
 
 	qd_string_release(s);
@@ -1962,9 +1848,8 @@ static int strings_column(qd_context* ctx, void* array, void* widths_p, int64_t 
 	if (dest > result) {
 		dest--;
 	}
-	*dest = '\0';
 
-	qd_push_s(ctx, result);
+	qd_push_s_len(ctx, result, (size_t)(dest - result));
 	free(result);
 	return (int){0};
 }

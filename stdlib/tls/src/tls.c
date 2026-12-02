@@ -118,10 +118,8 @@ int usr_tls_receive(qd_context* ctx) {
 		return fail(ctx, "tls::receive", err);
 	}
 	// All of it: the data may hold a NUL byte, which ended the string here before
-	qd_string_t* data = qd_string_create_with_length(buffer, err == TLS_OK ? (size_t)bytes_read : 0);
+	qd_push_s_len(ctx, buffer, err == TLS_OK ? (size_t)bytes_read : 0);
 	free(buffer);
-	qd_push_s_ref(ctx, data);
-	qd_string_release(data);
 	qd_push_i(ctx, err == TLS_OK ? (int64_t)bytes_read : 0);
 	return qd_push_i(ctx, TLS_OK);
 }

@@ -274,10 +274,8 @@ int usr_io_readline(qd_context* ctx) {
 	if (nread > 0 && line[nread - 1] == '\n') {
 		nread--;
 	}
-	qd_string_t* s = qd_string_create_with_length(line, (size_t)nread);
+	qd_push_s_len(ctx, line, (size_t)nread);
 	free(line);
-	qd_push_s_ref(ctx, s);
-	qd_string_release(s);
 	qd_push_i(ctx, 1);
 	return qd_push_i(ctx, IO_ERR_OK);
 }
@@ -347,10 +345,8 @@ int usr_io_read_file(qd_context* ctx) {
 		return out_of_memory ? qd_fail(ctx, IO_ERR_READ, "io::read_file: out of memory")
 							 : fail_errno(ctx, "io::read_file", read_err, IO_ERR_READ);
 	}
-	qd_string_t* contents = qd_string_create_with_length(data ? data : "", len);
+	qd_push_s_len(ctx, data ? data : "", data ? len : 0);
 	free(data);
-	qd_push_s_ref(ctx, contents);
-	qd_string_release(contents);
 	return qd_push_i(ctx, IO_ERR_OK);
 }
 

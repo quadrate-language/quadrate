@@ -362,10 +362,8 @@ int usr_fmt_sprintln(qd_context* ctx) {
 	memcpy(data, qd_string_data(s), len);
 	data[len] = '\n';
 	qd_string_release(s);
-	qd_string_t* result = qd_string_create_with_length(data, len + 1);
+	qd_push_s_len(ctx, data, len + 1);
 	free(data);
-	qd_push_s_ref(ctx, result);
-	qd_string_release(result);
 	return 0;
 }
 

@@ -91,13 +91,7 @@ int usr_mem_to_string(qd_context* ctx) {
 	if (length < 0) {
 		qd_fatal_raise(ctx, "mem::to_string", "Negative length");
 	}
-	qd_string_t* text = qd_string_create_with_length((const char*)buffer, (size_t)length);
-	if (!text) {
-		qd_fatal_raise(ctx, "mem::to_string", "Out of memory");
-	}
-	qd_push_s_ref(ctx, text);
-	qd_string_release(text);
-	return 0;
+	return qd_push_s_len(ctx, (const char*)buffer, (size_t)length);
 }
 
 // Stack signature: ( text:str -- buffer:ptr length:i64 )
