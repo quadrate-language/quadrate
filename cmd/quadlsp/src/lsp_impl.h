@@ -16,6 +16,20 @@
 // Default error span length in characters for diagnostic highlighting
 static const int ERROR_SPAN_LENGTH = 10;
 
+// An LSP Range object ({start: {line, character}, end: {line, character}}), 0-based
+inline json_t* lspMakeRange(size_t startLine, size_t startChar, size_t endLine, size_t endChar) {
+	json_t* start = json_object();
+	json_object_set_new(start, "line", json_integer(static_cast<json_int_t>(startLine)));
+	json_object_set_new(start, "character", json_integer(static_cast<json_int_t>(startChar)));
+	json_t* end = json_object();
+	json_object_set_new(end, "line", json_integer(static_cast<json_int_t>(endLine)));
+	json_object_set_new(end, "character", json_integer(static_cast<json_int_t>(endChar)));
+	json_t* range = json_object();
+	json_object_set_new(range, "start", start);
+	json_object_set_new(range, "end", end);
+	return range;
+}
+
 // Return the word at the given line/character position, including '::'
 // for scoped identifiers. Returns "" if the position is out of range or
 // no word exists there. Free function so it can be linked into fuzz

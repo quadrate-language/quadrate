@@ -236,18 +236,9 @@ std::vector<NameOccurrence> QuadrateLSP::findNameOccurrences(const std::string& 
 }
 
 static json_t* makeLocationAt(const std::string& uri, size_t line, size_t column, size_t length) {
-	json_t* start = json_object();
-	json_object_set_new(start, "line", json_integer(static_cast<json_int_t>(line)));
-	json_object_set_new(start, "character", json_integer(static_cast<json_int_t>(column)));
-	json_t* end = json_object();
-	json_object_set_new(end, "line", json_integer(static_cast<json_int_t>(line)));
-	json_object_set_new(end, "character", json_integer(static_cast<json_int_t>(column + length)));
-	json_t* range = json_object();
-	json_object_set_new(range, "start", start);
-	json_object_set_new(range, "end", end);
 	json_t* location = json_object();
 	json_object_set_new(location, "uri", json_string(uri.c_str()));
-	json_object_set_new(location, "range", range);
+	json_object_set_new(location, "range", lspMakeRange(line, column, line, column + length));
 	return location;
 }
 
@@ -982,19 +973,7 @@ void QuadrateLSP::handleDefinition(const std::string& id, const std::string& uri
 					if (!modulePath.empty()) {
 						json_t* location = json_object();
 						json_object_set_new(location, "uri", json_string(lspPathToUri(modulePath).c_str()));
-
-						json_t* range = json_object();
-						json_t* start = json_object();
-						json_object_set_new(start, "line", json_integer(0));
-						json_object_set_new(start, "character", json_integer(0));
-						json_object_set_new(range, "start", start);
-
-						json_t* end = json_object();
-						json_object_set_new(end, "line", json_integer(0));
-						json_object_set_new(end, "character", json_integer(0));
-						json_object_set_new(range, "end", end);
-
-						json_object_set_new(location, "range", range);
+						json_object_set_new(location, "range", lspMakeRange(0, 0, 0, 0));
 						result = location;
 
 						json_object_set_new(response, "result", result);

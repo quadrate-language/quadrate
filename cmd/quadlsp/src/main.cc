@@ -1155,6 +1155,38 @@ void QuadrateLSP::publishEmptyDiagnostics(const std::string& uri) {
 	json_decref(notification);
 }
 
+// One LSP diagnostic at a 1-based line/column (as the parser, validator and quadlint report
+// them), spanning ERROR_SPAN_LENGTH characters. Severity: 1 = Error, 2 = Warning.
+static json_t* makeDiagnostic(
+		size_t line, size_t column, int severity, const std::string& message, const char* source = nullptr) {
+	// LSP uses 0-based line and column numbers
+	size_t lspLine = (line > 0) ? line - 1 : 0;
+	size_t lspColumn = (column > 0) ? column - 1 : 0;
+	json_t* diag = json_object();
+	json_object_set_new(diag, "range", lspMakeRange(lspLine, lspColumn, lspLine, lspColumn + ERROR_SPAN_LENGTH));
+	json_object_set_new(diag, "severity", json_integer(severity));
+	if (source) {
+		json_object_set_new(diag, "source", json_string(source));
+	}
+	json_object_set_new(diag, "message", json_string(message.c_str()));
+	return diag;
+}
+
+// Validate `root` as the file at `filePath`, with the include paths from its qd.json and the
+// sibling .qd files of its directory (directory-based namespace).
+static void runSemanticValidator(Qd::SemanticValidator& validator, Qd::IAstNode* root, const std::string& filePath) {
+	std::filesystem::path fileDir = std::filesystem::path(filePath).parent_path();
+	std::vector<std::string> manifestPaths = qdcli::manifestIncludePaths(fileDir.string());
+	if (!manifestPaths.empty()) {
+		validator.setIncludePaths(manifestPaths);
+	}
+	std::vector<std::string> siblingFiles = qdcli::getSiblingQdFiles(filePath);
+	if (!siblingFiles.empty()) {
+		validator.setSiblingFiles(siblingFiles);
+	}
+	validator.validate(root, filePath.c_str(), false, false);
+}
+
 void QuadrateLSP::publishDiagnostics(const std::string& uri, const std::string& text) {
 	// Parse using Ast class
 	Qd::Ast ast;
@@ -1173,28 +1205,7 @@ void QuadrateLSP::publishDiagnostics(const std::string& uri, const std::string& 
 	if (ast.hasErrors()) {
 		const auto& errors = ast.getErrors();
 		for (const auto& error : errors) {
-			json_t* diag = json_object();
-
-			// LSP uses 0-based line and column numbers
-			size_t lspLine = (error.line > 0) ? error.line - 1 : 0;
-			size_t lspColumn = (error.column > 0) ? error.column - 1 : 0;
-
-			json_t* range = json_object();
-			json_t* start = json_object();
-			json_object_set_new(start, "line", json_integer(static_cast<json_int_t>(lspLine)));
-			json_object_set_new(start, "character", json_integer(static_cast<json_int_t>(lspColumn)));
-			json_t* end = json_object();
-			// End at the same position plus a reasonable offset for visibility
-			json_object_set_new(end, "line", json_integer(static_cast<json_int_t>(lspLine)));
-			json_object_set_new(end, "character", json_integer(static_cast<json_int_t>(lspColumn + ERROR_SPAN_LENGTH)));
-			json_object_set_new(range, "start", start);
-			json_object_set_new(range, "end", end);
-
-			json_object_set_new(diag, "range", range);
-			json_object_set_new(diag, "severity", json_integer(1)); // Error
-			json_object_set_new(diag, "message", json_string(error.message.c_str()));
-
-			json_array_append_new(diagnostics, diag);
+			json_array_append_new(diagnostics, makeDiagnostic(error.line, error.column, 1, error.message));
 		}
 	}
 
@@ -1203,50 +1214,12 @@ void QuadrateLSP::publishDiagnostics(const std::string& uri, const std::string& 
 		Qd::SemanticValidator validator;
 		validator.setStoreErrors(true);
 
-		// Get filename from URI for validator
-		std::string filePath = lspUriToPath(uri);
-
-		// Load include paths from qd.json if present
-		std::filesystem::path fileDir = std::filesystem::path(filePath).parent_path();
-		std::vector<std::string> manifestPaths = qdcli::manifestIncludePaths(fileDir.string());
-		if (!manifestPaths.empty()) {
-			validator.setIncludePaths(manifestPaths);
-		}
-
-		// Directory-based namespace: load sibling .qd files
-		std::vector<std::string> siblingFiles = qdcli::getSiblingQdFiles(filePath);
-		if (!siblingFiles.empty()) {
-			validator.setSiblingFiles(siblingFiles);
-		}
-
-		validator.validate(root, filePath.c_str(), false, false);
+		runSemanticValidator(validator, root, lspUriToPath(uri));
 
 		if (validator.errorCount() > 0) {
 			const auto& errors = validator.getErrors();
 			for (const auto& error : errors) {
-				json_t* diag = json_object();
-
-				// LSP uses 0-based line and column numbers
-				size_t lspLine = (error.line > 0) ? error.line - 1 : 0;
-				size_t lspColumn = (error.column > 0) ? error.column - 1 : 0;
-
-				json_t* range = json_object();
-				json_t* start = json_object();
-				json_object_set_new(start, "line", json_integer(static_cast<json_int_t>(lspLine)));
-				json_object_set_new(start, "character", json_integer(static_cast<json_int_t>(lspColumn)));
-				json_t* end = json_object();
-				// End at the same position plus a reasonable offset for visibility
-				json_object_set_new(end, "line", json_integer(static_cast<json_int_t>(lspLine)));
-				json_object_set_new(
-						end, "character", json_integer(static_cast<json_int_t>(lspColumn + ERROR_SPAN_LENGTH)));
-				json_object_set_new(range, "start", start);
-				json_object_set_new(range, "end", end);
-
-				json_object_set_new(diag, "range", range);
-				json_object_set_new(diag, "severity", json_integer(1)); // Error
-				json_object_set_new(diag, "message", json_string(error.message.c_str()));
-
-				json_array_append_new(diagnostics, diag);
+				json_array_append_new(diagnostics, makeDiagnostic(error.line, error.column, 1, error.message));
 			}
 		}
 	}
@@ -1275,28 +1248,8 @@ void QuadrateLSP::publishDiagnostics(const std::string& uri, const std::string& 
 		std::vector<LintWarning> warnings = runQuadlint(text, filePath);
 
 		for (const auto& warning : warnings) {
-			json_t* diag = json_object();
-
-			// LSP uses 0-based line and column numbers
-			size_t lspLine = (warning.line > 0) ? warning.line - 1 : 0;
-			size_t lspColumn = (warning.column > 0) ? warning.column - 1 : 0;
-
-			json_t* range = json_object();
-			json_t* start = json_object();
-			json_object_set_new(start, "line", json_integer(static_cast<json_int_t>(lspLine)));
-			json_object_set_new(start, "character", json_integer(static_cast<json_int_t>(lspColumn)));
-			json_t* end = json_object();
-			json_object_set_new(end, "line", json_integer(static_cast<json_int_t>(lspLine)));
-			json_object_set_new(end, "character", json_integer(static_cast<json_int_t>(lspColumn + ERROR_SPAN_LENGTH)));
-			json_object_set_new(range, "start", start);
-			json_object_set_new(range, "end", end);
-
-			json_object_set_new(diag, "range", range);
-			json_object_set_new(diag, "severity", json_integer(2)); // Warning (not Error)
-			json_object_set_new(diag, "source", json_string("quadlint"));
-			json_object_set_new(diag, "message", json_string(warning.message.c_str()));
-
-			json_array_append_new(diagnostics, diag);
+			json_array_append_new(
+					diagnostics, makeDiagnostic(warning.line, warning.column, 2, warning.message, "quadlint"));
 		}
 	}
 
@@ -1305,19 +1258,6 @@ void QuadrateLSP::publishDiagnostics(const std::string& uri, const std::string& 
 
 	sendMessage(notification);
 	json_decref(notification);
-}
-
-static json_t* makeLspRange(size_t startLine, size_t startChar, size_t endLine, size_t endChar) {
-	json_t* start = json_object();
-	json_object_set_new(start, "line", json_integer(static_cast<json_int_t>(startLine)));
-	json_object_set_new(start, "character", json_integer(static_cast<json_int_t>(startChar)));
-	json_t* end = json_object();
-	json_object_set_new(end, "line", json_integer(static_cast<json_int_t>(endLine)));
-	json_object_set_new(end, "character", json_integer(static_cast<json_int_t>(endChar)));
-	json_t* range = json_object();
-	json_object_set_new(range, "start", start);
-	json_object_set_new(range, "end", end);
-	return range;
 }
 
 static json_t* makeWholeDocumentEdit(const std::string& source, const std::string& replacement) {
@@ -1330,7 +1270,7 @@ static json_t* makeWholeDocumentEdit(const std::string& source, const std::strin
 		}
 	}
 	json_t* edit = json_object();
-	json_object_set_new(edit, "range", makeLspRange(0, 0, lineCount, source.size() - lineStart));
+	json_object_set_new(edit, "range", lspMakeRange(0, 0, lineCount, source.size() - lineStart));
 	json_object_set_new(edit, "newText", json_string(replacement.c_str()));
 	return edit;
 }
@@ -1694,17 +1634,7 @@ void QuadrateLSP::handleInlayHints(const std::string& id, const std::string& uri
 			// The effect the checker inferred for each `fn { }`, shown where a signature would go
 			Qd::SemanticValidator validator;
 			validator.setStoreErrors(true);
-			const std::string filePath = lspUriToPath(uri);
-			const std::filesystem::path fileDir = std::filesystem::path(filePath).parent_path();
-			std::vector<std::string> manifestPaths = qdcli::manifestIncludePaths(fileDir.string());
-			if (!manifestPaths.empty()) {
-				validator.setIncludePaths(manifestPaths);
-			}
-			std::vector<std::string> siblingFiles = qdcli::getSiblingQdFiles(filePath);
-			if (!siblingFiles.empty()) {
-				validator.setSiblingFiles(siblingFiles);
-			}
-			validator.validate(astRoot, filePath.c_str(), false, false);
+			runSemanticValidator(validator, astRoot, lspUriToPath(uri));
 			addInferredEffectHints(astRoot, startLine, endLine, hints);
 		}
 	}
@@ -2802,31 +2732,17 @@ void QuadrateLSP::handleSelectionRange(
 			// Build the nested SelectionRange structure (innermost first)
 			// Order: word -> line -> block -> function
 
-			// Helper to create a range object
-			auto makeRange = [](size_t sLine, size_t sChar, size_t eLine, size_t eChar) -> json_t* {
-				json_t* range = json_object();
-				json_t* start = json_object();
-				json_object_set_new(start, "line", json_integer(static_cast<json_int_t>(sLine)));
-				json_object_set_new(start, "character", json_integer(static_cast<json_int_t>(sChar)));
-				json_t* end = json_object();
-				json_object_set_new(end, "line", json_integer(static_cast<json_int_t>(eLine)));
-				json_object_set_new(end, "character", json_integer(static_cast<json_int_t>(eChar)));
-				json_object_set_new(range, "start", start);
-				json_object_set_new(range, "end", end);
-				return range;
-			};
-
 			// Function range (outermost, no parent)
 			json_t* funcRange = json_object();
 			json_object_set_new(
-					funcRange, "range", makeRange(funcStartLine, 0, funcEndLine, lines[funcEndLine].size()));
+					funcRange, "range", lspMakeRange(funcStartLine, 0, funcEndLine, lines[funcEndLine].size()));
 
 			// Block range (parent is function)
 			json_t* blockRange = nullptr;
 			if (foundBlock) {
 				blockRange = json_object();
 				json_object_set_new(
-						blockRange, "range", makeRange(blockStartLine, blockStartChar, blockEndLine, blockEndChar));
+						blockRange, "range", lspMakeRange(blockStartLine, blockStartChar, blockEndLine, blockEndChar));
 				json_object_set_new(blockRange, "parent", funcRange);
 			} else {
 				blockRange = funcRange;
@@ -2834,12 +2750,12 @@ void QuadrateLSP::handleSelectionRange(
 
 			// Line range (parent is block)
 			json_t* lineRange = json_object();
-			json_object_set_new(lineRange, "range", makeRange(posLine, lineStart, posLine, lineEnd));
+			json_object_set_new(lineRange, "range", lspMakeRange(posLine, lineStart, posLine, lineEnd));
 			json_object_set_new(lineRange, "parent", blockRange);
 
 			// Word range (parent is line) - innermost
 			json_t* wordRange = json_object();
-			json_object_set_new(wordRange, "range", makeRange(posLine, wordStart, posLine, wordEnd));
+			json_object_set_new(wordRange, "range", lspMakeRange(posLine, wordStart, posLine, wordEnd));
 			json_object_set_new(wordRange, "parent", lineRange);
 
 			json_array_append_new(results, wordRange);
@@ -2904,7 +2820,7 @@ void QuadrateLSP::handleRangeFormatting(const std::string& id, const std::string
 				}
 
 				json_t* edit = json_object();
-				json_object_set_new(edit, "range", makeLspRange(startLine, 0, lastLine, origLines[lastLine].size()));
+				json_object_set_new(edit, "range", lspMakeRange(startLine, 0, lastLine, origLines[lastLine].size()));
 				json_object_set_new(edit, "newText", json_string(rangeText.c_str()));
 				json_array_append_new(edits, edit);
 			}
