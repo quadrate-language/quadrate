@@ -102,12 +102,47 @@ static std::string dynamicLibraryLinkName(const std::string& library) {
 	return libName;
 }
 
-static void appendWords(std::vector<std::string>& out, const std::string& text) {
-	std::istringstream words(text);
-	std::string word;
-	while (words >> word) {
-		out.push_back(word);
+// Prints "[TIMING] <prefix><label>: <ms>ms" for each lap when QUADC_TIMING is set
+class PhaseTimer {
+public:
+	explicit PhaseTimer(const char* prefix) : mPrefix(prefix), mLast(std::chrono::steady_clock::now()) {
 	}
+
+	// Restart the clock without printing
+	void reset() {
+		mLast = std::chrono::steady_clock::now();
+	}
+
+	// Print the time since construction or the last lap/reset, then restart the clock
+	void lap(const char* label) {
+		if (!enabled()) {
+			return;
+		}
+		auto now = std::chrono::steady_clock::now();
+		auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(now - mLast).count();
+		std::cerr << "[TIMING] " << mPrefix << label << ": " << ms << "ms" << std::endl;
+		mLast = now;
+	}
+
+private:
+	static bool enabled() {
+		static const bool on = std::getenv("QUADC_TIMING") != nullptr;
+		return on;
+	}
+
+	const char* mPrefix;
+	std::chrono::steady_clock::time_point mLast;
+};
+
+// Groups static libraries so the linker resolves circular references between them
+static void appendGroup(
+		std::vector<std::string>& args, const std::vector<std::string>& group, const char* start, const char* end) {
+	if (group.empty()) {
+		return;
+	}
+	args.emplace_back(start);
+	args.insert(args.end(), group.begin(), group.end());
+	args.emplace_back(end);
 }
 
 static bool isProgramInPath(const std::string& name) {
@@ -166,6 +201,62 @@ static int runProgram(const std::vector<std::string>& args, bool silenceStderr) 
 		return WEXITSTATUS(status);
 	}
 	return -1;
+}
+
+// What the linker needs beyond the program's object file
+struct LinkInputs {
+	std::string runtimeLib;					 // the Quadrate runtime static library
+	std::vector<std::string> staticLibs;	 // imported static libraries, as full paths
+	std::vector<std::string> dynamicLibs;	 // imported shared libraries, as -l flags
+	std::vector<std::string> importArgs;	 // staticLibs and dynamicLibs interleaved in import order
+	std::vector<std::string> transitiveDeps; // from .deps files and the stdlib natives
+};
+
+// Links with ld.lld directly, which is considerably faster than going through clang. Only for
+// native x86-64 Linux builds with lld and the CRT files installed; returns false (with lld's
+// errors suppressed) whenever that is not possible or the link fails, so the caller can fall
+// back to clang.
+static bool tryLinkWithLld(const std::string& output, const std::string& objFile, const LinkInputs& in) {
+	if (!isProgramInPath("ld.lld")) {
+		return false;
+	}
+	auto crt = Qd::findCrtDirs();
+	if (!crt) {
+		return false;
+	}
+
+	std::vector<std::string> args = {"ld.lld", "--hash-style=gnu", "--build-id", "--eh-frame-hdr", "-m", "elf_x86_64",
+			"-pie", "-dynamic-linker", "/lib64/ld-linux-x86-64.so.2", "--gc-sections", "-o", output,
+			crt->crtDir + "/Scrt1.o", crt->crtDir + "/crti.o", crt->gccCrtDir + "/crtbeginS.o", "-L" + crt->gccCrtDir,
+			"-L" + crt->crtDir, objFile, in.runtimeLib};
+	args.insert(args.end(), in.staticLibs.begin(), in.staticLibs.end());
+	args.insert(args.end(), in.dynamicLibs.begin(), in.dynamicLibs.end());
+	for (const char* flag : {"-lm", "-lstdc++", "-lgcc", "--as-needed", "-lgcc_s", "--no-as-needed", "-lc", "-lgcc",
+				 "--as-needed", "-lgcc_s", "--no-as-needed"}) {
+		args.emplace_back(flag);
+	}
+	args.push_back(crt->gccCrtDir + "/crtendS.o");
+	args.push_back(crt->crtDir + "/crtn.o");
+	appendGroup(args, in.transitiveDeps, "--start-group", "--end-group");
+
+	PhaseTimer timer("");
+	int result = runProgram(args, true);
+	timer.lap("system(ld.lld)");
+	return result == 0;
+}
+
+static bool linkWithClang(const std::string& output, const std::string& objFile, const LinkInputs& in) {
+	std::vector<std::string> args = {"clang", "-Wl,--gc-sections", "-o", output, objFile, in.runtimeLib};
+	args.insert(args.end(), in.importArgs.begin(), in.importArgs.end());
+	// C11 threads don't need -lpthread, but the C++ filesystem code needs -lstdc++
+	args.emplace_back("-lm");
+	args.emplace_back("-lstdc++");
+	appendGroup(args, in.transitiveDeps, "-Wl,--start-group", "-Wl,--end-group");
+
+	PhaseTimer timer("");
+	int result = runProgram(args, false);
+	timer.lap("system(clang)");
+	return result == 0;
 }
 
 namespace Qd {
@@ -2987,17 +3078,7 @@ namespace Qd {
 	}
 
 	bool LlvmGenerator::Impl::generateProgram(IAstNode* root) {
-		// Timing helper - only active when QUADC_TIMING is set
-		static bool timing = std::getenv("QUADC_TIMING") != nullptr;
-		auto timeLast = std::chrono::steady_clock::now();
-		auto printTiming = [&](const char* label) {
-			if (timing) {
-				auto now = std::chrono::steady_clock::now();
-				auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(now - timeLast).count();
-				std::cerr << "[TIMING]   irGeneration/" << label << ": " << ms << "ms" << std::endl;
-				timeLast = now;
-			}
-		};
+		PhaseTimer timer("  irGeneration/");
 
 		if (!root) {
 			std::cerr << "Error: Root node is null" << std::endl;
@@ -3007,48 +3088,48 @@ namespace Qd {
 		applyTargetLayout();
 
 		setupRuntimeDeclarations();
-		printTiming("setupRuntimeDeclarations");
+		timer.lap("setupRuntimeDeclarations");
 
 		// Type aliases first: every signature read below, the imported ones included, goes
 		// through resolveTypeName
 		collectTypeAliases(root);
 		declareImports(root);
-		printTiming("declareImports");
+		timer.lap("declareImports");
 
 		collectConstants(root);
-		printTiming("collectConstants");
+		timer.lap("collectConstants");
 
 		collectGlobalVars(root);
-		printTiming("collectGlobalVars");
+		timer.lap("collectGlobalVars");
 
 		processStructs(root);
-		printTiming("processStructs");
+		timer.lap("processStructs");
 
 		const bool generateCMain = generatesCMain(root);
 
 		declareProgramFunctions(root, generateCMain);
-		printTiming("declareProgramFunctions");
+		timer.lap("declareProgramFunctions");
 
 		if (!declareModuleFunctions(root)) {
 			return false;
 		}
-		printTiming("declareModuleFunctions");
+		timer.lap("declareModuleFunctions");
 
 		// Every function is declared now, so the native set can be settled before any call to a
 		// native version is emitted.
 		collectNonIntegerSignatureFunctions(root);
 		demoteNonNativeFunctions(root);
-		printTiming("demoteNonNativeFunctions");
+		timer.lap("demoteNonNativeFunctions");
 
 		if (!generateFunctionBodies(root, generateCMain)) {
 			return false;
 		}
-		printTiming("generateFunctionBodies");
+		timer.lap("generateFunctionBodies");
 
 		if (!generateTests(root) || !generateEntryPoints(root, generateCMain)) {
 			return false;
 		}
-		printTiming("generateEntryPoints");
+		timer.lap("generateEntryPoints");
 
 		if (debugInfoEnabled && debugBuilder) {
 			debugBuilder->finalize();
@@ -3060,7 +3141,7 @@ namespace Qd {
 			std::cerr << "LLVM module verification failed:\n" << errorMsg << std::endl;
 			return false;
 		}
-		printTiming("verifyModule");
+		timer.lap("verifyModule");
 
 		return !compilationFailed;
 	}
@@ -3225,17 +3306,7 @@ namespace Qd {
 	}
 
 	bool LlvmGenerator::writeObject(const std::string& filename) {
-		// Timing helper - only active when QUADC_TIMING is set
-		static bool timing = std::getenv("QUADC_TIMING") != nullptr;
-		auto timeLast = std::chrono::steady_clock::now();
-		auto printTiming = [&](const char* label) {
-			if (timing) {
-				auto now = std::chrono::steady_clock::now();
-				auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(now - timeLast).count();
-				std::cerr << "[TIMING]   writeObject/" << label << ": " << ms << "ms" << std::endl;
-				timeLast = now;
-			}
-		};
+		PhaseTimer timer("  writeObject/");
 
 		if (!mImpl || !mImpl->module) {
 			return false;
@@ -3247,7 +3318,7 @@ namespace Qd {
 		llvm::InitializeAllTargetMCs();
 		llvm::InitializeAllAsmParsers();
 		llvm::InitializeAllAsmPrinters();
-		printTiming("initTargets");
+		timer.lap("initTargets");
 
 		// Use custom target triple if set, otherwise use host default
 		std::string targetTripleStr;
@@ -3325,7 +3396,7 @@ namespace Qd {
 #endif
 
 		mImpl->module->setDataLayout(targetMachine->createDataLayout());
-		printTiming("createTargetMachine");
+		timer.lap("createTargetMachine");
 
 		// Always run GlobalDCE to eliminate unused internal functions (even at -O0)
 		// This significantly reduces code generation time by not compiling dead code
@@ -3350,7 +3421,7 @@ namespace Qd {
 			}
 			npm.run(*mImpl->module, mam);
 		}
-		printTiming("alwaysInlineAndDCE");
+		timer.lap("alwaysInlineAndDCE");
 
 		// Run optimization passes if optimization level > 0
 		if (mImpl->optimizationLevel > 0) {
@@ -3384,7 +3455,7 @@ namespace Qd {
 
 			llvm::ModulePassManager optMpm = optPb.buildPerModuleDefaultPipeline(optLevel);
 			optMpm.run(*mImpl->module, optMam);
-			printTiming("optimizationPasses");
+			timer.lap("optimizationPasses");
 		}
 
 		std::error_code ec;
@@ -3399,26 +3470,53 @@ namespace Qd {
 			std::cerr << "TargetMachine can't emit a file of this type" << std::endl;
 			return false;
 		}
-		printTiming("setupCodeGen");
+		timer.lap("setupCodeGen");
 
 		pass.run(*mImpl->module);
-		printTiming("codeGen");
+		timer.lap("codeGen");
 
 		dest.flush();
 
 		return true;
 	}
 
-	bool LlvmGenerator::writeExecutable(const std::string& filename) {
-		// Timing helper - only active when QUADC_TIMING is set
-		static bool timing = std::getenv("QUADC_TIMING") != nullptr;
-		auto start = std::chrono::steady_clock::now();
+	// The path to link an imported static library ("libmath.a") from: the package search paths
+	// first, then the runtime library directory, else the name as given.
+	static std::string findImportedStaticLib(
+			const std::string& library, const std::vector<std::string>& searchPaths, const std::string& libDir) {
+		std::error_code ec;
+		for (const auto& searchPath : searchPaths) {
+			std::string candidate = searchPath + "/" + library;
+			if (std::filesystem::exists(candidate, ec)) {
+				return candidate;
+			}
+		}
+		std::string resolved = resolveStaticLibrary(library, libDir);
+		return resolved.empty() ? library : resolved;
+	}
 
-		for (const auto& library : mImpl->importedLibraries) {
-			if (library.size() >= 2 && library.substr(library.size() - 2) == ".a") {
+	// Adds every stdlib native library in <libDir>/quadrate (and its dependencies) so external
+	// modules can resolve stdlib symbols
+	static void collectStdlibNatives(const std::string& libDir, StaticLibDeps& deps) {
+		std::error_code ec;
+		for (const auto& entry : std::filesystem::directory_iterator(libDir + "/quadrate", ec)) {
+			if (!entry.is_regular_file(ec)) {
 				continue;
 			}
-			if (!isValidDynamicLibraryName(dynamicLibraryLinkName(library))) {
+			std::string fn = entry.path().filename().string();
+			if ((startsWith(fn, "libqd") || isStdlibImport(fn)) && endsWith(fn, ".a") && fn != "libqd.a") {
+				std::string libPath = entry.path().string();
+				if (!deps.processed.count(libPath)) {
+					deps.deps.push_back(libPath);
+					collectDeps(libPath, libDir, deps);
+				}
+			}
+		}
+	}
+
+	bool LlvmGenerator::writeExecutable(const std::string& filename) {
+		for (const auto& library : mImpl->importedLibraries) {
+			if (!endsWith(library, ".a") && !isValidDynamicLibraryName(dynamicLibraryLinkName(library))) {
 				std::cerr << "Error: invalid library name in import: '" << library << "'" << std::endl;
 				return false;
 			}
@@ -3442,329 +3540,47 @@ namespace Qd {
 			}
 		} objDirCleanup{objDir};
 
+		PhaseTimer timer("");
 		std::string objFile = (objDir / "program.o").string();
 		if (!writeObject(objFile)) {
 			return false;
 		}
-
-		if (timing) {
-			auto objEnd = std::chrono::steady_clock::now();
-			auto objMs = std::chrono::duration_cast<std::chrono::milliseconds>(objEnd - start).count();
-			std::cerr << "[TIMING] writeObject: " << objMs << "ms" << std::endl;
-		}
+		timer.lap("writeObject");
 
 		const std::string libDir = findLibraryDir();
-
-		// Standard library subdirectory (quadrate/) where static libs live
-		std::string stdlibDir = libDir + "/quadrate";
-
-		// Build library flags - link static libraries directly
-		// Check for nested structure (build directory) first, then flat structure (dist/lib/quadrate/)
-
-		// Track which libraries have been processed to avoid duplicates and circular dependencies
-		std::set<std::string> processedLibraries;
-		std::vector<std::string> allDeps;
-
-		// Helper function to recursively process a library and its .deps file
-		std::function<void(const std::string&)> processLibraryDeps;
-		processLibraryDeps = [&](const std::string& libPath) {
-			// Skip if already processed
-			if (processedLibraries.count(libPath)) {
-				return;
-			}
-			processedLibraries.insert(libPath);
-
-			// Check for .deps file
-			std::string depsFile = libPath;
-			if (depsFile.size() > 2 && depsFile.substr(depsFile.size() - 2) == ".a") {
-				depsFile = depsFile.substr(0, depsFile.size() - 2) + ".deps";
-			}
-
-			if (std::filesystem::exists(depsFile)) {
-				std::ifstream deps(depsFile);
-				if (deps.is_open()) {
-					std::string depLine;
-					while (std::getline(deps, depLine)) {
-						// Trim whitespace
-						depLine.erase(0, depLine.find_first_not_of(" \t\r\n"));
-						depLine.erase(depLine.find_last_not_of(" \t\r\n") + 1);
-						if (!depLine.empty()) {
-							// Expand ${VAR} environment variables
-							size_t pos = 0;
-							while ((pos = depLine.find("${", pos)) != std::string::npos) {
-								size_t endPos = depLine.find("}", pos);
-								if (endPos != std::string::npos) {
-									std::string varName = depLine.substr(pos + 2, endPos - pos - 2);
-									const char* varValue = std::getenv(varName.c_str());
-									std::string replacement = varValue ? varValue : "";
-									depLine.replace(pos, endPos - pos + 1, replacement);
-									pos += replacement.length();
-								} else {
-									break;
-								}
-							}
-
-							// Check if it's an absolute path to a .a file (transitive native dependency)
-							if (depLine[0] == '/' && depLine.size() > 2 && depLine.substr(depLine.size() - 2) == ".a") {
-								std::string resolvedDep = depLine;
-								if (!std::filesystem::exists(depLine)) {
-									// Absolute path doesn't exist — try stdlib libDir
-									// Extract base name: "/path/to/libnet_static.a" -> "net"
-									std::string fn = std::filesystem::path(depLine).filename().string();
-									std::string bn = fn;
-									if (bn.rfind("lib", 0) == 0) {
-										bn = bn.substr(3);
-									}
-									if (bn.size() > 2 && bn.substr(bn.size() - 2) == ".a") {
-										bn = bn.substr(0, bn.size() - 2);
-									}
-									if (bn.size() > 7 && bn.substr(bn.size() - 7) == "_static") {
-										bn = bn.substr(0, bn.size() - 7);
-									}
-									std::string stdlibPath = findStaticLib(libDir, bn);
-									if (!stdlibPath.empty()) {
-										resolvedDep = stdlibPath;
-									} else if (std::filesystem::exists(stdlibDir + "/" + fn)) {
-										resolvedDep = stdlibDir + "/" + fn;
-									}
-								}
-								allDeps.push_back(resolvedDep);
-								processLibraryDeps(resolvedDep);
-							}
-							// For -l<name> entries, try to resolve to full path if it's a Quadrate library
-							else if (depLine.rfind("-l", 0) == 0 && depLine.size() > 2) {
-								std::string depLib = findStaticLib(libDir, depLine.substr(2));
-								if (!depLib.empty()) {
-									allDeps.push_back(depLib);
-									processLibraryDeps(depLib);
-								} else {
-									// System library, use -l flag as-is
-									appendWords(allDeps, depLine);
-								}
-							} else {
-								appendWords(allDeps, depLine);
-							}
-						}
-					}
-				}
-			}
-		};
-
-		std::string qdrtStaticPath = findStaticLib(libDir, "rt");
-		if (qdrtStaticPath.empty()) {
-			// Fallback to flat path (will error later if doesn't exist)
-			qdrtStaticPath = libDir + "/librt.a";
+		LinkInputs inputs;
+		inputs.runtimeLib = findStaticLib(libDir, "rt");
+		if (inputs.runtimeLib.empty()) {
+			// Flat-layout fallback; the link reports it if it doesn't exist either
+			inputs.runtimeLib = libDir + "/librt.a";
 		}
 
-		std::vector<std::string> libraryFlags = {qdrtStaticPath};
-		std::vector<std::string> dynamicLibFlags;
-
-		// Track resolved static library paths for use in lld command
-		std::vector<std::string> resolvedStaticLibs;
-
-		// Add imported libraries
+		// Static libraries link by full path. No -L flags are added for module directories: a
+		// module's libfoo.so would shadow a system -lfoo that a .deps file asks for.
+		StaticLibDeps deps;
 		for (const auto& library : mImpl->importedLibraries) {
-			// Check if it's already a .a file (static library)
-			if (library.size() >= 2 && library.substr(library.size() - 2) == ".a") {
-				// It's a static library, link it directly
-				std::string foundLibPath;
-
-				// First, check in additional library search paths (third-party packages)
-				for (const auto& searchPath : mImpl->librarySearchPaths) {
-					std::string candidatePath = searchPath + "/" + library;
-					if (std::filesystem::exists(candidatePath)) {
-						foundLibPath = candidatePath;
-						break;
-					}
-				}
-
-				// If not found in search paths, check main libDir
-				if (foundLibPath.empty() && library.rfind("lib", 0) == 0) {
-					// "libmath.a" -> "math", "librt_static.a" -> "rt"
-					std::string libBaseName = library.substr(3, library.size() - 5);
-					if (libBaseName.size() > 7 && libBaseName.substr(libBaseName.size() - 7) == "_static") {
-						libBaseName = libBaseName.substr(0, libBaseName.size() - 7);
-					}
-					foundLibPath = findStaticLib(libDir, libBaseName);
-				}
-				if (foundLibPath.empty()) {
-					if (std::filesystem::exists(stdlibDir + "/" + library)) {
-						foundLibPath = stdlibDir + "/" + library;
-					} else if (std::filesystem::exists(libDir + "/" + library)) {
-						// User libraries in dist/lib/
-						foundLibPath = libDir + "/" + library;
-					} else {
-						// Try bare path (fallback)
-						foundLibPath = library;
-					}
-				}
-
-				// Add the library and recursively process its .deps file for transitive dependencies
-				libraryFlags.push_back(foundLibPath);
-				resolvedStaticLibs.push_back(foundLibPath);
-				processLibraryDeps(foundLibPath);
+			if (endsWith(library, ".a")) {
+				std::string path = findImportedStaticLib(library, mImpl->librarySearchPaths, libDir);
+				inputs.staticLibs.push_back(path);
+				inputs.importArgs.push_back(path);
+				collectDeps(path, libDir, deps);
 			} else {
-				// Handle .so libraries (dynamic linking)
-				dynamicLibFlags.push_back("-l" + dynamicLibraryLinkName(library));
-				libraryFlags.push_back(dynamicLibFlags.back());
+				inputs.dynamicLibs.push_back("-l" + dynamicLibraryLinkName(library));
+				inputs.importArgs.push_back(inputs.dynamicLibs.back());
 			}
 		}
+		collectStdlibNatives(libDir, deps);
+		inputs.transitiveDeps = std::move(deps.deps);
 
-		// Add all stdlib native libraries so external modules can resolve stdlib symbols
-		if (!stdlibDir.empty() && std::filesystem::exists(stdlibDir)) {
-			for (const auto& entry : std::filesystem::directory_iterator(stdlibDir)) {
-				if (!entry.is_regular_file()) {
-					continue;
-				}
-				std::string fn = entry.path().filename().string();
-				if ((fn.rfind("libqd", 0) == 0 || isStdlibImport(fn)) && fn.size() > 2 &&
-						fn.substr(fn.size() - 2) == ".a" && fn != "libqd.a") {
-					std::string libPath = entry.path().string();
-					if (!processedLibraries.count(libPath)) {
-						allDeps.push_back(libPath);
-						processLibraryDeps(libPath);
-					}
-				}
-			}
+		// Cross-compiles always go through clang, which knows the target's CRT and loader
+		if (mImpl->targetTriple.empty() && tryLinkWithLld(filename, objFile, inputs)) {
+			return true;
 		}
-
-		// Add standard system libraries
-		// Note: C11 threads don't need -lpthread, but we need -lstdc++ for C++ filesystem code
-		libraryFlags.push_back("-lm");
-		libraryFlags.push_back("-lstdc++");
-
-		// Add transitive dependencies from .deps files
-		// Use --start-group/--end-group to resolve circular dependencies between static libraries
-		if (!allDeps.empty()) {
-			libraryFlags.push_back("-Wl,--start-group");
-			libraryFlags.insert(libraryFlags.end(), allDeps.begin(), allDeps.end());
-			libraryFlags.push_back("-Wl,--end-group");
-		}
-
-		// Note: We don't add -L flags for module lib directories because:
-		// 1. Static libraries are already linked by full path
-		// 2. Deps use system libraries via -l flags and shouldn't be shadowed by module libs
-		// (e.g., a module named "glut" would have libglut.so which would shadow system -lglut)
-
-		// Try to use ld.lld directly for faster linking
-		// Fall back to clang if lld fails or is not available
-		int result = -1;
-		bool usedLld = false;
-
-		// Check if ld.lld is available and we're not cross-compiling
-		if (mImpl->targetTriple.empty()) {
-			// Check for lld availability
-			if (isProgramInPath("ld.lld")) {
-				// Try direct lld linking - significantly faster than going through clang
-				// Find CRT files using standard locations
-				std::string crtDir;
-				std::string gccCrtDir;
-
-				// Common CRT locations on Linux
-				if (std::filesystem::exists("/usr/lib/crt1.o")) {
-					crtDir = "/usr/lib";
-				} else if (std::filesystem::exists("/usr/lib64/crt1.o")) {
-					crtDir = "/usr/lib64";
-				} else if (std::filesystem::exists("/usr/lib/x86_64-linux-gnu/crt1.o")) {
-					crtDir = "/usr/lib/x86_64-linux-gnu";
-				}
-
-				// Find GCC CRT files (crtbegin.o, crtend.o) - try common GCC paths
-				for (const auto& path : {"/usr/lib64/gcc/x86_64-pc-linux-gnu", "/usr/lib/gcc/x86_64-pc-linux-gnu",
-							 "/usr/lib/gcc/x86_64-linux-gnu"}) {
-					if (std::filesystem::exists(path)) {
-						// Find the latest GCC version directory
-						for (const auto& entry : std::filesystem::directory_iterator(path)) {
-							if (entry.is_directory()) {
-								std::string checkPath = entry.path().string() + "/crtbeginS.o";
-								if (std::filesystem::exists(checkPath)) {
-									gccCrtDir = entry.path().string();
-									break;
-								}
-							}
-						}
-						if (!gccCrtDir.empty()) {
-							break;
-						}
-					}
-				}
-
-				if (!crtDir.empty() && !gccCrtDir.empty()) {
-					// Build lld command with CRT files
-					std::vector<std::string> lldArgs = {"ld.lld", "--hash-style=gnu", "--build-id", "--eh-frame-hdr",
-							"-m", "elf_x86_64", "-pie", "-dynamic-linker", "/lib64/ld-linux-x86-64.so.2",
-							"--gc-sections", "-o", filename, crtDir + "/Scrt1.o", crtDir + "/crti.o",
-							gccCrtDir + "/crtbeginS.o", "-L" + gccCrtDir, "-L" + crtDir, objFile, qdrtStaticPath};
-
-					// Add resolved static libraries (already have full paths)
-					lldArgs.insert(lldArgs.end(), resolvedStaticLibs.begin(), resolvedStaticLibs.end());
-
-					// Add dynamic libraries (.so)
-					lldArgs.insert(lldArgs.end(), dynamicLibFlags.begin(), dynamicLibFlags.end());
-
-					// Add standard libraries and CRT files
-					for (const char* flag : {"-lm", "-lstdc++", "-lgcc", "--as-needed", "-lgcc_s", "--no-as-needed",
-								 "-lc", "-lgcc", "--as-needed", "-lgcc_s", "--no-as-needed"}) {
-						lldArgs.emplace_back(flag);
-					}
-					lldArgs.push_back(gccCrtDir + "/crtendS.o");
-					lldArgs.push_back(crtDir + "/crtn.o");
-
-					// Add transitive dependencies
-					if (!allDeps.empty()) {
-						lldArgs.emplace_back("--start-group");
-						lldArgs.insert(lldArgs.end(), allDeps.begin(), allDeps.end());
-						lldArgs.emplace_back("--end-group");
-					}
-
-					// Suppress error output (errors will fall back to clang)
-					if (timing) {
-						auto lldStart = std::chrono::steady_clock::now();
-						result = runProgram(lldArgs, true);
-						auto lldEnd = std::chrono::steady_clock::now();
-						auto lldMs = std::chrono::duration_cast<std::chrono::milliseconds>(lldEnd - lldStart).count();
-						std::cerr << "[TIMING] system(ld.lld): " << lldMs << "ms" << std::endl;
-					} else {
-						result = runProgram(lldArgs, true);
-					}
-
-					if (result == 0) {
-						usedLld = true;
-					}
-				}
-			}
-		}
-
-		// Fall back to clang if lld wasn't used or failed
-		if (!usedLld) {
-			std::vector<std::string> linkArgs = {"clang", "-Wl,--gc-sections", "-o", filename, objFile};
-			linkArgs.insert(linkArgs.end(), libraryFlags.begin(), libraryFlags.end());
-
-			if (timing) {
-				auto linkStart = std::chrono::steady_clock::now();
-				result = runProgram(linkArgs, false);
-				auto linkEnd = std::chrono::steady_clock::now();
-				auto linkMs = std::chrono::duration_cast<std::chrono::milliseconds>(linkEnd - linkStart).count();
-				std::cerr << "[TIMING] system(clang): " << linkMs << "ms" << std::endl;
-			} else {
-				result = runProgram(linkArgs, false);
-			}
-		}
-
-		return result == 0;
+		return linkWithClang(filename, objFile, inputs);
 	}
 
 	int LlvmGenerator::runJIT() {
-		static bool timing = std::getenv("QUADC_TIMING") != nullptr;
-		auto timeStart = std::chrono::steady_clock::now();
-		auto printTiming = [&](const char* label) {
-			if (timing) {
-				auto now = std::chrono::steady_clock::now();
-				auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(now - timeStart).count();
-				std::cerr << "[TIMING]   jit/" << label << ": " << ms << "ms" << std::endl;
-				timeStart = now;
-			}
-		};
+		PhaseTimer timer("  jit/");
 
 		if (!mImpl->module) {
 			std::cerr << "Error: No module generated. Call generate() first." << std::endl;
@@ -3774,7 +3590,7 @@ namespace Qd {
 		// Initialize native target for JIT
 		llvm::InitializeNativeTarget();
 		llvm::InitializeNativeTargetAsmPrinter();
-		printTiming("initTargets");
+		timer.lap("initTargets");
 
 		// Load runtime library so JIT can resolve symbols.
 		// The runtime symbols need to be available in the current process.
@@ -3787,28 +3603,21 @@ namespace Qd {
 		// `quad build`, which links against the right library, produces a correct binary.
 		void* rtHandle = nullptr;
 
-		// 1. Explicit override.
-		if (const char* libDir = std::getenv("QUADRATE_LIBDIR")) {
-			std::string fullPath = std::string(libDir) + "/libqdrt.so";
-			rtHandle = dlopen(fullPath.c_str(), RTLD_NOW | RTLD_GLOBAL);
+		// 1. The runtime in the library directory `quad build` links against: QUADRATE_LIBDIR,
+		//    ./dist/lib, or the lib/ installed next to this executable (dist/bin/quad -> dist/lib).
+		// 2. Beside the executable, for a flat layout.
+		std::vector<std::filesystem::path> candidates = {std::filesystem::path(findLibraryDir()) / "libqdrt.so"};
+		char exePathBuf[4096];
+		int len = exe_path_platform_get(exePathBuf, sizeof(exePathBuf));
+		if (len > 0 && static_cast<size_t>(len) < sizeof(exePathBuf)) {
+			candidates.push_back(std::filesystem::path(exePathBuf).parent_path() / "libqdrt.so");
 		}
-
-		// 2. The runtime installed next to this executable (dist/bin/quad -> dist/lib/libqdrt.so),
-		//    or beside it for a flat layout.
-		if (!rtHandle) {
-			char exePathBuf[4096];
-			int len = exe_path_platform_get(exePathBuf, sizeof(exePathBuf));
-			if (len > 0) {
-				std::filesystem::path exeDir = std::filesystem::path(exePathBuf).parent_path();
-				for (const auto& candidate : {exeDir / ".." / "lib" / "libqdrt.so", exeDir / "libqdrt.so"}) {
-					std::error_code ec;
-					if (!std::filesystem::exists(candidate, ec)) {
-						continue;
-					}
-					rtHandle = dlopen(candidate.c_str(), RTLD_NOW | RTLD_GLOBAL);
-					if (rtHandle) {
-						break;
-					}
+		for (const auto& candidate : candidates) {
+			std::error_code ec;
+			if (std::filesystem::exists(candidate, ec)) {
+				rtHandle = dlopen(candidate.c_str(), RTLD_NOW | RTLD_GLOBAL);
+				if (rtHandle) {
+					break;
 				}
 			}
 		}
@@ -3822,7 +3631,7 @@ namespace Qd {
 			std::cerr << "Error: Could not load libqdrt.so for JIT execution: " << dlerror() << std::endl;
 			return -1;
 		}
-		printTiming("loadRuntime");
+		timer.lap("loadRuntime");
 
 		// Create LLJIT instance with concurrent compilation and no optimization
 		// JIT mode is for quick testing, so skip optimizations for faster compilation
@@ -3844,7 +3653,7 @@ namespace Qd {
 			return -1;
 		}
 		auto jit = std::move(*jitExpected);
-		printTiming("createJIT");
+		timer.lap("createJIT");
 
 		// Add a generator for resolving symbols from the current process (including libqdrt)
 		auto& mainJD = jit->getMainJITDylib();
@@ -3857,7 +3666,7 @@ namespace Qd {
 			return -1;
 		}
 		mainJD.addGenerator(std::move(*processSymbolsGenerator));
-		printTiming("setupSymbols");
+		timer.lap("setupSymbols");
 
 		// The builders hold tracked references into the context's metadata (the DIBuilder its
 		// unfinished nodes, the IRBuilder its debug location), so they go before the context
@@ -3876,7 +3685,7 @@ namespace Qd {
 			dlclose(rtHandle);
 			return -1;
 		}
-		printTiming("addModule");
+		timer.lap("addModule");
 
 		// Look up the main function
 		auto mainSymbol = jit->lookup("main");
@@ -3893,18 +3702,18 @@ namespace Qd {
 			dlclose(rtHandle);
 			return -1;
 		}
-		printTiming("lookupMain");
+		timer.lap("lookupMain");
 
 		// Cast to function pointer and call with argc/argv
 		// The generated main expects: int main(int argc, char** argv)
 		auto mainFn = mainSymbol->toPtr<int(int, char**)>();
-		printTiming("prepareCall");
+		timer.lap("prepareCall");
 
 		// Set up minimal argc/argv (program name only, no user arguments)
 		const char* programName = "quadc";
 		char* argv[] = {const_cast<char*>(programName), nullptr};
 		int result = mainFn(1, argv);
-		printTiming("execute");
+		timer.lap("execute");
 
 		dlclose(rtHandle);
 		return result;

@@ -2,6 +2,8 @@
 
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
+#include <sstream>
 #include <system_error>
 
 extern "C" {
@@ -31,6 +33,141 @@ namespace Qd {
 			}
 		}
 		return "";
+	}
+
+	std::string staticLibBaseName(const std::string& fileName) {
+		std::string name = fileName;
+		if (startsWith(name, "lib")) {
+			name.erase(0, 3);
+		}
+		if (endsWith(name, ".a")) {
+			name.resize(name.size() - 2);
+		}
+		if (endsWith(name, "_static")) {
+			name.resize(name.size() - 7);
+		}
+		return name;
+	}
+
+	std::string resolveStaticLibrary(const std::string& fileName, const std::string& libDir) {
+		std::string found = findStaticLib(libDir, staticLibBaseName(fileName));
+		if (!found.empty()) {
+			return found;
+		}
+		std::error_code ec;
+		for (const fs::path& candidate : {fs::path(libDir) / "quadrate" / fileName, fs::path(libDir) / fileName}) {
+			if (fs::exists(candidate, ec)) {
+				return candidate.string();
+			}
+		}
+		return "";
+	}
+
+	static void appendWords(std::vector<std::string>& out, const std::string& text) {
+		std::istringstream words(text);
+		std::string word;
+		while (words >> word) {
+			out.push_back(word);
+		}
+	}
+
+	static std::string trim(const std::string& s) {
+		const char* ws = " \t\r\n";
+		size_t begin = s.find_first_not_of(ws);
+		if (begin == std::string::npos) {
+			return "";
+		}
+		return s.substr(begin, s.find_last_not_of(ws) + 1 - begin);
+	}
+
+	static std::string expandEnvVars(std::string line) {
+		size_t pos = 0;
+		while ((pos = line.find("${", pos)) != std::string::npos) {
+			size_t endPos = line.find('}', pos);
+			if (endPos == std::string::npos) {
+				break;
+			}
+			const char* value = std::getenv(line.substr(pos + 2, endPos - pos - 2).c_str());
+			std::string replacement = value ? value : "";
+			line.replace(pos, endPos - pos + 1, replacement);
+			pos += replacement.size();
+		}
+		return line;
+	}
+
+	void collectDeps(const std::string& libPath, const std::string& libDir, StaticLibDeps& out) {
+		if (!out.processed.insert(libPath).second || !endsWith(libPath, ".a")) {
+			return;
+		}
+
+		std::ifstream depsFile(libPath.substr(0, libPath.size() - 2) + ".deps");
+		std::string line;
+		while (std::getline(depsFile, line)) {
+			line = trim(line);
+			if (line.empty()) {
+				continue;
+			}
+			line = expandEnvVars(line);
+
+			if (startsWith(line, "/") && endsWith(line, ".a")) {
+				// Absolute path to a static library (transitive native dependency). When it does
+				// not exist (e.g. the .deps file was written on another machine), look for a library
+				// of the same name under libDir.
+				std::string dep = line;
+				std::error_code ec;
+				if (!fs::exists(dep, ec)) {
+					std::string resolved = resolveStaticLibrary(fs::path(dep).filename().string(), libDir);
+					if (!resolved.empty()) {
+						dep = resolved;
+					}
+				}
+				out.deps.push_back(dep);
+				collectDeps(dep, libDir, out);
+			} else if (startsWith(line, "-l") && line.size() > 2) {
+				// A Quadrate library links by full path; anything else is a system library.
+				std::string dep = findStaticLib(libDir, line.substr(2));
+				if (!dep.empty()) {
+					out.deps.push_back(dep);
+					collectDeps(dep, libDir, out);
+				} else {
+					appendWords(out.deps, line);
+				}
+			} else {
+				appendWords(out.deps, line);
+			}
+		}
+	}
+
+	std::optional<CrtDirs> findCrtDirs() {
+		std::error_code ec;
+		CrtDirs dirs;
+		for (const char* dir : {"/usr/lib", "/usr/lib64", "/usr/lib/x86_64-linux-gnu"}) {
+			if (fs::exists(fs::path(dir) / "crt1.o", ec)) {
+				dirs.crtDir = dir;
+				break;
+			}
+		}
+
+		for (const char* gccRoot : {"/usr/lib64/gcc/x86_64-pc-linux-gnu", "/usr/lib/gcc/x86_64-pc-linux-gnu",
+					 "/usr/lib/gcc/x86_64-linux-gnu"}) {
+			if (!fs::exists(gccRoot, ec)) {
+				continue;
+			}
+			for (const auto& entry : fs::directory_iterator(gccRoot, ec)) {
+				if (entry.is_directory(ec) && fs::exists(entry.path() / "crtbeginS.o", ec)) {
+					dirs.gccCrtDir = entry.path().string();
+					break;
+				}
+			}
+			if (!dirs.gccCrtDir.empty()) {
+				break;
+			}
+		}
+
+		if (dirs.crtDir.empty() || dirs.gccCrtDir.empty()) {
+			return std::nullopt;
+		}
+		return dirs;
 	}
 
 	static bool hasRuntime(const fs::path& dir) {
