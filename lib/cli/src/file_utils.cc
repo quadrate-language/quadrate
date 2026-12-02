@@ -16,6 +16,7 @@
 #include <iostream>
 #include <sstream>
 #include <stdexcept>
+#include <utility>
 
 namespace fs = std::filesystem;
 
@@ -72,7 +73,14 @@ namespace qdcli {
 		return ok;
 	}
 
-	std::string readFile(const std::string& filename) {
+	std::optional<std::string> tryReadFile(const std::string& filename, std::string* err) {
+		auto fail = [err](const std::string& message) -> std::optional<std::string> {
+			if (err) {
+				*err = message;
+			}
+			return std::nullopt;
+		};
+
 		// Only ever read something that has an end. A character device such as
 		// /dev/zero opens and streams happily forever, so `quadfmt /dev/zero` hung
 		// until it was killed; a directory opens too on Linux and then fails the
@@ -80,23 +88,36 @@ namespace qdcli {
 		std::error_code ec;
 		const fs::file_status status = fs::status(filename, ec);
 		if (ec) {
-			throw std::runtime_error(ec.message());
+			return fail(ec.message());
 		}
 		if (fs::is_directory(status)) {
-			throw std::runtime_error("Is a directory");
+			return fail("Is a directory");
 		}
 		if (!fs::is_regular_file(status)) {
-			throw std::runtime_error("Not a regular file");
+			return fail("Not a regular file");
 		}
 
+		errno = 0;
 		std::ifstream file(filename);
 		if (!file.good()) {
-			throw std::runtime_error(std::strerror(errno));
+			return fail(std::strerror(errno != 0 ? errno : EIO));
 		}
 
 		std::stringstream buffer;
 		buffer << file.rdbuf();
+		if (file.bad()) {
+			return fail(std::strerror(errno != 0 ? errno : EIO));
+		}
 		return buffer.str();
+	}
+
+	std::string readFile(const std::string& filename) {
+		std::string err;
+		auto content = tryReadFile(filename, &err);
+		if (!content) {
+			throw std::runtime_error(err);
+		}
+		return std::move(*content);
 	}
 
 	void writeFile(const std::string& filename, const std::string& content) {
@@ -155,13 +176,11 @@ namespace qdcli {
 
 	std::unordered_set<std::string> qdFileImports(const std::string& filePath) {
 		std::unordered_set<std::string> names;
-		std::ifstream file(filePath);
-		if (!file) {
+		const auto content = tryReadFile(filePath);
+		if (!content) {
 			return names;
 		}
-		std::stringstream buffer;
-		buffer << file.rdbuf();
-		const std::string source = buffer.str();
+		const std::string& source = *content;
 		Qd::Ast ast;
 		std::function<void(Qd::IAstNode*)> collect = [&](Qd::IAstNode* node) {
 			if (!node) {

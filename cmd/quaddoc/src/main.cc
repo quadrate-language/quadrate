@@ -1,5 +1,6 @@
 // quaddoc - Generate HTML documentation from Quadrate source files
 #include <quadrate/cli/cli.h>
+#include <quadrate/cli/file_utils.h>
 #include <quadrate/cli/help.h>
 #include <quadrate/qc/ast.h>
 #include <quadrate/qc/ast_node_constant.h>
@@ -131,24 +132,6 @@ static std::string htmlEscape(const std::string& s) {
 	return out;
 }
 
-static std::string readFile(const std::string& path) {
-	// Read only things that end. A character device such as /dev/zero opens and
-	// streams zeros forever, so passing one as --css hung the generator instead
-	// of failing it.
-	std::error_code ec;
-	const fs::file_status status = fs::status(path, ec);
-	if (ec || !fs::is_regular_file(status)) {
-		return "";
-	}
-	std::ifstream f(path);
-	if (!f) {
-		return "";
-	}
-	std::ostringstream ss;
-	ss << f.rdbuf();
-	return ss.str();
-}
-
 // Expand `use foo.qd` includes.
 //
 // Textual on purpose, and the only place a Quadrate construct is still matched
@@ -166,10 +149,11 @@ static std::string expandIncludes(const std::string& path, std::set<std::string>
 	if (!visited.insert(canonicalPath(path)).second) {
 		return "";
 	}
-	std::ifstream f(path);
-	if (!f) {
+	const auto source = qdcli::tryReadFile(path);
+	if (!source) {
 		return "";
 	}
+	std::istringstream f(*source);
 	std::string dir = fs::path(path).parent_path().string();
 	std::ostringstream out;
 	std::string line;
@@ -1038,12 +1022,14 @@ static int generate(const std::vector<Module>& modules, const std::string& outDi
 		}
 		f << defaultCSS;
 		if (!customCSSPath.empty()) {
-			std::string custom = readFile(customCSSPath);
-			if (custom.empty()) {
+			// tryReadFile refuses anything that is not a regular file: a character
+			// device such as /dev/zero passed as --css would otherwise stream forever
+			const auto custom = qdcli::tryReadFile(customCSSPath);
+			if (!custom || custom->empty()) {
 				std::cerr << "Error: Cannot read CSS file: " << customCSSPath << "\n";
 				return 1;
 			}
-			f << "\n/* Custom styles */\n" << custom;
+			f << "\n/* Custom styles */\n" << *custom;
 		}
 		if (!closeOutput(f, path)) {
 			return 1;

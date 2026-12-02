@@ -4,6 +4,7 @@
 #ifndef QDCLI_FILE_UTILS_H
 #define QDCLI_FILE_UTILS_H
 
+#include <optional>
 #include <string>
 #include <unordered_set>
 #include <vector>
@@ -25,6 +26,11 @@ namespace qdcli {
 	// Read entire file contents into a string
 	// Throws std::runtime_error if file cannot be opened
 	std::string readFile(const std::string& filename);
+
+	// Like readFile, but returns std::nullopt on failure and, if err is given,
+	// stores the reason there. Refuses directories and anything that is not a
+	// regular file (a character device such as /dev/zero would stream forever).
+	std::optional<std::string> tryReadFile(const std::string& filename, std::string* err = nullptr);
 
 	// Write string contents to a file
 	// Throws std::runtime_error if file cannot be written

@@ -1,4 +1,5 @@
 #include <quadrate/cli/cli.h>
+#include <quadrate/cli/file_utils.h>
 #include <quadrate/cli/help.h>
 #include <quadrate/platform/platform.h>
 #include <quadrate/qc/ast.h>
@@ -35,6 +36,7 @@
 #include <pwd.h>
 #include <readline/history.h>
 #include <readline/readline.h>
+#include <sstream>
 #include <string>
 #include <sys/types.h>
 #include <unistd.h>
@@ -893,11 +895,16 @@ private:
 	}
 
 	void loadSession(const std::string& filename) {
-		std::ifstream file(filename);
-		if (!file.good()) {
-			printf("%sError: Could not open file '%s' for reading%s\n", COLOR_RED, filename.c_str(), COLOR_RESET);
+		// Read through qdcli::tryReadFile, which refuses anything that is not a
+		// regular file: `:load /dev/zero` would otherwise stream forever
+		std::string readError;
+		const auto content = qdcli::tryReadFile(filename, &readError);
+		if (!content) {
+			printf("%sError: Could not open file '%s' for reading: %s%s\n", COLOR_RED, filename.c_str(),
+					readError.c_str(), COLOR_RESET);
 			return;
 		}
+		std::istringstream file(*content);
 
 		size_t count = 0;
 		forEachCompleteInput(file, [&](const std::string& input) {

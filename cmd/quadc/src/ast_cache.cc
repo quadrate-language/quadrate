@@ -2,6 +2,7 @@
 #include "diagnostics.h"
 #include <filesystem>
 #include <functional>
+#include <quadrate/cli/file_utils.h>
 #include <quadrate/qc/ast_node_use.h>
 
 AstCache& AstCache::instance() {
@@ -52,7 +53,7 @@ Qd::IAstNode* AstCache::getOrParse(
 	}
 
 	// Not cached, read and parse
-	auto bufferOpt = readFileContents(filePath);
+	auto bufferOpt = qdcli::tryReadFile(filePath);
 	if (!bufferOpt) {
 		if (outAst) {
 			*outAst = nullptr;

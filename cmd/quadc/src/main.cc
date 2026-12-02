@@ -706,12 +706,12 @@ static int compile(const Options& opts, const std::string& outputDir, const std:
 		}
 	}
 	for (const auto& file : opts.files) {
-		errno = 0;
-		auto source = readFileContents(file);
+		std::string readError;
+		auto source = qdcli::tryReadFile(file, &readError);
 		if (!source) {
 			// A tool-level failure, not a diagnostic: the `tool: path: message` shape quadfmt,
 			// quadlint and quaddoc use, not the `quadc: error:` one
-			printToolError(file + ": " + std::strerror(errno != 0 ? errno : EIO));
+			printToolError(file + ": " + readError);
 			return 1;
 		}
 		timer.step("setup");

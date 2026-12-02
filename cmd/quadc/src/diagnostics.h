@@ -1,9 +1,7 @@
 #ifndef QUADC_DIAGNOSTICS_H
 #define QUADC_DIAGNOSTICS_H
 
-#include <fstream>
 #include <iostream>
-#include <optional>
 #include <quadrate/qc/colors.h>
 #include <string>
 
@@ -41,25 +39,6 @@ inline void printNote(const std::string& message) {
 inline void printParseFailure(const std::string& file, size_t errorCount) {
 	std::cerr << Qd::Colors::bold() << "quadc: " << Qd::Colors::reset() << "parsing failed for " << file << " with "
 			  << errorCount << " errors" << std::endl;
-}
-
-// Read entire file contents into a string
-// Returns std::nullopt on failure (file not found or read error)
-inline std::optional<std::string> readFileContents(const std::string& filePath) {
-	std::ifstream file(filePath);
-	if (!file.is_open()) {
-		return std::nullopt;
-	}
-	file.seekg(0, std::ios::end);
-	auto pos = file.tellg();
-	file.seekg(0);
-	if (pos < 0) {
-		return std::nullopt;
-	}
-	size_t size = static_cast<size_t>(pos);
-	std::string buffer(size, ' ');
-	file.read(&buffer[0], static_cast<std::streamsize>(size));
-	return buffer;
 }
 
 #endif
