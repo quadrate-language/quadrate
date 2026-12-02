@@ -5,6 +5,9 @@ on:
     tags: ["*"]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   publish:
     name: Push PKGBUILD to the AUR
