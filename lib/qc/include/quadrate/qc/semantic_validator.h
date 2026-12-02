@@ -452,6 +452,19 @@ namespace Qd {
 		// it was written in.
 		void typeCheckAnonymousFunction(class AstNodeAnonymousFunction* anonFunc,
 				const std::unordered_map<std::string, StackValueType>& enclosingLocals);
+		// What a named and an anonymous function's body share, so that a check added to one
+		// applies to both. bindSignatureInputs starts the body on its inputs: a `def`'s named
+		// inputs (bindParams) become locals, the rest stay on the stack.
+		void bindSignatureInputs(const std::vector<std::unique_ptr<IAstNode>>& params, bool bindParams,
+				std::unordered_map<std::string, StackValueType>& localVariables, std::vector<StackValueType>& typeStack,
+				std::vector<std::string>& structTypeStack);
+		// Checks what the body left against the declared outputs. `label` opens each message
+		// ("Function 'f'"); nameOutputs refers to an output by its name rather than its position.
+		void checkDeclaredOutputs(const IAstNode* node, IAstNode* body, const std::string& label, bool nameOutputs,
+				const std::vector<std::unique_ptr<IAstNode>>& outputs, const std::vector<StackValueType>& typeStack,
+				const std::vector<std::string>& structTypeStack);
+		// Warns about each named input of a `def` that its body never refers to
+		void warnUnusedParams(const std::vector<std::unique_ptr<IAstNode>>& params, const IAstNode* body);
 		// Checks every anonymous function inside a value that the block walk does not descend
 		// into -- an array literal's elements, a struct literal's field initializers.
 		void checkAnonymousFunctionsWithin(

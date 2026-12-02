@@ -649,6 +649,116 @@ namespace Qd {
 		return type;
 	}
 
+	// A named function and a lambda both start their body here. The two used to keep a loop
+	// each, and they drifted: only the lambda's dropped a shadowed capture's struct type.
+	void SemanticValidator::bindSignatureInputs(const std::vector<std::unique_ptr<IAstNode>>& params, bool bindParams,
+			std::unordered_map<std::string, StackValueType>& localVariables, std::vector<StackValueType>& typeStack,
+			std::vector<std::string>& structTypeStack) {
+		for (const auto& paramNode : params) {
+			AstNodeParameter* param = static_cast<AstNodeParameter*>(paramNode.get());
+			if (!isValidTypeName(param->typeString())) {
+				reportError(param, invalidTypeMessage(param->typeString(), parameterSuffix(param)).c_str());
+			}
+			const SignatureType type = signatureType(param->typeString(), "");
+			if (bindParams && param->hasName()) {
+				// Named input of a `def`: bound as a local variable
+				localVariables[param->name()] = type.stack;
+				if (type.tracked.empty()) {
+					// A parameter shadows a capture of the same name, including its struct type.
+					mLocalVariableStructTypes.erase(param->name());
+				} else {
+					mLocalVariableStructTypes[param->name()] = type.tracked;
+				}
+			} else {
+				// `fn` input, or an unnamed one: stays on the stack
+				typeStack.push_back(type.stack);
+				structTypeStack.push_back(type.tracked);
+			}
+		}
+	}
+
+	// Skipped when the body diverges (ends with panic or return) or its stack effect cannot be
+	// known (e.g. `read`).
+	void SemanticValidator::checkDeclaredOutputs(const IAstNode* node, IAstNode* body, const std::string& label,
+			bool nameOutputs, const std::vector<std::unique_ptr<IAstNode>>& outputs,
+			const std::vector<StackValueType>& typeStack, const std::vector<std::string>& structTypeStack) {
+		if (!body || blockEndsDiverging(body) || mHasUnpredictableStack) {
+			return;
+		}
+		const size_t expectedOutputs = outputs.size();
+		if (typeStack.size() != expectedOutputs) {
+			const std::string errorMsg = label + " declares " + std::to_string(expectedOutputs) +
+										 " output(s) but body leaves " + std::to_string(typeStack.size()) +
+										 " value(s) on the stack";
+			reportError(node, errorMsg.c_str());
+			return;
+		}
+		for (size_t i = 0; i < expectedOutputs; i++) {
+			const AstNodeParameter* outParam = static_cast<const AstNodeParameter*>(outputs[i].get());
+			const StackValueType expectedType = stringToStackValueType(outParam->typeString());
+			const StackValueType actualType = typeStack[i];
+			if (expectedType == StackValueType::ANY || expectedType == StackValueType::UNKNOWN ||
+					expectedType == StackValueType::TYPEVAR || actualType == StackValueType::ANY ||
+					actualType == StackValueType::UNKNOWN || actualType == StackValueType::TYPEVAR) {
+				continue;
+			}
+			if (actualType != expectedType) {
+				std::string errorMsg = label + " output " + std::to_string(i + 1);
+				if (nameOutputs) {
+					errorMsg += " ('" + outParam->name() + "')";
+				}
+				errorMsg += " expects ";
+				errorMsg += stackValueTypeToString(expectedType);
+				errorMsg += " but got ";
+				errorMsg += stackValueTypeToString(actualType);
+				reportError(node, errorMsg.c_str());
+			} else if (actualType == StackValueType::PTR) {
+				// Both are PTR — compare the pointer's real type structurally, with the function's
+				// own type parameters as wildcards. Inside `fn map<T, U>(… -- r:[]U)` the result
+				// is built from an empty `[]` literal, which is `[]any`: U is unbound in the body,
+				// so it must accept that.
+				const std::string& expectedStructType = outParam->typeString();
+				const std::string actualStructType = (i < structTypeStack.size()) ? structTypeStack[i] : "";
+				std::map<std::string, std::string> outBindings;
+				std::string outWhy;
+				auto canon = [this](const std::string& n) { return canonicalStructName(n); };
+				const bool mismatch = !expectedStructType.empty() && !actualStructType.empty() &&
+									  !unifyTypeName(expectedStructType, actualStructType, mCurrentTypeParams,
+											  outBindings, mMergedModules, canon, outWhy);
+				if (mismatch) {
+					const std::string which = nameOutputs ? "'" + outParam->name() + "'" : std::to_string(i + 1);
+					const std::string errorMsg = label + " output " + which + " expects type '" + expectedStructType +
+												 "' but got '" + actualStructType + "'";
+					reportError(node, errorMsg.c_str());
+				}
+			}
+		}
+	}
+
+	// Names starting with `_` are deliberately unused.
+	void SemanticValidator::warnUnusedParams(
+			const std::vector<std::unique_ptr<IAstNode>>& params, const IAstNode* body) {
+		auto counts = [](const AstNodeParameter* param) { return param->hasName() && param->name()[0] != '_'; };
+		std::unordered_set<std::string> paramNames;
+		for (const auto& paramNode : params) {
+			const AstNodeParameter* param = static_cast<const AstNodeParameter*>(paramNode.get());
+			if (counts(param)) {
+				paramNames.insert(param->name());
+			}
+		}
+		if (!body || paramNames.empty()) {
+			return;
+		}
+		std::unordered_set<std::string> refs;
+		collectIdentifierRefs(body, refs, paramNames);
+		for (const auto& paramNode : params) {
+			const AstNodeParameter* param = static_cast<const AstNodeParameter*>(paramNode.get());
+			if (counts(param) && refs.find(param->name()) == refs.end()) {
+				reportWarning(param, ("Unused parameter '" + param->name() + "'").c_str());
+			}
+		}
+	}
+
 	void SemanticValidator::typeCheckFunction(IAstNode* node) {
 		if (!node) {
 			return;
@@ -686,45 +796,7 @@ namespace Qd {
 			// names they carry are documentation only, unless the function is `def`, which
 			// binds them as local variables at entry.
 			const bool bindParams = !func->isStack();
-			for (size_t i = 0; i < func->inputParameters().size(); i++) {
-				AstNodeParameter* param = static_cast<AstNodeParameter*>(func->inputParameters()[i].get());
-				const std::string& typeStr = param->typeString();
-
-				// Validate type name
-				if (!isValidTypeName(typeStr)) {
-					std::string where;
-					if (param->hasName()) {
-						where = " in parameter '" + param->name() + "'";
-					}
-					reportError(param, invalidTypeMessage(typeStr, where).c_str());
-				}
-
-				// Resolve type aliases
-				const std::string resolvedType = resolveTypeAliasChain(typeStr);
-
-				StackValueType paramType = stringToStackValueType(resolvedType);
-				std::string structType = "";
-
-				// Track struct/array/fn types for PTR parameters
-				if (paramType == StackValueType::PTR &&
-						(isStructTypeName(resolvedType) ||
-								(resolvedType.size() > 2 && resolvedType[0] == '[' && resolvedType[1] == ']') ||
-								(resolvedType.size() > 3 && resolvedType.substr(0, 3) == "fn("))) {
-					structType = resolvedType;
-				}
-
-				if (bindParams && param->hasName()) {
-					// Named parameter of a `def`: bound as a local variable
-					localVariables[param->name()] = paramType;
-					if (!structType.empty()) {
-						mLocalVariableStructTypes[param->name()] = structType;
-					}
-				} else {
-					// `fn` parameter: stays on the stack
-					typeStack.push_back(paramType);
-					structTypeStack.push_back(structType);
-				}
-			}
+			bindSignatureInputs(func->inputParameters(), bindParams, localVariables, typeStack, structTypeStack);
 
 			// Track whether current function is fallible (for panic validation)
 			mCurrentFunctionFallible = func->throws();
@@ -755,24 +827,7 @@ namespace Qd {
 			// Warn about unused named parameters. A `fn` name is documentation and
 			// is never referenced by definition, so there is nothing to warn about.
 			if (func->body() && bindParams) {
-				// Collect named param names
-				std::unordered_set<std::string> paramNames;
-				for (size_t i = 0; i < func->inputParameters().size(); i++) {
-					AstNodeParameter* param = static_cast<AstNodeParameter*>(func->inputParameters()[i].get());
-					if (param->hasName() && param->name()[0] != '_') {
-						paramNames.insert(param->name());
-					}
-				}
-				if (!paramNames.empty()) {
-					std::unordered_set<std::string> refs;
-					collectIdentifierRefs(func->body(), refs, paramNames);
-					for (size_t i = 0; i < func->inputParameters().size(); i++) {
-						AstNodeParameter* param = static_cast<AstNodeParameter*>(func->inputParameters()[i].get());
-						if (param->hasName() && param->name()[0] != '_' && refs.find(param->name()) == refs.end()) {
-							reportWarning(param, ("Unused parameter '" + param->name() + "'").c_str());
-						}
-					}
-				}
+				warnUnusedParams(func->inputParameters(), func->body());
 			}
 
 			// Validate that the type stack matches declared output parameters
@@ -786,78 +841,8 @@ namespace Qd {
 								  describe(func->outputStackVariable());
 				reportError(func, msg.c_str());
 			}
-			if (func->body() && !blockEndsDiverging(func->body()) && !mHasUnpredictableStack) {
-				size_t expectedOutputs = func->outputParameters().size();
-				size_t actualOutputs = typeStack.size();
-
-				if (actualOutputs != expectedOutputs) {
-					std::string errorMsg = "Function '";
-					errorMsg += func->name();
-					errorMsg += "' declares ";
-					errorMsg += std::to_string(expectedOutputs);
-					errorMsg += " output(s) but body leaves ";
-					errorMsg += std::to_string(actualOutputs);
-					errorMsg += " value(s) on the stack";
-					reportError(func, errorMsg.c_str());
-				} else if (actualOutputs == expectedOutputs) {
-					// Check that types match
-					for (size_t i = 0; i < expectedOutputs; i++) {
-						AstNodeParameter* outParam = static_cast<AstNodeParameter*>(func->outputParameters()[i].get());
-						StackValueType expectedType = stringToStackValueType(outParam->typeString());
-						StackValueType actualType = typeStack[i];
-
-						if (expectedType == StackValueType::ANY || expectedType == StackValueType::UNKNOWN ||
-								expectedType == StackValueType::TYPEVAR) {
-							continue;
-						}
-						if (actualType == StackValueType::UNKNOWN || actualType == StackValueType::ANY ||
-								actualType == StackValueType::TYPEVAR) {
-							continue;
-						}
-
-						if (actualType != expectedType) {
-							std::string errorMsg = "Function '";
-							errorMsg += func->name();
-							errorMsg += "' output ";
-							errorMsg += std::to_string(i + 1);
-							errorMsg += " ('";
-							errorMsg += outParam->name();
-							errorMsg += "') expects ";
-							errorMsg += stackValueTypeToString(expectedType);
-							errorMsg += " but got ";
-							errorMsg += stackValueTypeToString(actualType);
-							reportError(func, errorMsg.c_str());
-						} else if (actualType == StackValueType::PTR) {
-							// Both are PTR — compare the pointer's real type structurally, with this
-							// function's own type parameters as wildcards. Inside `fn map<T, U>(…
-							// -- r:[]U)` the result is built from an empty `[]` literal, which is
-							// `[]any`: U is unbound in the body, so it must accept that. The compare
-							// here used to be a string equality over array types only, which
-							// rejected it and skipped struct results entirely.
-							std::string expectedStructType = outParam->typeString();
-							std::string actualStructType = (i < structTypeStack.size()) ? structTypeStack[i] : "";
-							std::map<std::string, std::string> outBindings;
-							std::string outWhy;
-							auto canon = [this](const std::string& n) { return canonicalStructName(n); };
-							bool mismatch = !expectedStructType.empty() && !actualStructType.empty() &&
-											!unifyTypeName(expectedStructType, actualStructType, mCurrentTypeParams,
-													outBindings, mMergedModules, canon, outWhy);
-							if (mismatch) {
-								std::string errorMsg = "Function '";
-								errorMsg += func->name();
-								errorMsg += "' output '";
-								errorMsg += outParam->name();
-								errorMsg += "' expects type '";
-								errorMsg += expectedStructType;
-								errorMsg += "' but got '";
-								errorMsg += actualStructType;
-								errorMsg += "'";
-								reportError(func, errorMsg.c_str());
-							}
-						}
-					}
-				}
-			}
+			checkDeclaredOutputs(func, func->body(), "Function '" + func->name() + "'", true, func->outputParameters(),
+					typeStack, structTypeStack);
 
 			// Reset function state
 			mCurrentFunctionFallible = false;
@@ -1162,6 +1147,8 @@ namespace Qd {
 		if (bindParams && anonFunc->inputParameters().empty()) {
 			reportError(anonFunc, "'def' has no inputs to bind; write 'fn'");
 		}
+		// A named function's parameters get these checks when its signature is collected
+		// (analyzeFunctionSignatures); a lambda has no signature collected, so they are made here.
 		for (const auto& paramNode : anonFunc->inputParameters()) {
 			AstNodeParameter* param = static_cast<AstNodeParameter*>(paramNode.get());
 			if (bindParams && !param->hasName()) {
@@ -1180,36 +1167,8 @@ namespace Qd {
 			if (!sizedAnonParam.empty()) {
 				reportError(param, sizedTypeMisuseMessage(param->typeString(), sizedAnonParam, "a parameter").c_str());
 			}
-			if (!isValidTypeName(param->typeString())) {
-				std::string where;
-				if (param->hasName()) {
-					where = " in parameter '" + param->name() + "'";
-				}
-				reportError(param, invalidTypeMessage(param->typeString(), where).c_str());
-			}
-
-			const std::string resolvedType = resolveTypeAliasChain(param->typeString());
-			const StackValueType paramType = stringToStackValueType(resolvedType);
-			std::string structType;
-			if (paramType == StackValueType::PTR &&
-					(isStructTypeName(resolvedType) ||
-							(resolvedType.size() > 2 && resolvedType[0] == '[' && resolvedType[1] == ']') ||
-							(resolvedType.size() > 3 && resolvedType.substr(0, 3) == "fn("))) {
-				structType = resolvedType;
-			}
-			if (bindParams && param->hasName()) {
-				localVariables[param->name()] = paramType;
-				if (structType.empty()) {
-					// A parameter shadows a capture of the same name, including its struct type.
-					mLocalVariableStructTypes.erase(param->name());
-				} else {
-					mLocalVariableStructTypes[param->name()] = structType;
-				}
-			} else {
-				typeStack.push_back(paramType);
-				structTypeStack.push_back(structType);
-			}
 		}
+		bindSignatureInputs(anonFunc->inputParameters(), bindParams, localVariables, typeStack, structTypeStack);
 		for (const auto& paramNode : anonFunc->outputParameters()) {
 			AstNodeParameter* param = static_cast<AstNodeParameter*>(paramNode.get());
 			const std::string sizedAnonOutput = sizedIntTypeThroughAliases(param->typeString());
@@ -1228,80 +1187,13 @@ namespace Qd {
 
 		typeCheckBlock(anonFunc->body(), typeStack, localVariables, structTypeStack);
 
-		if (!blockEndsDiverging(anonFunc->body()) && !mHasUnpredictableStack) {
-			const size_t expectedOutputs = anonFunc->outputParameters().size();
-			if (typeStack.size() != expectedOutputs) {
-				std::string errorMsg = "Anonymous function declares ";
-				errorMsg += std::to_string(expectedOutputs);
-				errorMsg += " output(s) but body leaves ";
-				errorMsg += std::to_string(typeStack.size());
-				errorMsg += " value(s) on the stack";
-				reportError(anonFunc, errorMsg.c_str());
-			} else {
-				for (size_t i = 0; i < expectedOutputs; i++) {
-					AstNodeParameter* outParam = static_cast<AstNodeParameter*>(anonFunc->outputParameters()[i].get());
-					const StackValueType expectedType = stringToStackValueType(outParam->typeString());
-					const StackValueType actualType = typeStack[i];
-					if (expectedType == StackValueType::ANY || expectedType == StackValueType::UNKNOWN ||
-							expectedType == StackValueType::TYPEVAR || actualType == StackValueType::ANY ||
-							actualType == StackValueType::UNKNOWN || actualType == StackValueType::TYPEVAR) {
-						continue;
-					}
-					if (actualType != expectedType) {
-						std::string errorMsg = "Anonymous function output ";
-						errorMsg += std::to_string(i + 1);
-						errorMsg += " expects ";
-						errorMsg += stackValueTypeToString(expectedType);
-						errorMsg += " but got ";
-						errorMsg += stackValueTypeToString(actualType);
-						reportError(anonFunc, errorMsg.c_str());
-					} else if (actualType == StackValueType::PTR) {
-						// Both are PTR, so compare the pointer's real type, with the enclosing
-						// function's type parameters as wildcards -- the same compare a named
-						// function's outputs get.
-						const std::string expectedStructType = outParam->typeString();
-						const std::string actualStructType = (i < structTypeStack.size()) ? structTypeStack[i] : "";
-						std::map<std::string, std::string> outBindings;
-						std::string outWhy;
-						auto canon = [this](const std::string& n) { return canonicalStructName(n); };
-						const bool mismatch = !expectedStructType.empty() && !actualStructType.empty() &&
-											  !unifyTypeName(expectedStructType, actualStructType, mCurrentTypeParams,
-													  outBindings, mMergedModules, canon, outWhy);
-						if (mismatch) {
-							std::string errorMsg = "Anonymous function output ";
-							errorMsg += std::to_string(i + 1);
-							errorMsg += " expects type '";
-							errorMsg += expectedStructType;
-							errorMsg += "' but got '";
-							errorMsg += actualStructType;
-							errorMsg += "'";
-							reportError(anonFunc, errorMsg.c_str());
-						}
-					}
-				}
-			}
-		}
+		checkDeclaredOutputs(anonFunc, anonFunc->body(), "Anonymous function", false, anonFunc->outputParameters(),
+				typeStack, structTypeStack);
 
 		// Unused named parameters, warned about the way a named function's are. In a `fn` the
 		// names are documentation and are never referenced, so there is nothing to warn about.
 		if (bindParams) {
-			std::unordered_set<std::string> paramNames;
-			for (const auto& paramNode : anonFunc->inputParameters()) {
-				AstNodeParameter* param = static_cast<AstNodeParameter*>(paramNode.get());
-				if (param->hasName() && param->name()[0] != '_') {
-					paramNames.insert(param->name());
-				}
-			}
-			if (!paramNames.empty()) {
-				std::unordered_set<std::string> refs;
-				collectIdentifierRefs(anonFunc->body(), refs, paramNames);
-				for (const auto& paramNode : anonFunc->inputParameters()) {
-					AstNodeParameter* param = static_cast<AstNodeParameter*>(paramNode.get());
-					if (param->hasName() && param->name()[0] != '_' && refs.find(param->name()) == refs.end()) {
-						reportWarning(param, ("Unused parameter '" + param->name() + "'").c_str());
-					}
-				}
-			}
+			warnUnusedParams(anonFunc->inputParameters(), anonFunc->body());
 		}
 
 		restore();
