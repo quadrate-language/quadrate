@@ -9,11 +9,16 @@
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
+#include <quadrate/llvmgen/lib_paths.h>
 #include <vector>
 
 #include <sstream>
 #include <system_error>
 #include <unistd.h>
+
+extern "C" {
+#include "src/platform/exe_path_platform.h"
+}
 
 namespace fs = std::filesystem;
 
@@ -68,9 +73,14 @@ void BuildCache::addCompilerIdentity() {
 	// During development the version string does not move between rebuilds, so also mix in
 	// the running binary's size and mtime. Best-effort: if the path can't be resolved the
 	// version fields above still apply.
+	char selfBuf[4096];
+	const int len = exe_path_platform_get(selfBuf, sizeof(selfBuf));
+	if (len <= 0 || static_cast<size_t>(len) >= sizeof(selfBuf)) {
+		return;
+	}
 	std::error_code ec;
-	fs::path self = fs::read_symlink("/proc/self/exe", ec);
-	if (ec || self.empty()) {
+	const fs::path self = fs::canonical(selfBuf, ec);
+	if (ec) {
 		return;
 	}
 
@@ -81,54 +91,11 @@ void BuildCache::addCompilerIdentity() {
 
 	auto mtime = fs::last_write_time(self, ec);
 	if (!ec) {
-		mOptions.push_back("qdc-mtime:" + std::to_string(mtime.time_since_epoch().count()));
+		mOptions.push_back("qdc-mtime:" + std::to_string(static_cast<long long>(mtime.time_since_epoch().count())));
 	}
 }
 
 namespace {
-
-	// Resolve the library directory the same way lib/llvmgen does at link time
-	// (generator.cc, "Determine library directory"). Duplicated rather than shared
-	// because that logic is inline in a large function; if the precedence there
-	// changes, this must follow.
-	fs::path resolveLibDir() {
-		std::error_code ec;
-
-		if (const char* env = std::getenv("QUADRATE_LIBDIR")) {
-			fs::path p(env);
-			if (p.is_relative()) {
-				p = fs::absolute(p, ec);
-			}
-			if (!ec && fs::exists(p, ec)) {
-				return p;
-			}
-		}
-
-		fs::path distLib = fs::absolute("./dist/lib", ec);
-		if (!ec && fs::exists(distLib, ec)) {
-			return distLib;
-		}
-
-		fs::path self = fs::read_symlink("/proc/self/exe", ec);
-		if (!ec && !self.empty()) {
-			fs::path installed = self.parent_path() / ".." / "lib";
-			if (fs::exists(installed, ec)) {
-				return installed;
-			}
-		}
-
-		if (const char* home = std::getenv("HOME")) {
-			fs::path localLib = fs::path(home) / ".local" / "lib";
-			if (fs::exists(localLib, ec)) {
-				return localLib;
-			}
-		}
-
-		if (fs::exists("/usr/lib", ec)) {
-			return fs::path("/usr/lib");
-		}
-		return {};
-	}
 
 	// Mix in one archive's identity. Contents are not hashed: a .a can be tens of
 	// megabytes and this runs on every build, so size+mtime is the same trade the
@@ -144,7 +111,7 @@ namespace {
 			return;
 		}
 		out.push_back("lib:" + file.filename().string() + ":" + std::to_string(size) + ":" +
-					  std::to_string(mtime.time_since_epoch().count()));
+					  std::to_string(static_cast<long long>(mtime.time_since_epoch().count())));
 	}
 
 } // namespace
@@ -155,10 +122,9 @@ void BuildCache::addStdlibIdentity() {
 	// served executables compiled against the previous one -- reporting failures
 	// citing an error message that no longer existed in the source, and equally
 	// able to report a pass that is no longer true.
-	fs::path libDir = resolveLibDir();
-	if (libDir.empty()) {
-		return;
-	}
+	// Same lookup the generator uses at link time, so the key covers the archives
+	// actually linked.
+	const fs::path libDir = Qd::findLibraryDir();
 
 	std::vector<std::string> archives;
 	std::error_code ec;
