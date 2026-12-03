@@ -13,7 +13,7 @@ jobs:
     name: Push PKGBUILD to the AUR
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
-    container: archlinux:base-devel
+    container: archlinux:base-devel@sha256:25f10772416c8021a1a6bbdc2598c76b71645cc405335b52c02d13bdf37059a3
     steps:
       - name: Install packages
         run: pacman -Syu --noconfirm --needed git openssh

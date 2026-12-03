@@ -1,0 +1,8 @@
+version: 2
+updates:
+  - package-ecosystem: docker
+    directories:
+      - /docker
+      - /tools/playground
+    schedule:
+      interval: weekly

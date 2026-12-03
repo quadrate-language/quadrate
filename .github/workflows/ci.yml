@@ -19,7 +19,7 @@ jobs:
   debian:
     name: debian/testing
     runs-on: ubuntu-latest
-    container: debian:testing
+    container: debian:testing@sha256:c240b815979ec685c62bcab142767b8b4fef7599f333e648b5373aebff20e781
     steps:
       - name: Install packages
         run: |
@@ -42,7 +42,7 @@ jobs:
   archlinux:
     name: archlinux
     runs-on: ubuntu-latest
-    container: archlinux:base-devel
+    container: archlinux:base-devel@sha256:25f10772416c8021a1a6bbdc2598c76b71645cc405335b52c02d13bdf37059a3
     steps:
       - name: Install packages
         run: |
@@ -67,7 +67,7 @@ jobs:
 
       - name: Run checks
         run: |
-          docker run --rm -v "$PWD:/build" -w /build alpine:edge sh -euc '
+          docker run --rm -v "$PWD:/build" -w /build alpine:edge@sha256:2dea97a48e36f00d50cb2bb9dda99384da355affd1e2041e85dcf20321d9cc83 sh -euc '
             apk add --no-cache \
               bash build-base clang clang-dev clang-extra-tools compiler-rt \
               curl git llvm-dev meson musl-dev openssl-dev pkgconf \
