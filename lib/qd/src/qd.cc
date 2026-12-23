@@ -461,13 +461,13 @@ static std::vector<fs::path> compileNativeStubs(qd_module* mod, Qd::IAstNode* ro
 static std::unordered_map<std::string, std::string> exportedSymbols(qd_module* mod, const fs::path& object) {
 	std::unordered_map<std::string, std::string> symbols;
 	std::string listing;
-	runCommand("nm " + shellQuote(object.string()) + " | grep ' T usr_' || true", listing);
+	runCommand("nm " + shellQuote(object.string()) + " | grep ' T _\\{0,1\\}usr_' || true", listing);
 
 	const std::string ownPrefix = "usr_" + mod->name + "_";
 	std::istringstream lines(listing);
 	std::string line;
 	while (std::getline(lines, line)) {
-		// "0000000000000000 T usr_package_function"
+		// "0000000000000000 T usr_package_function", with an underscore before usr_ on macOS
 		const size_t start = line.find("usr_");
 		if (start == std::string::npos) {
 			continue;
@@ -541,12 +541,21 @@ static bool linkSharedLibrary(qd_module* mod, const fs::path& object, const std:
 	for (const auto& library : libraries) {
 		const std::string libPath = findStaticLib(libDir, library);
 		if (!libPath.empty()) {
+#ifdef __APPLE__
+			command += " -Xlinker -force_load -Xlinker " + shellQuote(libPath);
+#else
 			command += " -Wl,--whole-archive " + shellQuote(libPath) + " -Wl,--no-whole-archive";
+#endif
 			addLibraryDeps(libDir, libPath, seen, depsFlags);
 		}
 	}
 	if (!depsFlags.empty()) {
+#ifdef __APPLE__
+		// Apple's linker has no group options: it searches every archive again as needed
+		command += depsFlags;
+#else
 		command += " -Wl,--start-group" + depsFlags + " -Wl,--end-group";
+#endif
 	}
 	command += " -lm";
 	if (!stubs.empty()) {

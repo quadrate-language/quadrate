@@ -34,6 +34,8 @@ if host_machine.system() == 'haiku'
     qdrt_sources += files('src/platform/haiku/exe_path_haiku.c')
 elif host_machine.system() == 'freebsd' or host_machine.system() == 'netbsd' or host_machine.system() == 'openbsd'
     qdrt_sources += files('src/platform/bsd/exe_path_bsd.c')
+elif host_machine.system() == 'darwin'
+    qdrt_sources += files('src/platform/darwin/exe_path_darwin.c')
 else
     # Linux and other systems with /proc/self/exe
     qdrt_sources += files('src/platform/posix/exe_path_linux.c')

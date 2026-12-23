@@ -349,6 +349,31 @@ void test_multi_file_stdlib_module() {
 	qd_free_context(ctx);
 }
 
+// A function of a used module can be run by its bare name through the module that uses it.
+// The names come from nm, which on macOS prints every symbol with an underscore before it.
+void test_used_module_function_by_name() {
+	printf("--- A used module's function by its bare name ---\n");
+
+	qd_context* ctx = qd_create_context(1024);
+
+	qd_module* t9 = qd_get_module(ctx, "t9");
+	qd_add_script(t9,
+		"use path\n"
+		"fn run( -- s:str) { \"dir/file.txt\" path::ext }\n"
+	);
+	qd_build(t9);
+	check("t9 compiled", qd_is_compiled(t9));
+
+	qd_push_s(ctx, "dir/file.txt");
+	qd_execute(ctx, "t9::ext");
+	qd_execute(ctx, "t9::run");
+	qd_eq(ctx);
+	qd_stack_element_t same;
+	check("t9::ext found and run", qd_stack_pop(ctx->st, &same) == QD_STACK_OK && same.value.i == 1);
+
+	qd_free_context(ctx);
+}
+
 // A script with a syntax error is not compiled. The parse errors went unchecked, so a
 // broken function was dropped and the rest built as if nothing were wrong.
 void test_syntax_error_fails_build() {
@@ -415,6 +440,7 @@ int main(void) {
 	test_context_userdata();
 	test_many_functions();
 	test_multi_file_stdlib_module();
+	test_used_module_function_by_name();
 	test_syntax_error_fails_build();
 	test_missing_module_fails_build();
 	test_rebuild();

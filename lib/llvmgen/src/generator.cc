@@ -1,4 +1,5 @@
 #include "generator_impl.h"
+#include <algorithm>
 #include <cerrno>
 #include <chrono>
 #include <cstring>
@@ -245,13 +246,38 @@ static bool tryLinkWithLld(const std::string& output, const std::string& objFile
 	return result == 0;
 }
 
-static bool linkWithClang(const std::string& output, const std::string& objFile, const LinkInputs& in) {
-	std::vector<std::string> args = {"clang", "-Wl,--gc-sections", "-o", output, objFile, in.runtimeLib};
+// Whether a program for `targetTriple`, empty for the host, is linked by Apple's linker
+static bool targetsDarwin(const std::string& targetTriple) {
+	if (!targetTriple.empty()) {
+		return llvm::Triple(targetTriple).isOSDarwin();
+	}
+#ifdef __APPLE__
+	return true;
+#else
+	return false;
+#endif
+}
+
+static bool linkWithClang(
+		const std::string& output, const std::string& objFile, const LinkInputs& in, const bool darwin) {
+	std::vector<std::string> args = {
+			"clang", darwin ? "-Wl,-dead_strip" : "-Wl,--gc-sections", "-o", output, objFile, in.runtimeLib};
 	args.insert(args.end(), in.importArgs.begin(), in.importArgs.end());
-	// C11 threads don't need -lpthread, but the C++ filesystem code needs -lstdc++
+	// C11 threads don't need -lpthread, but the C++ filesystem code needs the C++ library
 	args.emplace_back("-lm");
-	args.emplace_back("-lstdc++");
-	appendGroup(args, in.transitiveDeps, "-Wl,--start-group", "-Wl,--end-group");
+	args.emplace_back(darwin ? "-lc++" : "-lstdc++");
+	if (darwin) {
+		// Apple's linker has no group options: it searches every archive again until nothing is left to
+		// resolve. A library named twice gains nothing and makes it print a warning.
+		for (const auto& dep : in.transitiveDeps) {
+			const bool library = Qd::startsWith(dep, "-l") || (Qd::startsWith(dep, "/") && Qd::endsWith(dep, ".a"));
+			if (!library || std::find(args.begin(), args.end(), dep) == args.end()) {
+				args.push_back(dep);
+			}
+		}
+	} else {
+		appendGroup(args, in.transitiveDeps, "-Wl,--start-group", "-Wl,--end-group");
+	}
 
 	PhaseTimer timer("");
 	int result = runProgram(args, false);
@@ -3559,7 +3585,7 @@ namespace Qd {
 		if (mImpl->targetTriple.empty() && tryLinkWithLld(filename, objFile, inputs)) {
 			return true;
 		}
-		return linkWithClang(filename, objFile, inputs);
+		return linkWithClang(filename, objFile, inputs, targetsDarwin(mImpl->targetTriple));
 	}
 
 	int LlvmGenerator::runJIT() {

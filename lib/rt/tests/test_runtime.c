@@ -17,6 +17,8 @@
 #include <unistd.h>
 #include <unit-check/uc.h>
 
+#include "src/platform/exe_path_platform.h"
+
 // Helper to compare floats with tolerance
 static int float_eq(double a, double b) {
 	return fabs(a - b) < 0.0001;
@@ -3836,6 +3838,21 @@ TEST(CloneContextEmptyStack) {
 	ASSERT_EQ((int)qd_stack_size(clone->st), 0, "clone of an empty stack should be empty");
 	destroy_test_context(clone);
 	destroy_test_context(src);
+}
+
+TEST(ExePathIsThisProgram) {
+	char path[4096];
+	const int len = exe_path_platform_get(path, sizeof path);
+	ASSERT(len > 0 && (size_t)len < sizeof path, "the path of the running program is known");
+	ASSERT_EQ((int)strlen(path), len, "it is terminated, and as long as reported");
+	ASSERT(path[0] == '/', "it is absolute");
+	const char* name = strrchr(path, '/') + 1;
+	ASSERT(strcmp(name, "test_runtime") == 0, "it names this test");
+
+	// Too small a buffer is filled and not terminated, with nothing written past it
+	char small[5] = {0, 0, 0, 0, '#'};
+	ASSERT_EQ(exe_path_platform_get(small, 4), 4, "a cut path fills the buffer");
+	ASSERT(memcmp(small, path, 4) == 0 && small[4] == '#', "with the start of the path only");
 }
 
 // A binary node whose destructor counts itself and gives back both links, as a generated one does
