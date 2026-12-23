@@ -52,11 +52,11 @@ namespace Qd {
 		return false;
 	}
 
-	// The bare name of such a function or constant would always run the builtin. A method is
-	// dispatched on its receiver, and what a module declares is used qualified, `mem::free`, so
-	// either may share a builtin's name.
+	// The bare name of such a function, constant or var would always run the builtin. A method is
+	// dispatched on its receiver, and a module's function or constant is used qualified,
+	// `mem::free`, so either may share a builtin's name. A module's var is read by its bare name.
 	bool SemanticValidator::checkNotBuiltinName(const IAstNode* node) {
-		if (mIsModuleFile) {
+		if (mIsModuleFile && node->type() != IAstNode::Type::GLOBAL_VAR_DECLARATION) {
 			return true;
 		}
 		std::string name;
@@ -71,6 +71,9 @@ namespace Qd {
 		} else if (node->type() == IAstNode::Type::CONSTANT_DECLARATION) {
 			name = static_cast<const AstNodeConstant*>(node)->name();
 			why = "a constant cannot take its name: a read of it would run the builtin";
+		} else if (node->type() == IAstNode::Type::GLOBAL_VAR_DECLARATION) {
+			name = static_cast<const AstNodeGlobalVar*>(node)->name();
+			why = "a var cannot take its name: a read of it would run the builtin";
 		} else {
 			return true;
 		}
@@ -286,6 +289,9 @@ namespace Qd {
 	// reporting "Undefined identifier".
 	bool SemanticValidator::collectGlobalVarDefinition(AstNodeGlobalVar* varNode) {
 		if (!checkDeclName(varNode, varNode->name(), "a var name")) {
+			return false;
+		}
+		if (!checkNotBuiltinName(varNode)) {
 			return false;
 		}
 		// Skip if already collected (the validator may run its collect pass

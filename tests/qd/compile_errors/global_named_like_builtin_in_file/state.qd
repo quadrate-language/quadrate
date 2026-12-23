@@ -1,0 +1,2 @@
+var dup:i64 = 5
+fn show(--) { 3 6 -> dup dup print nl print nl }

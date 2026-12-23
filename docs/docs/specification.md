@@ -1535,6 +1535,7 @@ The combinators are builtins, so a function or constant in a program MUST NOT ta
 names, nor any other builtin's: that name would run the builtin. This includes the files merged
 into the program, by `use "file.qd"` or from its directory (§9.7). A module's function or constant
 MAY, since it is used qualified.
+A global `var` MUST NOT take a builtin's name even in a module, where it is read by its bare name.
 
 ---
 

@@ -1,0 +1,3 @@
+// Test: a global cannot take a builtin's name, since a read by that name runs the builtin
+var dup:i64 = 5
+fn main() { 3 6 -> dup dup print nl print nl }

@@ -1,0 +1,3 @@
+// Test: a global in a file sharing this one's names cannot take a builtin's name either
+use "state.qd"
+fn main() { show }
