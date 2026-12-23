@@ -138,6 +138,8 @@
             white-space: pre-wrap;
             word-wrap: break-word;
             overflow: auto;
+            /* Reserve the same scrollbar space in both layers so their text wraps identically */
+            scrollbar-gutter: stable;
         }
         #editor {
             background: transparent;
@@ -149,6 +151,7 @@
             z-index: 2;
         }
         #highlight {
+            overflow: hidden; /* not focusable; syncScroll() still sets scrollTop */
             z-index: 1;
             pointer-events: none;
             color: #ccc;
@@ -339,6 +342,12 @@
             font-size: 0.75rem;
             color: #666;
             margin-left: 0.5rem;
+        }
+        #editor-help {
+            margin: 0;
+            padding: 0 1rem 0.5rem;
+            background: #16213e;
+            color: #aaa;
         }
         footer {
             background: #16213e;
@@ -657,7 +666,7 @@
                 </div>
             </div>
             <div class="panel-header">
-                <h2>Code</h2>
+                <h2 id="code-heading">Code</h2>
                 <div class="examples">
                     <select id="examples-select" onchange="loadExample(this.value)">
                         <option value="">Load example...</option>
@@ -685,11 +694,12 @@
                     </select>
                 </div>
             </div>
+            <p id="editor-help" class="keyboard-hint">Tab indents. Press Esc, then Tab, to leave the editor.</p>
             <div class="editor-wrapper">
-                <div id="line-numbers"></div>
+                <div id="line-numbers" aria-hidden="true"></div>
                 <div class="editor-container">
-                    <div id="highlight"><code></code></div>
-                    <textarea id="editor" spellcheck="false" placeholder="Enter your Quadrate code here...">fn main() {
+                    <div id="highlight" aria-hidden="true"><code></code></div>
+                    <textarea id="editor" aria-labelledby="code-heading" aria-describedby="editor-help" spellcheck="false" placeholder="Enter your Quadrate code here...">fn main() {
     "Hello, World!" print nl
 }</textarea>
                 </div>
@@ -1314,7 +1324,15 @@ fn main() {
         });
         editor.addEventListener('scroll', syncScroll);
 
+        // Tab indents, so Escape lets the next Tab move focus out of the editor
+        let tabLeaves = false;
+        editor.addEventListener('blur', () => { tabLeaves = false; });
+
         editor.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                tabLeaves = true;
+                return;
+            }
             // Ctrl+Enter / Cmd+Enter to run
             if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
                 e.preventDefault();
@@ -1325,14 +1343,16 @@ fn main() {
                 e.preventDefault();
                 formatCode();
             }
-            // Tab to indent
-            if (e.key === 'Tab') {
+            // Tab to indent; Shift+Tab always moves focus
+            if (e.key === 'Tab' && !e.shiftKey && !tabLeaves) {
                 e.preventDefault();
                 const start = editor.selectionStart;
                 const end = editor.selectionEnd;
                 editor.value = editor.value.substring(0, start) + '    ' + editor.value.substring(end);
                 editor.selectionStart = editor.selectionEnd = start + 4;
                 clearErrorHighlights();
+            } else if (!['Tab', 'Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) {
+                tabLeaves = false;
             }
         });
 
@@ -1448,7 +1468,6 @@ fn main() {
 
         // Initial highlight
         updateHighlight();
-        editor.focus();
     </script>
 </body>
 </html>
