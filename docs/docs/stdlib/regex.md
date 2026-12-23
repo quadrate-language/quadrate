@@ -4,7 +4,7 @@
 
 Regular expression matching using Thompson NFA.
 Supports . * + ? | () [] [^] [a-z] ^ $ and escapes.
-Note: Nested groups and alternation inside groups not yet supported.
+A group holds any pattern, other groups included. Groups do not capture.
 
 ## Functions
 

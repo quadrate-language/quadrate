@@ -1,6 +1,6 @@
 /// Regular expression matching using Thompson NFA.
 /// Supports . * + ? | () [] [^] [a-z] ^ $ and escapes.
-/// Note: Nested groups and alternation inside groups not yet supported.
+/// A group holds any pattern, other groups included. Groups do not capture.
 /// doccheck: page-context
 use bits
 use mem
@@ -263,39 +263,12 @@ def parse_atom(ps:Parser -- start:i64 end:i64) {
 		unicode::lparen {
 			// (
 			ps parser_next drop
-			// Parse content - simplified, just parse sequence of atoms
-			-1 -> gstart
-			-1 -> gend
-			loop {
-				ps parser_peek -> nc
-				nc -1 == nc unicode::rparen == or if {
-					break
-				}
-				// Parse single atom - skip meta chars
-				nc -1 != nc unicode::pipe != and nc unicode::rparen != and
-				nc unicode::asterisk != and nc unicode::plus != and nc unicode::question != and if {
-					ps parser_next drop
-					re StateType::Char add_state -> nstate
-					re nstate state_at nc >>ch drop
-					gstart -1 == if {
-						nstate -> gstart
-						nstate -> gend
-					} else {
-						re gend state_at nstate >>out1 drop
-						nstate -> gend
-					}
-				} else {
-					break
-				}
-			}
+			// The body is a whole pattern of its own, read up to the closing paren
+			ps parse_alt -> start -> end
 			ps parser_peek unicode::rparen == if {
 				ps parser_next drop
 			}
-			gstart -1 == if {
-				-1 -1
-			} else {
-				gend gstart
-			}
+			end start
 		}
 		unicode::lbracket {
 			// [
@@ -367,14 +340,14 @@ def parse_repeat(ps:Parser -- start:i64 end:i64) {
 				ps parser_next drop
 				re StateType::Split add_state -> split
 				re split state_at astart >>out1 drop
-				re aend state_at split >>out1 drop
+				re aend split connect_state
 				split split
 			}
 			unicode::plus {
 				// +
 				ps parser_next drop
 				re StateType::Split add_state -> split
-				re aend state_at split >>out1 drop
+				re aend split connect_state
 				re split state_at astart >>out1 drop
 				split astart
 			}
@@ -384,7 +357,7 @@ def parse_repeat(ps:Parser -- start:i64 end:i64) {
 				re StateType::Split add_state -> split
 				re split state_at astart >>out1 drop
 				re StateType::Split add_state -> join
-				re aend state_at join >>out1 drop
+				re aend join connect_state
 				re split state_at join >>out2 drop
 				join split
 			}
@@ -395,13 +368,15 @@ def parse_repeat(ps:Parser -- start:i64 end:i64) {
 	}
 }
 
-// Parse concatenation
+// Parse concatenation. An empty one, as in "()" or "(a|)", is a split with nowhere to go yet:
+// it reads no character, and connect_state gives it its way out.
 def parse_concat(ps:Parser -- start:i64 end:i64) {
 	ps <<nfa -> re
 	ps parse_repeat -> start -> end
 
 	start -1 == if {
-		-1 -1
+		re StateType::Split add_state -> empty
+		empty empty
 	} else {
 		loop {
 			ps parse_repeat -> nstart -> nend
@@ -421,33 +396,26 @@ def parse_alt(ps:Parser -- start:i64 end:i64) {
 	ps <<nfa -> re
 	ps parse_concat -> start -> end
 
-	start -1 == if {
-		-1 -1
-	} else {
-		loop {
-			ps parser_peek unicode::pipe != if {
-				break
-			}
-			ps parser_next drop
-			ps parse_concat -> astart -> aend
-			astart -1 == if {
-				break
-			}
-
-			re StateType::Split add_state -> split
-			re split state_at start >>out1 drop
-			re split state_at astart >>out2 drop
-
-			re StateType::Split add_state -> join
-			re end join connect_state
-			re aend join connect_state
-
-			split -> start
-			join -> end
+	loop {
+		ps parser_peek unicode::pipe != if {
+			break
 		}
-		// Return order: push end first, then start (start pops first)
-		end start
+		ps parser_next drop
+		ps parse_concat -> astart -> aend
+
+		re StateType::Split add_state -> split
+		re split state_at start >>out1 drop
+		re split state_at astart >>out2 drop
+
+		re StateType::Split add_state -> join
+		re end join connect_state
+		re aend join connect_state
+
+		split -> start
+		join -> end
 	}
+	// Return order: push end first, then start (start pops first)
+	end start
 }
 
 /// Compile a regex pattern.
@@ -461,12 +429,8 @@ pub def compile(pattern:str -- re:Regex) {
 	ps parse_alt -> start -> end
 
 	raw StateType::Match add_state -> match_state
-	end -1 != if {
-		raw end match_state connect_state
-	}
-	start -1 != if {
-		raw start >>start drop
-	}
+	raw end match_state connect_state
+	raw start >>start drop
 
 	ps parser_free
 	Regex {

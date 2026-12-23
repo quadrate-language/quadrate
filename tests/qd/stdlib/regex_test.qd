@@ -205,3 +205,55 @@ test "regex find with a pattern of many states" {
 	end 6 testing::assert_eq
 	re regex::release
 }
+
+test "regex metacharacters in a group" {
+	"(a.c)" "abc" regex::is_match testing::assert_true
+	"(a.c)" "a.d" regex::is_match testing::assert_false
+	"([0-9]+)" "42" regex::is_match testing::assert_true
+	"([0-9]+)" "4x" regex::is_match testing::assert_false
+	"(a\\.c)" "a.c" regex::is_match testing::assert_true
+	"(a\\.c)" "abc" regex::is_match testing::assert_false
+	"x(ab?c*)y" "xaccy" regex::is_match testing::assert_true
+	"x(ab?c*)y" "xbccy" regex::is_match testing::assert_false
+}
+
+// The body ends in a split here, which the repeat has to leave by its second way out
+test "regex repeated group ending in a repeat" {
+	"(ab*)+c" "abbabc" regex::is_match testing::assert_true
+	"(ab*)+c" "c" regex::is_match testing::assert_false
+	"(ab*)*c" "aabbc" regex::is_match testing::assert_true
+	"(ab*)*c" "bc" regex::is_match testing::assert_false
+	"(ab+)?c" "abbc" regex::is_match testing::assert_true
+	"(ab+)?c" "c" regex::is_match testing::assert_true
+	"(ab+)?c" "abab" regex::is_match testing::assert_false
+	"(a*)*" "aaa" regex::is_match testing::assert_true
+	"(a?)+b" "aab" regex::is_match testing::assert_true
+}
+
+test "regex alternation and nesting in a group" {
+	"(cat|dog)s" "cats" regex::is_match testing::assert_true
+	"(cat|dog)s" "dogs" regex::is_match testing::assert_true
+	"(cat|dog)s" "cat" regex::is_match testing::assert_false
+	"((a|b)+c)*d" "abcbcd" regex::is_match testing::assert_true
+	"((a|b)+c)*d" "abcd" regex::is_match testing::assert_true
+	"((a|b)+c)*d" "cd" regex::is_match testing::assert_false
+}
+
+test "regex empty group and alternative" {
+	"()a" "a" regex::is_match testing::assert_true
+	"a()b" "ab" regex::is_match testing::assert_true
+	"(a|)b" "b" regex::is_match testing::assert_true
+	"(a|)b" "ab" regex::is_match testing::assert_true
+	"(|a)b" "ab" regex::is_match testing::assert_true
+	"(|a)b" "bb" regex::is_match testing::assert_false
+	"" "" regex::is_match testing::assert_true
+	"" "a" regex::is_match testing::assert_false
+}
+
+test "regex find with a group" {
+	"([a-z]+)=([0-9]+)" regex::compile -> re
+	re "; key=42;" regex::find -> end -> start
+	start 2 testing::assert_eq
+	end 8 testing::assert_eq
+	re regex::release
+}
