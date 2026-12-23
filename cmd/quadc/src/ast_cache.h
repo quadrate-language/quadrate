@@ -39,12 +39,6 @@ public:
 	// Import cached ASTs from semantic validator
 	void importFromValidator(Qd::SemanticValidator& validator);
 
-	// Check if a file is cached
-	bool contains(const std::string& filePath) const;
-
-	// Clear the cache
-	void clear();
-
 private:
 	AstCache() = default;
 

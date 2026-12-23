@@ -16,7 +16,6 @@ void pmSetColorEnabled(bool enabled);
 #define COLOR_RED (pmColorEnabled() ? "\033[31m" : "")
 #define COLOR_GREEN (pmColorEnabled() ? "\033[32m" : "")
 #define COLOR_YELLOW (pmColorEnabled() ? "\033[33m" : "")
-#define COLOR_BLUE (pmColorEnabled() ? "\033[34m" : "")
 #define COLOR_CYAN (pmColorEnabled() ? "\033[36m" : "")
 
 // Diagnostics. Every Quadrate tool writes "<tool>: <message>" in lower case on

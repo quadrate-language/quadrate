@@ -17,9 +17,7 @@ use strings
 // SHA-256 block size = 64 bytes, output size = 32 bytes
 // SHA-512 block size = 128 bytes, output size = 64 bytes
 const SHA256_BLOCK = 64
-const SHA256_OUT = 32
 const SHA512_BLOCK = 128
-const SHA512_OUT = 64
 
 // Build inner or outer padded buffer: (key_pad XOR pad_byte) || message_bytes
 // Returns a ptr and its length. Caller must free the ptr.

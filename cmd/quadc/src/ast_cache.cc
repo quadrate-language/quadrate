@@ -132,14 +132,6 @@ void AstCache::markValidated(const std::string& filePath) {
 	}
 }
 
-bool AstCache::contains(const std::string& filePath) const {
-	return mCache.find(canonicalize(filePath)) != mCache.end();
-}
-
-void AstCache::clear() {
-	mCache.clear();
-}
-
 std::vector<std::string> collectImportedModules(Qd::IAstNode* root) {
 	std::vector<std::string> imports;
 	std::function<void(Qd::IAstNode*)> collect = [&](Qd::IAstNode* node) {
