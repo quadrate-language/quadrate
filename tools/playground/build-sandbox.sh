@@ -15,6 +15,10 @@ for tool in quadc quadfmt; do
         exit 1
     fi
 done
+if [[ ! -f "dist/lib/quadrate/librt.a" ]]; then
+    echo "Error: dist/lib/quadrate/librt.a not found. Run 'make release' first."
+    exit 1
+fi
 
 # Create a temporary build context with required files
 TMPDIR=$(mktemp -d)
@@ -28,8 +32,9 @@ else
 fi
 mkdir -p "$TMPDIR/dist/bin" "$TMPDIR/dist/lib" "$TMPDIR/$DIST_DATADIR" "$TMPDIR/libs"
 cp dist/bin/quadc dist/bin/quadfmt "$TMPDIR/dist/bin/"
-cp dist/lib/*.so "$TMPDIR/dist/lib/" 2>/dev/null || true
-cp dist/lib/*.a "$TMPDIR/dist/lib/" 2>/dev/null || true
+cp dist/lib/*.so "$TMPDIR/dist/lib/"
+# Static libraries and their .deps files, which quadc links programs against
+cp -r dist/lib/quadrate "$TMPDIR/dist/lib/"
 cp -r "$DIST_DATADIR/quadrate" "$TMPDIR/$DIST_DATADIR/"
 
 # Copy shared library dependencies that quadc and quadfmt need

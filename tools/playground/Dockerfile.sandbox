@@ -1,9 +1,11 @@
 # Sandbox image for running Quadrate code safely
 FROM ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391
 
-# Install clang for compilation
+# Install clang for compilation. quadc links every program against all the native
+# stdlib libraries, and libtls.deps asks for -lssl -lcrypto, hence libssl-dev.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     clang \
+    libssl-dev \
     && rm -rf /var/lib/apt/lists/*
 
 # Create sandbox user
@@ -12,7 +14,7 @@ RUN useradd -r -s /bin/false sandbox
 # Copy quadc, quadfmt and runtime libraries
 COPY dist/bin/quadc dist/bin/quadfmt /usr/local/bin/
 COPY dist/lib/*.so /usr/local/lib/
-COPY dist/lib/*.a /usr/local/lib/
+COPY dist/lib/quadrate /usr/local/lib/quadrate
 COPY dist/share/quadrate /usr/local/share/quadrate
 
 # Copy all shared library dependencies
