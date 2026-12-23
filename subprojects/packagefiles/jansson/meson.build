@@ -1,5 +1,5 @@
 project('jansson', 'c',
-    version: '2.14.1',
+    version: '2.15.1',
     default_options: [
         'c_std=c11',
         'warning_level=2',
@@ -17,9 +17,9 @@ endif
 conf_data = configuration_data()
 
 # Version information
-conf_data.set_quoted('JANSSON_VERSION', '2.14.1')
+conf_data.set_quoted('JANSSON_VERSION', '2.15.1')
 conf_data.set('JANSSON_VERSION_MAJOR', 2)
-conf_data.set('JANSSON_VERSION_MINOR', 14)
+conf_data.set('JANSSON_VERSION_MINOR', 15)
 conf_data.set('JANSSON_VERSION_MICRO', 1)
 
 # Check for headers
