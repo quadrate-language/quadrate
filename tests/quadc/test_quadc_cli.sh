@@ -374,6 +374,26 @@ else
 fi
 
 # ===================================================================
+# --target reaches the clang that links
+# ===================================================================
+# Without it clang linked for the host and rejected the target's object file. A stand-in clang
+# records its arguments, so no cross toolchain is needed.
+mkdir -p fake_bin
+printf '#!/bin/sh\nprintf "%%s\\n" "$@" > "$CLANG_ARGS"\n' > fake_bin/clang
+chmod +x fake_bin/clang
+for triple in aarch64-linux-gnu x86_64-linux-gnu aarch64-apple-darwin; do
+    rm -f clang_args
+    if ! output=$(CLANG_ARGS="$PWD/clang_args" PATH="$PWD/fake_bin:$PATH" \
+            "$QUADC" --target "$triple" hello.qd -o "hello_$triple" 2>&1); then
+        fail "--target $triple did not compile" "$output"
+    elif ! grep -qxF -e "--target=$triple" clang_args; then
+        fail "--target $triple is not passed to clang" "$(tr '\n' ' ' < clang_args 2>&1)"
+    else
+        pass "--target $triple is passed to clang when linking"
+    fi
+done
+
+# ===================================================================
 # Summary
 # ===================================================================
 echo ""

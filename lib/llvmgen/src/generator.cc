@@ -258,10 +258,16 @@ static bool targetsDarwin(const std::string& targetTriple) {
 #endif
 }
 
-static bool linkWithClang(
-		const std::string& output, const std::string& objFile, const LinkInputs& in, const bool darwin) {
-	std::vector<std::string> args = {
-			"clang", darwin ? "-Wl,-dead_strip" : "-Wl,--gc-sections", "-o", output, objFile, in.runtimeLib};
+// Links for `targetTriple`, empty for the host
+static bool linkWithClang(const std::string& output, const std::string& objFile, const LinkInputs& in,
+		const std::string& targetTriple) {
+	const bool darwin = targetsDarwin(targetTriple);
+	std::vector<std::string> args = {"clang"};
+	if (!targetTriple.empty()) {
+		args.push_back("--target=" + targetTriple);
+	}
+	args.insert(args.end(),
+			{darwin ? "-Wl,-dead_strip" : "-Wl,--gc-sections", "-o", output, objFile, in.runtimeLib});
 	args.insert(args.end(), in.importArgs.begin(), in.importArgs.end());
 	// C11 threads don't need -lpthread, but the C++ filesystem code needs the C++ library
 	args.emplace_back("-lm");
@@ -3586,7 +3592,7 @@ namespace Qd {
 		if (mImpl->targetTriple.empty() && tryLinkWithLld(filename, objFile, inputs)) {
 			return true;
 		}
-		return linkWithClang(filename, objFile, inputs, targetsDarwin(mImpl->targetTriple));
+		return linkWithClang(filename, objFile, inputs, mImpl->targetTriple);
 	}
 
 	int LlvmGenerator::runJIT() {
