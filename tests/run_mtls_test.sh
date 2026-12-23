@@ -1,7 +1,8 @@
 #!/bin/bash
 
 # Test runner for mTLS (mutual TLS) functionality
-# Sets up a local TLS server requiring client certificates and tests connection
+# Sets up a local TLS server requiring client certificates, and checks that it answers a
+# client with a certificate from its CA and refuses one with none or with another CA's
 # Usage: run_mtls_test.sh [valgrind]
 
 set -eu
@@ -94,6 +95,10 @@ openssl req -new -key "$CERT_DIR/client.key" -out "$CERT_DIR/client.csr" \
 openssl x509 -req -days 1 -in "$CERT_DIR/client.csr" -CA "$CERT_DIR/ca.crt" \
     -CAkey "$CERT_DIR/ca.key" -CAcreateserial -out "$CERT_DIR/client.crt" 2>/dev/null
 
+# Create a client cert the server has no reason to trust: self-signed, so its own CA
+openssl req -new -x509 -newkey rsa:2048 -nodes -days 1 -keyout "$CERT_DIR/rogue.key" \
+    -out "$CERT_DIR/rogue.crt" -subj "/CN=rogue-client" 2>/dev/null
+
 echo -e "${GREEN}done${NC}"
 
 # Step 2: Start OpenSSL server
@@ -102,13 +107,16 @@ echo -n "Starting TLS server (port 18443)... "
 # Find an available port (use fixed port for simplicity, high port to avoid conflicts)
 PORT=18443
 
-# Start server in background, requiring client certificates
+# Start server in background, requiring client certificates. -Verify alone lets a certificate
+# that does not verify through; -verify_return_error refuses it. -www answers a GET with a
+# status page, and goes on to the next connection after a refused one.
 openssl s_server -accept $PORT \
     -cert "$CERT_DIR/server.crt" \
     -key "$CERT_DIR/server.key" \
     -CAfile "$CERT_DIR/ca.crt" \
     -Verify 1 \
-    -quiet \
+    -verify_return_error \
+    -www \
     > "$CERT_DIR/server.log" 2>&1 &
 SERVER_PID=$!
 
@@ -124,72 +132,114 @@ fi
 
 echo -e "${GREEN}done${NC} (PID: $SERVER_PID)"
 
-# Step 3: Create test program
-echo -n "Creating test program... "
+# Step 3: Create test programs
+echo -n "Creating test programs... "
 
-cat > "$CERT_DIR/mtls_test.qd" << 'ENDOFQD'
+# Write a program that connects with the given words, sends a request and reads the answer.
+# The exchange is the test: in TLS 1.3 the client's handshake is over before the server has
+# looked at the client certificate, so a refusal only shows on a later read.
+# Usage: write_program NAME CONNECT_WORDS
+write_program() {
+    cat > "$CERT_DIR/$1.qd" << EOF
 use net
+use strings
 use tls
 
+fn exchange(sock:i64 -- response:str)! {
+    -> sock
+    sock "localhost" $2? -> conn
+    defer { conn tls::close }
+    "MTLS_CONNECTED" print nl
+    conn "GET / HTTP/1.0\r\n\r\n" tls::send? drop
+    conn 4096 tls::receive? drop
+}
+
 fn main( -- ) {
-ENDOFQD
-
-# Add dynamic paths using shell
-cat >> "$CERT_DIR/mtls_test.qd" << EOF
-    // Connect to local server
     "127.0.0.1" $PORT net::connect! -> sock
-
-    // Connect with mTLS; the test runs with SSL_CERT_FILE set to the test CA
-    sock "localhost" "$CERT_DIR/client.crt" "$CERT_DIR/client.key" tls::connect_mtls switch {
+    // Fail rather than hang if the server never answers
+    sock 10000 net::set_timeout!
+    // The test runs with SSL_CERT_FILE set to the test CA
+    sock exchange switch {
         Ok {
-            -> conn
-            "MTLS_CONNECTED" print nl
-            conn tls::close
+            -> response
+            response "HTTP/1.0 200" strings::starts_with if {
+                "MTLS_ANSWERED" print nl
+            } else {
+                "MTLS_UNEXPECTED " print response print nl
+            }
         }
         _ {
             drop
             err -> code -> msg
-            "MTLS_FAILED " print msg print nl
+            "MTLS_REFUSED " print msg print nl
         }
     }
-
     sock net::close
     "MTLS_DONE" print nl
 }
 EOF
+}
+
+write_program accepted "\"$CERT_DIR/client.crt\" \"$CERT_DIR/client.key\" tls::connect_mtls"
+write_program no_cert "tls::connect"
+write_program rogue_cert "\"$CERT_DIR/rogue.crt\" \"$CERT_DIR/rogue.key\" tls::connect_mtls"
 
 echo -e "${GREEN}done${NC}"
 
-# Step 4: Compile and run test
-echo -n "Running mTLS connection test... "
-
-# Compile
-if ! "$QUADC" $INCLUDE_FLAGS -o "$CERT_DIR/mtls_test" "$CERT_DIR/mtls_test.qd" 2>"$CERT_DIR/compile.log"; then
-    echo -e "${RED}FAIL${NC} (compile error)"
-    cat "$CERT_DIR/compile.log"
-    exit 1
-fi
-
-# Run test, trusting the test CA. Without it the handshake failed on the certificate and
-# the test passed anyway, so it never showed that a client certificate was accepted.
-if output=$(SSL_CERT_FILE="$CERT_DIR/ca.crt" $VALGRIND_CMD "$CERT_DIR/mtls_test" 2>&1); then
-    if echo "$output" | grep -q "MTLS_CONNECTED" && echo "$output" | grep -q "MTLS_DONE"; then
-        echo -e "${GREEN}PASS${NC}"
-        echo ""
-        echo "=== Test Output ==="
-        echo "$output"
-        exit 0
+# Step 4: Compile and run
+echo -n "Compiling test programs... "
+for name in accepted no_cert rogue_cert; do
+    if ! "$QUADC" $INCLUDE_FLAGS -o "$CERT_DIR/$name" "$CERT_DIR/$name.qd" 2>"$CERT_DIR/compile.log"; then
+        echo -e "${RED}FAIL${NC} (compile error in $name.qd)"
+        cat "$CERT_DIR/compile.log"
+        exit 1
     fi
-    echo -e "${RED}FAIL${NC} (unexpected output)"
-    echo "Output:"
-    echo "$output"
-    exit 1
-else
-    echo -e "${RED}FAIL${NC} (execution error)"
+done
+echo -e "${GREEN}done${NC}"
+
+# Print what happened and stop. Usage: fail REASON
+fail() {
+    echo -e "${RED}FAIL${NC} ($1)"
     echo "Output:"
     echo "$output"
     echo ""
     echo "Server log:"
     cat "$CERT_DIR/server.log"
     exit 1
-fi
+}
+
+# Run a program, trusting the test CA, and require a line of its output to start with the
+# given marker. Usage: run_program NAME MARKER
+run_program() {
+    output=$(SSL_CERT_FILE="$CERT_DIR/ca.crt" $VALGRIND_CMD "$CERT_DIR/$1" 2>&1) || fail "execution error"
+    grep -q "^$2" <<< "$output" || fail "expected $2"
+    grep -q "^MTLS_DONE" <<< "$output" || fail "did not finish"
+}
+
+# Require the server to have logged why it refused a client, so that a connection that broke
+# for some other reason does not pass. The client can see the refusal before the server has
+# written it down, hence the retries. Usage: expect_server_log REASON
+expect_server_log() {
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+        if grep -q "$1" "$CERT_DIR/server.log"; then
+            return
+        fi
+        sleep 0.2
+    done
+    fail "the server did not log '$1'"
+}
+
+echo -n "Client without a certificate is refused... "
+run_program no_cert MTLS_REFUSED
+expect_server_log "peer did not return a certificate"
+echo -e "${GREEN}PASS${NC}"
+
+echo -n "Client with another CA's certificate is refused... "
+run_program rogue_cert MTLS_REFUSED
+expect_server_log "certificate verify failed"
+echo -e "${GREEN}PASS${NC}"
+
+# Last, so it also shows that the server was still serving when it refused the others
+echo -n "Client with a trusted certificate is answered... "
+run_program accepted MTLS_ANSWERED
+echo -e "${GREEN}PASS${NC}"

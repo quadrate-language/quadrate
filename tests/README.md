@@ -184,7 +184,9 @@ bash tests/run_all.sh --suite stdlib
 
 ### mTLS tests (`mtls`)
 
-Tests for mutual TLS functionality (requires openssl).
+Tests for mutual TLS functionality (requires openssl). A client with a trusted
+certificate must get an answer from the server; one with no certificate, or with one from
+another CA, must be refused.
 
 ```bash
 bash tests/run_all.sh --suite mtls
