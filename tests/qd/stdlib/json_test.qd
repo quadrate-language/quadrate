@@ -1,5 +1,6 @@
 // Unit tests for the json module
 use json
+use sb
 use strings
 use strconv
 use testing
@@ -573,6 +574,66 @@ test "json::put replaces a member in place" {
 	o "b" 8 json::new_int json::put! -> o
 	o "c" 7 json::new_int json::put! -> o
 	o json::stringify "{\"a\":9,\"b\":8,\"c\":7}" testing::assert_eq
+}
+
+// The text of an object with n members. Member i has the value i and the name
+// "k" followed by i * step mod names, so names repeat once i reaches `names`.
+def numbered_object(n:i64 step:i64 names:i64 -- text:str) {
+	sb::new -> b
+	b "{" sb::append -> b
+	0 -> i
+	loop {
+		i n >= if { break }
+		i 0 > if {
+			b "," sb::append -> b
+		}
+		b "\"k" sb::append i step * names % sb::append_int "\":" sb::append i sb::append_int -> b
+		i 1 + -> i
+	}
+	b "}" sb::append sb::finish
+}
+
+test "json::parse keeps the order of a large object's distinct members" {
+	// 16 members are checked one against another; past that they are sorted. Try both
+	// sides, and sizes that leave the merge an odd run over.
+	[1 15 16 17 18 31 33 100 1000] -> sizes
+	0 -> s
+	loop {
+		s sizes len >= if { break }
+		sizes s nth -> n
+		n 7 1009 numbered_object -> text
+		text json::parse! -> doc
+		doc json::len n testing::assert_eq
+		doc json::stringify text testing::assert_eq
+		s 1 + -> s
+	}
+}
+
+test "json::parse keeps the last value of a repeated name at its first position" {
+	// 40 members over 20 names: the second twenty replace the first twenty.
+	40 1 20 numbered_object json::parse! -> doc
+	doc json::len 20 testing::assert_eq
+	0 -> i
+	loop {
+		i 20 >= if { break }
+		doc i json::at! -> member
+		member json::name "k" i strconv::itoa strings::concat testing::assert_eq
+		member json::as_int! i 20 + testing::assert_eq
+		i 1 + -> i
+	}
+	doc 19 json::at! json::has_next testing::assert_false
+
+	// Every member after the first repeats it, so one is left, and the object still grows.
+	50 0 1 numbered_object json::parse! -> one
+	one json::stringify "{\"k0\":49}" testing::assert_eq
+	one "z" 1 json::new_int json::put! -> one
+	one json::stringify "{\"k0\":49,\"z\":1}" testing::assert_eq
+}
+
+test "json::parse reads an object of many members" {
+	20000 7 20011 numbered_object json::parse! -> doc
+	doc json::len 20000 testing::assert_eq
+	doc "k7" json::get! json::as_int! 1 testing::assert_eq
 }
 
 test "json::push and json::put refuse the wrong container" {

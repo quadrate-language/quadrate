@@ -1613,6 +1613,137 @@ fn (p:Parser) take_array( -- v:Value)! {
 	items
 }
 
+// Up to this many members, an object being parsed checks each new key against the
+// ones before it. Past it, members are appended unchecked and drop_repeats settles
+// the repeated names once the object is complete.
+const SmallObject = 16
+
+fn lesser(a:i64 b:i64 -- m:i64) {
+	dup2 < if { drop } else { nip }
+}
+
+// Sort the indexes in `order` by the name of the member each one stands for, equal
+// names staying in document order. A merge sort, so no choice of keys makes it
+// slower than n log n comparisons -- which a hash index over untrusted keys could not say.
+def sort_by_name(members:[]Value order:[]i64 -- sorted:[]i64) {
+	order len -> n
+	order -> src
+	[n]i64 -> dst
+	1 -> width
+	loop {
+		width n >= if {
+			break
+		}
+		0 -> lo
+		loop {
+			lo n >= if {
+				break
+			}
+			lo width + n lesser -> mid
+			mid width + n lesser -> hi
+			lo -> i
+			mid -> j
+			lo -> k
+			loop {
+				k hi >= if {
+					break
+				}
+				// Take from the left run unless it is used up or its name sorts after.
+				i mid >= if {
+					0
+				} else {
+					j hi >= if {
+						1
+					} else {
+						members src i nth nth <<key members src j nth nth <<key strings::compare 0 <=
+					}
+				} -> left
+				left if {
+					dst k src i nth set
+					i 1 + -> i
+				} else {
+					dst k src j nth set
+					j 1 + -> j
+				}
+				k 1 + -> k
+			}
+			hi -> lo
+		}
+		src -> spare
+		dst -> src
+		spare -> dst
+		width 2 * -> width
+	}
+	src
+}
+
+// Leave one member for each name in an object whose members were appended unchecked:
+// the last value given for the name, at the position the name first had, as `put` does.
+fn (v:Value) drop_repeats() {
+	v <<count -> n
+	[]Value -> members
+	[n]i64 -> order
+	v <<head -> c
+	0 -> i
+	loop {
+		c null == if {
+			break
+		}
+		members c append -> members
+		order i i set
+		i 1 + -> i
+		c <<next -> c
+	}
+	members order sort_by_name -> sorted
+
+	// keep[i] is the member to put at position i, or -1 where the name came earlier.
+	[n]i64 -> keep
+	0 -> repeats
+	sorted 0 nth -> at_first
+	keep at_first at_first set
+	1 -> i
+	loop {
+		i n >= if {
+			break
+		}
+		sorted i nth -> m
+		members m nth <<key members at_first nth <<key strings::compare 0 == if {
+			keep at_first m set
+			keep m -1 set
+			repeats 1 + -> repeats
+		} else {
+			m -> at_first
+			keep m m set
+		}
+		i 1 + -> i
+	}
+
+	repeats 0 > if {
+		v null >>head drop
+		v null >>tail drop
+		v 0 >>count drop
+		0 -> i
+		loop {
+			i n >= if {
+				break
+			}
+			members i nth null >>next drop
+			i 1 + -> i
+		}
+		0 -> i
+		loop {
+			i n >= if {
+				break
+			}
+			keep i nth -> m
+			m 0 >= if {
+				v members m nth link drop
+			}
+			i 1 + -> i
+		}
+	}
+}
+
 fn (p:Parser) take_object( -- v:Value)! {
 	p enter?
 	p bump
@@ -1631,7 +1762,11 @@ fn (p:Parser) take_object( -- v:Value)! {
 			}
 			p bump
 			p take_value? -> val
-			fields key val put? -> fields
+			fields <<count SmallObject < if {
+				fields key val put? -> fields
+			} else {
+				fields val key >>key link -> fields
+			}
 			p ws
 			p peek -> ch
 			ch unicode::comma == if {
@@ -1644,6 +1779,9 @@ fn (p:Parser) take_object( -- v:Value)! {
 			}
 			p "expected a comma or a closing brace" errmsg ErrSyntax panic
 		}
+	}
+	fields <<count SmallObject > if {
+		fields drop_repeats
 	}
 	p leave
 	fields
