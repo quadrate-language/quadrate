@@ -138,6 +138,32 @@ check "GET /html"            "<h1>Hello</h1>"  "$BASE/html"
 check "GET /users/:id"       "42"              "$BASE/users/42"
 check "GET /search?q="       "hi"              "$BASE/search?q=hi"
 check "GET /echo (header)"   "hdr"             -H "X-Test: hdr" "$BASE/echo"
+check "GET, two parameters"  "7/9"             "$BASE/posts/7/comments/9"
+
+# Each method reaches its own handler, and a method without a route gets none
+STATUS=(-o /dev/null -w '%{http_code}')
+check "PUT /items"           "put item"        -X PUT "$BASE/items"
+check "DELETE /items"        "delete item"     -X DELETE "$BASE/items"
+check "404, GET /items"      "404"             "${STATUS[@]}" "$BASE/items"
+check "404, POST /items"     "404"             "${STATUS[@]}" -X POST "$BASE/items"
+check "ANY, GET"             "any"             "$BASE/any"
+check "ANY, PATCH"           "any"             -X PATCH "$BASE/any"
+
+# A group's routes answer under its prefix only
+check "GET /v1/users"        "v1 users"        "$BASE/v1/users"
+check "GET /v2/users"        "v2 users"        "$BASE/v2/users"
+check "404, group path without prefix"  "404"  "${STATUS[@]}" "$BASE/users"
+check "group POST"           "group post"      -X POST "$BASE/v1/items"
+check "group PUT"            "group put"       -X PUT "$BASE/v1/items"
+check "group DELETE"         "group delete"    -X DELETE "$BASE/v1/items"
+check "404, group GET"       "404"             "${STATUS[@]}" "$BASE/v1/items"
+
+# Global middleware runs for every route, group middleware for its own group only
+MIDDLEWARE=(-o /dev/null -w '%header{x-global},%header{x-group}')
+check "middleware, no group"     "yes,"        "${MIDDLEWARE[@]}" "$BASE/"
+check "middleware, group"        "yes,v1"      "${MIDDLEWARE[@]}" "$BASE/v1/users"
+check "middleware, other group"  "yes,"        "${MIDDLEWARE[@]}" "$BASE/v2/users"
+
 # curl sends the body only once the server answers "100 Continue"; the server read once
 # and saw none of it
 check "POST, body after 100"  "payload"        -H "Expect: 100-continue" --data-binary "payload" "$BASE/body"

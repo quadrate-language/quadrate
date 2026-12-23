@@ -41,6 +41,52 @@ def handle_big_header(c:http::Ctx -- ) {
 	c 200 "ok" http::string
 }
 
+def handle_item_put(c:http::Ctx -- ) {
+	c 200 "put item" http::string
+}
+
+def handle_item_delete(c:http::Ctx -- ) {
+	c 200 "delete item" http::string
+}
+
+def handle_any(c:http::Ctx -- ) {
+	c 200 "any" http::string
+}
+
+def handle_comment(c:http::Ctx -- ) {
+	c "post_id" http::param -> post
+	c "comment_id" http::param -> comment
+	c 200 post "/" strings::concat comment strings::concat http::string
+}
+
+def handle_v1_users(c:http::Ctx -- ) {
+	c 200 "v1 users" http::string
+}
+
+def handle_v2_users(c:http::Ctx -- ) {
+	c 200 "v2 users" http::string
+}
+
+def handle_group_post(c:http::Ctx -- ) {
+	c 200 "group post" http::string
+}
+
+def handle_group_put(c:http::Ctx -- ) {
+	c 200 "group put" http::string
+}
+
+def handle_group_delete(c:http::Ctx -- ) {
+	c 200 "group delete" http::string
+}
+
+def global_middleware(c:http::Ctx -- ) {
+	c "X-Global" "yes" http::set_header
+}
+
+def v1_middleware(c:http::Ctx -- ) {
+	c "X-Group" "v1" http::set_header
+}
+
 fn main() {
 	// Create engine with routes
 	http::engine -> e
@@ -53,6 +99,24 @@ fn main() {
 	e "/echo" &handle_echo_header http::GET
 	e "/body" &handle_body http::POST
 	e "/big-header" &handle_big_header http::GET
+	e "/posts/:post_id/comments/:comment_id" &handle_comment http::GET
+
+	// No GET on /items: a PUT or DELETE registered as another method shows up
+	e "/items" &handle_item_put http::PUT
+	e "/items" &handle_item_delete http::DELETE
+	e "/any" &handle_any http::ANY
+
+	e &global_middleware http::use
+
+	// The same path in two groups: only the prefix tells them apart
+	e "/v1" http::group -> v1
+	e "/v2" http::group -> v2
+	v1 &v1_middleware http::group_use
+	v1 "/users" &handle_v1_users http::group_GET
+	v2 "/users" &handle_v2_users http::group_GET
+	v1 "/items" &handle_group_post http::group_POST
+	v1 "/items" &handle_group_put http::group_PUT
+	v1 "/items" &handle_group_delete http::group_DELETE
 
 	// Start server (blocking) on the address tests/run_http_test.sh passes, e.g. ":8765"
 	os::args -> args
