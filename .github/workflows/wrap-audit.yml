@@ -1,0 +1,26 @@
+name: Wrap audit
+
+# Dependabot does not read Meson wraps. New vulnerabilities are published against
+# pins that have not changed, so this runs on a schedule as well as on wrap updates.
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  pull_request:
+    paths:
+      - "subprojects/*.wrap"
+      - tools/check_wrap_vulns.py
+      - .github/workflows/wrap-audit.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Look up pinned wraps
+        run: python3 tools/check_wrap_vulns.py

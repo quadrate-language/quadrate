@@ -186,24 +186,27 @@ Explain what changed and why, not how (the diff shows how).
 - [ ] Code is formatted (`make format`)
 - [ ] New features include tests
 - [ ] Public API changes are documented
+- [ ] If a wrap in `subprojects/` changed: `make wrapaudit` finds nothing
 
 ## Releasing
 
-1. Update `CHANGELOG.md`
-2. Bump version and tag:
+1. Run `make wrapaudit`, which looks up the C dependencies pinned in
+   `subprojects/*.wrap` in OSV and NVD. CI also runs it weekly.
+2. Update `CHANGELOG.md`
+3. Bump version and tag:
    ```bash
    make tag BUMP=patch   # 0.2.0 -> 0.2.1
    make tag BUMP=minor   # 0.2.0 -> 0.3.0
    make tag BUMP=major   # 0.2.0 -> 1.0.0
    ```
-3. Push code and tag:
+4. Push code and tag:
    ```bash
    git push && git push origin <tag>
    ```
-4. CI builds on Alpine, Debian, and Arch Linux. Pushing the tag also runs
+5. CI builds on Alpine, Debian, and Arch Linux. Pushing the tag also runs
    the release workflow, which builds the glibc and musl tarballs and
    attaches them to the GitHub Release automatically.
-5. The same tag triggers the AUR publish workflow, which stamps
+6. The same tag triggers the AUR publish workflow, which stamps
    `pkg/aur/quadrate/PKGBUILD` with the new version and pushes it.
 
 To build a release tarball locally (e.g. for testing): `make dist`
