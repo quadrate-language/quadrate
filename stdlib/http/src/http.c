@@ -27,7 +27,7 @@ typedef struct {
 	char* url;
 	char* method;
 	qd_string_builder_t headers; // "Name: value\r\n" lines
-	char* body;					 // NULL when no body was set
+	qd_string_t* body;			 // NULL when no body was set. May hold NUL bytes
 	char* client_cert;			 // Path to client certificate for mTLS
 	char* client_key;			 // Path to client private key for mTLS
 	size_t max_response;		 // Most bytes to receive: status line, headers and body
@@ -171,7 +171,9 @@ static void request_free(http_request_t* req) {
 		free(req->url);
 		free(req->method);
 		free(req->headers.data);
-		free(req->body);
+		if (req->body) {
+			qd_string_release(req->body);
+		}
 		free(req->client_cert);
 		free(req->client_key);
 		free(req);
@@ -230,12 +232,10 @@ int usr_http_body(qd_context* ctx) {
 	qd_string_t* body;
 	qd_args(ctx, "http::body", "ps", &handle, &body);
 	http_request_t* req = (http_request_t*)handle;
-	free(req->body);
-	req->body = strdup(qd_string_data(body));
-	qd_string_release(body);
-	if (!req->body) {
-		qd_fatal_raise(ctx, "http::body", "Out of memory");
+	if (req->body) {
+		qd_string_release(req->body);
 	}
+	req->body = body; // with the reference the stack held
 	return 0;
 }
 
@@ -358,8 +358,8 @@ static bool build_request(qd_string_builder_t* out, const http_request_t* req, c
 		ok = qd_sb_append(out, req->headers.data, req->headers.length);
 	}
 	if (ok && req->body) {
-		ok = qd_sb_appendf(out, "Content-Length: %zu\r\n\r\n", strlen(req->body)) &&
-			 qd_sb_append(out, req->body, strlen(req->body));
+		ok = qd_sb_appendf(out, "Content-Length: %zu\r\n\r\n", qd_string_length(req->body)) &&
+			 qd_sb_append(out, qd_string_data(req->body), qd_string_length(req->body));
 	} else if (ok) {
 		ok = qd_sb_append(out, "\r\n", 2);
 	}

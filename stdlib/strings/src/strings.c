@@ -1776,6 +1776,21 @@ int usr_strings_column(qd_context* ctx) {
 	return result;
 }
 
+// Bytes in the first `width` characters of a cell, and in `chars` how many characters that is
+static size_t column_cut(qd_string_t* cell, size_t width, size_t* chars) {
+	if (cell == NULL) {
+		*chars = 0;
+		return 0;
+	}
+	const size_t length = qd_string_char_length(cell);
+	if (length <= width) {
+		*chars = length;
+		return qd_string_length(cell);
+	}
+	*chars = width;
+	return qd_string_char_offset(cell, width);
+}
+
 static int strings_column(qd_context* ctx, void* array, void* widths_p, int64_t num_cols) {
 	qd_string_t** arr = strings_array_elems(ctx, array, "strings::column");
 	int64_t count = strings_array_count(array);
@@ -1786,7 +1801,7 @@ static int strings_column(qd_context* ctx, void* array, void* widths_p, int64_t 
 		return (int){0};
 	}
 
-	// Calculate total width per row (sum of widths + spaces between).
+	// Calculate total width per row, in characters (sum of widths + spaces between).
 	// Widths are caller-supplied: reject negatives (which would wrap when cast
 	// to size_t) and guard every accumulation/multiplication against overflow,
 	// otherwise an undersized buffer would be written past below.
@@ -1817,6 +1832,17 @@ static int strings_column(qd_context* ctx, void* array, void* widths_p, int64_t 
 	}
 	size_t result_size = row_width * (size_t)num_rows + 1;
 
+	// A character of more than one byte takes more room than the one its width counts
+	for (int64_t i = 0; i < count; i++) {
+		size_t chars;
+		const size_t extra = column_cut(arr[i], (size_t)widths[i % num_cols], &chars) - chars;
+		if (result_size > SIZE_MAX - extra) {
+			qd_push_s(ctx, "");
+			return (int){0};
+		}
+		result_size += extra;
+	}
+
 	char* result = malloc(result_size);
 	if (!result) {
 		qd_fatal_raise(ctx, "strings::column", "Out of memory");
@@ -1828,16 +1854,18 @@ static int strings_column(qd_context* ctx, void* array, void* widths_p, int64_t 
 	for (int64_t row = 0; row < num_rows; row++) {
 		for (int64_t col = 0; col < num_cols; col++) {
 			int64_t width = widths[col];
-			const char* cell = (idx < count && arr[idx] != NULL) ? qd_string_data(arr[idx]) : "";
-			size_t cell_len = strlen(cell);
+			qd_string_t* cell = idx < count ? arr[idx] : NULL;
 
 			// Copy cell content (truncate if needed)
-			size_t copy_len = (cell_len < (size_t)width) ? cell_len : (size_t)width;
-			memcpy(dest, cell, copy_len);
-			dest += copy_len;
+			size_t chars;
+			const size_t copy_len = column_cut(cell, (size_t)width, &chars);
+			if (copy_len > 0) {
+				memcpy(dest, qd_string_data(cell), copy_len);
+				dest += copy_len;
+			}
 
 			// Pad with spaces
-			for (size_t p = copy_len; p < (size_t)width; p++) {
+			for (size_t p = chars; p < (size_t)width; p++) {
 				*dest++ = ' ';
 			}
 

@@ -52,7 +52,7 @@
       "name": "encoded_len",
       "signature": "(s:str -- len:i64)",
       "failable": false,
-      "description": "Get the length of hex string that would result from encoding data.",
+      "description": "Get the length of hex string that would result from encoding data: two for each byte.",
       "params": [{"name": "s", "type": "str", "description": "String to encode"}],
       "returns": [{"name": "len", "type": "i64", "description": "Encoded length in characters"}],
       "errors": [],
@@ -76,7 +76,7 @@
       "params": [{"name": "s", "type": "str", "description": "String to encode"}],
       "returns": [{"name": "hex", "type": "str", "description": "Hexadecimal string (uppercase)"}],
       "errors": [],
-      "examples": ["\"Hello\" hex::encode -> \"48656C6C6F\""]
+      "examples": ["\"Hello\" hex::encode -> \"48656C6C6F\"", "\"é\" hex::encode -> \"C3A9\""]
     },
     {
       "name": "is_valid",

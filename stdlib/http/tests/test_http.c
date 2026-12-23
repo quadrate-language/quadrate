@@ -1210,6 +1210,8 @@ typedef struct {
 	int listener;
 	const char* parts[4]; /* sent one after another, up to a NULL */
 	bool close_after;	  /* close at once, rather than when the client does */
+	qd_string_t* body;	  /* sent with the request, unless NULL */
+	char* request;		  /* where to keep the request, 4096 zeroed bytes, unless NULL */
 } canned_server_t;
 
 /* Answer one connection. Unless close_after is set, it stays open until the client closes
@@ -1221,7 +1223,11 @@ static void* canned_server_run(void* arg) {
 		return NULL;
 	}
 	char buf[4096];
-	if (read(fd, buf, sizeof(buf)) > 0) {
+	const ssize_t received = read(fd, buf, sizeof(buf));
+	if (received > 0) {
+		if (server->request) {
+			memcpy(server->request, buf, (size_t)received);
+		}
 		for (size_t i = 0; i < 4 && server->parts[i]; i++) {
 			if (i > 0) {
 				usleep(20000); /* so that the parts arrive apart */
@@ -1269,6 +1275,11 @@ static char* fetch(canned_server_t server, const char* method, int64_t max) {
 		qd_push_i(ctx, max);
 		usr_http_max_response(ctx);
 	}
+	if (server.body) {
+		qd_stack_push_ptr(ctx->st, req);
+		qd_push_s_ref(ctx, server.body);
+		usr_http_body(ctx);
+	}
 
 	qd_stack_push_ptr(ctx->st, req);
 	usr_http_send(ctx);
@@ -1299,12 +1310,26 @@ static char* fetch(canned_server_t server, const char* method, int64_t max) {
 
 #define EXPECT_FETCH(expected, method, max, close_after, message, ...)                                                 \
 	do {                                                                                                               \
-		char* got = fetch((canned_server_t){-1, {__VA_ARGS__}, close_after}, method, max);                             \
+		char* got = fetch((canned_server_t){-1, {__VA_ARGS__}, close_after, NULL, NULL}, method, max);                             \
 		ASSERT_STR_EQ(expected, got, message);                                                                         \
 		free(got);                                                                                                     \
 	} while (0)
 
 #define CHUNKED "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n"
+
+TEST(HttpRequestBinaryBodyTest) {
+	char request[4096] = {0};
+	qd_string_t* body = qd_string_create_with_length("a\0b\0", 4);
+	char* got = fetch(
+			(canned_server_t){-1, {"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok"}, false, body, request}, "POST", 0);
+	ASSERT_STR_EQ("ok", got, "the request is answered");
+	free(got);
+	qd_string_release(body);
+	ASSERT_TRUE(strstr(request, "Content-Length: 4\r\n") != NULL, "Content-Length counts past a NUL byte");
+	const char* end = strstr(request, "\r\n\r\n");
+	ASSERT_TRUE(end != NULL, "the head ends");
+	ASSERT_TRUE(memcmp(end + 4, "a\0b\0", 4) == 0, "the body is sent past a NUL byte");
+}
 
 TEST(HttpResponseEndTest) {
 	EXPECT_FETCH("hello", "GET", 0, false, "stops at Content-Length",

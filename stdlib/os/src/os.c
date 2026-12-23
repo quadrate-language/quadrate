@@ -297,9 +297,9 @@ int usr_os_popen(qd_context* ctx) {
 	ssize_t line_len;
 	while ((line_len = getline(&line, &line_cap, pipe)) != -1) {
 		if (line_len > 0 && line[line_len - 1] == '\n') {
-			line[line_len - 1] = '\0';
+			line[--line_len] = '\0';
 		}
-		qd_push_s(ctx, line);
+		qd_push_s_len(ctx, line, (size_t)line_len);
 		if (qd_call_value(ctx, callback) != 0) {
 			free(line);
 			pclose(pipe);
@@ -339,7 +339,8 @@ int usr_os_exec(qd_context* ctx) {
 	}
 
 	const int64_t code = exit_status(pclose(pipe));
-	qd_push_s(ctx, out.data ? out.data : "");
+	// By length: the output may hold NUL bytes
+	qd_push_s_len(ctx, out.data ? out.data : "", out.length);
 	free(out.data);
 	qd_push_i(ctx, code);
 	qd_push_i(ctx, OS_ERR_OK);

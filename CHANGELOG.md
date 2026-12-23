@@ -176,6 +176,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`hex::encode` and `hex::encode_lower` lost bytes of non-ASCII text.** They wrote the low byte of each character, so `"é"` gave `E9`; it is now `C3A9`, which decodes back to `"é"`. `hex::encoded_len` counts bytes too.
+- **`http::body` cut a request body at its first NUL byte**, so a binary upload was sent short. `os::exec` did the same to a command's output, and `os::popen` to each line.
+- **`strings::column` measured cells in bytes**, so a cell with accents got too little padding, and could be cut in the middle of a character. Widths now count characters.
 - **`http::handle_one` never handled a request.** Only `http::run` opened the port, so it always returned 0. It now takes the address and can fail, as `http::run` does: `e ":8080" http::handle_one! -> handled` starts listening on the first call.
 - **The `http` server gave handlers an empty body for a chunked request.** It is now decoded, up to the same 1 MiB. A request with both `Transfer-Encoding` and `Content-Length` is refused with 400, and an encoding other than `chunked` with 501.
 - **`http::send` and `http::get` returned a response cut short as if it were complete.** When the server closes before the `Content-Length` is reached they now fail with `http::ErrReceive`, and so does a chunked response without its final chunk, which was `http::ErrParse`.

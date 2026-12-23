@@ -159,6 +159,18 @@ test "os::exec exit code" {
 	exitcode 42 testing::assert_eq
 }
 
+test "os::exec and os::popen keep NUL bytes" {
+	"printf 'a\\000b'" os::exec! -> exitcode -> stdout
+	exitcode 0 testing::assert_eq
+	stdout strings::byte_len 3 testing::assert_eq
+
+	0 -> bytes
+	"printf 'a\\000b\\nc'" def (line:str -- ) {
+		bytes line strings::byte_len + -> bytes
+	} os::popen! drop
+	bytes 4 testing::assert_eq
+}
+
 test "os::popen line by line" {
 	0 -> count
 	"echo -e 'line1\nline2\nline3'" def (line:str -- ) {

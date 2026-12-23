@@ -112,14 +112,14 @@ Get character code at index, or NotAChar when the index is outside the string. T
 
 ### `fn` column
 
-Format strings into columns.
+Format strings into columns. A longer string is cut to its column's width, a shorter one padded.
 
 **Signature:** `(arr:[]str widths:ptr num_cols:i64 -- result:str)`
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
 | `arr` | `[]str` | Array of strings |
-| `widths` | `ptr` | Raw buffer of i64 column widths |
+| `widths` | `ptr` | Raw buffer of i64 column widths, in characters |
 | `num_cols` | `i64` | Number of columns |
 
 | Output | Type | Description |

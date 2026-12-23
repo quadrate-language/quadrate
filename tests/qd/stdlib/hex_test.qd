@@ -29,6 +29,15 @@ test "hex roundtrip" {
 	"Test 123" hex::encode_lower hex::decode "Test 123" testing::assert_eq
 }
 
+test "hex::encode encodes bytes, not characters" {
+	"é" hex::encode "C3A9" testing::assert_eq
+	"日" hex::encode "E697A5" testing::assert_eq
+	"é" hex::encode_lower "c3a9" testing::assert_eq
+	"aé日" hex::encoded_len 12 testing::assert_eq
+	"aé日😀" hex::encode hex::decode "aé日😀" testing::assert_eq
+	"610062" hex::decode hex::encode "610062" testing::assert_eq
+}
+
 test "hex::encode_byte" {
 	0 hex::encode_byte "00" testing::assert_eq
 	255 hex::encode_byte "FF" testing::assert_eq

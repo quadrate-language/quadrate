@@ -11,6 +11,7 @@ use unicode
 /// @param s str String to encode
 /// @return hex str Hexadecimal string (uppercase)
 /// @example "Hello" hex::encode -> "48656C6C6F"
+/// @example "é" hex::encode -> "C3A9"
 pub fn encode(s:str -- hex:str) {
 	unicode::A encode_with
 }
@@ -35,14 +36,16 @@ fn nibble_char(n:i64 letter:i64 -- c:i64) {
 
 // Encode with `letter` as the digit for 10, so uppercase or lowercase
 def encode_with(s:str letter:i64 -- hex:str) {
-	s len -> slen
+	// Bytes, not characters: "é" is two bytes in UTF-8, so C3A9
+	s strings::byte_len -> slen
+	s strings::data -> bytes
 
 	slen 0 == if {
 		""
 	} else {
 		slen 2 * mem::alloc! -> out
 		0 slen 1 for i {
-			s i strings::char_at -> byte
+			bytes i mem::get_byte -> byte
 			byte 4 bits::shr 15 bits::and letter nibble_char out i 2 * mem::set_byte
 			byte 15 bits::and letter nibble_char out i 2 * 1 + mem::set_byte
 		}
@@ -151,10 +154,10 @@ pub fn decoded_len(hex:str -- len:i64) {
 	}
 }
 
-/// Get the length of hex string that would result from encoding data.
+/// Get the length of hex string that would result from encoding data: two for each byte.
 /// @param s str String to encode
 /// @return len i64 Encoded length in characters
 /// @example "Hello" hex::encoded_len -> 10
 pub fn encoded_len(s:str -- len:i64) {
-	len 2 *
+	strings::byte_len 2 *
 }

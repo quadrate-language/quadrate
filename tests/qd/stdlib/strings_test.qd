@@ -1,4 +1,5 @@
 // Unit tests for the strings module
+use mem
 use strings
 use testing
 
@@ -486,4 +487,17 @@ test "strings::substring reports its documented error" {
 test "strings::from_char 0 is one byte" {
 	0 strings::from_char len 1 testing::assert_eq
 	0 strings::from_char 0 strings::char_at 0 testing::assert_eq
+}
+
+test "strings::column counts characters" {
+	16 mem::alloc! -> widths
+	1 widths 0 mem::set_i64
+	3 widths 8 mem::set_i64
+
+	["é" "é" "日本" "日本語字" "a" "abcd" "b"] widths 2 strings::column
+	"é é  \n日 日本語\na abc\nb    " testing::assert_eq
+
+	0 widths 0 mem::set_i64
+	["é" "é"] widths 2 strings::column " é  " testing::assert_eq
+	widths mem::free
 }

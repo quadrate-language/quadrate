@@ -376,9 +376,9 @@ import "libstrings.a" as "strings" {
 	/// @example "hello" 1 -1 strings::slice print  // "ell"
 	pub fn slice(s:str start:i64 end:i64 -- result:str)
 
-	/// Format strings into columns.
+	/// Format strings into columns. A longer string is cut to its column's width, a shorter one padded.
 	/// @param arr []str Array of strings
-	/// @param widths ptr Raw buffer of i64 column widths
+	/// @param widths ptr Raw buffer of i64 column widths, in characters
 	/// @param num_cols i64 Number of columns
 	/// @return result str Formatted column output
 	pub fn column(arr:[]str widths:ptr num_cols:i64 -- result:str)

@@ -97,7 +97,7 @@ Encode a single byte (0-255) to a 2-character hex string.
 
 ### `fn` encoded_len
 
-Get the length of hex string that would result from encoding data.
+Get the length of hex string that would result from encoding data: two for each byte.
 
 **Signature:** `(s:str -- len:i64)`
 
@@ -157,6 +157,7 @@ Encode a string to uppercase hexadecimal. Each byte becomes two hex characters (
 
 ```qd
 "Hello" hex::encode  // "48656C6C6F"
+"é" hex::encode  // "C3A9"
 ```
 
 ---

@@ -71,8 +71,8 @@
       "name": "column",
       "signature": "(arr:[]str widths:ptr num_cols:i64 -- result:str)",
       "failable": false,
-      "description": "Format strings into columns.",
-      "params": [{"name": "arr", "type": "[]str", "description": "Array of strings"}, {"name": "widths", "type": "ptr", "description": "Raw buffer of i64 column widths"}, {"name": "num_cols", "type": "i64", "description": "Number of columns"}],
+      "description": "Format strings into columns. A longer string is cut to its column's width, a shorter one padded.",
+      "params": [{"name": "arr", "type": "[]str", "description": "Array of strings"}, {"name": "widths", "type": "ptr", "description": "Raw buffer of i64 column widths, in characters"}, {"name": "num_cols", "type": "i64", "description": "Number of columns"}],
       "returns": [{"name": "result", "type": "str", "description": "Formatted column output"}],
       "errors": [],
       "examples": []
