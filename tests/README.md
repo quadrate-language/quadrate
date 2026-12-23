@@ -23,6 +23,7 @@ tests/
 ├── run_mtls_test.sh         # mTLS tests
 ├── run_tls_server_test.sh   # tls::accept, tls::send and tls::receive tests
 ├── run_tools_test.sh        # Tool behaviour tests
+├── timeout.sh               # Sourced by the scripts: `timeout` where coreutils is missing
 └── external_modules.txt     # External modules for testing
 ```
 
