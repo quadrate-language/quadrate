@@ -710,72 +710,7 @@ void listModules() {
 	std::cout << COLOR_BOLD << "Installed modules:" << COLOR_RESET << "\n";
 	std::cout << "Location: " << modulesDir << "\n\n";
 
-	// Collect all packages with their info
-	struct PackageInfo {
-		std::string hostPath;	   // e.g., "github.com/klahr/collections"
-		std::string version;	   // e.g., "v1.0.0"
-		std::string fullPath;	   // Full filesystem path
-		std::string namespaceName; // Namespace for code usage
-	};
-
-	std::vector<PackageInfo> packages;
-
-	// Recursively find packages (directories containing .qd files or qd.json)
-	for (const auto& entry : fs::recursive_directory_iterator(modulesDir)) {
-		if (!entry.is_directory()) {
-			continue;
-		}
-		std::string dirname = entry.path().filename().string();
-		// Skip _namespaces directory
-		if (dirname == "_namespaces") {
-			continue;
-		}
-		// Check if this looks like a package directory (has @ in name and contains .qd files or qd.json)
-		size_t atPos = dirname.find('@');
-		if (atPos == std::string::npos) {
-			continue;
-		}
-		std::string dirPath = entry.path().string();
-		std::string manifestFile = dirPath + "/qd.json";
-		if (!hasQuadrateFiles(dirPath) && !fs::exists(manifestFile)) {
-			continue;
-		}
-
-		// Extract package info
-		PackageInfo info;
-		info.fullPath = entry.path().string();
-		info.version = dirname.substr(atPos + 1);
-
-		// Get host/user/repo from path relative to modules dir
-		std::string relativePath = info.fullPath.substr(modulesDir.size() + 1); // +1 for '/'
-		size_t relAtPos = relativePath.find('@');
-		if (relAtPos != std::string::npos) {
-			info.hostPath = relativePath.substr(0, relAtPos);
-		} else {
-			info.hostPath = relativePath;
-		}
-
-		// Get namespace from qd.json
-		if (fs::exists(manifestFile)) {
-			std::string ns = parseNamespace(manifestFile);
-			std::string name = parseModuleName(manifestFile);
-			if (!ns.empty()) {
-				info.namespaceName = ns;
-			} else if (!name.empty()) {
-				info.namespaceName = name;
-			} else {
-				// Extract from path
-				size_t lastSlash = info.hostPath.find_last_of('/');
-				info.namespaceName =
-						(lastSlash != std::string::npos) ? info.hostPath.substr(lastSlash + 1) : info.hostPath;
-			}
-		} else {
-			size_t lastSlash = info.hostPath.find_last_of('/');
-			info.namespaceName = (lastSlash != std::string::npos) ? info.hostPath.substr(lastSlash + 1) : info.hostPath;
-		}
-
-		packages.push_back(info);
-	}
+	std::vector<InstalledPackage> packages = listInstalledPackages(modulesDir);
 
 	if (packages.empty()) {
 		std::cout << "No modules installed.\n";
@@ -784,12 +719,12 @@ void listModules() {
 
 	// Sort by hostPath
 	std::sort(packages.begin(), packages.end(),
-			[](const PackageInfo& a, const PackageInfo& b) { return a.hostPath < b.hostPath; });
+			[](const InstalledPackage& a, const InstalledPackage& b) { return a.hostPath < b.hostPath; });
 
 	for (const auto& pkg : packages) {
 		std::cout << "  " << COLOR_BOLD << pkg.hostPath << COLOR_RESET << " @ " << COLOR_CYAN << pkg.version
 				  << COLOR_RESET << "\n";
-		std::cout << "    namespace: " << COLOR_GREEN << pkg.namespaceName << COLOR_RESET << "\n";
+		std::cout << "    namespace: " << COLOR_GREEN << moduleNamespace(pkg.path, pkg.name) << COLOR_RESET << "\n";
 	}
 
 	// Show namespace symlinks
@@ -1600,49 +1535,21 @@ int updateModules(const std::string& targetModuleName) {
 	int failures = 0;
 	std::vector<std::string> moduleDirs;
 
-	// Recursively traverse to find all git repositories
-	for (auto it = fs::recursive_directory_iterator(modulesDir); it != fs::recursive_directory_iterator(); ++it) {
-		const auto& entry = *it;
-		if (!entry.is_directory()) {
+	for (const auto& package : listInstalledPackages(modulesDir)) {
+		// Only a git checkout can be updated
+		if (!fs::exists(package.path + "/.git")) {
 			continue;
 		}
-
-		// _namespaces holds a symlink to every module, so walking it would find
-		// each one a second time under its bare name. Recursion has to be
-		// disabled rather than the entry skipped: is_directory() follows the
-		// symlinks, so a plain continue would still walk through them.
-		if (entry.path().filename() == "_namespaces" || entry.path().filename() == STAGING_DIR_NAME) {
-			it.disable_recursion_pending();
-			continue;
-		}
-
-		// Check if this directory is a git repository
-		std::string gitDir = entry.path().string() + "/.git";
-		if (!fs::exists(gitDir)) {
-			continue;
-		}
-
-		// A module is not a place to look for more modules. Its own checkouts
-		// are its business -- a prebuild script that vendors an upstream tree
-		// leaves one behind, and pulling that would mean updating a module to
-		// something nobody asked for.
-		it.disable_recursion_pending();
-
-		std::string name = entry.path().filename().string();
 
 		// If a specific module name was given, only update that one
-		if (!targetModuleName.empty()) {
-			// Match either full name (module@version) or just module name
-			size_t atPos = name.find('@');
-			std::string moduleName = (atPos != std::string::npos) ? name.substr(0, atPos) : name;
-
-			if (name != targetModuleName && moduleName != targetModuleName) {
-				continue;
-			}
+		// Match either full name (module@version) or just module name
+		if (!targetModuleName.empty() && package.name != targetModuleName &&
+				package.name + "@" + package.version != targetModuleName) {
+			continue;
 		}
 
 		found = true;
-		moduleDirs.push_back(entry.path().lexically_normal().string());
+		moduleDirs.push_back(fs::path(package.path).lexically_normal().string());
 	}
 
 	std::map<std::string, std::string> updatedRefs;
@@ -1809,72 +1716,22 @@ int showOutdated() {
 	std::cout << COLOR_CYAN << "Checking for updates..." << COLOR_RESET << "\n\n";
 
 	struct OutdatedPackage {
-		std::string name;
 		std::string hostPath;
 		std::string currentVersion;
 		std::string latestVersion;
-		std::string gitUrl;
 	};
 
-	struct InstalledPackage {
-		std::string name;
-		std::string hostPath;
-		std::string currentVersion;
-		std::string gitUrl;
-	};
+	auto gitUrlOf = [](const InstalledPackage& package) { return "https://" + package.hostPath; };
 
 	std::vector<InstalledPackage> installed;
 	std::set<std::string> gitUrls; // several versions of a package share one URL
-
-	// Find all installed packages
-	for (const auto& entry : fs::recursive_directory_iterator(modulesDir)) {
-		if (!entry.is_directory()) {
-			continue;
-		}
-
-		std::string dirname = entry.path().filename().string();
-		if (dirname == "_namespaces") {
-			continue;
-		}
-
-		// Check if this looks like a package directory (has @ in name)
-		size_t atPos = dirname.find('@');
-		if (atPos == std::string::npos) {
-			continue;
-		}
-
-		std::string dirPath = entry.path().string();
-		if (!hasQuadrateFiles(dirPath) && !fs::exists(dirPath + "/qd.json")) {
-			continue;
-		}
-
-		// Extract version from directory name
-		std::string currentVersion = dirname.substr(atPos + 1);
-
-		// Get host path
-		std::string relativePath = dirPath.substr(modulesDir.size() + 1);
-		size_t relAtPos = relativePath.find('@');
-		std::string hostPath = (relAtPos != std::string::npos) ? relativePath.substr(0, relAtPos) : relativePath;
-
+	for (const auto& package : listInstalledPackages(modulesDir)) {
 		// Only check semver-versioned packages
-		if (!isSemVer(currentVersion)) {
+		if (!isSemVer(package.version)) {
 			continue;
 		}
-
-		// Reconstruct git URL from hostPath
-		std::string gitUrl;
-		if (hostPath.find("github.com") == 0) {
-			gitUrl = "https://" + hostPath;
-		} else if (hostPath.find("git.sr.ht") == 0) {
-			gitUrl = "https://" + hostPath;
-		} else if (hostPath.find("gitlab.com") == 0) {
-			gitUrl = "https://" + hostPath;
-		} else {
-			gitUrl = "https://" + hostPath;
-		}
-
-		installed.push_back({dirname.substr(0, atPos), hostPath, currentVersion, gitUrl});
-		gitUrls.insert(gitUrl);
+		installed.push_back(package);
+		gitUrls.insert(gitUrlOf(package));
 	}
 
 	const auto tagsByUrl = listRemoteTagsParallel(gitUrls);
@@ -1882,11 +1739,11 @@ int showOutdated() {
 	std::vector<OutdatedPackage> outdated;
 	for (const auto& package : installed) {
 		// Find highest semver tag
-		SemVer currentSemVer = parseSemVer(package.currentVersion);
+		SemVer currentSemVer = parseSemVer(package.version);
 		SemVer latestSemVer = currentSemVer;
 		std::string latestTag;
 
-		for (const auto& [tagName, commitHash] : tagsByUrl.at(package.gitUrl)) {
+		for (const auto& [tagName, commitHash] : tagsByUrl.at(gitUrlOf(package))) {
 			if (isSemVer(tagName)) {
 				SemVer tagVer = parseSemVer(tagName);
 				if (tagVer.isValid() && tagVer > latestSemVer) {
@@ -1897,13 +1754,7 @@ int showOutdated() {
 		}
 
 		if (!latestTag.empty() && latestSemVer > currentSemVer) {
-			OutdatedPackage pkg;
-			pkg.name = package.name;
-			pkg.hostPath = package.hostPath;
-			pkg.currentVersion = package.currentVersion;
-			pkg.latestVersion = latestTag;
-			pkg.gitUrl = package.gitUrl;
-			outdated.push_back(pkg);
+			outdated.push_back({package.hostPath, package.version, latestTag});
 		}
 	}
 
@@ -1945,64 +1796,22 @@ int removeModule(const std::string& targetModuleName) {
 		return pmError("no modules installed");
 	}
 
-	// Find the module directory
+	// Find the module directory. Match by:
+	// 1. Full directory name (e.g., "json@master")
+	// 2. Just the module name (e.g., "json")
+	// 3. Full hostPath (e.g., "github.com/quadrate-language/compress")
+	// 4. Namespace or name from qd.json
 	std::string foundPath;
 	std::string foundName;
 	std::string foundHostPath;
-
-	// Recursively search for matching package
-	for (const auto& entry : fs::recursive_directory_iterator(modulesDir)) {
-		if (!entry.is_directory()) {
-			continue;
-		}
-
-		std::string dirname = entry.path().filename().string();
-
-		// Skip _namespaces directory
-		if (dirname == "_namespaces") {
-			continue;
-		}
-
-		// Check if this looks like a package directory (has @ in name)
-		size_t atPos = dirname.find('@');
-		if (atPos == std::string::npos) {
-			continue;
-		}
-
-		// Must have .qd files or qd.json to be a valid package
-		std::string dirPath = entry.path().string();
-		std::string manifestFile = dirPath + "/qd.json";
-		if (!hasQuadrateFiles(dirPath) && !fs::exists(manifestFile)) {
-			continue;
-		}
-
-		std::string moduleName = dirname.substr(0, atPos);
-
-		// Get host/user/repo from path relative to modules dir
-		std::string relativePath = dirPath.substr(modulesDir.size() + 1); // +1 for '/'
-		size_t relAtPos = relativePath.find('@');
-		std::string hostPath = (relAtPos != std::string::npos) ? relativePath.substr(0, relAtPos) : relativePath;
-
-		// Match by:
-		// 1. Full directory name (e.g., "json@master")
-		// 2. Just the module name (e.g., "json")
-		// 3. Full hostPath (e.g., "github.com/quadrate-language/compress")
-		// 4. Namespace from qd.json
-		std::string manifestNamespace;
-		std::string manifestModuleName;
-		if (fs::exists(manifestFile)) {
-			manifestNamespace = parseNamespace(manifestFile);
-			manifestModuleName = parseModuleName(manifestFile);
-		}
-
-		bool matches = (dirname == targetModuleName || moduleName == targetModuleName || hostPath == targetModuleName ||
-						(!manifestNamespace.empty() && manifestNamespace == targetModuleName) ||
-						(!manifestModuleName.empty() && manifestModuleName == targetModuleName));
-
-		if (matches) {
-			foundPath = dirPath;
-			foundName = dirname;
-			foundHostPath = hostPath;
+	for (const auto& package : listInstalledPackages(modulesDir)) {
+		std::string manifestPath = package.path + "/qd.json";
+		if (package.name + "@" + package.version == targetModuleName || package.name == targetModuleName ||
+				package.hostPath == targetModuleName || parseNamespace(manifestPath) == targetModuleName ||
+				parseModuleName(manifestPath) == targetModuleName) {
+			foundPath = package.path;
+			foundName = package.name;
+			foundHostPath = package.hostPath;
 			break;
 		}
 	}
@@ -2014,23 +1823,7 @@ int removeModule(const std::string& targetModuleName) {
 	}
 
 	// Get module namespace before removing (for symlink cleanup)
-	std::string manifestPath = foundPath + "/qd.json";
-	std::string namespaceName;
-	if (fs::exists(manifestPath)) {
-		namespaceName = parseNamespace(manifestPath);
-		if (namespaceName.empty()) {
-			namespaceName = parseModuleName(manifestPath);
-		}
-	}
-	if (namespaceName.empty()) {
-		size_t lastSlash = foundHostPath.find_last_of('/');
-		namespaceName = (lastSlash != std::string::npos) ? foundHostPath.substr(lastSlash + 1) : foundHostPath;
-		// Remove @version if present
-		size_t atPos = namespaceName.find('@');
-		if (atPos != std::string::npos) {
-			namespaceName = namespaceName.substr(0, atPos);
-		}
-	}
+	std::string namespaceName = moduleNamespace(foundPath, foundName);
 
 	std::cout << COLOR_CYAN << "Removing " << COLOR_BOLD << foundHostPath << COLOR_RESET << "...\n";
 

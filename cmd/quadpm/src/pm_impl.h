@@ -3,6 +3,7 @@
 
 #include "git_ref.h"
 #include "semver.h"
+#include <filesystem>
 #include <map>
 #include <set>
 #include <string>
@@ -61,6 +62,14 @@ struct LockedDependency {
 	std::string integrity;	  // SHA256 of commit
 	bool isPath;			  // true if local path
 	std::string resolvedPath; // Absolute path for local deps
+};
+
+// A package found in the modules directory, at <hostPath>@<version>
+struct InstalledPackage {
+	std::string path;	  // Full filesystem path
+	std::string hostPath; // e.g., "github.com/klahr/collections"
+	std::string name;	  // Last component of hostPath, e.g., "collections"
+	std::string version;  // e.g., "v1.0.0"
 };
 
 // Result of installing a single dependency
@@ -161,7 +170,11 @@ bool createNamespaceSymlink(const std::string& namespaceName, const std::string&
 bool ensureNamespaceSymlink(
 		const std::string& installedDir, const std::string& installedDirName, const std::string& fallbackModuleName);
 
-// Find which packages provide a given namespace
+// Find every installed package under root: the one rule for what counts as installed.
+// Skips _namespaces and the staging directory, and does not look inside a package it has found
+std::vector<InstalledPackage> listInstalledPackages(const std::filesystem::path& root);
+
+// Find which packages provide a given namespace, as paths relative to the modules directory
 std::vector<std::string> findPackagesWithNamespace(const std::string& namespaceName);
 
 // Read lockfile (qd.lock)

@@ -300,39 +300,70 @@ bool createNamespaceSymlink(const std::string& namespaceName, const std::string&
 	}
 }
 
-// Find which packages provide a given namespace
-std::vector<std::string> findPackagesWithNamespace(const std::string& namespaceName) {
-	std::vector<std::string> packages;
-	std::string modulesDir = getModulesDir();
-
-	if (!fs::exists(modulesDir)) {
+std::vector<InstalledPackage> listInstalledPackages(const fs::path& root) {
+	std::vector<InstalledPackage> packages;
+	if (!fs::exists(root)) {
 		return packages;
 	}
 
-	// Recursively search for qd.json files
-	for (auto it = fs::recursive_directory_iterator(modulesDir); it != fs::recursive_directory_iterator(); ++it) {
+	for (auto it = fs::recursive_directory_iterator(root); it != fs::recursive_directory_iterator(); ++it) {
 		const auto& entry = *it;
-		if (entry.is_directory() && entry.path().filename() == STAGING_DIR_NAME) {
+		if (!entry.is_directory()) {
+			continue;
+		}
+
+		// _namespaces holds a symlink to every module, so walking it would find
+		// each one a second time under its bare name. A staged checkout is not
+		// installed yet, or is on its way out.
+		std::string dirname = entry.path().filename().string();
+		if (it.depth() == 0 && (dirname == "_namespaces" || dirname == STAGING_DIR_NAME)) {
 			it.disable_recursion_pending();
 			continue;
 		}
-		if (entry.is_regular_file() && entry.path().filename() == "qd.json") {
-			std::string manifestPath = entry.path().string();
-			std::string ns = parseNamespace(manifestPath);
-			std::string name = parseModuleName(manifestPath);
 
-			// If namespace not specified, use module name
-			if (ns.empty()) {
-				ns = name;
-			}
+		// The path is host/user/repo@ref. A ref may contain slashes, so the '@'
+		// is not always in the last component.
+		std::string relativePath = entry.path().lexically_relative(root).generic_string();
+		size_t atPos = relativePath.rfind('@');
+		if (atPos == std::string::npos) {
+			continue;
+		}
+		std::string path = entry.path().string();
+		if (!hasQuadrateFiles(path) && !fs::exists(path + "/qd.json") && !fs::exists(path + "/.git")) {
+			continue;
+		}
 
-			if (ns == namespaceName) {
-				// Get the package directory relative to modules dir
-				std::string pkgDir = entry.path().parent_path().string();
-				if (pkgDir.substr(0, modulesDir.size()) == modulesDir) {
-					packages.push_back(pkgDir.substr(modulesDir.size() + 1)); // +1 for '/'
-				}
-			}
+		// A module is not a place to look for more modules. What it holds is its
+		// own business -- a prebuild script that vendors an upstream tree leaves
+		// one behind, and that must not be listed, updated or removed as if it
+		// were installed.
+		it.disable_recursion_pending();
+
+		InstalledPackage package;
+		package.path = path;
+		package.hostPath = relativePath.substr(0, atPos);
+		package.name = package.hostPath.substr(package.hostPath.find_last_of('/') + 1);
+		package.version = relativePath.substr(atPos + 1);
+		packages.push_back(package);
+	}
+
+	return packages;
+}
+
+// Find which packages provide a given namespace
+std::vector<std::string> findPackagesWithNamespace(const std::string& namespaceName) {
+	std::vector<std::string> packages;
+	for (const auto& package : listInstalledPackages(getModulesDir())) {
+		std::string manifestPath = package.path + "/qd.json";
+		std::string ns = parseNamespace(manifestPath);
+
+		// If namespace not specified, use module name
+		if (ns.empty()) {
+			ns = parseModuleName(manifestPath);
+		}
+
+		if (ns == namespaceName) {
+			packages.push_back(package.hostPath + "@" + package.version);
 		}
 	}
 

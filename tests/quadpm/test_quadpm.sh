@@ -1747,6 +1747,55 @@ else
 fi
 unset QUADRATE_PATH OUTDATED_LOG
 
+echo ""
+echo "Test 58: only installed packages count, not what is inside them or being staged"
+export QUADRATE_PATH="$TEST_CACHE_DIR/nested_modules"
+OUTER="$QUADRATE_PATH/example.com/u/outer@1.0.0"
+NATIVE="$QUADRATE_PATH/example.com/u/native@1.0.0"
+SLASHED="$QUADRATE_PATH/example.com/u/slashed@feature/x"
+STAGED="$QUADRATE_PATH/.quadpm-tmp/abc/staged@1.0.0"
+mkdir -p "$OUTER/vendor/inner@1.0.0" "$NATIVE/.git" "$NATIVE/vendor/inner@1.0.0" "$SLASHED" "$STAGED"
+echo '{"name": "outer"}' > "$OUTER/qd.json"
+echo '{"name": "inner"}' > "$OUTER/vendor/inner@1.0.0/qd.json"
+echo '{"name": "inner"}' > "$NATIVE/vendor/inner@1.0.0/qd.json"
+echo '{"name": "slashed"}' > "$SLASHED/qd.json"
+echo '{"name": "staged"}' > "$STAGED/qd.json"
+output=$("$QUADPM" list 2>&1)
+if echo "$output" | grep -q "u/outer @ 1.0.0" && echo "$output" | grep -q "u/native @ 1.0.0" &&
+    echo "$output" | grep -q "u/slashed @ feature/x" && ! echo "$output" | grep -q "inner\|staged"; then
+    pass "list shows the installed packages only"
+else
+    fail "list showed the wrong packages" "$output"
+fi
+mkdir -p "$TEST_CACHE_DIR/nested_bin"
+export NESTED_LOG="$TEST_CACHE_DIR/nested.log"
+printf '#!/bin/sh\necho "$*" >> "$NESTED_LOG"\n' > "$TEST_CACHE_DIR/nested_bin/git"
+chmod +x "$TEST_CACHE_DIR/nested_bin/git"
+output=$(PATH="$TEST_CACHE_DIR/nested_bin:$PATH" "$QUADPM" outdated 2>&1)
+if grep -q "u/outer" "$NESTED_LOG" && ! grep -q "inner\|staged" "$NESTED_LOG"; then
+    pass "outdated asks about the installed packages only"
+else
+    fail "outdated asked about the wrong packages" "$(cat "$NESTED_LOG") / $output"
+fi
+refused=true
+for name in inner inner@1.0.0 staged; do
+    "$QUADPM" remove "$name" > /dev/null 2>&1 && refused=false
+done
+if $refused && [ -f "$OUTER/vendor/inner@1.0.0/qd.json" ] && [ -f "$NATIVE/vendor/inner@1.0.0/qd.json" ] &&
+    [ -f "$STAGED/qd.json" ]; then
+    pass "remove refuses a directory inside a package or in staging"
+else
+    fail "remove deleted something that is not an installed package" "$(find "$QUADRATE_PATH")"
+fi
+"$QUADPM" remove outer > /dev/null 2>&1
+"$QUADPM" remove slashed > /dev/null 2>&1
+if [ ! -e "$OUTER" ] && [ ! -e "$QUADRATE_PATH/example.com/u/slashed@feature" ] && [ -d "$NATIVE" ]; then
+    pass "remove still removes an installed package, slashes in its ref or not"
+else
+    fail "remove did not remove the installed package" "$(find "$QUADRATE_PATH")"
+fi
+unset QUADRATE_PATH NESTED_LOG
+
 # Print summary
 echo ""
 echo "=========================================="
