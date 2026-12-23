@@ -267,6 +267,21 @@ fi
 
 # https, against a certificate from a throwaway CA the client is told to trust
 if command -v openssl > /dev/null 2>&1; then
+    # trusted_check <name> <expected-first-line> <url>: the client, trusting the throwaway CA
+    trusted_check() {
+        local name="$1" expected="$2" url="$3" actual
+        TESTS_RUN=$((TESTS_RUN + 1))
+        actual=$(SSL_CERT_FILE="$WORK_DIR/ca.crt" timeout 10 "$WORK_DIR/client" "$url" 2>&1 | head -n 1 || true)
+        if [ "$actual" = "$expected" ]; then
+            echo -e "  ${GREEN}✓${NC} $name"
+        else
+            echo -e "  ${RED}✗${NC} $name"
+            echo "      expected: $expected"
+            echo "      actual:   $(printf '%q' "$actual")"
+            TESTS_FAILED=$((TESTS_FAILED + 1))
+        fi
+    }
+
     openssl req -x509 -newkey rsa:2048 -nodes -keyout "$WORK_DIR/ca.key" -out "$WORK_DIR/ca.crt" \
         -days 1 -subj "/CN=Test CA" > /dev/null 2>&1
     openssl req -newkey rsa:2048 -nodes -keyout "$WORK_DIR/srv.key" -out "$WORK_DIR/srv.csr" \
@@ -277,17 +292,20 @@ if command -v openssl > /dev/null 2>&1; then
     PORT=$(free_port)
     start_server "https://localhost:$PORT/" \
         openssl s_server -accept "$PORT" -cert "$WORK_DIR/srv.crt" -key "$WORK_DIR/srv.key" -www -quiet
-    TESTS_RUN=$((TESTS_RUN + 1))
-    status=$(SSL_CERT_FILE="$WORK_DIR/ca.crt" timeout 10 "$WORK_DIR/client" "https://localhost:$PORT/" 2>&1 | head -n 1 || true)
-    if [ "$status" = "200" ]; then
-        echo -e "  ${GREEN}✓${NC} https"
-    else
-        echo -e "  ${RED}✗${NC} https"
-        echo "      expected: 200"
-        echo "      actual:   $(printf '%q' "$status")"
-        TESTS_FAILED=$((TESTS_FAILED + 1))
-    fi
+    trusted_check "https" "200" "https://localhost:$PORT/"
+    # The CA is trusted, but the certificate names localhost only
+    trusted_check "https, wrong address" "error 3" "https://127.0.0.1:$PORT/"
     client_check "https, untrusted"  "error 3"  "https://localhost:$PORT/"
+    stop_server
+
+    # The same for a host name, which OpenSSL 4.0 sets through another call than an address
+    printf 'subjectAltName=DNS:other.test\n' > "$WORK_DIR/other.ext"
+    openssl x509 -req -in "$WORK_DIR/srv.csr" -CA "$WORK_DIR/ca.crt" -CAkey "$WORK_DIR/ca.key" \
+        -CAcreateserial -out "$WORK_DIR/other.crt" -days 1 -extfile "$WORK_DIR/other.ext" > /dev/null 2>&1
+    PORT=$(free_port)
+    start_server "https://localhost:$PORT/" \
+        openssl s_server -accept "$PORT" -cert "$WORK_DIR/other.crt" -key "$WORK_DIR/srv.key" -www -quiet
+    trusted_check "https, wrong name" "error 3" "https://localhost:$PORT/"
     stop_server
 fi
 
