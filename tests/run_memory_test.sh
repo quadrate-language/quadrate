@@ -429,6 +429,23 @@ fn main(--) {
 	acc print nl
 }' 200000 4096
 
+# A store over a function-typed field. It took the integer path, which overwrites without
+# releasing, so the closure the field held was never given back, nor what it captured.
+# The field is read back and set to itself too, where a release too many would show.
+check_flat "fn_field_overwrite" 'struct Handler { f:fn(i64 -- i64) }
+
+fn main(--) {
+	0 -> acc
+	Handler { f = def (x:i64 -- r:i64) { x 1 + } } -> h
+	0 @N@ 1 for i {
+		i -> k
+		h def (x:i64 -- r:i64) { x k + } >>f drop
+		h h <<f >>f drop
+		1 h <<f call acc + -> acc
+	}
+	acc print nl
+}' 200000 4096
+
 echo ""
 echo "Memory tests: $PASSED passed, $FAILED failed"
 [[ $FAILED -eq 0 ]]

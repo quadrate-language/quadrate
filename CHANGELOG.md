@@ -175,6 +175,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Storing over a function-typed struct field leaked the function value it held.** `h fn … >>f` replaced the pointer without releasing the old one, so the closure and everything it had captured were never freed. It is released now, as for any other counted field.
 - **`quadpm lock` reported every git dependency with a version as not installed**, because it looked for `<repo>@HEAD` whatever version `qd.json` asked for. It now pins the installed commit of that tag or branch, or of the highest installed version a range allows. It also fails without touching `qd.lock` when a dependency is missing, where it used to rewrite the file without that pin and exit 0.
 - **`quadpm` wrote build outputs through symlinks a package shipped in `lib/`**, so installing one, even with `--no-scripts`, could overwrite a file outside the modules directory. The `.o`, `.so`, `.a` and `.deps` files now replace whatever is at their path, and only `-l<name>` lines and `.a` paths beside installed modules are taken from a dependency's `.deps`.
 - **Metacharacters inside a `regex` group were taken literally.** `(a.c)` did not match `abc`, nor `([0-9]+)` `42`. A group now holds any pattern, nested groups and alternation included, and an empty alternative, as in `a|` or `(a|)`, matches the empty string.

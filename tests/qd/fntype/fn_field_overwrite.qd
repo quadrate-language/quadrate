@@ -1,0 +1,32 @@
+// Test: storing over a function-typed field gives back the closure it held, and only that:
+// one still held elsewhere, or stored over itself, keeps working.
+struct Handler {
+	f:fn(i64 -- i64)
+}
+
+def double(x:i64 -- r:i64) {
+	x 2 *
+}
+
+fn main() {
+	10 -> a
+	"captured" -> s
+	def (x:i64 -- r:i64) { x a + s len + } -> first
+	Handler { f = first } -> h
+	1 h <<f call print nl
+
+	// A closure over a closure; the local still holds the old one
+	h def (x:i64 -- r:i64) { x a * } >>f drop
+	3 h <<f call print nl
+	1 first call print nl
+
+	// Over itself
+	h h <<f >>f drop
+	4 h <<f call print nl
+
+	// A named function over a closure, and a closure over a named function
+	h &double >>f drop
+	5 h <<f call print nl
+	h first >>f drop
+	2 h <<f call print nl
+}

@@ -386,7 +386,7 @@ namespace Qd {
 			}
 
 			// Release array fields. An array field owns a reference the same way a str field
-			// does -- construction moves the one the stack held into the slot, and generateFieldSet
+			// does -- construction moves the one the stack held into the slot, and storeFieldValue
 			// hands back the one an overwritten slot held -- so the struct's last reference has to
 			// hand back what the slot still holds, or the qd_array_t and its buffer outlive it.
 			for (const auto& field : layout.fields) {
@@ -520,6 +520,58 @@ namespace Qd {
 		}
 	}
 
+	// Move the value in a stack slot into a struct field, in the field's own representation. The
+	// reference the slot holds goes with it. `releaseOld` hands back the one the field held, for a
+	// store over a live field; a field under construction holds nothing yet.
+	void LlvmGenerator::Impl::storeFieldValue(
+			const FieldInfo& field, llvm::Value* slot, llvm::Value* fieldPtr, bool releaseOld) {
+		const std::string& type = field.typeName;
+		llvm::Value* valuePtr = builder->CreateStructGEP(stackElementTy, slot, 0, "value_ptr");
+
+		// A slot holds every integer as an i64, cut here to the field's width
+		auto storeTruncated = [&](llvm::Type* intTy, const char* name) {
+			llvm::Value* intValue = builder->CreateLoad(int64Ty, valuePtr, "int_val");
+			builder->CreateStore(builder->CreateTrunc(intValue, intTy, name), fieldPtr);
+		};
+
+		if (type == "f64") {
+			llvm::Value* floatValue = builder->CreateLoad(builder->getDoubleTy(), valuePtr, "float_val");
+			builder->CreateStore(floatValue, fieldPtr);
+		} else if (type == "i64" || type == "u64") {
+			llvm::Value* intValue = builder->CreateLoad(int64Ty, valuePtr, "int_val");
+			builder->CreateStore(intValue, fieldPtr);
+		} else if (type == "i32" || type == "u32") {
+			storeTruncated(int32Ty, "int32_val");
+		} else if (type == "i16" || type == "u16") {
+			storeTruncated(builder->getInt16Ty(), "int16_val");
+		} else if (type == "i8" || type == "u8") {
+			storeTruncated(builder->getInt8Ty(), "int8_val");
+		} else if (type == "d128") {
+			storeSlotValue(loadSlotValue(valuePtr, "d128_val"), fieldPtr);
+		} else if (type == "ptr" || type == "str" || type.find('*') != std::string::npos || isArrayType(type) ||
+				   isFnType(type) || holdsStruct(type)) {
+			llvm::Value* ptrValue = builder->CreateLoad(ptrTy, valuePtr, "ptr_val");
+			// Without the release, a list whose tail pointer moved on leaked every node it had
+			// pointed at. Read before the store, release after it, so old == new nets out to no
+			// change. The release calls are safe on null and on a pointer that is not refcounted.
+			llvm::Value* oldValue = releaseOld ? builder->CreateLoad(ptrTy, fieldPtr, "old_field_val") : nullptr;
+			builder->CreateStore(ptrValue, fieldPtr);
+			if (releaseOld) {
+				releaseOfType(oldValue, type);
+			}
+		} else if (field.isTypeParam) {
+			// A generic field holds the whole slot, its reference moved in with it
+			if (releaseOld) {
+				builder->CreateCall(releaseSlotFn, {fieldPtr});
+			}
+			builder->CreateMemCpy(fieldPtr, llvm::MaybeAlign(8), slot, llvm::MaybeAlign(8), kSlotSize);
+		} else {
+			// Unknown type - treat as i64
+			llvm::Value* intValue = builder->CreateLoad(int64Ty, valuePtr, "generic_val");
+			builder->CreateStore(intValue, fieldPtr);
+		}
+	}
+
 	void LlvmGenerator::Impl::generateStructConstruction(const std::string& structName, llvm::Value* ctx) {
 		const StructLayout* layoutPtr = findStructDefinition(structName);
 		if (layoutPtr == nullptr) {
@@ -566,45 +618,7 @@ namespace Qd {
 			llvm::Value* data = builder->CreateLoad(ptrTy, dataPtr, "data");
 			llvm::Value* elemPtr = builder->CreateGEP(stackElementTy, data, newSize, "elem_ptr");
 
-			// Load value from stack element
-			llvm::Value* valuePtr = builder->CreateStructGEP(stackElementTy, elemPtr, 0, "value_ptr");
-
-			// Store to struct field based on type
-			if (field.typeName == "f64") {
-				llvm::Value* floatValue = builder->CreateLoad(builder->getDoubleTy(), valuePtr, "float_val");
-				builder->CreateStore(floatValue, bytePtr);
-			} else if (field.typeName == "i64" || field.typeName == "u64") {
-				llvm::Value* intValue = builder->CreateLoad(int64Ty, valuePtr, "int_val");
-				builder->CreateStore(intValue, bytePtr);
-			} else if (field.typeName == "i32" || field.typeName == "u32") {
-				// Load as i64 from stack (stack elements are always 64-bit), truncate to i32
-				llvm::Value* intValue = builder->CreateLoad(int64Ty, valuePtr, "int_val");
-				llvm::Value* truncValue = builder->CreateTrunc(intValue, int32Ty, "int32_val");
-				builder->CreateStore(truncValue, bytePtr);
-			} else if (field.typeName == "i16" || field.typeName == "u16") {
-				llvm::Value* intValue = builder->CreateLoad(int64Ty, valuePtr, "int_val");
-				llvm::Value* truncValue = builder->CreateTrunc(intValue, builder->getInt16Ty(), "int16_val");
-				builder->CreateStore(truncValue, bytePtr);
-			} else if (field.typeName == "i8" || field.typeName == "u8") {
-				llvm::Value* intValue = builder->CreateLoad(int64Ty, valuePtr, "int_val");
-				llvm::Value* truncValue = builder->CreateTrunc(intValue, builder->getInt8Ty(), "int8_val");
-				builder->CreateStore(truncValue, bytePtr);
-			} else if (field.typeName == "d128") {
-				storeSlotValue(loadSlotValue(valuePtr, "d128_val"), bytePtr);
-			} else if (field.typeName == "ptr" || field.typeName == "str" ||
-					   field.typeName.find('*') != std::string::npos || isArrayType(field.typeName) ||
-					   isFnType(field.typeName) || holdsStruct(field.typeName)) {
-				// Pointer type (including ptr, str, raw pointers, arrays, and struct-typed fields)
-				llvm::Value* ptrValue = builder->CreateLoad(ptrTy, valuePtr, "ptr_val");
-				builder->CreateStore(ptrValue, bytePtr);
-			} else if (field.isTypeParam) {
-				// A generic field holds the whole slot, its reference moved in with it
-				builder->CreateMemCpy(bytePtr, llvm::MaybeAlign(8), elemPtr, llvm::MaybeAlign(8), kSlotSize);
-			} else {
-				// Unknown type - treat as i64
-				llvm::Value* intValue = builder->CreateLoad(int64Ty, valuePtr, "generic_val");
-				builder->CreateStore(intValue, bytePtr);
-			}
+			storeFieldValue(field, elemPtr, bytePtr, false);
 		}
 
 		// Push struct pointer onto stack
@@ -889,57 +903,7 @@ namespace Qd {
 		auto fieldOffset = builder->getInt64(matchingField->offset);
 		auto bytePtr = builder->CreateGEP(builder->getInt8Ty(), structPtr, fieldOffset, "field_byte_ptr");
 
-		llvm::Value* valuePtr = builder->CreateStructGEP(stackElementTy, valueTempElem, 0, "value_ptr");
-
-		if (matchingField->typeName == "f64") {
-			llvm::Value* floatValue = builder->CreateLoad(builder->getDoubleTy(), valuePtr, "float_val");
-			builder->CreateStore(floatValue, bytePtr);
-		} else if (matchingField->typeName == "i64" || matchingField->typeName == "u64") {
-			llvm::Value* intValue = builder->CreateLoad(int64Ty, valuePtr, "int_val");
-			builder->CreateStore(intValue, bytePtr);
-		} else if (matchingField->typeName == "i32" || matchingField->typeName == "u32") {
-			llvm::Value* intValue = builder->CreateLoad(int64Ty, valuePtr, "int_val");
-			llvm::Value* truncValue = builder->CreateTrunc(intValue, int32Ty, "int32_val");
-			builder->CreateStore(truncValue, bytePtr);
-		} else if (matchingField->typeName == "i16" || matchingField->typeName == "u16") {
-			llvm::Value* intValue = builder->CreateLoad(int64Ty, valuePtr, "int_val");
-			llvm::Value* truncValue = builder->CreateTrunc(intValue, builder->getInt16Ty(), "int16_val");
-			builder->CreateStore(truncValue, bytePtr);
-		} else if (matchingField->typeName == "i8" || matchingField->typeName == "u8") {
-			llvm::Value* intValue = builder->CreateLoad(int64Ty, valuePtr, "int_val");
-			llvm::Value* truncValue = builder->CreateTrunc(intValue, builder->getInt8Ty(), "int8_val");
-			builder->CreateStore(truncValue, bytePtr);
-		} else if (matchingField->typeName == "d128") {
-			storeSlotValue(loadSlotValue(valuePtr, "d128_val"), bytePtr);
-		} else if (matchingField->typeName == "ptr" || matchingField->typeName == "str" ||
-				   matchingField->typeName.find('*') != std::string::npos || isArrayType(matchingField->typeName) ||
-				   holdsStruct(matchingField->typeName)) {
-			llvm::Value* ptrValue = builder->CreateLoad(ptrTy, valuePtr, "ptr_val");
-			// A field of one of these types owns a reference: pushing the value onto the stack
-			// took one (generateFieldAccess and the identifier load both retain), the store
-			// below keeps it, and the destructor hands it back. Overwriting has to hand back the
-			// one the old value held as well, or nothing ever does -- a list whose tail pointer
-			// moved on leaked every node it had pointed at, and with it everything those nodes
-			// held. Read before the store, release after it, so old == new nets out to no change.
-			// Both release calls are safe on null, on a pointer that is not refcounted, and on
-			// the uninitialised zero a fresh struct body carries.
-			llvm::Value* oldFieldValue = builder->CreateLoad(ptrTy, bytePtr, "old_field_val");
-			builder->CreateStore(ptrValue, bytePtr);
-			if (matchingField->typeName == "str") {
-				builder->CreateCall(qdStringReleaseFn, {oldFieldValue});
-			} else if (isArrayType(matchingField->typeName)) {
-				builder->CreateCall(releaseArrayFn, {oldFieldValue});
-			} else {
-				releaseOfType(oldFieldValue, matchingField->typeName);
-			}
-		} else if (matchingField->isTypeParam) {
-			// The slot it held is given back, and the new one moved in
-			builder->CreateCall(releaseSlotFn, {bytePtr});
-			builder->CreateMemCpy(bytePtr, llvm::MaybeAlign(8), valueTempElem, llvm::MaybeAlign(8), kSlotSize);
-		} else {
-			llvm::Value* intValue = builder->CreateLoad(int64Ty, valuePtr, "generic_val");
-			builder->CreateStore(intValue, bytePtr);
-		}
+		storeFieldValue(*matchingField, valueTempElem, bytePtr, true);
 
 		// Push the struct back onto the stack for chaining, as the kind its slot was. Always: the
 		// `>>field!` form that suppressed this is gone, and callers write `>>field drop`.
