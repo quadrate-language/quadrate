@@ -1,0 +1,89 @@
+// Inside a `for` body the iterator's name is the iterator, whatever a variable outside is
+// called, and the outer variable is unchanged after the loop.
+use strings
+
+struct Point {
+	x: i64
+}
+
+def sum_native(i:i64 -- r:i64) {
+	0 -> total
+	0 4 1 for i { total i + -> total }
+	total 100 * i +
+}
+
+def param(i:str -- ) {
+	0 2 1 for i { i print " " print }
+	i print nl
+}
+
+fn return_with_defer() {
+	"outer" -> i
+	defer { i print nl }
+	0 3 1 for i {
+		i print " " print
+		i 1 == if { return }
+	}
+}
+
+fn main() {
+	7 -> i
+	0 3 1 for i { i print " " print }
+	i print nl
+
+	// A float loop, and a nested loop of the same name
+	0.5 2.0 1.0 for i {
+		0 2 1 for i { i print " " print }
+		i print " " print
+	}
+	i print nl
+
+	5 sum_native print nl
+	"text" param
+	return_with_defer
+
+	// Other types outside
+	Point {
+		x = 4
+	} -> p
+	0 2 1 for p { p 1 + print " " print }
+	p <<x print nl
+
+	// Assigning in the body makes a local of the body's own
+	"kept" -> s
+	0 2 1 for s {
+		s print " " print
+		"in" "ner" strings::concat -> s
+		s print " " print
+	}
+	s print nl
+
+	// Captures: the iterator in the body, the variable outside it
+	fn ( -- r:i64) { i } -> outer
+	0 2 1 for i {
+		fn ( -- r:i64) { i } -> inner
+		inner call print " " print
+	}
+	8 -> i
+	outer call print nl
+
+	// The iterator shadows a captured variable inside a lambda
+	fn ( -- ) {
+		0 2 1 for i { i print " " print }
+		i print nl
+	} call
+
+	// A closure over a local the body declares under the iterator's name
+	0 2 1 for i {
+		i 10 + -> i
+		fn ( -- r:i64) { i } call print " " print
+	}
+	i print nl
+
+	// A name that is also a builtin's
+	9 -> len
+	0 2 1 for len { len print " " print }
+	len print nl
+	0 2 1 for dup { dup print " " print }
+	nl
+}

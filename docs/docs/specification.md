@@ -1143,6 +1143,9 @@ The iterator MUST start at `start` and advance by `step`, and `end` is exclusive
 while the iterator is below `end` for a positive step, and above it for a negative one. `0 10 1
 for` runs for 0 through 9, and `10 7 -1 for` for 10, 9 and 8.
 
+The iterator is scoped to the body. There it MUST take precedence over a variable of the same name
+declared outside the loop, which the loop leaves unchanged.
+
 ```quadrate
 0 10 1 for i {
     i print nl

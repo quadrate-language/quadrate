@@ -847,6 +847,9 @@ namespace Qd {
 		scope.localVariables = std::exchange(localVariables, {});
 		scope.localVariableStructTypes = std::exchange(localVariableStructTypes, {});
 		scope.capturedVariableRefs = std::exchange(capturedVariableRefs, {});
+		// SSA values of the enclosing function; the lambda captures an iterator by value instead
+		scope.iteratorVars = std::exchange(iteratorVars, {});
+		scope.iteratorFloatVars = std::exchange(iteratorFloatVars, {});
 		scope.heapAllocatedCaptures = std::exchange(heapAllocatedCaptures, {});
 		scope.indirectLocalVariables = std::exchange(indirectLocalVariables, {});
 		scope.closureVariables = std::exchange(closureVariables, {});
@@ -866,6 +869,8 @@ namespace Qd {
 		localVariables = std::move(scope.localVariables);
 		localVariableStructTypes = std::move(scope.localVariableStructTypes);
 		capturedVariableRefs = std::move(scope.capturedVariableRefs);
+		iteratorVars = std::move(scope.iteratorVars);
+		iteratorFloatVars = std::move(scope.iteratorFloatVars);
 		heapAllocatedCaptures = std::move(scope.heapAllocatedCaptures);
 		indirectLocalVariables = std::move(scope.indirectLocalVariables);
 		closureVariables = std::move(scope.closureVariables);

@@ -2463,6 +2463,9 @@ namespace Qd {
 		// Add iterator variable as INT
 		const std::string& iterName = forStmt->iteratorName();
 		loopVars[iterName] = StackValueType::INT;
+		// What an outer variable of the same name was does not describe the iterator
+		auto outerStructType = mLocalVariableStructTypes.extract(iterName);
+		auto outerFnSignature = mLocalVariableFnSignatures.extract(iterName);
 
 		// Type check the body with error suppression (marks method calls without reporting type errors)
 		// This is necessary because loop bodies can have complex stack effects that are hard to analyze
@@ -2474,6 +2477,10 @@ namespace Qd {
 			typeCheckBlock(forStmt->body(), loopStack, loopVars, loopStructStack);
 		}
 		checkLoopStackEffect(forStmt->body(), "for", true, typeStack, structTypeStack, loopStack.size());
+		mLocalVariableStructTypes.erase(iterName);
+		mLocalVariableStructTypes.insert(std::move(outerStructType));
+		mLocalVariableFnSignatures.erase(iterName);
+		mLocalVariableFnSignatures.insert(std::move(outerFnSignature));
 		mLoopJumps = std::move(savedJumps);
 		mInLoopBody = wasInLoopBody;
 

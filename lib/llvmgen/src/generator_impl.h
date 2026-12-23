@@ -395,6 +395,19 @@ namespace Qd {
 		std::string lastGeneratedAnonFuncName;
 		bool lastGeneratedWasClosure = false;
 
+		// The enclosing function's variable of a `for` iterator's name, set aside for the loop's
+		// body: there the name is the iterator, or what the body itself assigns to it.
+		struct HiddenLocal {
+			std::map<std::string, llvm::AllocaInst*>::node_type local;
+			std::map<std::string, llvm::AllocaInst*>::node_type nativeLocal;
+			std::map<std::string, llvm::AllocaInst*>::node_type capturedRef;
+			std::map<std::string, std::string>::node_type structType;
+			std::set<std::string>::node_type indirect;
+			std::set<std::string>::node_type closure;
+		};
+		// Numbers the locals a loop body declared under its iterator's name
+		size_t loopShadowCounter = 0;
+
 		// Function pointer aliases
 		std::map<std::string, llvm::Function*> functionPointerAliases;
 
@@ -545,6 +558,8 @@ namespace Qd {
 		void pushStackElement(llvm::Value* elementPtr, llvm::Value* ctx, const std::string& name);
 		bool generateCapturedPush(const std::string& name, llvm::Value* ctx);
 		bool generateIteratorPush(const std::string& name, llvm::Value* ctx);
+		HiddenLocal hideLocal(const std::string& name);
+		void restoreLocal(const std::string& name, HiddenLocal&& hidden);
 		bool generateGlobalVarPush(const std::string& name, llvm::Value* ctx);
 		const std::string* findConstant(const std::string& name) const;
 		bool isNativeConstant(const std::string& name, bool allowFloat);
@@ -577,6 +592,8 @@ namespace Qd {
 			std::map<std::string, llvm::AllocaInst*> localVariables;
 			std::map<std::string, std::string> localVariableStructTypes;
 			std::map<std::string, llvm::AllocaInst*> capturedVariableRefs;
+			std::unordered_map<std::string, llvm::Value*> iteratorVars;
+			std::unordered_map<std::string, FloatIterator> iteratorFloatVars;
 			std::set<std::string> heapAllocatedCaptures;
 			std::set<std::string> indirectLocalVariables;
 			std::set<std::string> closureVariables;

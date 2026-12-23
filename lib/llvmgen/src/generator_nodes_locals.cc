@@ -376,6 +376,40 @@ namespace Qd {
 		}
 	}
 
+	LlvmGenerator::Impl::HiddenLocal LlvmGenerator::Impl::hideLocal(const std::string& name) {
+		HiddenLocal hidden;
+		hidden.local = localVariables.extract(name);
+		hidden.nativeLocal = nativeLocalVariables.extract(name);
+		hidden.capturedRef = capturedVariableRefs.extract(name);
+		hidden.structType = localVariableStructTypes.extract(name);
+		hidden.indirect = indirectLocalVariables.extract(name);
+		hidden.closure = closureVariables.extract(name);
+		return hidden;
+	}
+
+	// A local the body declared under the name goes out of scope with the loop, but what it
+	// holds is released with the function's other locals: it stays in localVariables, under a
+	// key no source name can match.
+	void LlvmGenerator::Impl::restoreLocal(const std::string& name, HiddenLocal&& hidden) {
+		HiddenLocal inner = hideLocal(name);
+		if (inner.local) {
+			const std::string key = name + "#" + std::to_string(loopShadowCounter++);
+			inner.local.key() = key;
+			localVariables.insert(std::move(inner.local));
+			if (inner.indirect) {
+				inner.indirect.value() = key;
+				indirectLocalVariables.insert(std::move(inner.indirect));
+			}
+		}
+		// Inserting an empty node does nothing
+		localVariables.insert(std::move(hidden.local));
+		nativeLocalVariables.insert(std::move(hidden.nativeLocal));
+		capturedVariableRefs.insert(std::move(hidden.capturedRef));
+		localVariableStructTypes.insert(std::move(hidden.structType));
+		indirectLocalVariables.insert(std::move(hidden.indirect));
+		closureVariables.insert(std::move(hidden.closure));
+	}
+
 	// Releases what a slot holds, if anything. qd_release_slot does the work, by the slot's type and
 	// pointer kind; the inline test only saves the call for a number or an unset local (type -1).
 	void LlvmGenerator::Impl::emitSlotRelease(llvm::Value* slot, const std::string& name) {

@@ -399,10 +399,13 @@ namespace Qd {
 			prevIterVar = prevIt->second;
 		}
 		iteratorVars[iterName] = iterVar;
+		HiddenLocal hiddenLocal = hideLocal(iterName);
 
 		if (forStmt->body()) {
 			generateNode(forStmt->body(), ctx);
 		}
+
+		restoreLocal(iterName, std::move(hiddenLocal));
 
 		// Restore iterator
 		if (prevIterVar) {
@@ -551,6 +554,7 @@ namespace Qd {
 			prevIterVar = prevIt->second; // Save previous value for restoration
 		}
 		iteratorVars[iterName] = iterVar;
+		HiddenLocal hiddenLocal = hideLocal(iterName);
 
 		// The float half is registered under the same name, and *unregistered*
 		// when this loop has none: an integer loop nested inside a float one
@@ -580,6 +584,8 @@ namespace Qd {
 
 		// Pop defer scope (compilation-time cleanup)
 		popDeferScope();
+
+		restoreLocal(iterName, std::move(hiddenLocal));
 
 		// Restore previous iterator value (for nested loops with same name)
 		if (prevIterVar) {
