@@ -1,6 +1,14 @@
 // Unit tests for the signal module
+use os
 use signal
+use strings
 use testing
+
+// The name this platform gives a signal number: 10 is USR1 on Linux, 30 is on macOS
+fn platform_name(signum:i64 -- name:str) {
+	-> signum
+	"kill -l " signum cast<str> strings::concat os::exec! drop strings::trim
+}
 
 test "signal constants" {
 	signal::SigHup 1 testing::assert_eq
@@ -17,17 +25,17 @@ test "signal constants" {
 }
 
 test "signal user constants" {
-	signal::SigUsr1 10 testing::assert_eq
-	signal::SigUsr2 12 testing::assert_eq
+	signal::SigUsr1 platform_name "USR1" testing::assert_eq
+	signal::SigUsr2 platform_name "USR2" testing::assert_eq
 }
 
 test "signal job control constants" {
-	signal::SigChld 17 testing::assert_eq
-	signal::SigCont 18 testing::assert_eq
-	signal::SigStop 19 testing::assert_eq
-	signal::SigTstp 20 testing::assert_eq
-	signal::SigTtin 21 testing::assert_eq
-	signal::SigTtou 22 testing::assert_eq
+	signal::SigChld platform_name "CHLD" testing::assert_eq
+	signal::SigCont platform_name "CONT" testing::assert_eq
+	signal::SigStop platform_name "STOP" testing::assert_eq
+	signal::SigTstp platform_name "TSTP" testing::assert_eq
+	signal::SigTtin platform_name "TTIN" testing::assert_eq
+	signal::SigTtou platform_name "TTOU" testing::assert_eq
 }
 
 test "signal::trap and pending" {
