@@ -1,0 +1,3 @@
+// Test: a constant cannot take a builtin's name, since a read by that name runs the builtin
+const dup = 5
+fn main() { 3 dup print nl print nl }

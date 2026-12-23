@@ -1438,11 +1438,17 @@ namespace {
 					interp->error = std::string(unsupported) + " cannot be interpreted yet";
 					return false;
 				}
-				// As the compiler refuses it: a call by a builtin's name runs the builtin
+				// As the compiler refuses them: a builtin's name runs the builtin
 				if (root->child(i)->type() == Qd::IAstNode::Type::FUNCTION_DECLARATION) {
 					const auto* fn = static_cast<const Qd::AstNodeFunctionDeclaration*>(root->child(i));
 					if (Qd::isBuiltInInstruction(fn->name().c_str())) {
 						interp->error = "'" + fn->name() + "' is a builtin, and a function cannot take its name";
+						return false;
+					}
+				} else if (root->child(i)->type() == Qd::IAstNode::Type::CONSTANT_DECLARATION) {
+					const auto* constant = static_cast<const Qd::AstNodeConstant*>(root->child(i));
+					if (Qd::isBuiltInInstruction(constant->name().c_str())) {
+						interp->error = "'" + constant->name() + "' is a builtin, and a constant cannot take its name";
 						return false;
 					}
 				}

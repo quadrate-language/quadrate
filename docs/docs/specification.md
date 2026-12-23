@@ -1528,9 +1528,10 @@ type.
 [1 2 3 4] fn { 2 % 0 == } filter fn { dup * } map 0 fn { + } fold   // 20
 ```
 
-The combinators are builtins, so a function in a program MUST NOT take one of their names, nor
-any other builtin's: a call by that name would run the builtin. A module's function MAY, since it
-is called qualified.
+The combinators are builtins, so a function or constant in a program MUST NOT take one of their
+names, nor any other builtin's: that name would run the builtin. This includes the files merged
+into the program, by `use "file.qd"` or from its directory (§9.7). A module's function or constant
+MAY, since it is used qualified.
 
 ---
 

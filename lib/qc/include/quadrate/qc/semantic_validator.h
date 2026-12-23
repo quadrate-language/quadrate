@@ -273,6 +273,8 @@ namespace Qd {
 		void typeCheckMergedModules();
 		// Reference and type checks of one merged file, with its own `use` and `import` in scope
 		void checkMergedFile(IAstNode* root);
+		// Reports a function or constant whose bare name would run a builtin instead
+		bool checkNotBuiltinName(const IAstNode* node);
 
 		// Pass 1: Collect all function definitions
 		void collectDefinitions(IAstNode* node);

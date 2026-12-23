@@ -8,4 +8,5 @@ fn main() {
 	5 own_name::sqrt print nl
 	5 16.0 own_name::roots print nl print nl
 	27.0 own_name::cbrt print nl
+	own_name::len print nl
 }

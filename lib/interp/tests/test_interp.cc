@@ -1194,6 +1194,8 @@ TEST(CombinatorsWithTheirFunctionValueInPlace) {
 
 	// A function cannot take a builtin's name, here as in the compiled tier
 	ASSERT(!qd_interp_eval(emptied(interp), "def keep(x:i64 -- r:i64) { x }"), "a function named keep is refused");
+	// ... nor can a constant
+	ASSERT(!qd_interp_eval(emptied(interp), "const dup = 5"), "a constant named dup is refused");
 
 	qd_interp_destroy(interp);
 }

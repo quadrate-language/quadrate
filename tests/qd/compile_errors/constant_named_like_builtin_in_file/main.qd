@@ -1,0 +1,3 @@
+// Test: a constant in a file used by path cannot take a builtin's name either
+use "limits/sizes.qd"
+fn main() { 3 dup print nl print nl }

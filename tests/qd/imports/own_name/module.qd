@@ -26,3 +26,6 @@ pub def roots(n:i64 x:f64 -- own:i64 library:f64) {
 	n sqrt
 	x math::sqrt
 }
+
+// Named like a builtin, which a module constant may be: it is read qualified
+pub const len = 42

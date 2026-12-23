@@ -670,6 +670,13 @@ namespace Qd {
 	// them. Bring both into scope for the duration of this file's checks so its qualified calls are
 	// not misreported as missing imports, then take them back out again.
 	void SemanticValidator::checkMergedFile(IAstNode* root) {
+		// Merged declarations are used by their bare names, but never pass through collectDefinitions
+		for (const auto* child : root->children()) {
+			if (child) {
+				checkNotBuiltinName(child);
+			}
+		}
+
 		const auto savedLibraries = mImportedLibraries;
 		const auto savedLibraryFunctions = mImportedLibraryFunctions;
 		std::vector<std::string> scopedImports;

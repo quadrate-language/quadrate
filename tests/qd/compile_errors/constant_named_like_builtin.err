@@ -1,0 +1,1 @@
+'dup' is a builtin, and a constant cannot take its name: a read of it would run the builtin

@@ -1,0 +1,2 @@
+// Test: a function in a file of the program's directory cannot take a builtin's name either
+fn main() { 3 4 swap print nl print nl }

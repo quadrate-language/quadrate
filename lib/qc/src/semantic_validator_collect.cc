@@ -52,6 +52,35 @@ namespace Qd {
 		return false;
 	}
 
+	// The bare name of such a function or constant would always run the builtin. A method is
+	// dispatched on its receiver, and what a module declares is used qualified, `mem::free`, so
+	// either may share a builtin's name.
+	bool SemanticValidator::checkNotBuiltinName(const IAstNode* node) {
+		if (mIsModuleFile) {
+			return true;
+		}
+		std::string name;
+		const char* why = nullptr;
+		if (node->type() == IAstNode::Type::FUNCTION_DECLARATION) {
+			const auto* func = static_cast<const AstNodeFunctionDeclaration*>(node);
+			if (func->hasReceiver()) {
+				return true;
+			}
+			name = func->name();
+			why = "a function cannot take its name: a call to it would run the builtin";
+		} else if (node->type() == IAstNode::Type::CONSTANT_DECLARATION) {
+			name = static_cast<const AstNodeConstant*>(node)->name();
+			why = "a constant cannot take its name: a read of it would run the builtin";
+		} else {
+			return true;
+		}
+		if (!isBuiltInInstruction(name.c_str())) {
+			return true;
+		}
+		reportError(node, ("'" + name + "' is a builtin, and " + why).c_str());
+		return false;
+	}
+
 	void SemanticValidator::collectDefinitions(IAstNode* node) {
 		if (!node) {
 			return;
@@ -104,14 +133,7 @@ namespace Qd {
 		if (!checkDeclName(func, func->name(), "a function name")) {
 			return false;
 		}
-		// A call by this name would always run the builtin, and the function never. A method
-		// is dispatched on its receiver, and a module's function is called qualified,
-		// `mem::free`, so either may share a builtin's name.
-		if (!mIsModuleFile && !func->hasReceiver() && isBuiltInInstruction(func->name().c_str())) {
-			reportError(func, ("'" + func->name() +
-									  "' is a builtin, and a function cannot take its name: a call to it would run "
-									  "the builtin")
-									  .c_str());
+		if (!checkNotBuiltinName(func)) {
 			return false;
 		}
 
@@ -212,6 +234,9 @@ namespace Qd {
 	// A constant declaration goes into the symbol table
 	bool SemanticValidator::collectConstantDefinition(AstNodeConstant* constant) {
 		if (!checkDeclName(constant, constant->name(), "a constant name")) {
+			return false;
+		}
+		if (!checkNotBuiltinName(constant)) {
 			return false;
 		}
 
