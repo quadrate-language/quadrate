@@ -338,12 +338,7 @@ void QuadrateLSP::handleCompletion(const std::string& id, const std::string& uri
 	json_object_set_new(result, "isIncomplete", json_false());
 	json_object_set_new(result, "items", items);
 
-	json_t* response = json_object();
-	json_object_set_new(response, "jsonrpc", json_string("2.0"));
-	json_object_set_new(response, "id", makeResponseId(id));
-	json_object_set_new(response, "result", result);
-	sendMessage(response);
-	json_decref(response);
+	sendResult(id, result);
 }
 
 // After `name:` in a signature, a struct field or a declaration: the built-in types and

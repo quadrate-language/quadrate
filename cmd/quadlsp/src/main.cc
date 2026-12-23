@@ -240,6 +240,15 @@ void QuadrateLSP::sendError(const std::string& id, int code, const std::string& 
 	json_decref(response);
 }
 
+void QuadrateLSP::sendResult(const std::string& id, json_t* result) {
+	json_t* response = json_object();
+	json_object_set_new(response, "jsonrpc", json_string("2.0"));
+	json_object_set_new(response, "id", makeResponseId(id));
+	json_object_set_new(response, "result", result);
+	sendMessage(response);
+	json_decref(response);
+}
+
 std::string QuadrateLSP::getJsonString(json_t* obj, const char* key) {
 	json_t* val = json_object_get(obj, key);
 	if (val && json_is_string(val)) {
@@ -556,12 +565,7 @@ void QuadrateLSP::handleMessage(const std::string& message) {
 		} else if (result == DispatchResult::InvalidParams) {
 			sendError(id, -32602, "Invalid params for " + method);
 		} else if (!responded_) {
-			json_t* response = json_object();
-			json_object_set_new(response, "jsonrpc", json_string("2.0"));
-			json_object_set_new(response, "id", makeResponseId(id));
-			json_object_set_new(response, "result", json_null());
-			sendMessage(response);
-			json_decref(response);
+			sendResult(id, json_null());
 		}
 	}
 
@@ -810,10 +814,6 @@ void QuadrateLSP::handleInitialize(const std::string& id, json_t* initOptions) {
 		}
 	}
 
-	json_t* response = json_object();
-	json_object_set_new(response, "jsonrpc", json_string("2.0"));
-	json_object_set_new(response, "id", makeResponseId(id));
-
 	json_t* result = json_object();
 	json_t* capabilities = json_object();
 
@@ -965,10 +965,7 @@ void QuadrateLSP::handleInitialize(const std::string& id, json_t* initOptions) {
 	json_object_set_new(serverInfo, "version", json_string(QUADRATE_VERSION));
 	json_object_set_new(result, "serverInfo", serverInfo);
 
-	json_object_set_new(response, "result", result);
-
-	sendMessage(response);
-	json_decref(response);
+	sendResult(id, result);
 }
 
 void QuadrateLSP::setDocument(const std::string& uri, const std::string& text) {
@@ -1013,12 +1010,7 @@ void QuadrateLSP::handleDidClose(const std::string& uri) {
 void QuadrateLSP::handleShutdown(const std::string& id) {
 	shutdownRequested_ = true;
 	cancelDiagnostics();
-	json_t* response = json_object();
-	json_object_set_new(response, "jsonrpc", json_string("2.0"));
-	json_object_set_new(response, "id", makeResponseId(id));
-	json_object_set_new(response, "result", json_null());
-	sendMessage(response);
-	json_decref(response);
+	sendResult(id, json_null());
 }
 
 std::string QuadrateLSP::stripAnsiCodes(const std::string& input) {
@@ -1377,16 +1369,10 @@ bool QuadrateLSP::formatDocument(const std::string& uri, const std::string& sour
 }
 
 void QuadrateLSP::handleFormatting(const std::string& id, const std::string& uri) {
-	json_t* response = json_object();
-	json_object_set_new(response, "jsonrpc", json_string("2.0"));
-	json_object_set_new(response, "id", makeResponseId(id));
-
 	// Get document content
 	auto it = documents_.find(uri);
 	if (it == documents_.end()) {
-		json_object_set_new(response, "result", json_array());
-		sendMessage(response);
-		json_decref(response);
+		sendResult(id, json_array());
 		return;
 	}
 
@@ -1394,26 +1380,20 @@ void QuadrateLSP::handleFormatting(const std::string& id, const std::string& uri
 
 	std::string formatted;
 	if (!formatDocument(uri, source, formatted)) {
-		json_object_set_new(response, "result", json_array());
-		sendMessage(response);
-		json_decref(response);
+		sendResult(id, json_array());
 		return;
 	}
 
 	// If no changes needed, return empty array
 	if (formatted == source) {
-		json_object_set_new(response, "result", json_array());
-		sendMessage(response);
-		json_decref(response);
+		sendResult(id, json_array());
 		return;
 	}
 
 	json_t* edits = json_array();
 	json_array_append_new(edits, makeWholeDocumentEdit(source, formatted));
 
-	json_object_set_new(response, "result", edits);
-	sendMessage(response);
-	json_decref(response);
+	sendResult(id, edits);
 }
 
 // The signature on the first line, on its own, which is what signature help shows, then the
@@ -1456,10 +1436,6 @@ void QuadrateLSP::handleCodeAction(const std::string& id, const std::string& uri
 	(void)startChar;
 	(void)endLine;
 	(void)endChar;
-
-	json_t* response = json_object();
-	json_object_set_new(response, "jsonrpc", json_string("2.0"));
-	json_object_set_new(response, "id", makeResponseId(id));
 
 	json_t* actions = json_array();
 
@@ -1572,18 +1548,12 @@ void QuadrateLSP::handleCodeAction(const std::string& id, const std::string& uri
 		}
 	}
 
-	json_object_set_new(response, "result", actions);
-	sendMessage(response);
-	json_decref(response);
+	sendResult(id, actions);
 }
 
 static void addInferredEffectHints(Qd::IAstNode* node, size_t startLine, size_t endLine, json_t* hints);
 
 void QuadrateLSP::handleInlayHints(const std::string& id, const std::string& uri, size_t startLine, size_t endLine) {
-	json_t* response = json_object();
-	json_object_set_new(response, "jsonrpc", json_string("2.0"));
-	json_object_set_new(response, "id", makeResponseId(id));
-
 	json_t* hints = json_array();
 
 	// Get document text
@@ -1707,9 +1677,7 @@ void QuadrateLSP::handleInlayHints(const std::string& id, const std::string& uri
 		}
 	}
 
-	json_object_set_new(response, "result", hints);
-	sendMessage(response);
-	json_decref(response);
+	sendResult(id, hints);
 }
 
 // An inlay hint after the `fn` of every `fn { }` in [startLine, endLine], giving the effect the
@@ -1925,10 +1893,6 @@ std::set<std::string> QuadrateLSP::collectStructTypeNames(const std::string& doc
 }
 
 void QuadrateLSP::handleSemanticTokens(const std::string& id, const std::string& uri) {
-	json_t* response = json_object();
-	json_object_set_new(response, "jsonrpc", json_string("2.0"));
-	json_object_set_new(response, "id", makeResponseId(id));
-
 	std::vector<int> data; // Encoded token data
 
 	// Get document text
@@ -2142,16 +2106,10 @@ void QuadrateLSP::handleSemanticTokens(const std::string& id, const std::string&
 	}
 	json_object_set_new(result, "data", dataArray);
 
-	json_object_set_new(response, "result", result);
-	sendMessage(response);
-	json_decref(response);
+	sendResult(id, result);
 }
 
 void QuadrateLSP::handleDocumentLinks(const std::string& id, const std::string& uri) {
-	json_t* response = json_object();
-	json_object_set_new(response, "jsonrpc", json_string("2.0"));
-	json_object_set_new(response, "id", makeResponseId(id));
-
 	json_t* links = json_array();
 
 	// Get document text
@@ -2210,9 +2168,7 @@ void QuadrateLSP::handleDocumentLinks(const std::string& id, const std::string& 
 		}
 	}
 
-	json_object_set_new(response, "result", links);
-	sendMessage(response);
-	json_decref(response);
+	sendResult(id, links);
 }
 
 // A CallHierarchyItem for a function declared in the document at `uri`
@@ -2233,10 +2189,6 @@ static json_t* lspMakeCallHierarchyItem(const FunctionInfo& func, const std::str
 
 void QuadrateLSP::handlePrepareCallHierarchy(
 		const std::string& id, const std::string& uri, size_t line, size_t character) {
-	json_t* response = json_object();
-	json_object_set_new(response, "jsonrpc", json_string("2.0"));
-	json_object_set_new(response, "id", makeResponseId(id));
-
 	json_t* items = json_array();
 
 	// Get document text
@@ -2287,16 +2239,10 @@ void QuadrateLSP::handlePrepareCallHierarchy(
 		}
 	}
 
-	json_object_set_new(response, "result", items);
-	sendMessage(response);
-	json_decref(response);
+	sendResult(id, items);
 }
 
 void QuadrateLSP::handleIncomingCalls(const std::string& id, const std::string& itemData) {
-	json_t* response = json_object();
-	json_object_set_new(response, "jsonrpc", json_string("2.0"));
-	json_object_set_new(response, "id", makeResponseId(id));
-
 	json_t* calls = json_array();
 
 	// Parse itemData: "uri|funcname|line"
@@ -2373,16 +2319,10 @@ void QuadrateLSP::handleIncomingCalls(const std::string& id, const std::string& 
 		}
 	}
 
-	json_object_set_new(response, "result", calls);
-	sendMessage(response);
-	json_decref(response);
+	sendResult(id, calls);
 }
 
 void QuadrateLSP::handleOutgoingCalls(const std::string& id, const std::string& itemData) {
-	json_t* response = json_object();
-	json_object_set_new(response, "jsonrpc", json_string("2.0"));
-	json_object_set_new(response, "id", makeResponseId(id));
-
 	json_t* calls = json_array();
 
 	// Parse itemData: "uri|funcname|line"
@@ -2501,17 +2441,11 @@ void QuadrateLSP::handleOutgoingCalls(const std::string& id, const std::string& 
 		}
 	}
 
-	json_object_set_new(response, "result", calls);
-	sendMessage(response);
-	json_decref(response);
+	sendResult(id, calls);
 }
 
 void QuadrateLSP::handleSelectionRange(
 		const std::string& id, const std::string& uri, const std::vector<std::pair<size_t, size_t>>& positions) {
-	json_t* response = json_object();
-	json_object_set_new(response, "jsonrpc", json_string("2.0"));
-	json_object_set_new(response, "id", makeResponseId(id));
-
 	json_t* results = json_array();
 
 	// Get document text
@@ -2697,17 +2631,11 @@ void QuadrateLSP::handleSelectionRange(
 		}
 	}
 
-	json_object_set_new(response, "result", results);
-	sendMessage(response);
-	json_decref(response);
+	sendResult(id, results);
 }
 
 void QuadrateLSP::handleRangeFormatting(const std::string& id, const std::string& uri, size_t startLine,
 		size_t startChar, size_t endLine, size_t endChar) {
-	json_t* response = json_object();
-	json_object_set_new(response, "jsonrpc", json_string("2.0"));
-	json_object_set_new(response, "id", makeResponseId(id));
-
 	json_t* edits = json_array();
 
 	// Get document text
@@ -2766,9 +2694,7 @@ void QuadrateLSP::handleRangeFormatting(const std::string& id, const std::string
 	(void)startChar;
 	(void)endChar;
 
-	json_object_set_new(response, "result", edits);
-	sendMessage(response);
-	json_decref(response);
+	sendResult(id, edits);
 }
 
 const WordIndex& QuadrateLSP::wordIndexFor(const std::string& uri, const std::string& text) {
@@ -2780,10 +2706,6 @@ const WordIndex& QuadrateLSP::wordIndexFor(const std::string& uri, const std::st
 }
 
 void QuadrateLSP::handleCodeLens(const std::string& id, const std::string& uri) {
-	json_t* response = json_object();
-	json_object_set_new(response, "jsonrpc", json_string("2.0"));
-	json_object_set_new(response, "id", makeResponseId(id));
-
 	json_t* lenses = json_array();
 
 	// Get document text
@@ -2880,17 +2802,11 @@ void QuadrateLSP::handleCodeLens(const std::string& id, const std::string& uri) 
 		}
 	}
 
-	json_object_set_new(response, "result", lenses);
-	sendMessage(response);
-	json_decref(response);
+	sendResult(id, lenses);
 }
 
 void QuadrateLSP::handlePrepareTypeHierarchy(
 		const std::string& id, const std::string& uri, size_t line, size_t character) {
-	json_t* response = json_object();
-	json_object_set_new(response, "jsonrpc", json_string("2.0"));
-	json_object_set_new(response, "id", makeResponseId(id));
-
 	json_t* items = json_array();
 
 	// Get document text
@@ -2978,49 +2894,31 @@ void QuadrateLSP::handlePrepareTypeHierarchy(
 		}
 	}
 
-	json_object_set_new(response, "result", items);
-	sendMessage(response);
-	json_decref(response);
+	sendResult(id, items);
 }
 
 void QuadrateLSP::handleSupertypes(const std::string& id, const std::string& itemData) {
-	json_t* response = json_object();
-	json_object_set_new(response, "jsonrpc", json_string("2.0"));
-	json_object_set_new(response, "id", makeResponseId(id));
-
 	// Quadrate doesn't have struct inheritance, so return empty array
 	json_t* items = json_array();
 
 	// Suppress unused parameter warning
 	(void)itemData;
 
-	json_object_set_new(response, "result", items);
-	sendMessage(response);
-	json_decref(response);
+	sendResult(id, items);
 }
 
 void QuadrateLSP::handleSubtypes(const std::string& id, const std::string& itemData) {
-	json_t* response = json_object();
-	json_object_set_new(response, "jsonrpc", json_string("2.0"));
-	json_object_set_new(response, "id", makeResponseId(id));
-
 	// Quadrate doesn't have struct inheritance, so return empty array
 	json_t* items = json_array();
 
 	// Suppress unused parameter warning
 	(void)itemData;
 
-	json_object_set_new(response, "result", items);
-	sendMessage(response);
-	json_decref(response);
+	sendResult(id, items);
 }
 
 void QuadrateLSP::handleOnTypeFormatting(
 		const std::string& id, const std::string& uri, size_t line, size_t character, const std::string& ch) {
-	json_t* response = json_object();
-	json_object_set_new(response, "jsonrpc", json_string("2.0"));
-	json_object_set_new(response, "id", makeResponseId(id));
-
 	json_t* edits = json_array();
 
 	// Get document text
@@ -3126,17 +3024,11 @@ void QuadrateLSP::handleOnTypeFormatting(
 		// For '{', no special formatting needed
 	}
 
-	json_object_set_new(response, "result", edits);
-	sendMessage(response);
-	json_decref(response);
+	sendResult(id, edits);
 }
 
 void QuadrateLSP::handleLinkedEditingRange(
 		const std::string& id, const std::string& uri, size_t line, size_t character) {
-	json_t* response = json_object();
-	json_object_set_new(response, "jsonrpc", json_string("2.0"));
-	json_object_set_new(response, "id", makeResponseId(id));
-
 	// Get document text
 	std::string documentText;
 	auto docIter = documents_.find(uri);
@@ -3225,14 +3117,7 @@ void QuadrateLSP::handleLinkedEditingRange(
 		}
 	}
 
-	if (result) {
-		json_object_set_new(response, "result", result);
-	} else {
-		json_object_set_new(response, "result", json_null());
-	}
-
-	sendMessage(response);
-	json_decref(response);
+	sendResult(id, result ? result : json_null());
 }
 
 // Collect .qd files in a directory recursively using std::filesystem
@@ -3384,19 +3269,10 @@ void QuadrateLSP::handleWorkspaceSymbols(const std::string& id, const std::strin
 		}
 	}
 
-	json_t* response = json_object();
-	json_object_set_new(response, "jsonrpc", json_string("2.0"));
-	json_object_set_new(response, "id", makeResponseId(id));
-	json_object_set_new(response, "result", result);
-	sendMessage(response);
-	json_decref(response);
+	sendResult(id, result);
 }
 
 void QuadrateLSP::handleHover(const std::string& id, const std::string& uri, size_t line, size_t character) {
-	json_t* response = json_object();
-	json_object_set_new(response, "jsonrpc", json_string("2.0"));
-	json_object_set_new(response, "id", makeResponseId(id));
-
 	// Get document text
 	std::string documentText = getDocumentText(uri);
 
@@ -3652,16 +3528,10 @@ void QuadrateLSP::handleHover(const std::string& id, const std::string& uri, siz
 		}
 	}
 
-	json_object_set_new(response, "result", result);
-	sendMessage(response);
-	json_decref(response);
+	sendResult(id, result);
 }
 
 void QuadrateLSP::handleSignatureHelp(const std::string& id, const std::string& uri, size_t line, size_t character) {
-	json_t* response = json_object();
-	json_object_set_new(response, "jsonrpc", json_string("2.0"));
-	json_object_set_new(response, "id", makeResponseId(id));
-
 	// Get document text
 	std::string documentText = getDocumentText(uri);
 
@@ -3814,16 +3684,10 @@ void QuadrateLSP::handleSignatureHelp(const std::string& id, const std::string& 
 		}
 	}
 
-	json_object_set_new(response, "result", result);
-	sendMessage(response);
-	json_decref(response);
+	sendResult(id, result);
 }
 
 void QuadrateLSP::handleDocumentSymbols(const std::string& id, const std::string& uri) {
-	json_t* response = json_object();
-	json_object_set_new(response, "jsonrpc", json_string("2.0"));
-	json_object_set_new(response, "id", makeResponseId(id));
-
 	// Get document text
 	std::string documentText = getDocumentText(uri);
 
@@ -3990,9 +3854,7 @@ void QuadrateLSP::handleDocumentSymbols(const std::string& id, const std::string
 		}
 	}
 
-	json_object_set_new(response, "result", symbols);
-	sendMessage(response);
-	json_decref(response);
+	sendResult(id, symbols);
 }
 
 std::vector<FunctionInfo> QuadrateLSP::extractFunctions(const std::string& text) {

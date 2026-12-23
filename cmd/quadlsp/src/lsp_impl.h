@@ -127,6 +127,8 @@ private:
 	bool readMessage(std::string& content);
 	void sendMessage(json_t* json);
 	void sendError(const std::string& id, int code, const std::string& message);
+	// Answers request `id` with `result`, taking ownership of `result`.
+	void sendResult(const std::string& id, json_t* result);
 	std::string getJsonString(json_t* obj, const char* key);
 	json_t* getJsonObject(json_t* obj, const char* key);
 	json_t* makeResponseId(const std::string& id) const;

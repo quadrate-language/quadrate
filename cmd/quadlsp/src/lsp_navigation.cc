@@ -940,10 +940,6 @@ json_t* QuadrateLSP::handleFieldAccessDefinition(
 }
 
 void QuadrateLSP::handleDefinition(const std::string& id, const std::string& uri, size_t line, size_t character) {
-	json_t* response = json_object();
-	json_object_set_new(response, "jsonrpc", json_string("2.0"));
-	json_object_set_new(response, "id", makeResponseId(id));
-
 	// Get document text
 	std::string documentText = getDocumentText(uri);
 
@@ -976,9 +972,7 @@ void QuadrateLSP::handleDefinition(const std::string& id, const std::string& uri
 						json_object_set_new(location, "range", lspMakeRange(0, 0, 0, 0));
 						result = location;
 
-						json_object_set_new(response, "result", result);
-						sendMessage(response);
-						json_decref(response);
+						sendResult(id, result);
 						return;
 					}
 				}
@@ -1039,9 +1033,7 @@ void QuadrateLSP::handleDefinition(const std::string& id, const std::string& uri
 						// Find the field access node at this location
 						result = handleFieldAccessDefinition(root, uri, line, cursorOnVariable);
 						if (!json_is_null(result)) {
-							json_object_set_new(response, "result", result);
-							sendMessage(response);
-							json_decref(response);
+							sendResult(id, result);
 							return;
 						}
 					}
@@ -1224,16 +1216,10 @@ void QuadrateLSP::handleDefinition(const std::string& id, const std::string& uri
 		}
 	}
 
-	json_object_set_new(response, "result", result);
-	sendMessage(response);
-	json_decref(response);
+	sendResult(id, result);
 }
 
 void QuadrateLSP::handleFoldingRange(const std::string& id, const std::string& uri) {
-	json_t* response = json_object();
-	json_object_set_new(response, "jsonrpc", json_string("2.0"));
-	json_object_set_new(response, "id", makeResponseId(id));
-
 	// Get document text
 	std::string documentText = getDocumentText(uri);
 
@@ -1355,17 +1341,11 @@ void QuadrateLSP::handleFoldingRange(const std::string& id, const std::string& u
 		}
 	}
 
-	json_object_set_new(response, "result", ranges);
-	sendMessage(response);
-	json_decref(response);
+	sendResult(id, ranges);
 }
 
 void QuadrateLSP::handleDocumentHighlight(
 		const std::string& id, const std::string& uri, size_t line, size_t character) {
-	json_t* response = json_object();
-	json_object_set_new(response, "jsonrpc", json_string("2.0"));
-	json_object_set_new(response, "id", makeResponseId(id));
-
 	std::string documentText = getDocumentText(uri);
 	json_t* highlights = json_array();
 
@@ -1387,17 +1367,11 @@ void QuadrateLSP::handleDocumentHighlight(
 		}
 	}
 
-	json_object_set_new(response, "result", highlights);
-	sendMessage(response);
-	json_decref(response);
+	sendResult(id, highlights);
 }
 
 void QuadrateLSP::handleReferences(
 		const std::string& id, const std::string& uri, size_t line, size_t character, bool includeDeclaration) {
-	json_t* response = json_object();
-	json_object_set_new(response, "jsonrpc", json_string("2.0"));
-	json_object_set_new(response, "id", makeResponseId(id));
-
 	std::string documentText = getDocumentText(uri);
 	json_t* locations = json_array();
 
@@ -1417,9 +1391,7 @@ void QuadrateLSP::handleReferences(
 		}
 	}
 
-	json_object_set_new(response, "result", locations);
-	sendMessage(response);
-	json_decref(response);
+	sendResult(id, locations);
 }
 
 static bool isValidIdentifier(const std::string& name) {
@@ -1468,10 +1440,6 @@ bool QuadrateLSP::findRenameTarget(const std::string& documentText, size_t line,
 }
 
 void QuadrateLSP::handlePrepareRename(const std::string& id, const std::string& uri, size_t line, size_t character) {
-	json_t* response = json_object();
-	json_object_set_new(response, "jsonrpc", json_string("2.0"));
-	json_object_set_new(response, "id", makeResponseId(id));
-
 	std::string documentText = getDocumentText(uri);
 	std::string word;
 	std::vector<NameOccurrence> occurrences;
@@ -1493,9 +1461,7 @@ void QuadrateLSP::handlePrepareRename(const std::string& id, const std::string& 
 		}
 	}
 
-	json_object_set_new(response, "result", result);
-	sendMessage(response);
-	json_decref(response);
+	sendResult(id, result);
 }
 
 void QuadrateLSP::handleRename(
@@ -1518,10 +1484,6 @@ void QuadrateLSP::handleRename(
 		sendError(id, -32803, error);
 		return;
 	}
-
-	json_t* response = json_object();
-	json_object_set_new(response, "jsonrpc", json_string("2.0"));
-	json_object_set_new(response, "id", makeResponseId(id));
 
 	json_t* changes = json_object();
 	auto addEdits = [&](const std::string& editUri, const std::vector<NameOccurrence>& found) {
@@ -1565,8 +1527,5 @@ void QuadrateLSP::handleRename(
 
 	json_t* workspaceEdit = json_object();
 	json_object_set_new(workspaceEdit, "changes", changes);
-	json_object_set_new(response, "result", workspaceEdit);
-
-	sendMessage(response);
-	json_decref(response);
+	sendResult(id, workspaceEdit);
 }
