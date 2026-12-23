@@ -5,6 +5,7 @@
  */
 
 #define _POSIX_C_SOURCE 200809L
+#define _DARWIN_C_SOURCE // memmem, which _POSIX_C_SOURCE hides on macOS
 
 #include "http_internal.h"
 #include <arpa/inet.h>
@@ -16,6 +17,7 @@
 #include <poll.h>
 #include <quadrate/http/http.h>
 #include <quadrate/rt/runtime.h>
+#include <quadrate/rt/threads.h>
 #include <stdatomic.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -25,7 +27,6 @@
 #include <sys/resource.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
-#include <threads.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -39,6 +40,13 @@
 
 // How long http::run waits after an accept that failed, e.g. for want of descriptors
 #define HTTP_ACCEPT_RETRY_MS 10
+
+// The modification time of a struct stat, with its nanoseconds
+#ifdef __APPLE__
+#define STAT_MTIM(st) ((st).st_mtimespec)
+#else
+#define STAT_MTIM(st) ((st).st_mtim)
+#endif
 
 /** HTTP Method enum */
 typedef enum {
@@ -1394,7 +1402,7 @@ static bool send_file_response(const http_ctx_t* c, const char* filepath) {
 	char own_etag[64];
 	char own_modified[64];
 	snprintf(own_etag, sizeof(own_etag), "\"%llx-%lx-%llx\"", (unsigned long long)st.st_mtime,
-			(unsigned long)st.st_mtim.tv_nsec, (unsigned long long)st.st_size);
+			(unsigned long)STAT_MTIM(st).tv_nsec, (unsigned long long)st.st_size);
 	format_http_date(st.st_mtime, own_modified, sizeof(own_modified));
 	char extra[256] = "";
 	size_t used = 0;

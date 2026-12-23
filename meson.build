@@ -43,6 +43,17 @@ if host_machine.system() == 'haiku'
 	add_project_link_arguments('-pie', language: ['c', 'cpp'])
 endif
 
+# Where a binary's own directory is in a runpath, and what the shared libraries are called.
+# They are libqdrt.so and libqd.so on macOS too: the Makefile, the JIT and lib/qd look for
+# those names.
+if host_machine.system() == 'darwin'
+	rpath_origin = '@loader_path'
+	shared_suffix = 'so'
+else
+	rpath_origin = '$ORIGIN'
+	shared_suffix = []
+endif
+
 fs_root = import('fs')
 
 # The command-line tools embed the compiler, so asking for them implies it.

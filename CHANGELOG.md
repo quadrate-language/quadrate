@@ -176,6 +176,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`make debug` and `make release` work on macOS.** They stopped on `<uchar.h>` and `<threads.h>`, which macOS does not have, on functions its headers hide, and on packing the static libraries. C code that needs C11 threads there can include `<quadrate/rt/threads.h>`.
+- **A TLS write to a peer that has gone fails on macOS** rather than ending the process with SIGPIPE.
 - **Integer `+`, `-`, `*`, `++` and `--` could break on overflow in optimised builds.** They were emitted with a promise to LLVM that they never overflow, so with `-O1` and up `x 1 + x <` could come out false for the largest i64. They wrap at every level, as the specification says.
 - **`json::kv_int` and `sb::append_int` wrote garbage for the smallest i64**, and so did string interpolation of an integer, which uses the latter. All write `-9223372036854775808`.
 - **`bits::rotate_left`, `bits::rotate_right` and `bits::set_bits` aborted at full width.** Rotating a 64-bit value by 0 and setting a field of 64 bits shifted by 64. A rotation count of the width or more is now reduced modulo the width.

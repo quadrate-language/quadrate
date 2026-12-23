@@ -1,4 +1,5 @@
 #define _DEFAULT_SOURCE
+#include <inttypes.h>
 #include <quadrate/rt/qd_string.h>
 #include <quadrate/rt/runtime.h>
 #include <quadrate/testing/testing.h>
@@ -24,7 +25,7 @@ static void print_string(FILE* f, const qd_string_t* s) {
 static void print_element(FILE* f, const qd_stack_element_t* elem) {
 	switch (elem->type) {
 	case QD_STACK_TYPE_INT:
-		fprintf(f, "%ld", elem->value.i);
+		fprintf(f, "%" PRId64, elem->value.i);
 		break;
 	case QD_STACK_TYPE_FLOAT:
 		fprintf(f, "%g", elem->value.f);

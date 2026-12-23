@@ -84,7 +84,8 @@ qdrt_shared = shared_library('qdrt',
 		link_whole: mpdec_lib,
 		dependencies: [m_dep, dl_dep],
 		c_args: version_args,
-		install_rpath: '$ORIGIN',
+		name_suffix: shared_suffix,
+		install_rpath: rpath_origin,
 		install: false
 )
 

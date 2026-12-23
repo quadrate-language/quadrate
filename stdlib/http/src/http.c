@@ -5,6 +5,7 @@
  */
 
 #define _POSIX_C_SOURCE 200809L
+#define _DARWIN_C_SOURCE // memmem, which _POSIX_C_SOURCE hides on macOS
 
 #include "http_internal.h"
 #include <ctype.h>

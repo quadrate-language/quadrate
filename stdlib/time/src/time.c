@@ -3,6 +3,7 @@
 // leaking through the compiler dependency it no longer has.
 #define _XOPEN_SOURCE 700
 #define _DEFAULT_SOURCE
+#define _DARWIN_C_SOURCE // timegm, which _XOPEN_SOURCE hides on macOS
 #include "platform/time_platform.h"
 #include <inttypes.h>
 #include <quadrate/rt/runtime.h>

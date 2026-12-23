@@ -20,9 +20,10 @@ qd_shared = shared_library('qd',
 		include_directories: [qd_inc, qdrt_src_inc],
 		dependencies: [qdrt_dep, qc_dep, llvmgen_dep],
 		cpp_args: qd_cpp_args,
+		name_suffix: shared_suffix,
 		# libqdrt.so beside it once copied to dist/lib
-		build_rpath: '$ORIGIN',
-		install_rpath: '$ORIGIN',
+		build_rpath: rpath_origin,
+		install_rpath: rpath_origin,
 		install: false
 )
 

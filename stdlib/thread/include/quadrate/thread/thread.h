@@ -3,10 +3,10 @@
 
 #include <quadrate/rt/context.h>
 #include <quadrate/rt/exec_result.h>
+#include <quadrate/rt/threads.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <threads.h>
 
 #ifdef __cplusplus
 #include <atomic>

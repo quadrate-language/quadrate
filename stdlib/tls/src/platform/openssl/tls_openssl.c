@@ -4,6 +4,7 @@
  */
 
 #define _POSIX_C_SOURCE 200809L
+#define _DARWIN_C_SOURCE // SO_NOSIGPIPE, which _POSIX_C_SOURCE hides on macOS
 
 #include "../tls_platform.h"
 #include <errno.h>
@@ -17,6 +18,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/socket.h>
 #include <time.h>
 
 /** TLS connection structure */
@@ -68,6 +70,22 @@ const char* tls_platform_error_detail(void) {
 // option against SIGPIPE, so a write to a peer that has gone ends the whole process. Block
 // the signal in this thread around each call that may write, and take back one the call
 // raised, so the write fails with EPIPE instead.
+//
+// macOS has the socket option, and needs it: it has no sigtimedwait, and it sends the signal
+// to the process rather than to the writing thread. There the guard does nothing.
+#ifdef SO_NOSIGPIPE
+typedef struct {
+	char unused;
+} sigpipe_guard_t;
+
+static void sigpipe_block(sigpipe_guard_t* g) {
+	(void)g;
+}
+
+static void sigpipe_restore(sigpipe_guard_t* g) {
+	(void)g;
+}
+#else
 typedef struct {
 	sigset_t old_mask;
 	bool was_pending;
@@ -97,6 +115,19 @@ static void sigpipe_restore(sigpipe_guard_t* g) {
 		}
 	}
 	pthread_sigmask(SIG_SETMASK, &g->old_mask, NULL);
+}
+#endif
+
+// Give the session its socket. False when it is not one, or, where the option against SIGPIPE
+// has to be set, when the peer has already gone
+static bool set_socket(SSL* ssl, int socket_fd) {
+#ifdef SO_NOSIGPIPE
+	const int on = 1;
+	if (setsockopt(socket_fd, SOL_SOCKET, SO_NOSIGPIPE, &on, sizeof(on)) != 0) {
+		return false;
+	}
+#endif
+	return SSL_set_fd(ssl, socket_fd) == 1;
 }
 
 static tls_error_t wrap(SSL* ssl, SSL_CTX* ctx, int socket_fd, bool is_server, tls_conn_t* out_conn) {
@@ -195,10 +226,10 @@ tls_error_t tls_platform_connect_wait(int socket_fd, const char* hostname, const
 		SSL_CTX_free(ctx);
 		return fail_openssl(TLS_ERR_INIT, "could not set the host name to verify");
 	}
-	if (SSL_set_fd(ssl, socket_fd) != 1) {
+	if (!set_socket(ssl, socket_fd)) {
 		SSL_free(ssl);
 		SSL_CTX_free(ctx);
-		return fail(TLS_ERR_INIT, "not a socket");
+		return fail(TLS_ERR_INIT, "not a connected socket");
 	}
 
 	sigpipe_guard_t guard;
@@ -274,10 +305,10 @@ tls_error_t tls_platform_accept(int socket_fd, const char* cert_path, const char
 		SSL_CTX_free(ctx);
 		return fail_openssl(TLS_ERR_INIT, "could not create the TLS session");
 	}
-	if (SSL_set_fd(ssl, socket_fd) != 1) {
+	if (!set_socket(ssl, socket_fd)) {
 		SSL_free(ssl);
 		SSL_CTX_free(ctx);
-		return fail(TLS_ERR_INIT, "not a socket");
+		return fail(TLS_ERR_INIT, "not a connected socket");
 	}
 
 	sigpipe_guard_t guard;

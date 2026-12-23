@@ -253,11 +253,17 @@ static volatile sig_atomic_t g_inExecution = 0;
 // Readline hook for auto-indentation
 static std::string g_pendingIndent;
 
-static int insertIndentHook() {
+[[maybe_unused]] static int insertIndentHook() {
 	if (!g_pendingIndent.empty()) {
 		rl_insert_text(g_pendingIndent.c_str());
 	}
 	return 0;
+}
+
+// The same for libedit, which macOS has as readline: its hooks take two arguments. The
+// assignment to rl_startup_hook picks the one that fits.
+[[maybe_unused]] static int insertIndentHook(const char*, int) {
+	return insertIndentHook();
 }
 
 static void signalHandler(int sig) {

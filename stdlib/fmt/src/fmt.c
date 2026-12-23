@@ -226,7 +226,8 @@ static qd_string_t* format_from_stack(qd_context* ctx, const char* op) {
 		qd_fatal_raise(ctx, op, "%s", check.error);
 	}
 	if (st->size - 1 < check.count) {
-		qd_fatal_raise(ctx, op, "The format takes %zu values, the stack has %zu", check.count, st->size - 1);
+		qd_fatal_raise(ctx, op, "The format takes %zu values, the stack has %zu", check.count,
+				(size_t)st->size - 1);
 	}
 	const size_t base = st->size - 1 - check.count;
 	check.args = &st->data[base];

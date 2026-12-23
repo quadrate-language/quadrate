@@ -7,11 +7,11 @@
 #include <quadrate/rt/qd_struct.h>
 #include <quadrate/rt/runtime.h>
 #include <quadrate/rt/stack.h>
+#include <quadrate/rt/threads.h>
 #include <quadrate/thread/thread.h>
 #include <stdatomic.h>
 #include <stdlib.h>
 #include <string.h>
-#include <threads.h>
 #include <time.h>
 #include <unit-check/uc.h>
 
