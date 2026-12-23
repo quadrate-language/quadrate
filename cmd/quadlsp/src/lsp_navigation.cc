@@ -1172,7 +1172,8 @@ void QuadrateLSP::handleDefinition(const std::string& id, const std::string& uri
 
 					// If still not found, search sibling files for struct definitions
 					if (json_is_null(result)) {
-						std::vector<std::string> siblings = qdcli::getSiblingQdFiles(filePath);
+						std::vector<std::string> siblings =
+								qdcli::getSiblingQdFiles(filePath, qdcli::SiblingPaths::AS_WRITTEN);
 						for (const auto& siblingPath : siblings) {
 							result = findDefinitionInModule(siblingPath, word, "struct");
 							if (!json_is_null(result)) {
@@ -1506,7 +1507,7 @@ void QuadrateLSP::handleRename(
 
 	std::string filePath = lspUriToPath(uri);
 	if (!isLocal && !filePath.empty()) {
-		for (const auto& siblingPath : qdcli::getSiblingQdFiles(filePath)) {
+		for (const auto& siblingPath : qdcli::getSiblingQdFiles(filePath, qdcli::SiblingPaths::AS_WRITTEN)) {
 			std::string siblingUri = lspPathToUri(siblingPath);
 			std::string siblingText = getDocumentText(siblingUri);
 			if (siblingText.empty()) {

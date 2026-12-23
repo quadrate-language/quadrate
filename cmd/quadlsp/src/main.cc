@@ -1833,7 +1833,7 @@ std::set<std::string> QuadrateLSP::collectStructTypeNames(const std::string& doc
 
 	// Extract struct names from sibling files (same directory namespace)
 	if (!filePath.empty()) {
-		std::vector<std::string> siblings = qdcli::getSiblingQdFiles(filePath);
+		std::vector<std::string> siblings = qdcli::getSiblingQdFiles(filePath, qdcli::SiblingPaths::AS_WRITTEN);
 		for (const auto& siblingPath : siblings) {
 			for (const auto& s : extractStructs(getDocumentText(lspPathToUri(siblingPath)))) {
 				structTypeNames.insert(s.name);

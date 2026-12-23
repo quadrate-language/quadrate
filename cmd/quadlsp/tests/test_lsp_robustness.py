@@ -494,6 +494,32 @@ class Runner:
             self.check("percent-encoded URIs resolve sibling files",
                        target == "file://" + urllib.parse.quote(str(folder / "lib.qd")), "got %r" % (response,))
 
+        # A workspace opened through a symlink: siblings keep the opened path, and the text the
+        # editor has open for one is used rather than the file on disk
+        with tempfile.TemporaryDirectory() as tmp:
+            real = Path(tmp) / "real"
+            real.mkdir()
+            link = Path(tmp) / "link"
+            link.symlink_to(real)
+            (real / "lib.qd").write_text("fn helper( -- x:i64) { 1 }\n")
+            main_text = "fn main() {\n  helper print\n}\n"
+            (real / "main.qd").write_text(main_text)
+            main_uri = "file://" + urllib.parse.quote(str(link / "main.qd"))
+            lib_uri = "file://" + urllib.parse.quote(str(link / "lib.qd"))
+            response = self.answer([did_open(uri=main_uri, text=main_text),
+                                    self.request(2, "textDocument/definition", self.at(main_uri, 1, 3))], 2)
+            target = ((response or {}).get("result") or {}).get("uri")
+            self.check("definition in a symlinked workspace keeps the opened path", target == lib_uri,
+                       "got %r" % (response,))
+            response = self.answer([did_open(uri=main_uri, text=main_text),
+                                    did_open(uri=lib_uri, text="\nfn helper( -- x:i64) { 1 }\n"),
+                                    self.request(2, "textDocument/rename",
+                                                 dict(self.at(main_uri, 1, 3), newName="renamed"))], 2)
+            changes = ((response or {}).get("result") or {}).get("changes") or {}
+            lines = [e["range"]["start"]["line"] for e in changes.get(lib_uri, [])]
+            self.check("rename in a symlinked workspace edits the open sibling",
+                       set(changes) == {main_uri, lib_uri} and lines == [1], "got %r" % (response,))
+
     # -- rename, references, highlight, definition ----------------------
     def test_names(self):
         print("\n-- names --")

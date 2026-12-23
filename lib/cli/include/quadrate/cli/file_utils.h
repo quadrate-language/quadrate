@@ -45,10 +45,16 @@ namespace qdcli {
 
 	// The .qd files a program's directory adds to it: every one beside filePath that is
 	// neither filePath itself, a *_test.qd, a program with its own main(), nor a file linked
-	// to filePath by a `use`, which brings it in already. Canonical paths, sorted. quadc
-	// merges these into the program and quadlsp checks an open file against them, so both
-	// see the same program.
-	std::vector<std::string> getSiblingQdFiles(const std::string& filePath);
+	// to filePath by a `use`, which brings it in already. Sorted. quadc merges these into the
+	// program and quadlsp checks an open file against them, so both see the same program.
+	// Canonical paths, or with SiblingPaths::AS_WRITTEN paths in filePath's own directory as
+	// filePath spells it, for a caller that shows them to someone who opened filePath.
+	enum class SiblingPaths {
+		CANONICAL,
+		AS_WRITTEN
+	};
+	std::vector<std::string> getSiblingQdFiles(
+			const std::string& filePath, SiblingPaths paths = SiblingPaths::CANONICAL);
 
 	// The module search paths the qd.json in `directory` adds: each local dependency's
 	// directory, and each git dependency quadpm has installed. Empty without a qd.json.

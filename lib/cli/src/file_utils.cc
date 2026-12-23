@@ -200,7 +200,7 @@ namespace qdcli {
 		return names;
 	}
 
-	std::vector<std::string> getSiblingQdFiles(const std::string& filePath) {
+	std::vector<std::string> getSiblingQdFiles(const std::string& filePath, SiblingPaths paths) {
 		std::vector<std::string> siblings;
 
 		try {
@@ -270,12 +270,11 @@ namespace qdcli {
 					continue;
 				}
 
-				siblings.push_back(canonicalEntry);
+				siblings.push_back(paths == SiblingPaths::AS_WRITTEN ? entry.path().string() : canonicalEntry);
 			}
 
 			// A file the program `use`s, or that `use`s it, comes in through that `use`, as in a
 			// module's own directory
-			siblings.push_back(canonicalInput);
 			siblings = Qd::moduleSiblings(canonicalInput, siblings, qdFileImports);
 			std::sort(siblings.begin(), siblings.end());
 		} catch (...) {

@@ -1596,7 +1596,8 @@ printf '{"name": "stem"}\n' > "$REG/stem/qd.json"
 cd "$REG/stem"
 "$QUADPM" build > /dev/null 2>&1
 symbols=$(nm lib/libstem_static.a 2>/dev/null)
-if echo "$symbols" | grep -q " T from_a" && echo "$symbols" | grep -q " T from_b"; then
+# Mach-O symbol names have a leading underscore
+if echo "$symbols" | grep -Eq " T _?from_a" && echo "$symbols" | grep -Eq " T _?from_b"; then
     pass "both util.c files end up in the static library"
 else
     fail "one util.c overwrote the other" "$symbols"
