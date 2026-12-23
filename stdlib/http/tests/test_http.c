@@ -1803,6 +1803,83 @@ TEST(HttpRunStopTest) {
 	destroy_test_context(ctx);
 }
 
+typedef struct {
+	void* engine;
+	struct sockaddr_in addr;
+	int fd; /* a connection whose request is only half sent, or -1 */
+} half_sender_t;
+
+/* Have a request thread wait for the rest of a request, and stop http::run meanwhile */
+static void* stop_with_half_request(void* arg) {
+	half_sender_t* h = arg;
+	for (int i = 0; i < 2000 && (h->fd = connect_to(&h->addr)) < 0; i++) {
+		usleep(1000);
+	}
+	/* The answer to the Expect header tells that the request thread is at work */
+	static const char head[] = "POST /api/echo HTTP/1.1\r\nExpect: 100-continue\r\nContent-Length: 2\r\n\r\n";
+	char go_on[25];
+	if (h->fd >= 0 && (send(h->fd, head, sizeof(head) - 1, 0) < 0 ||
+							  recv(h->fd, go_on, sizeof(go_on), MSG_WAITALL) != (ssize_t)sizeof(go_on))) {
+		close(h->fd);
+		h->fd = -1;
+	}
+	qd_context* ctx = create_test_context();
+	qd_stack_push_ptr(ctx->st, h->engine);
+	usr_http_stop(ctx);
+	destroy_test_context(ctx);
+	return NULL;
+}
+
+TEST(HttpFreeEngineDuringRequestTest) {
+	qd_context* ctx = create_test_context();
+	struct sockaddr_in addr = {0};
+	addr.sin_family = AF_INET;
+	addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+	socklen_t addr_len = sizeof(addr);
+	const int other = socket(AF_INET, SOCK_STREAM, 0);
+	ASSERT_TRUE(bind(other, (struct sockaddr*)&addr, sizeof(addr)) == 0 &&
+					getsockname(other, (struct sockaddr*)&addr, &addr_len) == 0,
+			"should find a port");
+	close(other);
+	char addr_str[32];
+	snprintf(addr_str, sizeof(addr_str), "127.0.0.1:%d", ntohs(addr.sin_port));
+
+	usr_http_engine(ctx);
+	qd_stack_element_t elem;
+	qd_stack_pop(ctx->st, &elem);
+	void* engine = elem.value.p;
+	qd_stack_push_ptr(ctx->st, engine);
+	qd_push_s(ctx, "/api");
+	usr_http_group(ctx);
+	qd_push_s(ctx, "/echo");
+	qd_stack_push_ptr(ctx->st, (void*)(uintptr_t)&echo_handler);
+	usr_http_group_POST(ctx);
+
+	half_sender_t half = {engine, addr, -1};
+	pthread_t thread;
+	ASSERT_EQ(0, pthread_create(&thread, NULL, stop_with_half_request, &half), "should start a thread");
+	const int64_t status = run_engine(ctx, engine, addr_str);
+	pthread_join(thread, NULL);
+	qd_stack_push_ptr(ctx->st, engine);
+	usr_http_free_engine(ctx);
+	ASSERT_EQ(HTTP_OK, (int)status, "http::run returns with a request under way");
+	ASSERT_TRUE(half.fd >= 0, "the request was under way");
+
+	/* The request thread finds its route only now, after the engine was freed */
+	ASSERT_EQ(2, (int)send(half.fd, "ok", 2, 0), "should send the body");
+	char response[1024];
+	size_t len = 0;
+	ssize_t got;
+	while (len < sizeof(response) - 1 && (got = read(half.fd, response + len, sizeof(response) - 1 - len)) > 0) {
+		len += (size_t)got;
+	}
+	response[len] = '\0';
+	close(half.fd);
+	ASSERT_TRUE(strstr(response, "\r\n\r\nok") != NULL, "the request is still answered");
+	ASSERT_EQ(0, (int)qd_stack_size(ctx->st), "the stack should be empty");
+	destroy_test_context(ctx);
+}
+
 /* ------------------------------------------------------------------ */
 /* Test 34: The request target the client sends                       */
 /* ------------------------------------------------------------------ */

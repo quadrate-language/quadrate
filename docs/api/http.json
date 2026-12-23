@@ -478,7 +478,7 @@
       "name": "free_engine",
       "signature": "(engine:ptr -- )",
       "failable": false,
-      "description": "Free engine resources.",
+      "description": "Free engine resources. May be called while requests are still being handled: they are finished, and the last one frees the engine.",
       "params": [{"name": "engine", "type": "ptr", "description": "Engine"}],
       "returns": [],
       "errors": [],

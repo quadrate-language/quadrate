@@ -205,7 +205,7 @@ int usr_http_handle_one(qd_context* ctx);
 int usr_http_stop(qd_context* ctx);
 
 /**
- * @brief Free engine resources
+ * @brief Free engine resources, once the requests still being handled are finished
  * Stack: ( engine:ptr -- )
  */
 int usr_http_free_engine(qd_context* ctx);

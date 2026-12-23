@@ -306,7 +306,7 @@ import "libhttp.a" as "http" {
 	/// @example e http::stop
 	pub fn stop(engine:ptr -- )
 
-	/// Free engine resources.
+	/// Free engine resources. May be called while requests are still being handled: they are finished, and the last one frees the engine.
 	/// @param engine ptr Engine
 	/// @example e http::free_engine
 	pub fn free_engine(engine:ptr -- )

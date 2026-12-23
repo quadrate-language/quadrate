@@ -223,7 +223,7 @@ http::engine  // e
 
 ### `fn` free_engine
 
-Free engine resources.
+Free engine resources. May be called while requests are still being handled: they are finished, and the last one frees the engine.
 
 **Signature:** `(engine:ptr -- )`
 

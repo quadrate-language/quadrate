@@ -66,6 +66,9 @@ typedef struct {
 
 /** HTTP Engine */
 typedef struct {
+	// Who uses the engine: its owner until http::free_engine, http::run or http::handle_one
+	// while it runs, and each request thread. Whoever brings it to 0 frees the engine.
+	atomic_int refs;
 	// The socket http::handle_one listens on, or -1. http::run keeps its own to itself.
 	int server_fd;
 	// The write end of the pipe that ends http::run, or -1 when it is not running. Whoever
@@ -109,10 +112,6 @@ typedef struct {
 typedef struct {
 	http_engine_t* engine;
 	int client_fd;
-	// One more than the connections being handled: the extra one is http::run's. Apart
-	// from the engine, which may be freed while the last threads are still finishing;
-	// whoever brings it to 0 frees it.
-	atomic_int* users;
 } http_thread_args_t;
 
 // Forward declaration
@@ -425,6 +424,7 @@ int usr_http_engine(qd_context* ctx) {
 	if (!engine) {
 		qd_fatal_raise(ctx, "http::engine", "Out of memory");
 	}
+	atomic_init(&engine->refs, 1);
 	engine->server_fd = -1;
 	atomic_init(&engine->stop_fd, -1);
 	return qd_push_p(ctx, engine);
@@ -491,10 +491,20 @@ int usr_http_use(qd_context* ctx) {
 	return 0;
 }
 
-static void release_users(atomic_int* users) {
-	if (atomic_fetch_sub(users, 1) == 1) {
-		free(users);
+static void release_engine(http_engine_t* engine) {
+	if (atomic_fetch_sub(&engine->refs, 1) != 1) {
+		return;
 	}
+	for (int i = 0; i < engine->route_count; i++) {
+		free(engine->routes[i].path);
+	}
+	for (int i = 0; i < engine->group_count; i++) {
+		free(engine->groups[i].prefix);
+	}
+	for (int i = 0; i < engine->group_handle_count; i++) {
+		free(engine->group_handles[i]);
+	}
+	free(engine);
 }
 
 /** Thread function for handling a request */
@@ -503,7 +513,7 @@ static int request_thread_func(void* arg) {
 	qd_context* thread_ctx = qd_create_context(1024);
 	handle_request(args->engine, args->client_fd, thread_ctx);
 	qd_free_context(thread_ctx);
-	release_users(args->users);
+	release_engine(args->engine);
 	free(args);
 	return 0;
 }
@@ -779,9 +789,11 @@ static void refuse_connection(int client_fd) {
 
 // Handle a connection in a thread of its own, with its own context. False when there is no
 // room for it.
-static bool start_request(http_engine_t* engine, int client_fd, atomic_int* users, int limit) {
-	// Only this thread adds to the count, so it cannot pass the limit after this check
-	if (atomic_load(users) > limit) {
+static bool start_request(http_engine_t* engine, int client_fd, int limit) {
+	// Two of the references are the owner's and http::run's, the rest are connections. Only
+	// this thread adds those, so they cannot pass the limit after this check. (By one, if a
+	// handler has freed the engine and its owner's reference is gone.)
+	if (atomic_load(&engine->refs) - 2 >= limit) {
 		return false;
 	}
 	http_thread_args_t* args = malloc(sizeof(http_thread_args_t));
@@ -790,11 +802,10 @@ static bool start_request(http_engine_t* engine, int client_fd, atomic_int* user
 	}
 	args->engine = engine;
 	args->client_fd = client_fd;
-	args->users = users;
-	atomic_fetch_add(users, 1);
+	atomic_fetch_add(&engine->refs, 1);
 	thrd_t thread;
 	if (thrd_create(&thread, request_thread_func, args) != thrd_success) {
-		atomic_fetch_sub(users, 1);
+		release_engine(engine); // not the last: http::run has one
 		free(args);
 		return false;
 	}
@@ -892,12 +903,6 @@ int usr_http_run(qd_context* ctx) {
 	http_engine_t* engine = (http_engine_t*)handle;
 
 	close_polled(engine);
-	atomic_int* users = malloc(sizeof(atomic_int));
-	if (!users) {
-		qd_string_release(addr);
-		qd_fatal_raise(ctx, "http::run", "Out of memory");
-	}
-	atomic_init(users, 1);
 	const int limit = connection_limit();
 
 	// Before listening, so that http::stop works from when the first client can connect
@@ -905,16 +910,15 @@ int usr_http_run(qd_context* ctx) {
 	if (stop_fd < 0) {
 		const int err = errno;
 		qd_string_release(addr);
-		free(users);
 		return qd_fail(ctx, HTTP_ERR_BIND, "http::run: could not create a pipe: %s", strerror(err));
 	}
 	int server_fd;
 	const int failed = listen_on(ctx, "http::run", addr, &server_fd);
 	if (failed) {
 		close_stop_pipe(engine, stop_fd);
-		free(users);
 		return failed;
 	}
+	atomic_fetch_add(&engine->refs, 1); // a handler may free the engine
 
 	struct pollfd fds[] = {{.fd = server_fd, .events = POLLIN}, {.fd = stop_fd, .events = POLLIN}};
 	for (;;) {
@@ -936,14 +940,14 @@ int usr_http_run(qd_context* ctx) {
 			}
 			continue;
 		}
-		if (!start_request(engine, client_fd, users, limit)) {
+		if (!start_request(engine, client_fd, limit)) {
 			refuse_connection(client_fd);
 		}
 	}
 
-	release_users(users);
 	close(server_fd);
 	close_stop_pipe(engine, stop_fd);
+	release_engine(engine);
 	return qd_push_i(ctx, HTTP_OK);
 }
 
@@ -967,7 +971,9 @@ int usr_http_handle_one(qd_context* ctx) {
 	if (poll(&pfd, 1, 0) > 0) {
 		const int client_fd = accept_client(engine->server_fd);
 		if (client_fd != NET_SOCKET_INVALID) {
+			atomic_fetch_add(&engine->refs, 1); // a handler may free the engine
 			handle_request(engine, client_fd, ctx);
+			release_engine(engine);
 			handled = 1;
 		}
 	}
@@ -996,16 +1002,8 @@ int usr_http_free_engine(qd_context* ctx) {
 	qd_args(ctx, "http::free_engine", "p", &handle);
 	http_engine_t* engine = (http_engine_t*)handle;
 	close_polled(engine);
-	for (int i = 0; i < engine->route_count; i++) {
-		free(engine->routes[i].path);
-	}
-	for (int i = 0; i < engine->group_count; i++) {
-		free(engine->groups[i].prefix);
-	}
-	for (int i = 0; i < engine->group_handle_count; i++) {
-		free(engine->group_handles[i]);
-	}
-	free(engine);
+	// Request threads may outlive http::run: the last one frees the engine then
+	release_engine(engine);
 	return 0;
 }
 
