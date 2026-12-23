@@ -4,6 +4,9 @@ A function is a value like any other: it can be stored in a local, passed to ano
 kept in a struct field or an array, and called later. Its type is written `fn(...)` with the
 signature inside, such as `fn(i64 -- i64)`.
 
+You have used function values since chapter 2: the quotation `fn { 2 * }` is one. This page is
+about named functions as values, and about writing words of your own that take one.
+
 ## Getting a function value
 
 Use `&` in front of a function's name to get it as a value:
@@ -55,6 +58,19 @@ fn main() {
 }
 ```
 
+`apply` needs no names: the value and the function are on the stack in the order `call` wants
+them.
+
+A combinator takes a named function too, so `&square map` and `fn { square } map` do the same:
+
+```qd
+fn square(x:i64 -- result:i64) { dup * }
+
+fn main() {
+	[1 2 3] &square map print nl  // [1 4 9]
+}
+```
+
 ## Storing in arrays
 
 `[4]fn(i64 i64 -- i64)` makes a function table: an array of four function values with that
@@ -78,29 +94,27 @@ fn div_op(a:i64 b:i64 -- r:i64) {
 }
 
 fn main() {
-	[4]fn(i64 i64 -- i64) -> ops
-	ops 0 &addition set
-	ops 1 &subtraction set
-	ops 2 &multiplication set
-	ops 3 &div_op set
+	[4]fn(i64 i64 -- i64)
+	dup 0 &addition set
+	dup 1 &subtraction set
+	dup 2 &multiplication set
+	dup 3 &div_op set
 
-	10 5 ops 0 nth call print nl  // 15 (add)
-	10 5 ops 1 nth call print nl  // 5 (sub)
-	10 5 ops 2 nth call print nl  // 50 (mul)
-	10 5 ops 3 nth call print nl  // 2 (div)
+	// Run every operation on 10 and 5
+	fn { 10 5 rot call print " " print } each nl  // 15 5 50 2
 }
 ```
 
+When the functions are known up front, a literal is shorter: `[&addition &subtraction]`.
+
 ## Callbacks
 
-Use function values for callbacks:
+A function that takes a function value lets its caller decide what happens. Here the caller
+decides what to do with each even number:
 
 ```qd
-fn for_each(arr:[]i64 callback:fn(i64 --) -- ) {
-	-> callback -> arr
-	0 arr len 1 for i {
-		arr i nth callback call
-	}
+fn for_each_even(arr:[]i64 callback:fn(i64 --) -- ) {
+	fn { fn { 2 % 0 == } filter } dip each
 }
 
 fn print_item(x:i64 -- ) {
@@ -108,84 +122,73 @@ fn print_item(x:i64 -- ) {
 }
 
 fn main() {
-	[1 2 3 4 5] &print_item for_each
-	nl  // 1 2 3 4 5
+	[1 2 3 4 5 6] &print_item for_each_even nl  // 2 4 6
 }
 ```
 
-## Higher-order functions
+The callback is on top of the array, so `dip` filters the array under it. Then the array and the
+callback are what `each` takes.
 
-`map`, `filter` and the other combinators are builtins (see
-[Higher-order functions](higher-order-functions.md)). Here is how such a function is written
-by hand, as a function taking a function value.
+## Writing your own combinators
 
-### Map
+A word that takes a function value is a combinator, and the ones you write are used just like the
+builtins (see [Higher-order functions](higher-order-functions.md)). Build them from the builtins
+where you can.
+
+### twice
+
+`twice` runs a function value two times. All it adds to `times` is the count:
+
+```qd
+fn twice(x:i64 f:fn(i64 -- i64) -- result:i64) {
+	2 swap times
+}
+
+fn main() {
+	5 fn { 3 * } twice print nl  // 45
+}
+```
+
+### How map and filter work
+
+`map` and `filter` are builtins, so you never have to write them. They make good examples all the
+same, since each is a line on top of `each`:
 
 ```qd
 fn map_ints(arr:[]i64 f:fn(i64 -- i64) -- result:[]i64) {
-	-> f -> arr
-	[]i64
-	0 arr len 1 for i {
-		arr i nth f call append
-	}
+	-> f
+	[]i64 swap fn { f call append } each
 }
 
-fn double(x:i64 -- r:i64) { 2 * }
-
-fn main() {
-	[1 2 3 4 5] &double map_ints -> doubled
-	0 doubled len 1 for i {
-		doubled i nth print " " print
-	}
-	nl  // 2 4 6 8 10
-}
-```
-
-### Filter
-
-```qd
 fn filter_ints(arr:[]i64 pred:fn(i64 -- i64) -- result:[]i64) {
-	-> pred -> arr
-	[]i64
-	0 arr len 1 for i {
-		arr i nth pred call if {
-			arr i nth append
-		}
-	}
-}
-
-fn is_even(x:i64 -- result:i64) {
-	2 % 0 ==
+	-> pred
+	[]i64 swap fn { dup pred call if { append } else { drop } } each
 }
 
 fn main() {
-	[1 2 3 4 5 6 7 8 9 10] &is_even filter_ints -> evens
-	0 evens len 1 for i {
-		evens i nth print " " print
-	}
-	nl  // 2 4 6 8 10
+	[1 2 3 4 5] fn { 2 * } map_ints print nl          // [2 4 6 8 10]
+	[1 2 3 4 5 6] fn { 2 % 0 == } filter_ints print nl  // [2 4 6]
 }
 ```
 
-### Reduce
+The new array starts empty under the old one, and each run appends to it. The function value is
+bound to a local because the inner quotation calls it for every element.
+
+### How fold works
 
 ```qd
-fn reduce(arr:[]i64 initial:i64 f:fn(i64 i64 -- i64) -- result:i64) {
-	-> f -> initial -> arr
-	initial
-	0 arr len 1 for i {
-		arr i nth f call
-	}
-}
-
-fn addition(a:i64 b:i64 -- r:i64) {
-	+
+fn fold_ints(arr:[]i64 initial:i64 f:fn(i64 i64 -- i64) -- result:i64) {
+	fn { swap } dip   // [initial, arr, f]
+	each
 }
 
 fn main() {
-	[1 2 3 4 5] 0 &addition reduce print nl  // 15
+	[1 2 3 4 5] 0 fn { + } fold_ints print nl  // 15
 }
 ```
+
+With the initial value moved under the array, this is the running total from
+[Combinators](../2-stack/combinators.md#each-once-for-every-element).
 
 ## Storing in structs
 

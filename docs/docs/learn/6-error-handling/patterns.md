@@ -83,7 +83,8 @@ fn main() {
 
 ## Pattern 4: error chain
 
-Propagate errors through multiple operations:
+Pass errors through several operations with `?`. The first step that fails ends the pipeline, and
+the caller gets that step's own message and code:
 
 ```qd
 fn step1(x:i64 -- y:i64)! {
@@ -101,15 +102,21 @@ fn step2(x:i64 -- y:i64)! {
 }
 
 fn pipeline(x:i64 -- result:i64)! {
-	step1 ok if {
-		step2 ok if {
-			// Both succeeded
-		} else {
-			"step2 failed" 2 panic
-		}
+	step1? step2?
+}
+
+fn report(x:i64 -- ) {
+	pipeline ok if {
+		print nl
 	} else {
-		"step1 failed" 1 panic
+		drop err drop print nl  // the message, without the code
 	}
+}
+
+fn main() {
+	20 report  // 50
+	-1 report  // negative input
+	60 report  // overflow
 }
 ```
 
@@ -233,6 +240,9 @@ fn retry(max_attempts:i64 -- result:i64)! {
 }
 ```
 
+This is a `for` and not a `times`, because it has to stop at the first success: a `return` in a
+quotation leaves only the quotation.
+
 ## Pattern 9: error context
 
 Add context to errors:
@@ -256,29 +266,43 @@ fn parse_config(path:str -- cfg:Config)! {
 
 ## Pattern 10: batch processing
 
-Process items, log failures:
+Process every item, log the failures and count both. The two counts wait on the stack under the
+array, and `each` runs one word on every item:
 
-<!-- doccheck: skip pattern sketch: process_item stands for a program's own fallible word -->
 ```qd
-fn process_batch(items:[]i64 -- processed:i64 failed:i64) {
-	-> items
-	0 -> processed
-	0 -> failed
-
-	0 items len 1 for i {
-		items i nth process_item ok if {
-			drop
-			processed ++ -> processed
-		} else {
-			drop // the placeholder result
-			"Failed: " print items i nth print nl
-			failed ++ -> failed
-		}
+fn process_item(item:i64 -- result:i64)! {
+	dup 0 < if {
+		"negative item" 1 panic
 	}
+	2 *
+}
 
-	processed failed
+fn count_item(processed:i64 failed:i64 item:i64 -- processed:i64 failed:i64) {
+	dup process_item ok if {
+		drop2                     // the result and the item
+		fn { ++ } dip             // one more processed
+	} else {
+		drop                      // the placeholder result
+		"Failed: " print print nl
+		++                        // one more failed
+	}
+}
+
+fn process_batch(items:[]i64 -- processed:i64 failed:i64) {
+	0 0 rot fn { count_item } each
+}
+
+fn main() {
+	[1 -2 3 -4 5] process_batch
+	// Failed: -2
+	// Failed: -4
+	"failed: " print print nl     // failed: 2
+	"processed: " print print nl  // processed: 3
 }
 ```
+
+The quotation of a combinator cannot itself fail, so `?` is not allowed inside it. Handling the
+failure in `count_item` is what makes this work.
 
 ## Best practices
 

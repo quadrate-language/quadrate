@@ -94,18 +94,17 @@ fn main() {
 use io
 use strings
 
-fn process_line(num:i64 line:str -- ) {
-	swap print ": " print print nl
+// Prints a line after its number, and leaves the number of the next one
+fn process_line(num:i64 line:str -- next:i64) {
+	over print ": " print print nl
+	++
 }
 
 fn main() {
 	"data.txt" io::read_file switch {
 		Ok {
-			strings::lines! -> lines
-			0 lines len 1 for i {
-				i 1 + lines i nth process_line
-			}
-			lines free
+			1 swap strings::lines! fn { process_line } each
+			drop
 		}
 		_ { drop err drop drop "Could not read file" print nl }
 	}
@@ -115,6 +114,9 @@ fn main() {
 `strings::lines` splits on `\n`, so a file that ends in a newline, as most do, gives one
 more, empty, line at the end.
 
+The line number starts at 1 under the array of lines, and `each` carries it from one line to the
+next.
+
 ## Word count
 
 <!-- doccheck: compile-only reads a file that only exists on the reader's machine -->
@@ -122,39 +124,40 @@ more, empty, line at the end.
 use io
 use strings
 
-fn count_words(path:str -- words:i64 lines:i64 chars:i64)! {
-	io::read_file? -> content
+fn count_words(text:str -- words:i64)! {
+	strings::words? len
+}
 
-	content len -> chars
-	content strings::lines? -> line_array
-	line_array len -> lines
+fn count_lines(text:str -- lines:i64)! {
+	strings::lines? len
+}
 
-	0 -> words
-	0 lines 1 for i {
-		line_array i nth -> line
-		line len 0 > if {
-			line strings::words? -> word_arr
-			words word_arr len + -> words
-			word_arr free
-		}
-	}
-	line_array free
+fn count_file(path:str -- words:i64 lines:i64 chars:i64)! {
+	io::read_file?
+	dup count_words? swap
+	dup count_lines? swap
+	len
+}
 
-	words lines chars
+fn show(label:str count:i64 -- ) {
+	swap print print nl
 }
 
 fn main() {
-	"document.txt" count_words switch {
+	"document.txt" count_file switch {
 		Ok {
-			-> chars -> lines -> words
-			"Words: " print words print nl
-			"Lines: " print lines print nl
-			"Chars: " print chars print nl
+			"Chars: " swap show
+			"Lines: " swap show
+			"Words: " swap show
 		}
-		_ { drop drop drop err drop drop "Could not count" print nl }
+		_ { drop2 drop err drop2 "Could not count" print nl }
 	}
 }
 ```
+
+Each count is a word of its own. `count_file` keeps the text on top while the results collect under
+it: `dup count_words? swap` leaves the number of words with the text above it, ready for the next
+count. This is what `keep` does, written out, because a quotation cannot contain `?`.
 
 ## Copy file
 

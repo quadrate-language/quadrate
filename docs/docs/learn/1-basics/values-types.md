@@ -52,7 +52,9 @@ fn main() {
 
 A `d128` is a decimal number with 34 significant digits, written with a `d`. Where an `f64`
 holds the nearest binary fraction, a `d128` holds the decimal digits exactly, so it is the
-type for money and anything else people count in tenths and hundredths:
+type for money and anything else people count in tenths and hundredths. `use decimal` makes the
+functions of the `decimal` module available, as `decimal::quantize` here
+([Modules](../3-functions/modules.md) explains this):
 
 ```qd
 use decimal
@@ -187,14 +189,12 @@ of them -- `"12x"` and `"hello"` have no numeric value -- so that direction live
 use strconv
 
 fn main() {
-	"99" strconv::atoi ok if {
-		print nl                // 99
-	} else {
-		drop
-		"not a number" print nl
-	}
+	"99" strconv::atoi! print nl  // 99
 }
 ```
+
+The `!` stops the program if the string is not a number.
+[Error handling](../6-error-handling/basics.md) shows how to do something better than that.
 
 ## Type in function signatures
 

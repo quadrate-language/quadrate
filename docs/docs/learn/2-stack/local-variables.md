@@ -1,6 +1,8 @@
 # Local variables
 
-When stack manipulation gets complex, use local variables.
+A local variable gives a value a name. Most Quadrate code needs few of them: small words and
+[combinators](combinators.md) keep values moving without names. This page shows how locals work,
+and when they are worth it.
 
 ## The `->` operator
 
@@ -13,20 +15,20 @@ fn main() {
 }
 ```
 
-## Why use variables?
+## The same function, with and without
 
-Compare these two approaches for computing `(x - y) * (x + y)`:
+Here are two ways to compute `(x - y) * (x + y)`.
 
-**Stack manipulation only:**
+**On the stack:** `keep2` subtracts and keeps both values for the addition.
 
 ```qd
 fn diff_of_squares(x:i64 y:i64 -- result:i64) {
-	dup2 - rrot + *
+	fn { - } keep2 + *
 }
 ```
 
-**With local variables** (bind the inputs with `->` at the top of the function, top of stack
-first):
+**With local variables:** `->` takes the inputs off the stack at the top of the function. The top
+of the stack comes off first, so the last input is bound first.
 
 ```qd
 fn diff_of_squares(x:i64 y:i64 -- result:i64) {
@@ -34,6 +36,9 @@ fn diff_of_squares(x:i64 y:i64 -- result:i64) {
 	x y - x y + *
 }
 ```
+
+Both are fine. The first is a line with nothing to look up; the second reads like the formula.
+When a function is this small, start with the stack.
 
 ## Storing multiple values
 
@@ -97,7 +102,9 @@ fn bar() {
 
 ## Block scope
 
-Variables defined inside blocks (`if`, `for`, `loop`, `switch`) are only visible within that block:
+Some words are followed by a block of code in braces. `if`, for example, takes a value off the
+stack and runs its block when that value is true; [Conditionals](../4-control-flow/conditionals.md)
+explains it properly. A variable defined inside a block is only visible within that block:
 
 ```qd
 fn main() {
@@ -123,29 +130,10 @@ fn main() {
 
 ## Common patterns
 
-### Swap with variables
+### A formula with several inputs
 
-```qd
-fn main() {
-	1 2 -> b -> a  // a = 1, b = 2
-	b a            // pushed in swapped order
-	print nl       // 1
-	print nl       // 2
-}
-```
-
-### Using a value multiple times
-
-```qd
-fn main() {
-	42 -> x
-	x print nl        // 42
-	x x * print nl    // 1764
-	x x x * * print nl  // 74088
-}
-```
-
-### Computing intermediate results
+Four inputs, one of them used twice and none in the order they arrived. On the stack this would
+be all shuffling, so names win:
 
 ```qd
 fn quadratic(a:f64 b:f64 c:f64 x:f64 -- result:f64) {
@@ -156,20 +144,36 @@ fn quadratic(a:f64 b:f64 c:f64 x:f64 -- result:f64) {
 }
 ```
 
-## When to use variables vs stack
+### A value used inside a quotation
 
-**Use stack manipulation when:**
+A quotation can use the locals around it. That is handy when it needs a value that would otherwise
+be in the way under the array:
 
-- Operations are simple
-- Values are used once in sequence
-- The code is short
+```qd
+fn main() {
+	10 -> factor
+	[1 2 3] fn { factor * print " " print } each nl  // 10 20 30
+}
+```
 
-**Use variables when:**
+## When to use a local
 
-- Several values are each used multiple times
-- Operations span many lines
-- Clarity is more important than brevity
+Reach for these in order:
+
+1. **Factor.** Move part of the work into a small word with a good name. Its inputs are then on
+   top of the stack, and there is less to keep track of.
+2. **Use a combinator.** `keep` instead of naming a value to use it again, `dip` instead of naming
+   one to get it out of the way, `bi` instead of naming one to use it twice, `each` instead of
+   naming an array to loop over it.
+3. **Use a local**, when the names say more than the stack does.
+
+Locals are the right choice for:
+
+- a dense formula, like `quadratic` above, where the inputs are used in an order of their own
+- a value that a quotation needs, like `factor` above
+- a value that must still be reachable at the end of the function, such as a file to close
+  (see [Defer](../7-advanced/defer.md))
 
 ## What's next?
 
-Now let's learn about [Values and Types](../1-basics/values-types.md).
+Put it all together in [Thinking in stack-based](thinking-in-stack.md).

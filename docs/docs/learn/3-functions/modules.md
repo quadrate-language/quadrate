@@ -31,7 +31,8 @@ fn main() {
 
 ## Directory-based namespaces
 
-Files in the same directory automatically share a namespace. This means you can split your code across multiple files without explicit imports:
+Files in the same directory automatically share a namespace. This means you can split your code across multiple files without explicit imports. (`Point` below is a [struct](../5-data-structures/structs.md), a type with named
+fields.)
 
 ```
 myproject/

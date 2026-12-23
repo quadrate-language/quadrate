@@ -2,7 +2,8 @@
 
 If you're coming from C, Python, Go, or JavaScript, Quadrate will feel backwards
 at first. This guide shows how to translate your mental model so code stops
-looking alien.
+looking alien. It uses the stack words, combinators and locals from the previous
+pages, and gives a first look at things that get their own chapter later.
 
 ## The core shift: arguments come before the call
 
@@ -37,14 +38,16 @@ int x = 42;
 int y = x * 2;
 ```
 
-In Quadrate, you compute the value first, then bind it with `->`:
+The direct translation computes each value first, then binds it with `->`:
 
 ```qd
 42 -> x
 x 2 * -> y
 ```
 
-Read it as: "push 42, store it as x", "push x, push 2, multiply, store as y".
+But most variables in other languages exist only to carry a value to the next
+line. On the stack it is already there, so usually you need no name at all:
+`42 2 *` leaves the same result.
 
 ### If/else
 
@@ -56,7 +59,8 @@ else:
     print("small")
 ```
 
-The condition is computed first, then `if` pops it and branches:
+The condition is computed first, then `if` pops it and branches
+([Conditionals](../4-control-flow/conditionals.md) has the details):
 
 ```qd
 x 10 > if {
@@ -86,7 +90,8 @@ value 0 100 clamp
 text = "hello".upper()
 ```
 
-The receiver comes first, then the method name:
+The receiver comes first, then the function. `strings::upper` is the function
+`upper` from the module `strings` ([Modules](../3-functions/modules.md)):
 
 ```qd
 "hello" strings::upper
@@ -127,65 +132,88 @@ When you're confused, track what's on the stack at each step:
 use math
 
 fn hypot(a:f64 b:f64 -- result:f64) {
-    //            Stack: [a, b]
-    dup *         // Stack: [a, b*b]
-    swap dup *    // Stack: [b*b, a*a]
-    +             // Stack: [a*a + b*b]
-    math::sqrt    // Stack: [sqrt(a*a + b*b)]
+	                    // Stack: [a, b]
+	fn { dup * } both   // Stack: [a*a, b*b]
+	+                   // Stack: [a*a + b*b]
+	math::sqrt          // Stack: [sqrt(a*a + b*b)]
 }
 ```
 
 The comment format `// Stack: [...]` is a convention used throughout the
 stdlib. It documents the stack state after each line.
 
-## When you reach for named parameters
+## When you lose track
 
-If you find yourself tracking "which value is which" in a long chain, bind them
-to names:
+If you find yourself tracking "which value is which" in a long chain, the chain
+is doing too much. Work through these in order.
 
-```qd
-// Hard to read:
-a b * c d + /
+### 1. Factor into small words
 
-// Easier:
-a b * -> num
-c d + -> den
-num den /
-```
-
-Or bind the function's inputs with `->` at the top of its body:
+Take a function that turns a temperature in Fahrenheit into a rounded number of
+degrees Celsius and prints it. Each step is a word:
 
 ```qd
-fn compute(a:f64 b:f64 c:f64 d:f64 -- result:f64) {
-    -> d -> c -> b -> a
-    a b *           // push the bound locals by name
-    c d +
-    /
+use math
+
+fn celsius(fahrenheit:f64 -- c:f64) {
+	32.0 - 5.0 * 9.0 /
+}
+
+fn show_degrees(c:f64 -- ) {
+	math::round print " C" print nl
+}
+
+fn main() {
+	212.0 celsius show_degrees  // 100 C
+	70.0 celsius show_degrees   // 21 C
 }
 ```
 
-## When to use `dup`, `swap`, and friends
+Inside each word there is one value to think about, and its name is in the
+signature. In the caller, the names of the words tell the story.
 
-In most languages, you reference a variable by name whenever you need it:
+### 2. Use a combinator
+
+Many variables exist for a reason that has a combinator:
+
+| You want to | Instead of a variable |
+|-------------|-----------------------|
+| use a value again after a calculation | `keep` |
+| calculate two things from one value | `bi` |
+| do the same to two values | `both` |
+| work on a value that is not on top | `dip` |
+| repeat something | `times` |
+| visit every element of an array | `each` |
 
 ```python
 # Python
-x * x + y * y
+low = x * 90 / 100
+high = x * 110 / 100
 ```
-
-In Quadrate, you duplicate values with `dup` or use a local:
 
 ```qd
-// Using dup
-x dup *  y dup *  +
-
-// Using locals (clearer for non-trivial cases)
-x x *  y y *  +
+fn margins(x:i64 -- low:i64 high:i64) {
+	fn { 90 * 100 / } fn { 110 * 100 / } bi
+}
 ```
 
-The language provides both because each shines in different contexts. Short
-calculations benefit from `dup`; anything with more than two intermediate
-values reads better with named bindings.
+### 3. Name what is left
+
+Some code has several values that are each used more than once, in an order of
+their own. That is where locals earn their place:
+
+```qd
+use math
+
+fn distance(x1:f64 y1:f64 x2:f64 y2:f64 -- d:f64) {
+	-> y2 -> x2 -> y1 -> x1
+	x2 x1 -  y2 y1 -
+	fn { dup * } both + math::sqrt
+}
+```
+
+Even here the names only feed the subtractions. Once the two differences are on
+the stack, a combinator does the rest.
 
 ## A worked example
 
@@ -200,33 +228,37 @@ def average_of_squares(nums):
     return total / len(nums)
 ```
 
-Step by step:
-
-1. Input: an array of ints. Signature: `(nums:[]i64 -- result:f64)`
-2. Iterate, accumulate squares into a running total.
-3. Divide by length.
+Two separate things happen here: a sum, and a division by the length. So write
+two words. (`[]i64` is the type of an array of integers, `len` gives its number
+of elements, and `cast<f64>` converts an integer to a float.)
 
 ```qd
 fn sum_of_squares(nums:[]i64 -- total:i64) {
-    -> nums
-    0
-    0 nums len 1 for i {
-        nums i nth dup * +
-    }
+	0 swap fn { dup * + } each
 }
 
 fn average_of_squares(nums:[]i64 -- result:f64) {
-    dup sum_of_squares cast<f64> swap len cast<f64> /
+	fn { sum_of_squares } fn { len } bi
+	fn { cast<f64> } both /
+}
+
+fn main() {
+	[1 2 3 4] average_of_squares print nl  // 7.5
 }
 ```
 
 Walkthrough:
 
-- `-> nums` — bind the array, since the loop reads it on every pass
-- `0` — the running total starts on the stack
-- `0 nums len 1 for i` — iterate `i` from 0 to len-1 with step 1
-- `nums i nth dup * +` — get the i-th element, square it, add it to the total
-- `average_of_squares` keeps a copy of `nums` for its length, then casts both to f64 and divides
+- `0 swap` puts the running total under the array: `[0, nums]`
+- `fn { dup * + } each` runs with each element on top of the total. `dup *`
+  squares the element and `+` adds it
+- `fn { sum_of_squares } fn { len } bi` gets two results from the one array:
+  `[total, length]`
+- `fn { cast<f64> } both` converts them both, and `/` divides
+
+The Python version has three names: `nums`, `total` and `n`. Here `nums` and
+`total` only document the signatures, and `n` is gone. So is the loop: there is
+no index and no array bound to a name to read elements from.
 
 ## The key insight
 
@@ -238,3 +270,7 @@ there's no structure to parse -- just follow the flow.
 The biggest hurdle is *writing* at first, not *reading*. When writing, you
 think bottom-up ("what do I need on the stack before calling `+`?"), which
 feels unnatural until it becomes habit.
+
+## What's next?
+
+Now let's learn about [Values and Types](../1-basics/values-types.md).

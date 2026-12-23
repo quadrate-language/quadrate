@@ -65,7 +65,8 @@ fn main() {
 
 ## Without a signature
 
-`fn { body }` has no signature at all. The body works on the stack, as any function's does, and
+`fn { body }`, the quotation you know from [Combinators](../2-stack/combinators.md), has no
+signature at all. The body works on the stack, as any function's does, and
 the compiler works out what it takes and leaves from what the body does:
 
 ```qd

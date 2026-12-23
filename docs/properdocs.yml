@@ -30,9 +30,10 @@ nav:
       - 1. Hello world: learn/1-basics/hello-world.md
       - 2. The stack:
           - How it works: learn/2-stack/how-it-works.md
-          - Thinking in stack-based: learn/2-stack/thinking-in-stack.md
           - Stack manipulation: learn/2-stack/manipulation.md
+          - Combinators: learn/2-stack/combinators.md
           - Local variables: learn/2-stack/local-variables.md
+          - Thinking in stack-based: learn/2-stack/thinking-in-stack.md
       - 3. Basics:
           - Values and types: learn/1-basics/values-types.md
           - Operators: learn/1-basics/operators.md

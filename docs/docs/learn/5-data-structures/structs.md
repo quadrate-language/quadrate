@@ -72,7 +72,7 @@ struct Rectangle {
 }
 
 fn area(rect:Rectangle -- a:f64) {
-	dup <<width swap <<height *
+	fn { <<width } fn { <<height } bi *
 }
 
 fn main() {

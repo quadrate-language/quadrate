@@ -72,9 +72,8 @@ This means:
 - **Before**: Stack has `[..., a, b]`
 - **After**: Stack has `[..., result]`
 
-The arguments stay where the caller put them, for `+` to take; the names are documentation. To
-use them by name, the body binds them first: `-> b -> a` takes them off the stack into locals,
-and the body would then say `a b +`.
+The arguments stay where the caller put them, for `+` to take. The names `a` and `b` are
+documentation: they tell the reader what the function expects, and the body does not use them.
 
 The `--` separates inputs from outputs.
 

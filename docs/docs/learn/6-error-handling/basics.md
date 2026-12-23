@@ -354,7 +354,7 @@ Read it first in the failure arm — `err` empties the channel and the next fall
 it, so `error::last` has to run before anything else that can fail.
 
 Because it is an ordinary value it outlives the arm, which is what the two loose values could
-never do. Several failures can be collected while a loop carries on:
+never do. Several failures can be collected while `each` carries on:
 
 ```qd
 use error
@@ -365,16 +365,15 @@ fn divide(a:i64 b:i64 -- result:i64)! {
 }
 
 fn main() {
-	[0 2 0] -> divisors
-	[]
-	0 divisors len 1 for i {
-		100 divisors i nth divide ok if {
+	[] [0 2 0]    // the errors so far, under the divisors
+	fn {
+		100 swap divide ok if {
 			drop
 		} else {
 			drop
 			error::last append
 		}
-	}
+	} each
 	dup len print nl
 	0 nth <<message print nl
 }

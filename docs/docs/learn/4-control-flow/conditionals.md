@@ -52,26 +52,32 @@ must leave as many as it found.
 
 ## Combining conditions
 
-Use logical operators:
+Use the logical operators `and`, `or` and `not`. Give a combined condition a name of its own and
+the `if` reads like a sentence:
 
 ```qd
-fn main() {
-	18 -> age
-	1 -> has_id
+// AND: both must be true. The age is under the flag, so dip tests it there
+fn can_enter(age:i64 has_id:i64 -- yes:i64) {
+	fn { 18 >= } dip and
+}
 
-	// AND: both must be true
-	age 18 >= has_id and if {
-		"Can enter" print nl
+// OR: either can be true. bi asks two questions about one age
+fn half_price(age:i64 -- yes:i64) {
+	fn { 18 < } fn { 65 >= } bi or
+}
+
+fn main() {
+	18 true can_enter if {
+		"Can enter" print nl      // Can enter
 	}
 
-	// OR: either can be true
-	age 21 >= age 18 < or if {
-		"Special case" print nl
+	70 half_price if {
+		"Half price" print nl     // Half price
 	}
 
 	// NOT: invert condition
-	has_id not if {
-		"No ID" print nl
+	16 true can_enter not if {
+		"Cannot enter" print nl   // Cannot enter
 	}
 }
 ```
@@ -133,7 +139,7 @@ fn get_or_default(value:i64 default:i64 -- result:i64) {
 
 ```qd
 fn is_valid_age(age:i64 -- valid:i64) {
-	dup 0 >= swap 150 <= and
+	fn { 0 >= } fn { 150 <= } bi and
 }
 
 fn main() {

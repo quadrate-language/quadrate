@@ -97,11 +97,15 @@ In a `def` every input must be named, since each one is bound. Naming an input i
 `fn` is an error that says to write `def`.
 
 **When to use which:**
-- **Plain `fn`** — the default: the body is a stack expression over its inputs
+- **Plain `fn`** — the default: the body is a stack expression over its inputs, with
+  [combinators](../2-stack/combinators.md) such as `keep` and `bi` where a value is used twice
 - **`fn` with `->`** — when a few inputs are needed by name: bind them at the top of the body,
   top of stack first (`-> y2 -> x2` binds the last two inputs and leaves the rest on the stack)
-- **`def`** — when the inputs are used several times or in an order the stack makes awkward,
-  and names read better than shuffling
+- **`def`** — the exception: when all the inputs are used in an order the stack makes awkward,
+  as in the formula above, and names read better than shuffling
+
+Before reaching for names, see if the function is really two. A smaller word has fewer inputs to
+keep track of.
 
 The same applies to return types: name them for clarity in public APIs (`-- result:i64`), leave unnamed in lambdas and trivial functions (`-- i64`).
 
@@ -111,8 +115,8 @@ Functions can have multiple outputs:
 
 ```qd
 fn divmod(a:i64 b:i64 -- quotient:i64 remainder:i64) {
-	dup2 /     // quotient
-	rrot %     // remainder
+	fn { / } keep2   // quotient, with a and b still on top
+	%                // remainder
 }
 
 fn main() {

@@ -163,7 +163,7 @@ Replace magic numbers with named constants:
 
 ```qd
 fn is_valid_port(port:i64 -- valid:i64) {
-	dup 0 > swap 65535 <= and
+	fn { 0 > } fn { 65535 <= } bi and
 }
 ```
 
@@ -174,7 +174,7 @@ const MinPort = 1
 const MaxPort = 65535
 
 fn is_valid_port(port:i64 -- valid:i64) {
-	dup MinPort >= swap MaxPort <= and
+	fn { MinPort >= } fn { MaxPort <= } bi and
 }
 ```
 

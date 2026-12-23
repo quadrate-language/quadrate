@@ -5,6 +5,10 @@ under the top value, run that and keep the value, run both of these on the same 
 has nineteen built in (plus `call`), and the `hof` module has a few more (`when`, `unless`,
 `fold_right`).
 
+[Chapter 2](../2-stack/combinators.md) introduced `dip`, `keep`, `bi`, `times` and `each`, and
+[Arrays](../5-data-structures/arrays.md) added `map`, `filter` and `fold`. This page goes through
+all of them, with the rules they follow.
+
 ## Why combinators?
 
 Stack code often needs to:

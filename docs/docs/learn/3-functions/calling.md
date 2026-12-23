@@ -99,6 +99,27 @@ fn main() {
 }
 ```
 
+## Calling functions from combinators
+
+A function you define is used like any other word, inside a quotation too. This is where small
+functions pay off:
+
+```qd
+fn square(x:i64 -- result:i64) {
+	dup *
+}
+
+fn show(x:i64 -- ) {
+	print " " print
+}
+
+fn main() {
+	3 4 fn { square } both + print nl       // 25 (9 + 16)
+	3 fn { square } fn { 1 + } bi * print nl  // 36 (9 * 4)
+	[1 2 3] fn { square show } each nl      // 1 4 9
+}
+```
+
 ## Recursive calls
 
 Functions can call themselves:
