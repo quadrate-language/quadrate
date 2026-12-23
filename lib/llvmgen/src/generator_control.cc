@@ -33,22 +33,57 @@ namespace Qd {
 			compilationFailed = true;
 		}
 
-		compileTimeStack.clear();
-		for (size_t slot = 0; slot < mergeSize; slot++) {
-			llvm::Value* first = arms[0].second[slot];
+		mergeExitStacks(arms, mergeSize, "merge");
+	}
+
+	// A slot can be missing where a jump sits in dead code, whose depth nothing checks (a `break`
+	// after an `if` whose arms both return): its edge never runs, but the PHI still needs a value.
+	void LlvmGenerator::Impl::mergeExitStacks(const std::vector<ArmExit>& exits, size_t depth, const char* name) {
+		std::vector<llvm::Value*> merged;
+		for (size_t slot = 0; slot < depth; slot++) {
+			llvm::Value* first = nullptr;
 			bool allSame = true;
-			for (const auto& arm : arms) {
-				allSame = allSame && arm.second[slot] == first;
+			for (const auto& [block, stack] : exits) {
+				llvm::Value* value = slot < stack.size() ? stack[slot] : nullptr;
+				allSame = allSame && value != nullptr && (first == nullptr || value == first);
+				first = first != nullptr ? first : value;
 			}
 			if (allSame) {
-				compileTimeStack.push_back(first);
+				merged.push_back(first);
 				continue;
 			}
-			auto* phi = builder->CreatePHI(first->getType(), static_cast<unsigned>(arms.size()), "merge");
-			for (const auto& arm : arms) {
-				phi->addIncoming(arm.second[slot], arm.first);
+			auto* phi = builder->CreatePHI(first->getType(), static_cast<unsigned>(exits.size()), name);
+			for (const auto& [block, stack] : exits) {
+				phi->addIncoming(slotOrZero(stack, slot, first->getType()), block);
 			}
-			compileTimeStack.push_back(phi);
+			merged.push_back(phi);
+		}
+		compileTimeStack = std::move(merged);
+	}
+
+	llvm::Value* LlvmGenerator::Impl::zeroOf(llvm::Type* type) {
+		return llvm::Constant::getNullValue(type);
+	}
+
+	llvm::Value* LlvmGenerator::Impl::slotOrZero(
+			const std::vector<llvm::Value*>& stack, size_t slot, llvm::Type* type) {
+		return slot < stack.size() ? stack[slot] : zeroOf(type);
+	}
+
+	std::vector<llvm::PHINode*> LlvmGenerator::Impl::beginStackPhis(llvm::BasicBlock* preBB, const char* name) {
+		std::vector<llvm::PHINode*> phis;
+		for (auto& value : compileTimeStack) {
+			auto* phi = builder->CreatePHI(value->getType(), 2, name);
+			phi->addIncoming(value, preBB);
+			phis.push_back(phi);
+			value = phi;
+		}
+		return phis;
+	}
+
+	void LlvmGenerator::Impl::addStackBackEdge(const std::vector<llvm::PHINode*>& phis, const ArmExit& from) {
+		for (size_t i = 0; i < phis.size(); i++) {
+			phis[i]->addIncoming(slotOrZero(from.second, i, phis[i]->getType()), from.first);
 		}
 	}
 
@@ -204,36 +239,31 @@ namespace Qd {
 	}
 
 	void LlvmGenerator::Impl::generateFor(AstNodeForStatement* forStmt, llvm::Value* ctx) {
-		// Get current function
-		llvm::Function* currentFn = builder->GetInsertBlock()->getParent();
+		const ForBounds bounds = popForBounds(ctx);
+		if (useCompileTimeStack) {
+			generateForNative(forStmt, bounds, ctx);
+		} else {
+			generateForOnStack(forStmt, bounds, ctx);
+		}
+	}
 
-		llvm::Value* startValue;
-		llvm::Value* endValue;
-		llvm::Value* stepValue;
-
-		// The float half of the bounds, and which half to use. Only the
-		// runtime-stack path fills these in: there the bounds carry their type at
-		// run time rather than in the IR, so the loop has to be able to count
-		// either way. Null everywhere else, where the types are already known.
-		llvm::Value* startFloat = nullptr;
-		llvm::Value* endFloat = nullptr;
-		llvm::Value* stepFloat = nullptr;
-		llvm::Value* isFloatLoop = nullptr;
+	LlvmGenerator::Impl::ForBounds LlvmGenerator::Impl::popForBounds(llvm::Value* ctx) {
+		ForBounds bounds;
 
 		// Compile-time stack path: pop start/end/step from compile-time stack
 		if (useCompileTimeStack) {
-			stepValue = compileTimeStack.back();
+			bounds.step = compileTimeStack.back();
 			compileTimeStack.pop_back();
-			endValue = compileTimeStack.back();
+			bounds.end = compileTimeStack.back();
 			compileTimeStack.pop_back();
-			startValue = compileTimeStack.back();
+			bounds.start = compileTimeStack.back();
 			compileTimeStack.pop_back();
 		} else if (currentFunctionIsIntegerOnly) {
 			// Fast path for integer-only functions: inline pops, no type checking
 			// Pop start, end, step directly as integers (in reverse order: step, end, start)
-			stepValue = generateInlinePopInt(ctx);
-			endValue = generateInlinePopInt(ctx);
-			startValue = generateInlinePopInt(ctx);
+			bounds.step = generateInlinePopInt(ctx);
+			bounds.end = generateInlinePopInt(ctx);
+			bounds.start = generateInlinePopInt(ctx);
 		} else {
 			// Pop start, end, step from stack (in reverse order: step, end, start)
 			auto stackFieldPtr = builder->CreateStructGEP(llvm::StructType::get(*context,
@@ -249,7 +279,7 @@ namespace Qd {
 			auto stack = builder->CreateLoad(ptrTy, stackFieldPtr, "st");
 
 			// Create allocas in entry block to avoid stack growth in nested loops
-			llvm::BasicBlock& entryBlock = currentFn->getEntryBlock();
+			llvm::BasicBlock& entryBlock = builder->GetInsertBlock()->getParent()->getEntryBlock();
 			llvm::IRBuilder<> entryBuilder(&entryBlock, entryBlock.getFirstInsertionPt());
 			auto stepElemPtr = entryBuilder.CreateAlloca(stackElementTy, nullptr, "step_elem");
 			auto endElemPtr = entryBuilder.CreateAlloca(stackElementTy, nullptr, "end_elem");
@@ -291,220 +321,165 @@ namespace Qd {
 				return bound;
 			};
 
-			const Bound start = readBound(startElemPtr, "start");
-			const Bound end = readBound(endElemPtr, "end");
-			const Bound step = readBound(stepElemPtr, "step");
+			const Bound startBound = readBound(startElemPtr, "start");
+			const Bound endBound = readBound(endElemPtr, "end");
+			const Bound stepBound = readBound(stepElemPtr, "step");
 
-			startValue = start.asInt;
-			endValue = end.asInt;
-			stepValue = step.asInt;
+			bounds.start = startBound.asInt;
+			bounds.end = endBound.asInt;
+			bounds.step = stepBound.asInt;
 
-			startFloat = start.asFloat;
-			endFloat = end.asFloat;
-			stepFloat = step.asFloat;
+			bounds.startFloat = startBound.asFloat;
+			bounds.endFloat = endBound.asFloat;
+			bounds.stepFloat = stepBound.asFloat;
 
 			// The start decides which domain the loop counts in, as it does on
 			// the compile-time-stack path
-			isFloatLoop = start.isFloat;
+			bounds.isFloatLoop = startBound.isFloat;
 		}
 
-		// Compile-time stack path for the entire for loop structure
-		if (useCompileTimeStack) {
-			// Save pre-loop stack state (after start/end/step have been popped)
-			auto preLoopStack = compileTimeStack;
+		return bounds;
+	}
 
-			// Create basic blocks
-			llvm::BasicBlock* loopHeaderBB = llvm::BasicBlock::Create(*context, "for.header", currentFn);
-			llvm::BasicBlock* loopBodyBB = llvm::BasicBlock::Create(*context, "for.body", currentFn);
-			llvm::BasicBlock* loopIncBB = llvm::BasicBlock::Create(*context, "for.inc", currentFn);
-			llvm::BasicBlock* loopExitBB = llvm::BasicBlock::Create(*context, "for.exit", currentFn);
+	void LlvmGenerator::Impl::generateForNative(
+			AstNodeForStatement* forStmt, const ForBounds& bounds, llvm::Value* ctx) {
+		llvm::Function* currentFn = builder->GetInsertBlock()->getParent();
 
-			llvm::BasicBlock* preBB = builder->GetInsertBlock();
-			builder->CreateBr(loopHeaderBB);
+		// Create basic blocks
+		llvm::BasicBlock* loopHeaderBB = llvm::BasicBlock::Create(*context, "for.header", currentFn);
+		llvm::BasicBlock* loopBodyBB = llvm::BasicBlock::Create(*context, "for.body", currentFn);
+		llvm::BasicBlock* loopIncBB = llvm::BasicBlock::Create(*context, "for.inc", currentFn);
+		llvm::BasicBlock* loopExitBB = llvm::BasicBlock::Create(*context, "for.exit", currentFn);
 
-			// Loop header: create iterator PHI + stack PHIs
-			builder->SetInsertPoint(loopHeaderBB);
-			llvm::PHINode* iterVar = builder->CreatePHI(startValue->getType(), 2, "i");
-			iterVar->addIncoming(startValue, preBB);
+		llvm::BasicBlock* preBB = builder->GetInsertBlock();
+		builder->CreateBr(loopHeaderBB);
 
-			// Create PHI nodes for each compile-time stack position (typed)
-			std::vector<llvm::PHINode*> stackPHIs;
-			compileTimeStack.clear();
-			for (size_t i = 0; i < preLoopStack.size(); i++) {
-				llvm::Type* stkType = preLoopStack[i]->getType();
-				auto* phi = builder->CreatePHI(stkType, 2, "stk");
-				phi->addIncoming(preLoopStack[i], preBB);
-				stackPHIs.push_back(phi);
-				compileTimeStack.push_back(phi);
-			}
+		// Loop header: create iterator PHI + stack PHIs
+		builder->SetInsertPoint(loopHeaderBB);
+		llvm::PHINode* iterVar = builder->CreatePHI(bounds.start->getType(), 2, "i");
+		iterVar->addIncoming(bounds.start, preBB);
 
-			// Loop condition (type-aware for int/float iterators)
-			llvm::Value* stepIsNegative;
-			llvm::Value* condPositive;
-			llvm::Value* condNegative;
-			if (startValue->getType()->isDoubleTy()) {
-				stepIsNegative = builder->CreateFCmpOLT(
-						stepValue, llvm::ConstantFP::get(builder->getDoubleTy(), 0.0), "step_neg");
-				condPositive = builder->CreateFCmpOLT(iterVar, endValue, "cmp_pos");
-				condNegative = builder->CreateFCmpOGT(iterVar, endValue, "cmp_neg");
-			} else {
-				stepIsNegative = builder->CreateICmpSLT(stepValue, builder->getInt64(0), "step_neg");
-				condPositive = builder->CreateICmpSLT(iterVar, endValue, "cmp_pos");
-				condNegative = builder->CreateICmpSGT(iterVar, endValue, "cmp_neg");
-			}
-			auto cond = builder->CreateSelect(stepIsNegative, condNegative, condPositive, "cmp");
+		// A PHI for each compile-time stack position
+		const auto stackPHIs = beginStackPhis(preBB, "stk");
+		const std::vector<llvm::Value*> headerStack = compileTimeStack;
 
-			llvm::MDBuilder mdBuilder(*context);
-			llvm::MDNode* branchWeights = mdBuilder.createBranchWeights(1000, 1);
-			auto* br = builder->CreateCondBr(cond, loopBodyBB, loopExitBB);
-			br->setMetadata(llvm::LLVMContext::MD_prof, branchWeights);
+		// Loop condition (type-aware for int/float iterators)
+		llvm::Value* stepIsNegative;
+		llvm::Value* condPositive;
+		llvm::Value* condNegative;
+		if (bounds.start->getType()->isDoubleTy()) {
+			stepIsNegative =
+					builder->CreateFCmpOLT(bounds.step, llvm::ConstantFP::get(builder->getDoubleTy(), 0.0), "step_neg");
+			condPositive = builder->CreateFCmpOLT(iterVar, bounds.end, "cmp_pos");
+			condNegative = builder->CreateFCmpOGT(iterVar, bounds.end, "cmp_neg");
+		} else {
+			stepIsNegative = builder->CreateICmpSLT(bounds.step, builder->getInt64(0), "step_neg");
+			condPositive = builder->CreateICmpSLT(iterVar, bounds.end, "cmp_pos");
+			condNegative = builder->CreateICmpSGT(iterVar, bounds.end, "cmp_neg");
+		}
+		auto cond = builder->CreateSelect(stepIsNegative, condNegative, condPositive, "cmp");
 
-			// Loop body
-			builder->SetInsertPoint(loopBodyBB);
+		llvm::MDBuilder mdBuilder(*context);
+		llvm::MDNode* branchWeights = mdBuilder.createBranchWeights(1000, 1);
+		auto* br = builder->CreateCondBr(cond, loopBodyBB, loopExitBB);
+		br->setMetadata(llvm::LLVMContext::MD_prof, branchWeights);
 
-			// Push loop context for break/continue
-			loopStack.push_back({loopExitBB, loopIncBB, {}, {}});
+		// Loop body
+		builder->SetInsertPoint(loopBodyBB);
 
-			// Register iterator variable
-			const std::string& iterName = forStmt->iteratorName();
-			llvm::Value* prevIterVar = nullptr;
-			auto prevIt = iteratorVars.find(iterName);
-			if (prevIt != iteratorVars.end()) {
-				prevIterVar = prevIt->second;
-			}
-			iteratorVars[iterName] = iterVar;
+		// Push loop context for break/continue
+		loopStack.push_back({loopExitBB, loopIncBB, {}, {}});
 
-			if (forStmt->body()) {
-				generateNode(forStmt->body(), ctx);
-			}
+		// Register iterator variable
+		const std::string& iterName = forStmt->iteratorName();
+		llvm::Value* prevIterVar = nullptr;
+		auto prevIt = iteratorVars.find(iterName);
+		if (prevIt != iteratorVars.end()) {
+			prevIterVar = prevIt->second;
+		}
+		iteratorVars[iterName] = iterVar;
 
-			// Restore iterator
-			if (prevIterVar) {
-				iteratorVars[iterName] = prevIterVar;
-			} else {
-				iteratorVars.erase(iterName);
-			}
+		if (forStmt->body()) {
+			generateNode(forStmt->body(), ctx);
+		}
 
-			if (compileTimeStack.size() > preLoopStack.size()) {
-				for (size_t i = preLoopStack.size(); i < compileTimeStack.size(); i++) {
-					llvm::Value* val = compileTimeStack[i];
-					if (val->getType()->isDoubleTy()) {
-						generateInlinePushFloatValue(ctx, val);
-					} else {
-						generateInlinePushIntValue(ctx, val);
-					}
-				}
-				// Trim compile-time stack back to pre-loop size
-				compileTimeStack.resize(preLoopStack.size());
-			}
+		// Restore iterator
+		if (prevIterVar) {
+			iteratorVars[iterName] = prevIterVar;
+		} else {
+			iteratorVars.erase(iterName);
+		}
 
-			// Capture body-end state before branching to inc
-			auto bodyEndStack = compileTimeStack;
-			llvm::BasicBlock* bodyEndBlock = builder->GetInsertBlock();
-			bool bodyFallsThrough = (bodyEndBlock != nullptr && !isTerminated(bodyEndBlock));
-			if (bodyFallsThrough) {
-				builder->CreateBr(loopIncBB);
-			}
-
-			// Collect break/continue infos before popping loop context
-			auto continueInfos = std::move(loopStack.back().continueInfos);
-			auto breakInfos = std::move(loopStack.back().breakInfos);
-			loopStack.pop_back();
-
-			// Loop increment
-			builder->SetInsertPoint(loopIncBB);
-
-			// Merge compile-time stack from normal body end + continue states
-			std::vector<llvm::Value*> incStack;
-			unsigned numIncPreds = (bodyFallsThrough ? 1 : 0) + static_cast<unsigned>(continueInfos.size());
-			for (size_t i = 0; i < stackPHIs.size(); i++) {
-				llvm::Type* phiTy = stackPHIs[i]->getType();
-				auto defaultVal = phiTy->isDoubleTy() ? static_cast<llvm::Value*>(llvm::ConstantFP::get(phiTy, 0.0))
-													  : static_cast<llvm::Value*>(builder->getInt64(0));
-
-				if (continueInfos.empty()) {
-					// No continues - use body-end value directly (original path)
-					incStack.push_back((i < bodyEndStack.size()) ? bodyEndStack[i] : defaultVal);
-				} else if (numIncPreds == 1) {
-					// Single predecessor - no PHI needed
-					if (bodyFallsThrough) {
-						incStack.push_back((i < bodyEndStack.size()) ? bodyEndStack[i] : defaultVal);
-					} else {
-						incStack.push_back(
-								(i < continueInfos[0].stackState.size()) ? continueInfos[0].stackState[i] : defaultVal);
-					}
+		if (compileTimeStack.size() > headerStack.size()) {
+			for (size_t i = headerStack.size(); i < compileTimeStack.size(); i++) {
+				llvm::Value* val = compileTimeStack[i];
+				if (val->getType()->isDoubleTy()) {
+					generateInlinePushFloatValue(ctx, val);
 				} else {
-					// Multiple predecessors - merge with PHI
-					auto* phi = builder->CreatePHI(phiTy, numIncPreds, "cont.merge");
-					if (bodyFallsThrough) {
-						phi->addIncoming((i < bodyEndStack.size()) ? bodyEndStack[i] : defaultVal, bodyEndBlock);
-					}
-					for (const auto& ci : continueInfos) {
-						phi->addIncoming((i < ci.stackState.size()) ? ci.stackState[i] : defaultVal, ci.fromBlock);
-					}
-					incStack.push_back(phi);
+					generateInlinePushIntValue(ctx, val);
 				}
 			}
-
-			llvm::Value* nextIter;
-			if (iterVar->getType()->isDoubleTy()) {
-				nextIter = builder->CreateFAdd(iterVar, stepValue, "next_i");
-			} else {
-				nextIter = builder->CreateAdd(iterVar, stepValue, "next_i");
-			}
-			iterVar->addIncoming(nextIter, loopIncBB);
-
-			// Wire stack PHI back-edges from inc block
-			for (size_t i = 0; i < stackPHIs.size(); i++) {
-				stackPHIs[i]->addIncoming(incStack[i], loopIncBB);
-			}
-			builder->CreateBr(loopHeaderBB);
-
-			// Exit block
-			builder->SetInsertPoint(loopExitBB);
-
-			// Merge compile-time stack: header PHI values + break states
-			if (breakInfos.empty()) {
-				// No breaks - stack is just the header PHI values
-				compileTimeStack.clear();
-				for (auto* phi : stackPHIs) {
-					compileTimeStack.push_back(phi);
-				}
-			} else {
-				// Merge header values (from normal exit) with break states
-				compileTimeStack.clear();
-				for (size_t i = 0; i < stackPHIs.size(); i++) {
-					bool allSame = true;
-					for (const auto& bi : breakInfos) {
-						if (i < bi.stackState.size() && bi.stackState[i] != stackPHIs[i]) {
-							allSame = false;
-							break;
-						}
-					}
-					if (allSame) {
-						compileTimeStack.push_back(stackPHIs[i]);
-					} else {
-						llvm::Type* phiTy = stackPHIs[i]->getType();
-						auto* exitPhi =
-								builder->CreatePHI(phiTy, static_cast<unsigned>(1 + breakInfos.size()), "exit.stk");
-						exitPhi->addIncoming(stackPHIs[i], loopHeaderBB);
-						for (const auto& bi : breakInfos) {
-							llvm::Value* val;
-							if (i < bi.stackState.size()) {
-								val = bi.stackState[i];
-							} else {
-								val = phiTy->isDoubleTy() ? static_cast<llvm::Value*>(llvm::ConstantFP::get(phiTy, 0.0))
-														  : builder->getInt64(0);
-							}
-							exitPhi->addIncoming(val, bi.fromBlock);
-						}
-						compileTimeStack.push_back(exitPhi);
-					}
-				}
-			}
-
-			return;
+			// Trim compile-time stack back to the depth at the header
+			compileTimeStack.resize(headerStack.size());
 		}
+
+		// The edges into the increment: the end of the body, unless it diverges, then each
+		// `continue`. With none of them the block is dead, and the body's stack serves for it.
+		llvm::BasicBlock* bodyEndBlock = builder->GetInsertBlock();
+		const bool bodyFallsThrough = bodyEndBlock != nullptr && !isTerminated(bodyEndBlock);
+		if (bodyFallsThrough) {
+			builder->CreateBr(loopIncBB);
+		}
+
+		const LoopContext loop = std::move(loopStack.back());
+		loopStack.pop_back();
+
+		std::vector<ArmExit> incEdges;
+		if (bodyFallsThrough || loop.continues.empty()) {
+			incEdges.emplace_back(bodyEndBlock, compileTimeStack);
+		}
+		incEdges.insert(incEdges.end(), loop.continues.begin(), loop.continues.end());
+
+		// Loop increment
+		builder->SetInsertPoint(loopIncBB);
+
+		std::vector<llvm::Value*> incStack;
+		for (size_t i = 0; i < stackPHIs.size(); i++) {
+			llvm::Type* type = stackPHIs[i]->getType();
+			if (incEdges.size() == 1) {
+				incStack.push_back(slotOrZero(incEdges[0].second, i, type));
+				continue;
+			}
+			auto* phi = builder->CreatePHI(type, static_cast<unsigned>(incEdges.size()), "cont.merge");
+			for (const auto& [block, stack] : incEdges) {
+				phi->addIncoming(slotOrZero(stack, i, type), block);
+			}
+			incStack.push_back(phi);
+		}
+
+		llvm::Value* nextIter;
+		if (iterVar->getType()->isDoubleTy()) {
+			nextIter = builder->CreateFAdd(iterVar, bounds.step, "next_i");
+		} else {
+			nextIter = builder->CreateAdd(iterVar, bounds.step, "next_i");
+		}
+		iterVar->addIncoming(nextIter, loopIncBB);
+
+		addStackBackEdge(stackPHIs, {loopIncBB, incStack});
+		builder->CreateBr(loopHeaderBB);
+
+		// Exit block
+		builder->SetInsertPoint(loopExitBB);
+
+		// The range running out leaves the header's stack, and each `break` its own
+		std::vector<ArmExit> exits{{loopHeaderBB, headerStack}};
+		exits.insert(exits.end(), loop.breaks.begin(), loop.breaks.end());
+		mergeExitStacks(exits, headerStack.size(), "exit.stk");
+	}
+
+	void LlvmGenerator::Impl::generateForOnStack(
+			AstNodeForStatement* forStmt, const ForBounds& bounds, llvm::Value* ctx) {
+		llvm::Function* currentFn = builder->GetInsertBlock()->getParent();
 
 		// Create basic blocks
 		llvm::BasicBlock* loopHeaderBB = llvm::BasicBlock::Create(*context, "for.header", currentFn);
@@ -521,30 +496,30 @@ namespace Qd {
 		// Loop header: check condition
 		builder->SetInsertPoint(loopHeaderBB);
 		llvm::PHINode* iterVar = builder->CreatePHI(int64Ty, 2, "i");
-		iterVar->addIncoming(startValue, preBB);
+		iterVar->addIncoming(bounds.start, preBB);
 
 		// A float iterator alongside the integer one, advanced in step with it.
 		// Both are live; which one the condition and the body read is settled by
 		// the start element's type tag, a runtime value here.
 		llvm::PHINode* iterFloatVar = nullptr;
-		if (isFloatLoop != nullptr) {
+		if (bounds.isFloatLoop != nullptr) {
 			iterFloatVar = builder->CreatePHI(builder->getDoubleTy(), 2, "x");
-			iterFloatVar->addIncoming(startFloat, preBB);
+			iterFloatVar->addIncoming(bounds.startFloat, preBB);
 		}
 
 		// Check if step is negative to determine comparison direction
-		auto stepIsNegative = builder->CreateICmpSLT(stepValue, builder->getInt64(0), "step_neg");
-		auto condPositive = builder->CreateICmpSLT(iterVar, endValue, "cmp_pos");
-		auto condNegative = builder->CreateICmpSGT(iterVar, endValue, "cmp_neg");
+		auto stepIsNegative = builder->CreateICmpSLT(bounds.step, builder->getInt64(0), "step_neg");
+		auto condPositive = builder->CreateICmpSLT(iterVar, bounds.end, "cmp_pos");
+		auto condNegative = builder->CreateICmpSGT(iterVar, bounds.end, "cmp_neg");
 		llvm::Value* cond = builder->CreateSelect(stepIsNegative, condNegative, condPositive, "cmp");
 
 		if (iterFloatVar != nullptr) {
 			llvm::Value* zero = llvm::ConstantFP::get(builder->getDoubleTy(), 0.0);
-			auto stepIsNegativeF = builder->CreateFCmpOLT(stepFloat, zero, "step_neg_f");
-			auto condPositiveF = builder->CreateFCmpOLT(iterFloatVar, endFloat, "cmp_pos_f");
-			auto condNegativeF = builder->CreateFCmpOGT(iterFloatVar, endFloat, "cmp_neg_f");
+			auto stepIsNegativeF = builder->CreateFCmpOLT(bounds.stepFloat, zero, "step_neg_f");
+			auto condPositiveF = builder->CreateFCmpOLT(iterFloatVar, bounds.endFloat, "cmp_pos_f");
+			auto condNegativeF = builder->CreateFCmpOGT(iterFloatVar, bounds.endFloat, "cmp_neg_f");
 			auto condF = builder->CreateSelect(stepIsNegativeF, condNegativeF, condPositiveF, "cmp_f");
-			cond = builder->CreateSelect(isFloatLoop, condF, cond, "cmp_sel");
+			cond = builder->CreateSelect(bounds.isFloatLoop, condF, cond, "cmp_sel");
 		}
 
 		// Add branch weights: loop body is likely (1000), exit is unlikely (1)
@@ -582,7 +557,7 @@ namespace Qd {
 			prevFloatIter = prevFloatIt->second;
 		}
 		if (iterFloatVar != nullptr) {
-			iteratorFloatVars[iterName] = FloatIterator{iterFloatVar, isFloatLoop};
+			iteratorFloatVars[iterName] = FloatIterator{iterFloatVar, bounds.isFloatLoop};
 		} else {
 			iteratorFloatVars.erase(iterName);
 		}
@@ -622,10 +597,10 @@ namespace Qd {
 
 		// Loop increment (use plain add to avoid UB on overflow near INT64_MAX)
 		builder->SetInsertPoint(loopIncBB);
-		auto nextIter = builder->CreateAdd(iterVar, stepValue, "next_i");
+		auto nextIter = builder->CreateAdd(iterVar, bounds.step, "next_i");
 		iterVar->addIncoming(nextIter, loopIncBB);
 		if (iterFloatVar != nullptr) {
-			auto nextIterFloat = builder->CreateFAdd(iterFloatVar, stepFloat, "next_x");
+			auto nextIterFloat = builder->CreateFAdd(iterFloatVar, bounds.stepFloat, "next_x");
 			iterFloatVar->addIncoming(nextIterFloat, loopIncBB);
 		}
 		builder->CreateBr(loopHeaderBB);
@@ -640,8 +615,6 @@ namespace Qd {
 
 		// Compile-time stack path
 		if (useCompileTimeStack) {
-			auto preLoopStack = compileTimeStack;
-
 			llvm::BasicBlock* loopBodyBB = llvm::BasicBlock::Create(*context, "loop.body", currentFn);
 			llvm::BasicBlock* loopExitBB = llvm::BasicBlock::Create(*context, "loop.exit", currentFn);
 
@@ -650,15 +623,8 @@ namespace Qd {
 
 			// Loop body with stack PHIs
 			builder->SetInsertPoint(loopBodyBB);
-			std::vector<llvm::PHINode*> stackPHIs;
-			compileTimeStack.clear();
-			for (size_t i = 0; i < preLoopStack.size(); i++) {
-				llvm::Type* phiTy = preLoopStack[i]->getType();
-				auto* phi = builder->CreatePHI(phiTy, 2, "loop.stk");
-				phi->addIncoming(preLoopStack[i], preBB);
-				stackPHIs.push_back(phi);
-				compileTimeStack.push_back(phi);
-			}
+			const auto stackPHIs = beginStackPhis(preBB, "loop.stk");
+			const std::vector<llvm::Value*> headerStack = compileTimeStack;
 
 			loopStack.push_back({loopExitBB, loopBodyBB, {}, {}});
 
@@ -666,92 +632,30 @@ namespace Qd {
 				generateNode(loopStmt->body(), ctx);
 			}
 
-			auto bodyEndStack = compileTimeStack;
 			llvm::BasicBlock* bodyEndBlock = builder->GetInsertBlock();
 			if (bodyEndBlock != nullptr && !isTerminated(bodyEndBlock)) {
 				builder->CreateBr(loopBodyBB);
-				// Wire stack PHI back-edges
-				for (size_t i = 0; i < stackPHIs.size(); i++) {
-					llvm::Value* val;
-					if (i < bodyEndStack.size()) {
-						val = bodyEndStack[i];
-					} else {
-						llvm::Type* stkTy = stackPHIs[i]->getType();
-						val = stkTy->isDoubleTy()
-									  ? static_cast<llvm::Value*>(llvm::ConstantFP::get(builder->getDoubleTy(), 0.0))
-									  : static_cast<llvm::Value*>(builder->getInt64(0));
-					}
-					stackPHIs[i]->addIncoming(val, bodyEndBlock);
-				}
+				addStackBackEdge(stackPHIs, {bodyEndBlock, compileTimeStack});
 			}
 
-			// Wire stack PHI back-edges from continue states
-			auto continueInfos = std::move(loopStack.back().continueInfos);
-			for (const auto& ci : continueInfos) {
-				for (size_t i = 0; i < stackPHIs.size(); i++) {
-					llvm::Type* stkTy = stackPHIs[i]->getType();
-					auto defaultVal = stkTy->isDoubleTy() ? static_cast<llvm::Value*>(llvm::ConstantFP::get(stkTy, 0.0))
-														  : static_cast<llvm::Value*>(builder->getInt64(0));
-					stackPHIs[i]->addIncoming((i < ci.stackState.size()) ? ci.stackState[i] : defaultVal, ci.fromBlock);
-				}
-			}
-
-			auto breakInfos = std::move(loopStack.back().breakInfos);
+			const LoopContext loop = std::move(loopStack.back());
 			loopStack.pop_back();
+			for (const auto& edge : loop.continues) {
+				addStackBackEdge(stackPHIs, edge);
+			}
 
 			// Exit block - only reached via break
 			builder->SetInsertPoint(loopExitBB);
 
-			if (breakInfos.empty()) {
-				// No breaks - loop is infinite with no exit; stack is meaningless
-				compileTimeStack.clear();
-				for (auto* phi : stackPHIs) {
-					compileTimeStack.push_back(phi);
-				}
-			} else if (breakInfos.size() == 1) {
-				// Single break - use its stack state directly
-				compileTimeStack = breakInfos[0].stackState;
+			if (loop.breaks.empty()) {
+				// The loop never exits, so nothing after it runs
+				compileTimeStack = headerStack;
 			} else {
-				// Multiple breaks - merge with PHI nodes
-				compileTimeStack.clear();
-				size_t maxSize = 0;
-				for (const auto& bi : breakInfos) {
-					maxSize = std::max(maxSize, bi.stackState.size());
+				size_t depth = 0;
+				for (const auto& [block, stack] : loop.breaks) {
+					depth = std::max(depth, stack.size());
 				}
-				for (size_t i = 0; i < maxSize; i++) {
-					bool allSame = true;
-					llvm::Value* firstVal =
-							(i < breakInfos[0].stackState.size()) ? breakInfos[0].stackState[i] : nullptr;
-					for (size_t j = 1; j < breakInfos.size(); j++) {
-						llvm::Value* val =
-								(i < breakInfos[j].stackState.size()) ? breakInfos[j].stackState[i] : nullptr;
-						if (val != firstVal) {
-							allSame = false;
-							break;
-						}
-					}
-					if (allSame && firstVal) {
-						compileTimeStack.push_back(firstVal);
-					} else {
-						llvm::Type* phiTy = (i < breakInfos[0].stackState.size() && breakInfos[0].stackState[i])
-													? breakInfos[0].stackState[i]->getType()
-													: int64Ty;
-						auto* exitPhi =
-								builder->CreatePHI(phiTy, static_cast<unsigned>(breakInfos.size()), "loop.exit.stk");
-						for (const auto& bi : breakInfos) {
-							llvm::Value* val;
-							if (i < bi.stackState.size()) {
-								val = bi.stackState[i];
-							} else {
-								val = phiTy->isDoubleTy() ? static_cast<llvm::Value*>(
-																	llvm::ConstantFP::get(builder->getDoubleTy(), 0.0))
-														  : static_cast<llvm::Value*>(builder->getInt64(0));
-							}
-							exitPhi->addIncoming(val, bi.fromBlock);
-						}
-						compileTimeStack.push_back(exitPhi);
-					}
-				}
+				mergeExitStacks(loop.breaks, depth, "loop.exit.stk");
 			}
 
 			return;
@@ -846,7 +750,7 @@ namespace Qd {
 		if (!loopStack.empty()) {
 			emitDeferScope(ctx);
 			if (useCompileTimeStack) {
-				loopStack.back().breakInfos.push_back({builder->GetInsertBlock(), compileTimeStack});
+				loopStack.back().breaks.emplace_back(builder->GetInsertBlock(), compileTimeStack);
 			}
 			builder->CreateBr(loopStack.back().breakTarget);
 		} else {
@@ -907,7 +811,7 @@ namespace Qd {
 				emitDeferScope(ctx);
 				// Record break state for compile-time stack merging at loop exit
 				if (useCompileTimeStack) {
-					loopStack.back().breakInfos.push_back({builder->GetInsertBlock(), compileTimeStack});
+					loopStack.back().breaks.emplace_back(builder->GetInsertBlock(), compileTimeStack);
 				}
 				builder->CreateBr(loopStack.back().breakTarget);
 			}
@@ -919,7 +823,7 @@ namespace Qd {
 				emitDeferScope(ctx);
 				// Record continue state for compile-time stack merging
 				if (useCompileTimeStack) {
-					loopStack.back().continueInfos.push_back({builder->GetInsertBlock(), compileTimeStack});
+					loopStack.back().continues.emplace_back(builder->GetInsertBlock(), compileTimeStack);
 				}
 				builder->CreateBr(loopStack.back().continueTarget);
 			}

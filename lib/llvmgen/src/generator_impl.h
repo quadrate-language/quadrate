@@ -233,19 +233,17 @@ namespace Qd {
 		llvm::Function* installCrashHandlerFn = nullptr;
 		llvm::Function* printErrorMsgFn = nullptr;
 
+		// A block that jumps to a merge point, and the compile-time stack it leaves
+		using ArmExit = std::pair<llvm::BasicBlock*, std::vector<llvm::Value*>>;
+
 		// Loop context for break/continue
 		struct LoopContext {
 			llvm::BasicBlock* breakTarget;
 			llvm::BasicBlock* continueTarget;
 
-			// For compile-time stack break/continue handling
-			struct BranchInfo {
-				llvm::BasicBlock* fromBlock;
-				std::vector<llvm::Value*> stackState;
-			};
-
-			std::vector<BranchInfo> breakInfos;
-			std::vector<BranchInfo> continueInfos;
+			// Where each `break` and `continue` leaves from, on the compile-time-stack path
+			std::vector<ArmExit> breaks;
+			std::vector<ArmExit> continues;
 		};
 
 		std::vector<LoopContext> loopStack;
@@ -643,6 +641,25 @@ namespace Qd {
 		// Control flow
 		void generateIf(AstNodeIfStatement* ifStmt, llvm::Value* ctx);
 		void generateFor(AstNodeForStatement* forStmt, llvm::Value* ctx);
+
+		// A `for`'s start, end and step. On the runtime stack they carry their type at run time
+		// rather than in the IR, so the loop has to be able to count either way: there the float
+		// halves are filled in too, and `isFloatLoop` says which half to use. Those are null
+		// where the types are already known.
+		struct ForBounds {
+			llvm::Value* start = nullptr;
+			llvm::Value* end = nullptr;
+			llvm::Value* step = nullptr;
+			llvm::Value* startFloat = nullptr;
+			llvm::Value* endFloat = nullptr;
+			llvm::Value* stepFloat = nullptr;
+			llvm::Value* isFloatLoop = nullptr;
+		};
+
+		ForBounds popForBounds(llvm::Value* ctx);
+		// The loop with the stack held in SSA values (compileTimeStack), and on the runtime stack
+		void generateForNative(AstNodeForStatement* forStmt, const ForBounds& bounds, llvm::Value* ctx);
+		void generateForOnStack(AstNodeForStatement* forStmt, const ForBounds& bounds, llvm::Value* ctx);
 		void generateLoop(AstNodeLoopStatement* loopStmt, llvm::Value* ctx);
 		void generateConditionalBreak(AstNodeConditionalBreak* node, llvm::Value* ctx);
 		void generateSwitchStatement(AstNodeSwitchStatement* switchStmt, llvm::Value* ctx);
@@ -661,12 +678,19 @@ namespace Qd {
 		llvm::Value* generateFloatCaseMatch(double label, const SwitchScrutinee& scrutinee);
 		llvm::Value* generateD128CaseMatch(const std::string& text, const SwitchScrutinee& scrutinee);
 		llvm::Value* generateStringCaseMatch(const std::string& literal, const SwitchScrutinee& scrutinee);
-		// An arm's last block and the compile-time stack it leaves
-		using ArmExit = std::pair<llvm::BasicBlock*, std::vector<llvm::Value*>>;
 		// Reconciles the arms reaching a merge block: values every arm agrees on pass through,
 		// the rest become PHI nodes. With no arm reaching it the stack becomes `unreachable`.
 		void mergeArmStacks(const std::vector<ArmExit>& arms, const std::vector<llvm::Value*>& unreachable,
 				const char* construct, size_t line);
+		// The merge itself, for the bottom `depth` slots, each of which some exit must have. PHIs
+		// are called `name`. Unlike mergeArmStacks this takes exits of different depths.
+		void mergeExitStacks(const std::vector<ArmExit>& exits, size_t depth, const char* name);
+		static llvm::Value* zeroOf(llvm::Type* type);
+		static llvm::Value* slotOrZero(const std::vector<llvm::Value*>& stack, size_t slot, llvm::Type* type);
+		// Replaces every compile-time stack value with a PHI at the loop head, entered from
+		// `preBB`; addStackBackEdge then adds each edge that jumps back to it.
+		std::vector<llvm::PHINode*> beginStackPhis(llvm::BasicBlock* preBB, const char* name);
+		static void addStackBackEdge(const std::vector<llvm::PHINode*>& phis, const ArmExit& from);
 
 		// Struct handling
 		void processStructDeclaration(AstNodeStructDeclaration* structDecl, const std::string& moduleName);
