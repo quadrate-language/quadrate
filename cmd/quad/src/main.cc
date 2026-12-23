@@ -536,9 +536,12 @@ static bool fileStartsWith(const fs::path& path, const std::string& prefix) {
 	return head == prefix;
 }
 
-static bool isElfFile(const fs::path& path) {
+// Whether `path` is an executable or object file: ELF, or 64-bit Mach-O on macOS. Universal Mach-O
+// files are left out, as quadc builds for one architecture at a time.
+static bool isBinaryFile(const fs::path& path) {
 	return fileStartsWith(path, "\x7f"
-								"ELF");
+								"ELF") ||
+		   fileStartsWith(path, "\xCF\xFA\xED\xFE");
 }
 
 static bool isBuiltExecutable(const fs::path& path) {
@@ -546,7 +549,7 @@ static bool isBuiltExecutable(const fs::path& path) {
 	if (stat(path.c_str(), &st) != 0 || !S_ISREG(st.st_mode) || (st.st_mode & S_IXUSR) == 0) {
 		return false;
 	}
-	return isElfFile(path);
+	return isBinaryFile(path);
 }
 
 static int handleClean(const std::vector<std::string>& args) {
@@ -577,7 +580,7 @@ static int handleClean(const std::vector<std::string>& args) {
 		if (isBuiltExecutable(dir / stem)) {
 			targets.push_back(dir / stem);
 		}
-		if (isElfFile(dir / (stem + ".o"))) {
+		if (isBinaryFile(dir / (stem + ".o"))) {
 			targets.push_back(dir / (stem + ".o"));
 		}
 		if (fileStartsWith(dir / (stem + ".ll"), "; ModuleID")) {

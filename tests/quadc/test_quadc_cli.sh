@@ -265,7 +265,15 @@ fi
 # jmp_buf, and stack code needed words it never had, unnoticed until the kernel example was
 # built. Stack words, a local, and a loop, linked with what the runtime defines, leave nothing
 # undefined.
-if command -v clang > /dev/null 2>&1 && command -v ld > /dev/null 2>&1; then
+# The objects are ELF, which Apple's ld cannot link: on macOS only the compiling is checked
+# unless lld is installed.
+elf_ld=""
+if command -v ld.lld > /dev/null 2>&1; then
+    elf_ld=ld.lld
+elif [[ "$(uname -s)" != Darwin ]] && command -v ld > /dev/null 2>&1; then
+    elf_ld=ld
+fi
+if command -v clang > /dev/null 2>&1; then
     printf 'fn _start() {\n\t1 2 3 rot drop2 dup over swap nip 4 pick drop2 tuck drop2 drop\n\t7 -> x\n\tx drop\n\tloop { }\n}\n' > bare.qd
     if ! output=$("$QUADC" --freestanding --target x86_64-unknown-none-elf bare.qd -o bare.o 2>&1); then
         fail "a freestanding program did not compile" "$output"
@@ -273,7 +281,9 @@ if command -v clang > /dev/null 2>&1 && command -v ld > /dev/null 2>&1; then
             -fno-stack-protector -mno-red-zone -O2 -I"$REPO_ROOT/lib/rt/include" \
             -c "$REPO_ROOT/lib/rt/src/freestanding.c" -o rt.o 2>&1); then
         fail "the freestanding runtime did not compile" "$output"
-    elif ! output=$(ld -r -o linked.o bare.o rt.o 2>&1); then
+    elif [[ -z "$elf_ld" ]]; then
+        echo "  - linking a freestanding program skipped: no linker for ELF"
+    elif ! output=$("$elf_ld" -r -o linked.o bare.o rt.o 2>&1); then
         fail "a freestanding program did not link" "$output"
     elif [[ -n "$(nm -u linked.o)" ]]; then
         fail "a freestanding program left symbols undefined" "$(nm -u linked.o | tr '\n' ' ')"

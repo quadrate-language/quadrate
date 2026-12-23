@@ -1447,7 +1447,7 @@ EOFSRC
         output=$("$QUADC" --target "aarch64-linux-gnu" -O2 -o "$test_temp/opt_output" "$src_file" 2>&1)
 
         # Check that it at least attempted compilation (not an argument error)
-        if ! echo "$output" | grep -q "unknown option\|requires"; then
+        if ! echo "$output" | grep -qE "^quadc: .*(unknown option|requires)"; then
             ((passed++))
         else
             ((failed++))
@@ -1470,7 +1470,7 @@ EOFSRC
         local output
         output=$("$QUADC" --target "aarch64-linux-gnu" -g -o "$test_temp/debug_output" "$src_file" 2>&1)
 
-        if ! echo "$output" | grep -q "unknown option\|requires"; then
+        if ! echo "$output" | grep -qE "^quadc: .*(unknown option|requires)"; then
             ((passed++))
         else
             ((failed++))
@@ -1559,7 +1559,12 @@ EOFSRC
     # the object was created for the wrong architecture (expected behavior)
 
     run_xcompile_test "aarch64-linux-gnu target" "aarch64-linux-gnu" "cross"
-    run_xcompile_test "x86_64-linux-gnu target" "x86_64-linux-gnu" "success"  # Should work on x86_64 host
+    # The native target on an x86_64 Linux host, so there it has to link
+    local x86_64_linux="cross"
+    if [[ "$(uname -sm)" == "Linux x86_64" ]]; then
+        x86_64_linux="success"
+    fi
+    run_xcompile_test "x86_64-linux-gnu target" "x86_64-linux-gnu" "$x86_64_linux"
     run_xcompile_test "aarch64-apple-darwin target" "aarch64-apple-darwin" "cross"
 
     # Cleanup

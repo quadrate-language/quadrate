@@ -325,9 +325,15 @@ QDEOF
     expect_not_contains "an output path that cannot be created does not throw" "terminate called" \
                         "$QUADDOC" -q -o /dev/null/x "$src"
     mkdir -p "$WORK_DIR/fulldocs"
-    ln -sf /dev/full "$WORK_DIR/fulldocs/index.html"
-    expect_rc "a failed write exits 1" 1 "$QUADDOC" -q -o "$WORK_DIR/fulldocs" "$src"
-    expect_contains "a failed write is reported" "write failed" "$QUADDOC" -q -o "$WORK_DIR/fulldocs" "$src"
+    if [ -e /dev/full ]; then
+        ln -sf /dev/full "$WORK_DIR/fulldocs/index.html"
+        quaddoc_full() { "$QUADDOC" "$@"; }
+    else
+        # macOS has no /dev/full; a file size limit of 0 makes every write to a file fail
+        quaddoc_full() { (trap '' XFSZ; ulimit -f 0; exec "$QUADDOC" "$@"); }
+    fi
+    expect_rc "a failed write exits 1" 1 quaddoc_full -q -o "$WORK_DIR/fulldocs" "$src"
+    expect_contains "a failed write is reported" "write failed" quaddoc_full -q -o "$WORK_DIR/fulldocs" "$src"
 }
 quaddoc_regressions
 
@@ -390,7 +396,7 @@ out_dir="$WORK_DIR/replay"; mkdir -p "$out_dir"
 (cd "$out_dir" && printf 'use io\n"log.txt" "line\\n" io::append_file!\n1 print\n2 print\n3 print\n' \
     | timeout 30 "$QUADREPL" > /dev/null 2>&1) || true
 written=$(wc -l < "$out_dir/log.txt" 2>/dev/null || echo 0)
-if [ "$written" = "1" ]; then pass "a side effect runs once, not once per later line"; else
+if [ "$written" -eq 1 ]; then pass "a side effect runs once, not once per later line"; else
     fail "a side effect runs once, not once per later line" "wrote $written lines, expected 1"; fi
 
 echo ""
@@ -677,9 +683,16 @@ printf 'keep me\n' > "$WORK_DIR/quadclean/notes"
 printf '.global _start\n' > "$WORK_DIR/quadclean/boot.s"
 printf '.global _start\n' > "$WORK_DIR/quadclean/app.s"
 (cd "$WORK_DIR/quadclean" && "$QUADC" app.qd > /dev/null 2>&1) || true
+printf 'fn _start() {\n\tloop { }\n}\n' > "$WORK_DIR/quadclean/kernel.qd"
+(cd "$WORK_DIR/quadclean" && "$QUADC" --freestanding kernel.qd -o kernel.o > /dev/null 2>&1) || true
+if [ -e "$WORK_DIR/quadclean/app" ] && [ -e "$WORK_DIR/quadclean/kernel.o" ]; then
+    pass "quadc builds what quad clean is to remove"; else
+    fail "quadc builds what quad clean is to remove" "$(ls "$WORK_DIR/quadclean" | tr '\n' ' ')"; fi
 (cd "$WORK_DIR/quadclean" && "$QUAD" clean > /dev/null 2>&1) || true
 if [ ! -e "$WORK_DIR/quadclean/app" ]; then pass "quad clean removes a built executable"; else
     fail "quad clean removes a built executable" "app is still there"; fi
+if [ ! -e "$WORK_DIR/quadclean/kernel.o" ]; then pass "quad clean removes a built object file"; else
+    fail "quad clean removes a built object file" "kernel.o is still there"; fi
 if [ -e "$WORK_DIR/quadclean/notes" ] && [ -e "$WORK_DIR/quadclean/boot.s" ] && [ -e "$WORK_DIR/quadclean/app.s" ]; then
     pass "quad clean leaves files it did not build"; else
     fail "quad clean leaves files it did not build" "$(ls "$WORK_DIR/quadclean" | tr '\n' ' ')"; fi

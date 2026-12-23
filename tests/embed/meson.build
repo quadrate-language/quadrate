@@ -49,6 +49,8 @@ chrpath = find_program('chrpath', required: false)
 cross_tier_test_exe = executable('cross-tier-test',
 	'cross-tier-test.c',
 	dependencies: [qd_dep, interp_dep],
+	build_rpath: meson.project_build_root() / 'lib/rt' + ':' + meson.project_build_root() / 'lib/qd',
+	install_rpath: '$ORIGIN/../lib',
 	build_by_default: true
 )
 
