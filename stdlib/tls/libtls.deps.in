@@ -1,0 +1,3 @@
+@OPENSSL_LIBDIR@
+-lssl
+-lcrypto

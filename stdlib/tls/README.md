@@ -16,6 +16,10 @@ use tls
 - Arch: `pacman -S openssl`
 - macOS: `brew install openssl`
 
+On macOS the build finds Homebrew's OpenSSL by itself and records its directory for `quadc` to link with. For an
+OpenSSL installed elsewhere, set `CPATH` to its `include` directory when building Quadrate, and `LIBRARY_PATH` to its
+`lib` directory both then and when running `quadc`. A Homebrew OpenSSL is used first if there is one.
+
 ## Usage
 
 ```quadrate

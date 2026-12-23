@@ -685,14 +685,20 @@ printf '.global _start\n' > "$WORK_DIR/quadclean/app.s"
 (cd "$WORK_DIR/quadclean" && "$QUADC" app.qd > /dev/null 2>&1) || true
 printf 'fn _start() {\n\tloop { }\n}\n' > "$WORK_DIR/quadclean/kernel.qd"
 (cd "$WORK_DIR/quadclean" && "$QUADC" --freestanding kernel.qd -o kernel.o > /dev/null 2>&1) || true
-if [ -e "$WORK_DIR/quadclean/app" ] && [ -e "$WORK_DIR/quadclean/kernel.o" ]; then
+# What was never built is not there afterwards either, which must not count as removed
+clean_app=missing; clean_obj=missing
+if [ -e "$WORK_DIR/quadclean/app" ]; then clean_app=built; fi
+if [ -e "$WORK_DIR/quadclean/kernel.o" ]; then clean_obj=built; fi
+if [ "$clean_app" = built ] && [ "$clean_obj" = built ]; then
     pass "quadc builds what quad clean is to remove"; else
     fail "quadc builds what quad clean is to remove" "$(ls "$WORK_DIR/quadclean" | tr '\n' ' ')"; fi
 (cd "$WORK_DIR/quadclean" && "$QUAD" clean > /dev/null 2>&1) || true
-if [ ! -e "$WORK_DIR/quadclean/app" ]; then pass "quad clean removes a built executable"; else
-    fail "quad clean removes a built executable" "app is still there"; fi
-if [ ! -e "$WORK_DIR/quadclean/kernel.o" ]; then pass "quad clean removes a built object file"; else
-    fail "quad clean removes a built object file" "kernel.o is still there"; fi
+if [ "$clean_app" = built ] && [ ! -e "$WORK_DIR/quadclean/app" ]; then
+    pass "quad clean removes a built executable"; else
+    fail "quad clean removes a built executable" "app was $clean_app before, and is it there now: $([ -e "$WORK_DIR/quadclean/app" ] && echo yes || echo no)"; fi
+if [ "$clean_obj" = built ] && [ ! -e "$WORK_DIR/quadclean/kernel.o" ]; then
+    pass "quad clean removes a built object file"; else
+    fail "quad clean removes a built object file" "kernel.o was $clean_obj before, and is it there now: $([ -e "$WORK_DIR/quadclean/kernel.o" ] && echo yes || echo no)"; fi
 if [ -e "$WORK_DIR/quadclean/notes" ] && [ -e "$WORK_DIR/quadclean/boot.s" ] && [ -e "$WORK_DIR/quadclean/app.s" ]; then
     pass "quad clean leaves files it did not build"; else
     fail "quad clean leaves files it did not build" "$(ls "$WORK_DIR/quadclean" | tr '\n' ' ')"; fi

@@ -120,9 +120,11 @@ define do_build
 	@for dir in $(STDLIB_LIBS_WITH_C); do \
 		$(call pack_archive,$(1)/stdlib/$$dir,lib$$dir.a,dist/lib/quadrate/lib$$dir.a) && echo "  lib$$dir.a"; \
 	done
-	@for dir in thread tls http; do \
+	@for dir in thread http; do \
 		if [ -f stdlib/$$dir/lib$$dir.deps ]; then cp stdlib/$$dir/lib$$dir.deps dist/lib/quadrate/; fi; \
 	done
+	@# meson writes this one: it names the directory OpenSSL is in when the linker would not look there
+	@if [ -f $(1)/stdlib/tls/libtls.deps ]; then cp $(1)/stdlib/tls/libtls.deps dist/lib/quadrate/; fi
 	@if [ "$$(uname -s)" = "Haiku" ]; then echo "-lnetwork" > dist/lib/quadrate/libnet.deps; fi
 	@for dir in $(TOOLCHAIN_LIBS_WITH_HEADERS); do \
 		cp -rf lib/$$dir/include/quadrate/$$dir dist/include/quadrate/; \
