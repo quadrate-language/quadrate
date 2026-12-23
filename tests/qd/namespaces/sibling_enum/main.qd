@@ -1,0 +1,6 @@
+// Test: an enum declared in a sibling file is in scope, here and in the file declaring it
+
+fn main() {
+	Color::Red print nl
+	Color::Red next_color print nl
+}

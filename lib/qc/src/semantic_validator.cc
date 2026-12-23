@@ -578,65 +578,10 @@ namespace Qd {
 					}
 				}
 
-				// Collect struct definitions first
-				std::unordered_map<std::string, bool> moduleStructs;
-				collectModuleStructs(moduleAstRoot, moduleStructs);
-				if (mModuleStructs.find(moduleName) != mModuleStructs.end()) {
-					for (const auto& s : moduleStructs) {
-						mModuleStructs[moduleName][s.first] = s.second;
-					}
-				} else {
-					mModuleStructs[moduleName] = moduleStructs;
-				}
-				for (const auto& s : moduleStructs) {
-					mDefinedStructs.insert(s.first);
-				}
-
-				// Collect struct field types
-				collectModuleStructFieldTypes(moduleAstRoot, moduleName, true);
-
-				// Collect constants
-				std::unordered_map<std::string, bool> moduleConstants;
-				collectModuleConstants(moduleAstRoot, moduleConstants);
-				if (mModuleConstants.find(moduleName) != mModuleConstants.end()) {
-					for (const auto& c : moduleConstants) {
-						mModuleConstants[moduleName][c.first] = c.second;
-					}
-				} else {
-					mModuleConstants[moduleName] = moduleConstants;
-				}
-				for (const auto& c : moduleConstants) {
-					mDefinedConstants.insert(c.first);
-				}
-				collectModuleConstantValues(moduleAstRoot, moduleName, true);
-
-				// Collect module-level `var` declarations. Flat-merged siblings
-				// expose their globals by bare name, so the main file's body
-				// can reference them directly (no module::var namespacing).
-				for (auto* child : moduleAstRoot->children()) {
-					if (child && child->type() == IAstNode::Type::GLOBAL_VAR_DECLARATION) {
-						auto* varNode = static_cast<AstNodeGlobalVar*>(child);
-						mDefinedGlobalVars.insert(varNode->name());
-						mGlobalVarTypes[varNode->name()] = varNode->typeName();
-					}
-				}
-
-				// Collect function definitions
-				std::unordered_map<std::string, bool> moduleFunctions;
-				collectModuleFunctions(moduleAstRoot, moduleFunctions);
-				if (mModuleFunctions.find(moduleName) != mModuleFunctions.end()) {
-					for (const auto& f : moduleFunctions) {
-						mModuleFunctions[moduleName][f.first] = f.second;
-					}
-				} else {
-					mModuleFunctions[moduleName] = moduleFunctions;
-				}
-				for (const auto& f : moduleFunctions) {
-					mDefinedFunctions.insert(f.first);
-				}
-
-				// Collect methods
-				collectModuleMethods(moduleAstRoot, moduleName);
+				// What an imported module gets besides this is for its `import` blocks, and is left
+				// out on purpose: those functions are looked up by module name, and a sibling is
+				// not used through one.
+				registerModuleDefinitions(moduleName, moduleAstRoot, true);
 
 				// Cache the AST and source for pass 2 and type checking in pass 3c
 				ParsedModuleAst cached;

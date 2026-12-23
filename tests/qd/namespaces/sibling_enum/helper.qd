@@ -1,0 +1,12 @@
+enum Color {
+	Red = 3
+	Green
+}
+
+def next_color(c:i64 -- r:i64) {
+	c Color::Red == if {
+		Color::Green
+	} else {
+		Color::Red
+	}
+}

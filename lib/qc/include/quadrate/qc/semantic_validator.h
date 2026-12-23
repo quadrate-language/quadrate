@@ -300,6 +300,10 @@ namespace Qd {
 		void parseModuleAndCollectFunctions(const std::string& moduleName, const std::string& source,
 				const std::string& filePath, bool mergeIntoMain = false);
 
+		// Registers everything one file of a module defines: functions, constants, structs, enums,
+		// globals and methods. With mergeIntoMain (a `use "file.qd"` or a directory sibling) the
+		// names are also in scope unqualified.
+		void registerModuleDefinitions(const std::string& moduleName, IAstNode* root, bool mergeIntoMain);
 		void collectModuleFunctions(IAstNode* node, std::unordered_map<std::string, bool>& functions);
 		void collectModuleConstants(IAstNode* node, std::unordered_map<std::string, bool>& constants);
 		void collectModuleConstantValues(IAstNode* node, const std::string& moduleName, bool mergeIntoMain = false);

@@ -309,103 +309,7 @@ namespace Qd {
 			}
 		}
 
-		// Collect function definitions from the module
-		std::unordered_map<std::string, bool> moduleFunctions;
-		collectModuleFunctions(moduleAstRoot, moduleFunctions);
-
-		// Store the collected functions
-		// If this module already has functions (from .qd file imports), merge with existing map
-		if (mModuleFunctions.find(moduleName) != mModuleFunctions.end()) {
-			// Merge: add new functions to existing map
-			for (const auto& func : moduleFunctions) {
-				mModuleFunctions[moduleName][func.first] = func.second;
-			}
-		} else {
-			// Create new entry
-			mModuleFunctions[moduleName] = moduleFunctions;
-		}
-
-		// For local file imports that merge into main namespace, also register in direct lookup maps
-		// This allows unqualified access to definitions from included files
-		if (mergeIntoMain) {
-			for (const auto& func : moduleFunctions) {
-				mDefinedFunctions.insert(func.first);
-			}
-		}
-
-		// Collect constant definitions from the module
-		std::unordered_map<std::string, bool> moduleConstants;
-		collectModuleConstants(moduleAstRoot, moduleConstants);
-
-		// Store the collected constants
-		if (mModuleConstants.find(moduleName) != mModuleConstants.end()) {
-			// Merge: add new constants to existing map
-			for (const auto& constant : moduleConstants) {
-				mModuleConstants[moduleName][constant.first] = constant.second;
-			}
-		} else {
-			// Create new entry
-			mModuleConstants[moduleName] = moduleConstants;
-		}
-
-		// For local file imports that merge into main namespace, also register constants in direct lookup maps
-		if (mergeIntoMain) {
-			for (const auto& constant : moduleConstants) {
-				mDefinedConstants.insert(constant.first);
-				mMergedImportedConstants.insert(constant.first);
-			}
-			// Also register module enums in mDefinedEnums for type checking
-			for (size_t i = 0; i < moduleAstRoot->childCount(); i++) {
-				IAstNode* child = moduleAstRoot->child(i);
-				if (child && child->type() == IAstNode::Type::ENUM_DECLARATION) {
-					AstNodeEnumDeclaration* enumNode = static_cast<AstNodeEnumDeclaration*>(child);
-					mDefinedEnums.insert(enumNode->name());
-				}
-			}
-			// Collect module-level `var` declarations so reads from the
-			// importing file don't trigger "undefined identifier" errors.
-			for (size_t i = 0; i < moduleAstRoot->childCount(); i++) {
-				IAstNode* child = moduleAstRoot->child(i);
-				if (child && child->type() == IAstNode::Type::GLOBAL_VAR_DECLARATION) {
-					auto* varNode = static_cast<AstNodeGlobalVar*>(child);
-					mDefinedGlobalVars.insert(varNode->name());
-					mGlobalVarTypes[varNode->name()] = varNode->typeName();
-				}
-			}
-		}
-
-		// Also collect constant values
-		collectModuleConstantValues(moduleAstRoot, moduleName, mergeIntoMain);
-
-		// Collect struct definitions from the module
-		std::unordered_map<std::string, bool> moduleStructs;
-		collectModuleStructs(moduleAstRoot, moduleStructs);
-
-		// Store the collected structs
-		if (mModuleStructs.find(moduleName) != mModuleStructs.end()) {
-			// Merge: add new structs to existing map
-			for (const auto& structEntry : moduleStructs) {
-				mModuleStructs[moduleName][structEntry.first] = structEntry.second;
-			}
-		} else {
-			// Create new entry
-			mModuleStructs[moduleName] = moduleStructs;
-		}
-
-		// For local file imports that merge into main namespace, also register structs in direct lookup maps
-		if (mergeIntoMain) {
-			for (const auto& structEntry : moduleStructs) {
-				mDefinedStructs.insert(structEntry.first);
-			}
-			// Track this module as merged for struct type equivalence checking
-			mMergedModules.insert(moduleName);
-		}
-
-		// Also collect struct field types so field access validation works
-		collectModuleStructFieldTypes(moduleAstRoot, moduleName, mergeIntoMain);
-
-		// Collect struct methods from the module
-		collectModuleMethods(moduleAstRoot, moduleName);
+		registerModuleDefinitions(moduleName, moduleAstRoot, mergeIntoMain);
 
 		// Collect public imported functions from the module
 		std::unordered_map<std::string, ImportedFunctionInfo> moduleImports;
@@ -428,6 +332,64 @@ namespace Qd {
 		// Analyze function signatures for module functions
 		// We use a simplified analysis since we don't need iterative convergence for modules
 		analyzeModuleFunctionSignatures(moduleAstRoot, moduleName, mergeIntoMain);
+	}
+
+	void SemanticValidator::registerModuleDefinitions(
+			const std::string& moduleName, IAstNode* root, bool mergeIntoMain) {
+		// A module can be several files, each adding to the same entries. The entry is created even
+		// when the file defines nothing: its absence means the module failed to load.
+		std::unordered_map<std::string, bool> functions;
+		collectModuleFunctions(root, functions);
+		auto& moduleFunctions = mModuleFunctions[moduleName];
+		for (const auto& [name, isPublic] : functions) {
+			moduleFunctions[name] = isPublic;
+			if (mergeIntoMain) {
+				mDefinedFunctions.insert(name);
+			}
+		}
+
+		std::unordered_map<std::string, bool> constants;
+		collectModuleConstants(root, constants);
+		auto& moduleConstants = mModuleConstants[moduleName];
+		for (const auto& [name, isPublic] : constants) {
+			moduleConstants[name] = isPublic;
+			if (mergeIntoMain) {
+				mDefinedConstants.insert(name);
+				// Lets the program shadow the constant. No effect for a directory sibling: the
+				// program's constants are all in mPreCollectedConstants then, which allows the same.
+				mMergedImportedConstants.insert(name);
+			}
+		}
+		collectModuleConstantValues(root, moduleName, mergeIntoMain);
+
+		std::unordered_map<std::string, bool> structs;
+		collectModuleStructs(root, structs);
+		auto& moduleStructs = mModuleStructs[moduleName];
+		for (const auto& [name, isPublic] : structs) {
+			moduleStructs[name] = isPublic;
+			if (mergeIntoMain) {
+				mDefinedStructs.insert(name);
+			}
+		}
+		collectModuleStructFieldTypes(root, moduleName, mergeIntoMain);
+
+		// Merged enums and `var`s are used by their bare names, with no module:: prefix
+		if (mergeIntoMain) {
+			for (auto* child : root->children()) {
+				if (!child) {
+					continue;
+				}
+				if (child->type() == IAstNode::Type::ENUM_DECLARATION) {
+					mDefinedEnums.insert(static_cast<AstNodeEnumDeclaration*>(child)->name());
+				} else if (child->type() == IAstNode::Type::GLOBAL_VAR_DECLARATION) {
+					auto* varNode = static_cast<AstNodeGlobalVar*>(child);
+					mDefinedGlobalVars.insert(varNode->name());
+					mGlobalVarTypes[varNode->name()] = varNode->typeName();
+				}
+			}
+		}
+
+		collectModuleMethods(root, moduleName);
 	}
 
 	void SemanticValidator::collectModuleFunctions(IAstNode* node, std::unordered_map<std::string, bool>& functions) {
