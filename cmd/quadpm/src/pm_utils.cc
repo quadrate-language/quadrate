@@ -3,6 +3,7 @@
 #include "pm_impl.h"
 #include <array>
 #include <cctype>
+#include <cerrno>
 #include <cstdlib>
 #include <fcntl.h>
 #include <filesystem>
@@ -258,6 +259,38 @@ bool isSafeModuleName(const std::string& moduleName) {
 	return true;
 }
 
+bool isSafeLinkName(const std::string& lib) {
+	if (lib.empty() || lib[0] == '-') {
+		return false;
+	}
+	for (char c : lib) {
+		if (!std::isalnum(static_cast<unsigned char>(c)) && std::string("-_.+:").find(c) == std::string::npos) {
+			return false;
+		}
+	}
+	return true;
+}
+
+bool writeNewFile(const std::string& path, const std::string& content) {
+	int fd = open(path.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0666);
+	if (fd == -1) {
+		return false;
+	}
+	size_t written = 0;
+	while (written < content.size()) {
+		ssize_t n = write(fd, content.data() + written, content.size() - written);
+		if (n == -1 && errno == EINTR) {
+			continue;
+		}
+		if (n <= 0) {
+			close(fd);
+			return false;
+		}
+		written += static_cast<size_t>(n);
+	}
+	return close(fd) == 0;
+}
+
 bool isSafeInstalledDirName(const std::string& installedDirName) {
 	if (installedDirName.empty() || installedDirName[0] == '/') {
 		return false;
@@ -370,6 +403,34 @@ std::string findDependencyLibDir(const std::string& depName, const std::string& 
 	return "";
 }
 
+static bool isInsideDir(const fs::path& path, const fs::path& dir) {
+	std::error_code ec;
+	fs::path base = fs::weakly_canonical(dir, ec);
+	if (ec) {
+		return false;
+	}
+	fs::path target = fs::weakly_canonical(path, ec);
+	if (ec) {
+		return false;
+	}
+	fs::path rel = target.lexically_relative(base);
+	return !rel.empty() && *rel.begin() != "..";
+}
+
+// Check a static library path taken from a dependency: a .a file in the modules directory, or
+// beside the dependency, where findDependencyLibDir looks for siblings. A control character
+// would let a file name add lines of its own to the .deps file.
+static bool isSafeStaticLib(const std::string& path, const fs::path& depModuleDir) {
+	for (char c : path) {
+		if (static_cast<unsigned char>(c) < 0x20) {
+			return false;
+		}
+	}
+	fs::path lib(path);
+	return lib.is_absolute() && lib.extension() == ".a" &&
+		   (isInsideDir(lib, getModulesDir()) || isInsideDir(lib, depModuleDir.parent_path()));
+}
+
 // Collect transitive native dependencies from a module's qd.json
 // moduleDir is the directory containing qd.json (used for sibling lookup)
 void collectTransitiveDeps(const std::string& manifestPath, const std::string& moduleDir,
@@ -387,6 +448,9 @@ void collectTransitiveDeps(const std::string& manifestPath, const std::string& m
 			continue; // Dependency not installed or has no lib
 		}
 
+		// The actual module dir is one level up from libDir
+		fs::path depModuleDir = fs::path(libDir).parent_path();
+
 		// Find the static library
 		std::string staticLib;
 		std::string depsFile;
@@ -401,7 +465,11 @@ void collectTransitiveDeps(const std::string& manifestPath, const std::string& m
 
 		// Add static library path
 		if (!staticLib.empty()) {
-			staticLibs.push_back(staticLib);
+			if (isSafeStaticLib(staticLib, depModuleDir)) {
+				staticLibs.push_back(staticLib);
+			} else {
+				pmWarn("ignoring the static library of '" + dep.name + "': not a .a file inside the modules directory");
+			}
 		}
 
 		// Read and add deps file contents
@@ -409,19 +477,21 @@ void collectTransitiveDeps(const std::string& manifestPath, const std::string& m
 			std::ifstream ifs(depsFile);
 			std::string line;
 			while (std::getline(ifs, line)) {
-				if (!line.empty() && line[0] == '-') {
-					// It's a flag like -lssl
+				if (line.empty()) {
+					continue;
+				}
+				// The file comes from the dependency, so take only what quadpm itself writes there
+				if (line.compare(0, 2, "-l") == 0 && isSafeLinkName(line.substr(2))) {
 					linkFlags.push_back(line);
-				} else if (!line.empty()) {
-					// It's a library path - check if absolute or needs resolution
+				} else if (isSafeStaticLib(line, depModuleDir)) {
 					staticLibs.push_back(line);
+				} else {
+					pmWarn("ignoring an unexpected line in the .deps file of '" + dep.name + "'");
 				}
 			}
 		}
 
 		// Recursively process this dependency's dependencies
-		// Find the actual module dir from libDir (go up one level)
-		fs::path depModuleDir = fs::path(libDir).parent_path();
 		std::string depManifestPath = (depModuleDir / "qd.json").string();
 		if (fs::exists(depManifestPath)) {
 			collectTransitiveDeps(depManifestPath, depModuleDir.string(), staticLibs, linkFlags, visited);

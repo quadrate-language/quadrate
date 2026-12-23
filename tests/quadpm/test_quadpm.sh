@@ -1538,6 +1538,56 @@ else
 fi
 
 echo ""
+echo "Test 49c: build outputs do not follow symlinks shipped in lib/"
+mkdir -p "$REG/outlink/src" "$REG/outlink/lib" "$REG/outlink_victims"
+echo "fn f() {}" > "$REG/outlink/outlink.qd"
+echo 'int f(void) { return 1; }' > "$REG/outlink/src/a.c"
+printf '{"name": "outlink", "native": {"link": ["m"]}}\n' > "$REG/outlink/qd.json"
+for out in a.o liboutlink.so liboutlink_static.a liboutlink_static.deps; do
+    echo "precious" > "$REG/outlink_victims/$out"
+    ln -s "$REG/outlink_victims/$out" "$REG/outlink/lib/$out"
+done
+make_repo "$REG/outlink"
+export QUADRATE_PATH="$REG/outlink_modules"
+output=$("$QUADPM" get "file://$REG/outlink" --no-scripts 2>&1)
+status=$?
+unset QUADRATE_PATH
+overwritten=""
+for out in a.o liboutlink.so liboutlink_static.a liboutlink_static.deps; do
+    [ "$(cat "$REG/outlink_victims/$out" 2>/dev/null)" = "precious" ] || overwritten="$overwritten $out"
+done
+built="$REG/outlink_modules/local$REG/outlink@HEAD/lib"
+if [ $status -eq 0 ] && [ -z "$overwritten" ] && [ ! -L "$built/liboutlink_static.deps" ] &&
+    [ "$(cat "$built/liboutlink_static.deps")" = "-lm" ] && [ -f "$built/liboutlink_static.a" ]; then
+    pass "symlinks at the output paths are replaced, their targets untouched"
+else
+    fail "a build output was written through a symlink:$overwritten" "$output"
+fi
+
+echo ""
+echo "Test 49d: only library names and module libraries are taken from a dependency's .deps"
+mkdir -p "$REG/tdeps/helper/lib" "$REG/tdeps/other/lib" "$REG/tdeps/user/src"
+printf '{"name": "helper"}\n' > "$REG/tdeps/helper/qd.json"
+touch "$REG/tdeps/helper/lib/libhelper_static.a" "$REG/tdeps/other/lib/libother_static.a"
+cat > "$REG/tdeps/helper/lib/libhelper_static.deps" << DEPS
+-lm
+-lm; touch /tmp/x
+-Wl,-plugin
+touch /tmp/x
+/etc/evil.a
+$REG/tdeps/other/lib/libother_static.a
+DEPS
+echo 'int f(void) { return 1; }' > "$REG/tdeps/user/src/a.c"
+printf '{"name": "user", "dependencies": {"helper": "../helper"}}\n' > "$REG/tdeps/user/qd.json"
+output=$(cd "$REG/tdeps/user" && QUADRATE_PATH="$REG/tdeps_modules" "$QUADPM" build 2>&1)
+lines=$(sed 's|.*/||' "$REG/tdeps/user/lib/libuser_static.deps" 2>/dev/null | tr '\n' ' ')
+if [ "$lines" = "-lm libhelper_static.a libother_static.a " ] && echo "$output" | grep -q "ignoring an unexpected line"; then
+    pass "other lines in a dependency's .deps are dropped"
+else
+    fail "a dependency's .deps was not filtered: $lines" "$output"
+fi
+
+echo ""
 echo "Test 50: C files with the same name in different directories"
 mkdir -p "$REG/stem/src/a" "$REG/stem/src/b"
 echo 'int from_a(void) { return 1; }' > "$REG/stem/src/a/util.c"

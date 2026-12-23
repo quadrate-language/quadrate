@@ -417,10 +417,6 @@ static bool checkCflag(
 	return false;
 }
 
-static bool isSafeLinkName(const std::string& lib) {
-	return !lib.empty() && lib[0] != '-' && isPlainToken(lib, "-_.+:");
-}
-
 // Validate native.cflags. Returns the flags to pass to the compiler, or nullopt
 // (after reporting the error) if any of them is not allowed.
 static std::optional<std::vector<std::string>> resolveCflags(
@@ -460,6 +456,18 @@ static bool checkLibDirInsideModule(
 	auto rel = target.lexically_relative(base);
 	if (ec || rel.empty() || *rel.begin() == "..") {
 		pmError("lib/ of '" + moduleName + "' resolves outside the module");
+		return false;
+	}
+	return true;
+}
+
+// Remove whatever the module ships at a path about to be written. The compiler, ar and
+// open() would all follow a symlink there and overwrite its target.
+static bool clearOutputPath(const std::string& path) {
+	std::error_code ec;
+	fs::remove(path, ec);
+	if (ec) {
+		pmError("could not replace " + path + ": " + ec.message());
 		return false;
 	}
 	return true;
@@ -517,6 +525,9 @@ static std::optional<std::vector<std::string>> compileObjects(const std::string&
 			uniqueName = objName + "_" + std::to_string(n);
 		}
 		std::string objFile = libDir + "/" + uniqueName + ".o";
+		if (!clearOutputPath(objFile)) {
+			return std::nullopt;
+		}
 		objFiles.push_back(objFile);
 
 		// Build compile command as vector
@@ -544,6 +555,11 @@ static std::optional<std::vector<std::string>> compileObjects(const std::string&
 
 static bool linkSharedLib(const std::string& compiler, const std::vector<std::string>& objFiles,
 		const std::vector<std::string>& libs, const std::string& libDir, const std::string& libName) {
+	std::string sharedLib = libDir + "/" + libName + ".so";
+	if (!clearOutputPath(sharedLib)) {
+		return false;
+	}
+
 	std::vector<std::string> linkArgs = {compiler, "-shared"};
 	for (const auto& obj : objFiles) {
 		linkArgs.push_back(obj);
@@ -552,7 +568,7 @@ static bool linkSharedLib(const std::string& compiler, const std::vector<std::st
 		linkArgs.push_back("-l" + lib);
 	}
 	linkArgs.push_back("-o");
-	linkArgs.push_back(libDir + "/" + libName + ".so");
+	linkArgs.push_back(sharedLib);
 
 	if (execCommandLive(linkArgs) != 0) {
 		std::cerr << COLOR_RED << "  ✗ Failed to build shared library" << COLOR_RESET << "\n";
@@ -565,7 +581,12 @@ static bool linkSharedLib(const std::string& compiler, const std::vector<std::st
 // Create static library (note: static libs don't link with other libs directly)
 static bool buildStaticLib(
 		const std::vector<std::string>& objFiles, const std::string& libDir, const std::string& libName) {
-	std::vector<std::string> arArgs = {"ar", "rcs", libDir + "/" + libName + "_static.a"};
+	std::string staticLib = libDir + "/" + libName + "_static.a";
+	if (!clearOutputPath(staticLib)) {
+		return false;
+	}
+
+	std::vector<std::string> arArgs = {"ar", "rcs", staticLib};
 	for (const auto& obj : objFiles) {
 		arArgs.push_back(obj);
 	}
@@ -582,7 +603,8 @@ static bool buildStaticLib(
 // 1. Direct link flags from native.link (e.g., -lssl, -lcrypto)
 // 2. Static libraries from qd.json dependencies
 // 3. Transitive deps from dependencies' deps files
-static void writeStaticDeps(const std::string& moduleDir, const std::string& libDir, const std::string& libName,
+// Returns false (after reporting the error) if the file could not be written.
+static bool writeStaticDeps(const std::string& moduleDir, const std::string& libDir, const std::string& libName,
 		const std::vector<std::string>& libs) {
 	std::vector<std::string> staticLibs;
 	std::vector<std::string> linkFlags;
@@ -599,29 +621,33 @@ static void writeStaticDeps(const std::string& moduleDir, const std::string& lib
 		collectTransitiveDeps(manifestPath, moduleDir, staticLibs, linkFlags, visited);
 	}
 
-	// Write deps file if there are any dependencies
-	if (!linkFlags.empty() || !staticLibs.empty()) {
-		std::string depsFile = libDir + "/" + libName + "_static.deps";
-		std::ofstream deps(depsFile);
-		if (deps.is_open()) {
-			// Write link flags first (deduped)
-			std::set<std::string> seenFlags;
-			for (const auto& flag : linkFlags) {
-				if (seenFlags.insert(flag).second) {
-					deps << flag << "\n";
-				}
+	// A .deps file left from an earlier build, or shipped by the module, goes even if there is
+	// nothing to write: the linker would read it.
+	std::string depsFile = libDir + "/" + libName + "_static.deps";
+	if (!clearOutputPath(depsFile)) {
+		return false;
+	}
+	if (linkFlags.empty() && staticLibs.empty()) {
+		return true;
+	}
+
+	// Link flags first, then static library paths, each deduped
+	std::string content;
+	std::set<std::string> seen;
+	for (const auto* lines : {&linkFlags, &staticLibs}) {
+		for (const auto& line : *lines) {
+			if (seen.insert(line).second) {
+				content += line + "\n";
 			}
-			// Write static library paths (deduped)
-			std::set<std::string> seenLibs;
-			for (const auto& lib : staticLibs) {
-				if (seenLibs.insert(lib).second) {
-					deps << lib << "\n";
-				}
-			}
-			deps.close();
-			std::cout << COLOR_GREEN << "  ✓ Wrote " << COLOR_RESET << libName << "_static.deps\n";
 		}
 	}
+
+	if (!writeNewFile(depsFile, content)) {
+		pmError("could not write " + depsFile);
+		return false;
+	}
+	std::cout << COLOR_GREEN << "  ✓ Wrote " << COLOR_RESET << libName << "_static.deps\n";
+	return true;
 }
 
 // Compile C sources in a module directory
@@ -685,16 +711,14 @@ bool compileCsources(const std::string& moduleDir, const std::string& moduleName
 	// The static library is built even if linking the shared one failed
 	bool sharedOk = linkSharedLib(compiler, *objFiles, nativeConfig.link, libDir, libName);
 	bool staticOk = buildStaticLib(*objFiles, libDir, libName);
-	if (staticOk) {
-		writeStaticDeps(moduleDir, libDir, libName, nativeConfig.link);
-	}
+	bool depsOk = staticOk && writeStaticDeps(moduleDir, libDir, libName, nativeConfig.link);
 
 	// Clean up object files
 	for (const auto& obj : *objFiles) {
 		fs::remove(obj);
 	}
 
-	return sharedOk && staticOk;
+	return sharedOk && depsOk;
 }
 
 // List installed modules (handles Go-style host/user/repo@version paths)

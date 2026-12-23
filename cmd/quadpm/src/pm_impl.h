@@ -129,6 +129,12 @@ bool isSafeInstalledDirName(const std::string& installedDirName);
 // so it cannot steer the library paths built from it outside the module
 bool isSafeModuleName(const std::string& moduleName);
 
+// Check that a library name is a plain token that can follow -l
+bool isSafeLinkName(const std::string& lib);
+
+// Write content to a file that must not exist yet; never follows a symlink at path
+bool writeNewFile(const std::string& path, const std::string& content);
+
 // Create a fresh empty staging directory inside the modules dir; empty string on failure
 std::string makeStagingDir();
 
