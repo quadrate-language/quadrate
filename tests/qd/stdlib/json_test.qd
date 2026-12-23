@@ -812,6 +812,45 @@ test "json::put stores a value it replaced earlier" {
 	o json::stringify "{\"a\":0,\"b\":2,\"c\":[1,9]}" testing::assert_eq
 }
 
+test "json::push and json::put of a container into itself store a copy" {
+	json::new_array -> a
+	a a json::push! -> a
+	a json::stringify "[[]]" testing::assert_eq
+	a a json::push! -> a
+	a json::stringify "[[],[[]]]" testing::assert_eq
+
+	json::new_object -> o
+	o "n" 1 json::new_int json::put! -> o
+	o "self" o json::put! -> o
+	o json::stringify "{\"n\":1,\"self\":{\"n\":1}}" testing::assert_eq
+	// Replacing a member rather than adding one.
+	o "n" o json::put! -> o
+	o json::stringify "{\"n\":{\"n\":1,\"self\":{\"n\":1}},\"self\":{\"n\":1}}" testing::assert_eq
+}
+
+test "json::push and json::put of a container into its own descendant store a copy" {
+	"[0,{\"a\":[1]},[2]]" json::parse! -> doc
+	// A child, then a grandchild that is not in the first container searched.
+	doc 2 json::at! doc json::push! drop
+	doc json::stringify "[0,{\"a\":[1]},[2,[0,{\"a\":[1]},[2]]]]" testing::assert_eq
+
+	"{\"x\":[],\"y\":[3,{\"z\":{}}]}" json::parse! -> root
+	root "y" json::get! 1 json::at! "z" json::get! -> z
+	z "up" root json::put! drop
+	root json::stringify "{\"x\":[],\"y\":[3,{\"z\":{\"up\":{\"x\":[],\"y\":[3,{\"z\":{}}]}}}]}" testing::assert_eq
+	// It was found in place, so the tree still changes through z.
+	z "up" 4 json::new_int json::put! drop
+	root json::stringify "{\"x\":[],\"y\":[3,{\"z\":{\"up\":4}}]}" testing::assert_eq
+}
+
+test "json::push into a stored array stores an unrelated value itself" {
+	"[[]]" json::parse! -> doc
+	"[[1],{\"k\":[2]}]" json::parse! -> other
+	doc 0 json::at! other json::push! drop
+	other 3 json::new_int json::push! drop
+	doc json::stringify "[[[[1],{\"k\":[2]},3]]]" testing::assert_eq
+}
+
 test "json::push and json::put refuse the wrong container" {
 	json::new_object -> o
 	o 1 json::new_int json::push ok if { drop "expected a failure" testing::fail } else { drop err -> code -> _ code json::ErrType testing::assert_eq }

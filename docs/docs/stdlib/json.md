@@ -1251,7 +1251,7 @@ doc 2 json::pretty print
 
 #### `fn` push
 
-Append a value to an array. A value that was already stored in an array or object, this one or another, stays there, and a copy of it is appended.
+Append a value to an array. A value that was already stored in an array or object, this one or another, stays there, and a copy of it is appended. A copy is also appended when the value is the array itself or contains it.
 
 **Signature:** `(v:Value) push(child:Value -- v2:Value)!`
 
@@ -1274,7 +1274,7 @@ arr 42 json::new_int json::push!  // arr
 
 #### `fn` put
 
-Set an object member. Replaces the member of that name if there is one, keeping its position. A value that is already a member of the object under another name is moved: it is a member under the new name only. A value that was stored in another array or object stays there, and a copy of it is set.
+Set an object member. Replaces the member of that name if there is one, keeping its position. A value that is already a member of the object under another name is moved: it is a member under the new name only. A value that was stored in another array or object stays there, and a copy of it is set. A copy is also set when the value is the object itself or contains it.
 
 **Signature:** `(v:Value) put(key:str child:Value -- v2:Value)!`
 

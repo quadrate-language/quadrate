@@ -1288,8 +1288,44 @@ fn (v:Value) duplicate( -- v2:Value) {
 	v2
 }
 
+// Whether v is child or is somewhere inside it, by identity. Storing child in v
+// would then make a cycle, which no walk gets out of and which is never freed.
+// Only a v that is in a list can be inside anything, so building a tree from the
+// leaves up never searches. The search keeps its own list of containers to visit,
+// so that a deep tree does not run the process out of stack.
+def (child:Value) encloses(v:Value -- b:i64) {
+	child v == -> found
+	found not v <<held * if {
+		[]Value -> pending
+		pending child append -> pending
+		0 -> i
+		loop {
+			i pending len >= found + 0 > if {
+				break
+			}
+			pending i nth <<head -> c
+			loop {
+				c null == if {
+					break
+				}
+				c v == if {
+					1 -> found
+					break
+				}
+				c <<head null != if {
+					pending c append -> pending
+				}
+				c <<next -> c
+			}
+			i 1 + -> i
+		}
+	}
+	found
+}
+
 /// Append a value to an array. A value that was already stored in an array or
-/// object, this one or another, stays there, and a copy of it is appended.
+/// object, this one or another, stays there, and a copy of it is appended. A copy
+/// is also appended when the value is the array itself or contains it.
 /// @param v Value Array
 /// @param child Value Value to append
 /// @return v2 Value The same array
@@ -1300,6 +1336,10 @@ pub def (v:Value) push(child:Value -- v2:Value)! {
 	}
 	child <<held if {
 		child duplicate -> child
+	} else {
+		child v encloses if {
+			child duplicate -> child
+		}
 	}
 	child null >>next drop
 	v child link
@@ -1308,7 +1348,8 @@ pub def (v:Value) push(child:Value -- v2:Value)! {
 /// Set an object member. Replaces the member of that name if there is one,
 /// keeping its position. A value that is already a member of the object under
 /// another name is moved: it is a member under the new name only. A value that
-/// was stored in another array or object stays there, and a copy of it is set.
+/// was stored in another array or object stays there, and a copy of it is set. A
+/// copy is also set when the value is the object itself or contains it.
 /// @param v Value Object
 /// @param key str Member name
 /// @param child Value Member value
@@ -1328,6 +1369,10 @@ pub def (v:Value) put(key:str child:Value -- v2:Value)! {
 			// A value has one name and one place in the list, so it leaves the old one.
 			v child unlink drop
 		} else {
+			child duplicate -> child
+		}
+	} else {
+		child v encloses if {
 			child duplicate -> child
 		}
 	}
