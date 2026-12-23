@@ -173,3 +173,35 @@ test "regex find long run without match" {
 	end -1 testing::assert_eq
 	re regex::release
 }
+
+// The state and character class tables used to stop at 256 and 32 entries, and a longer
+// pattern aborted the program.
+test "regex pattern of many states" {
+	"a" 1000 strings::repeat -> p
+	p p regex::is_match testing::assert_true
+	p "a" 999 strings::repeat regex::is_match testing::assert_false
+}
+
+test "regex pattern of many character classes" {
+	"[ab]" 100 strings::repeat "[^c]" strings::concat -> p
+	p "b" 101 strings::repeat regex::is_match testing::assert_true
+	p "b" 100 strings::repeat "c" strings::concat regex::is_match testing::assert_false
+}
+
+// Every alternative adds a split in front of the ones before it. Following them by recursion
+// would run out of stack.
+test "regex pattern of many alternatives" {
+	"x" "|a" 20000 strings::repeat strings::concat regex::compile -> re
+	re "x" regex::matches testing::assert_true
+	re "a" regex::matches testing::assert_true
+	re "b" regex::matches testing::assert_false
+	re regex::release
+}
+
+test "regex find with a pattern of many states" {
+	"a?" 300 strings::repeat "b" strings::concat regex::compile -> re
+	re "ccaaabcc" regex::find -> end -> start
+	start 2 testing::assert_eq
+	end 6 testing::assert_eq
+	re regex::release
+}

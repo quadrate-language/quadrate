@@ -42,8 +42,7 @@ struct Nfa {
 	states:   []State
 	nstates:  i64
 	start:    i64
-	cclasses: ptr
-	ncclass:  i64
+	cclasses: []ptr
 }
 
 // Parser state
@@ -60,19 +59,13 @@ pub struct Regex {
 	re: Nfa
 }
 
-// Max states and character classes
-const MAX_STATES = 256
-const MAX_CCLASS = 32
-
 // Allocate a new regex structure
 fn regex_new( -- re:Nfa) {
-	MAX_CCLASS 8 * mem::alloc! -> cclasses
 	Nfa {
 		states = []State
 		nstates = 0
 		start = 0
-		cclasses = cclasses
-		ncclass = 0
+		cclasses = []ptr
 	}
 }
 
@@ -82,26 +75,20 @@ fn state_at(re:Nfa idx:i64 -- s:State) {
 	fn { <<states } dip nth
 }
 
-// Add a state to the regex, returns state index
+// Add a state to the regex, returns state index. The array grows with the pattern: compile
+// has no way to report an error, so there is no limit to run into.
 def add_state(re:Nfa stype:i64 -- idx:i64) {
 	re <<nstates -> n
-	n MAX_STATES >= if {
-		-1  // overflow
-	} else {
-		State {
-			kind = stype
-			ch = 0
-			out1 = -1
-			out2 = -1
-			cclass = -1
-		} -> s
-		// States are only ever added at the end, so this is an append. It used to preallocate
-		// MAX_STATES null slots and `set` into them, which cost 256 slots for every regex and
-		// left the unfilled ones as nulls a field access would have walked into.
-		re <<states s append drop
-		re n 1 + >>nstates drop
-		n
-	}
+	State {
+		kind = stype
+		ch = 0
+		out1 = -1
+		out2 = -1
+		cclass = -1
+	} -> s
+	re <<states s append drop
+	re n 1 + >>nstates drop
+	n
 }
 
 // Create character class bitmap (32 bytes = 256 bits)
@@ -113,24 +100,15 @@ fn cclass_new( -- cc:ptr) {
 
 // Add cclass to regex, returns cclass index
 def add_cclass(re:Nfa cc:ptr -- idx:i64) {
-	re <<ncclass -> n
-	n MAX_CCLASS >= if {
-		cc mem::free
-		-1
-	} else {
-		cc re <<cclasses n 8 * mem::set_ptr
-		re n 1 + >>ncclass drop
-		n
-	}
+	re <<cclasses -> ccs
+	ccs len -> n
+	ccs cc append drop
+	n
 }
 
 // Get cclass pointer by index
 def get_cclass(re:Nfa idx:i64 -- cc:ptr) {
-	idx -1 == if {
-		null
-	} else {
-		re <<cclasses idx 8 * mem::get_ptr
-	}
+	re <<cclasses idx nth
 }
 
 // Set bit in character class
@@ -500,41 +478,35 @@ pub def compile(pattern:str -- re:Regex) {
 /// @example "a+" regex::compile regex::release
 pub fn (self:Regex) release() {
 	self <<re -> re
-	// Free character classes
-	re <<ncclass -> n
-	0 -> i
-	loop {
-		i n >= if {
-			break
-		}
-		re <<cclasses i 8 * mem::get_ptr mem::free
-		i 1 + -> i
-	}
-	re <<cclasses mem::free
-	// The state array and the Nfa itself are refcounted values, not raw allocations.
+	re <<cclasses fn { mem::free } each
+	// The arrays and the Nfa itself are refcounted values, not raw allocations.
 }
 
-// Add state to set with epsilon closure (visited is separate array)
-def addstate(re:Nfa states:ptr visited:ptr idx:i64 listid:i64 -- ) {
+// Add a state to a set unless it is already there for this listid
+def visit_state(states:ptr visited:ptr idx:i64 listid:i64 -- ) {
 	idx -1 != if {
-		// Check if already visited for this listid
-		visited idx 8 * mem::get_i64 -> mark
-		mark listid != if {
+		visited idx 8 * mem::get_i64 listid != if {
 			listid visited idx 8 * mem::set_i64
+			states 0 mem::get_i64 1 + -> n
+			idx states n 8 * mem::set_i64
+			n states 0 mem::set_i64
+		}
+	}
+}
 
-			// Add to states array
-			states 0 mem::get_i64 -> n
-			idx states n 1 + 8 * mem::set_i64
-			n 1 + states 0 mem::set_i64
-
-			// Follow epsilon transitions
-			re idx state_at <<kind -> stype
-			stype StateType::Split == if {
-				re idx state_at <<out1 -> out1
-				re idx state_at <<out2 -> out2
-				re states visited out1 listid addstate
-				re states visited out2 listid addstate
-			}
+// Add state to set with epsilon closure (visited is separate array).
+// The set doubles as the work list, so a long chain of splits, as "a|b|c|..." compiles to,
+// takes no recursion.
+def addstate(re:Nfa states:ptr visited:ptr idx:i64 listid:i64 -- ) {
+	states 0 mem::get_i64 -> i
+	states visited idx listid visit_state
+	loop {
+		i states 0 mem::get_i64 >= if { break }
+		i 1 + -> i
+		re states i 8 * mem::get_i64 state_at -> s
+		s <<kind StateType::Split == if {
+			states visited s <<out1 listid visit_state
+			states visited s <<out2 listid visit_state
 		}
 	}
 }

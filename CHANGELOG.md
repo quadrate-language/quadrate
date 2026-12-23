@@ -175,6 +175,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A large `regex` pattern aborted the program.** Patterns needing more than 256 states stopped in `compile` with an index out of bounds, and ones with more than 32 character classes with a null pointer when matched. Both tables now grow with the pattern.
 - **`==` and `!=` in the interpreter treated different large integers as equal.** Two integers were compared as doubles, so `9007199254740992 9007199254740993 ==` was 1. They are now compared exactly, as `<` and `>` already did and as compiled code does.
 - **`strings::last_index_of` missed a last match overlapping an earlier one.** `"aaa" "aa" strings::last_index_of` gave 0 and now gives 1.
 - **`strings::truncate` could return more characters than the maximum.** A suffix as long as the maximum or longer was added on top of it: `"hello" 3 "..."` gave `hel...`. Such a suffix is now left out, giving `hel`.
