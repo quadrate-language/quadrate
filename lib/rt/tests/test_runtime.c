@@ -4,6 +4,7 @@
 #include <quadrate/rt/context.h>
 #include <quadrate/rt/d128.h>
 #include <quadrate/rt/qd_string.h>
+#include <quadrate/rt/qd_struct.h>
 #include <quadrate/rt/runtime.h>
 #include <quadrate/rt/stack.h>
 #include <setjmp.h>
@@ -3835,4 +3836,55 @@ TEST(CloneContextEmptyStack) {
 	ASSERT_EQ((int)qd_stack_size(clone->st), 0, "clone of an empty stack should be empty");
 	destroy_test_context(clone);
 	destroy_test_context(src);
+}
+
+// A binary node whose destructor counts itself and gives back both links, as a generated one does
+typedef struct {
+	void* left;
+	void* right;
+} chain_node_t;
+
+static size_t chain_destroyed = 0;
+
+static void chain_node_destroy(void* fields) {
+	chain_node_t* node = (chain_node_t*)fields;
+	chain_destroyed++;
+	qd_struct_release(node->left);
+	qd_struct_release(node->right);
+}
+
+static chain_node_t* chain_node_new(void* left, void* right) {
+	chain_node_t* node = (chain_node_t*)qd_struct_alloc(sizeof(chain_node_t), chain_node_destroy);
+	node->left = left;
+	node->right = right;
+	return node;
+}
+
+// Released one native call per link, a chain this long overflowed an 8 MiB stack
+TEST(StructReleaseLongChainTest) {
+	const size_t length = 1000000;
+	chain_node_t* head = NULL;
+	for (size_t i = 0; i < length; i++) {
+		head = chain_node_new(NULL, head);
+	}
+	chain_destroyed = 0;
+	qd_struct_release(head);
+	ASSERT_EQ((int)chain_destroyed, (int)length, "every link should be destroyed by the time release returns");
+}
+
+TEST(StructReleaseSharedAndBranchingTest) {
+	// Two parents share a child, and another reference keeps a second child alive
+	chain_node_t* shared = chain_node_new(NULL, NULL);
+	chain_node_t* kept = chain_node_new(NULL, NULL);
+	chain_node_t* a = chain_node_new(shared, qd_struct_retain(kept));
+	chain_node_t* b = chain_node_new(qd_struct_retain(shared), NULL);
+	chain_node_t* root = chain_node_new(a, b);
+
+	chain_destroyed = 0;
+	qd_struct_release(root);
+	ASSERT_EQ((int)chain_destroyed, 4, "root, both parents and the shared child, each once");
+
+	// The kept one is still a live struct, and a later release destroys at once as before
+	qd_struct_release(kept);
+	ASSERT_EQ((int)chain_destroyed, 5, "the kept child goes with its last reference");
 }

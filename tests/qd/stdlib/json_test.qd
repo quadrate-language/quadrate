@@ -710,6 +710,16 @@ test "json::parse reads an object of many members" {
 	doc "k7" json::get! json::as_int! 1 testing::assert_eq
 }
 
+test "json::parse of a very long array can be dropped" {
+	// The elements are a linked list. Freeing it once took a native call per element, which
+	// overflowed the stack.
+	500000 -> n
+	"[" "1," n 1 - strings::repeat strings::concat "1]" strings::concat json::parse! -> doc
+	doc json::len n testing::assert_eq
+	json::new_null -> doc
+	doc json::is_null testing::assert_true
+}
+
 // The object after its member called from is put under the name to, written out
 // once as it is and once with a member added, which shows the end of the list.
 def moved(text:str from:str to:str -- after:str grown:str) {

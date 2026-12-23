@@ -82,6 +82,11 @@ void* qd_struct_retain(void* struct_ptr);
  * Decreases the reference count by 1. If the count reaches zero,
  * the destructor is called (if set) and the memory is freed.
  *
+ * Called from within a destructor, a struct that has one of its own is
+ * destroyed after the running destructor returns, not before this returns, so
+ * that a chain of any length is freed without recursing. The outermost
+ * release returns once all of them are gone.
+ *
  * @param struct_ptr Pointer to struct data (can be NULL - no-op)
  *
  * @note Thread-safe: uses atomic operations

@@ -62,16 +62,42 @@ void* qd_struct_retain(void* struct_ptr) {
 	return struct_ptr;
 }
 
+// Structs whose last reference went while another struct's destructor was running on this thread.
+// They wait here for the outermost release to destroy them, so a long chain -- a linked list, the
+// members of a JSON array -- is freed in a loop rather than in a native call per link, which
+// overflowed the stack. The link to the next one is kept in the header's magic: nothing has to be
+// allocated, and a header's address, being aligned, is never the magic of a live struct.
+static _Thread_local qd_struct_header_t* pending = NULL;
+static _Thread_local bool destroying = false;
+
 void qd_struct_release(void* struct_ptr) {
 	if (struct_ptr == NULL || !struct_magic_ok(struct_ptr)) {
 		return;
 	}
 	qd_struct_header_t* header = qd_struct_get_header(struct_ptr);
-	if (atomic_fetch_sub(&header->refcount, 1) == 1) {
-		if (header->destructor != NULL) {
-			header->destructor(struct_ptr);
-		}
+	if (atomic_fetch_sub(&header->refcount, 1) != 1) {
+		return;
+	}
+	if (header->destructor == NULL) {
 		header->magic = 0; // a stale pointer is no struct
 		free(header);	   // the allocation starts at the header, not at the fields
+		return;
 	}
+	if (destroying) {
+		header->magic = (size_t)(uintptr_t)pending;
+		pending = header;
+		return;
+	}
+
+	destroying = true;
+	while (header != NULL) {
+		header->destructor((char*)header + sizeof(qd_struct_header_t));
+		header->magic = 0;
+		free(header);
+		header = pending;
+		if (header != NULL) {
+			pending = (qd_struct_header_t*)(uintptr_t)header->magic;
+		}
+	}
+	destroying = false;
 }

@@ -176,6 +176,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Freeing a long chain of structs overflowed the stack.** Each link was released by a native call inside the last, so a program that parsed a flat JSON array of some 300,000 elements, 600 KB of text, crashed when it dropped it. A chain of any length is now freed in a loop.
 - **A `for` iterator was ignored where a local of the same name was in scope.** `7 -> i  0 3 1 for i { i print }` printed `777` in compiled code, and a closure in the body captured the outer `i`. The name is now the iterator inside the body, and the outer local is unchanged after the loop, as in the interpreter. An iterator named like a builtin, `for len { len print }`, is read too, where the builtin ran.
 - **`make debug` and `make release` work on macOS.** They stopped on `<uchar.h>` and `<threads.h>`, which macOS does not have, on functions its headers hide, and on packing the static libraries. C code that needs C11 threads there can include `<quadrate/rt/threads.h>`.
 - **A TLS write to a peer that has gone fails on macOS** rather than ending the process with SIGPIPE.
