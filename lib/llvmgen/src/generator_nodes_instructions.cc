@@ -8,8 +8,8 @@ namespace Qd {
 	void LlvmGenerator::Impl::generateInstruction(AstNodeInstruction* inst, llvm::Value* ctx) {
 		const std::string& name = inst->name();
 
-		// A local or a `for` iterator that shares a builtin's name is the variable
-		if (generateLocalPush(name, ctx) || generateIteratorPush(name, ctx)) {
+		// A local, a captured variable or a `for` iterator that shares a builtin's name is the variable
+		if (generateCapturedPush(name, ctx) || generateLocalPush(name, ctx) || generateIteratorPush(name, ctx)) {
 			return;
 		}
 		if (useCompileTimeStack && generateCompileTimeInstruction(inst, ctx)) {

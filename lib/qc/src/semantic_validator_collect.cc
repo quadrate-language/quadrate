@@ -543,7 +543,10 @@ namespace Qd {
 			// Insert all names (supports multiple assignment: -> a b c)
 			for (const std::string& name : static_cast<AstNodeLocal*>(node)->names()) {
 				checkDeclName(node, name, "a variable name");
-				localVariables.insert(name);
+				// A store into a global declares no local, which a lambda would then capture
+				if (!mDefinedGlobalVars.count(name)) {
+					localVariables.insert(name);
+				}
 			}
 			return;
 		case IAstNode::Type::BREAK_STATEMENT:
@@ -1240,7 +1243,27 @@ namespace Qd {
 		if (node->type() == IAstNode::Type::LOCAL) {
 			AstNodeLocal* local = static_cast<AstNodeLocal*>(node);
 			for (const auto& name : local->names()) {
-				localVariables.insert(name);
+				if (!mDefinedGlobalVars.count(name)) {
+					localVariables.insert(name);
+				}
+			}
+			return;
+		}
+
+		auto capture = [&](const std::string& name) {
+			const auto& captures = anonFunc->capturedVariables();
+			if (outerScopeVariables.count(name) &&
+					std::find(captures.begin(), captures.end(), name) == captures.end()) {
+				anonFunc->addCapturedVariable(name);
+			}
+		};
+
+		// A variable that shares a builtin's name is the variable, inside a lambda as outside
+		// one, and the parser makes an instruction of the name either way
+		if (node->type() == IAstNode::Type::INSTRUCTION) {
+			const std::string& name = static_cast<AstNodeInstruction*>(node)->name();
+			if (!localVariables.count(name) && !iteratorNames.count(name)) {
+				capture(name);
 			}
 			return;
 		}
@@ -1259,14 +1282,8 @@ namespace Qd {
 				return;
 			}
 
-			// Check if it's in the outer scope - this means it's a captured variable!
-			if (outerScopeVariables.find(name) != outerScopeVariables.end()) {
-				// Add to captures (avoid duplicates)
-				const auto& captures = anonFunc->capturedVariables();
-				if (std::find(captures.begin(), captures.end(), name) == captures.end()) {
-					anonFunc->addCapturedVariable(name);
-				}
-			}
+			// In the outer scope: a captured variable
+			capture(name);
 
 			// Otherwise it's an undefined reference - but that's reported by validateReferencesInternal
 			return;

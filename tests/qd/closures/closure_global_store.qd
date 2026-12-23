@@ -1,0 +1,12 @@
+// `-> name` with a global's name stores to the global and declares no local, so a lambda reads
+// the global rather than capturing a local that does not exist.
+var total:i64 = 5
+
+fn main() {
+	6 -> total
+	fn ( -- r:i64) { total } -> f
+	f call print nl
+	fn { 7 -> total } call
+	f call print nl
+	total print nl
+}

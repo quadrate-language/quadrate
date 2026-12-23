@@ -1,0 +1,53 @@
+// A closure captures a variable whose name is also a builtin's. Only identifiers were looked at
+// for captures, and the parser makes an instruction of such a name, so inside a lambda the
+// builtin ran where outside one the variable was read.
+
+struct Point {
+	x:i64
+	y:i64
+}
+
+fn main() {
+	4 -> dup
+	fn ( -- r:i64) { dup } -> f
+	f call print nl
+
+	// a body in which the builtin would type-check as well
+	fn { dup 3 * } -> g
+	g call print nl
+
+	// by reference, as any local
+	7 -> dup
+	f call print nl
+	fn { 9 -> dup dup print nl } call
+	dup print nl
+
+	// through a lambda in between
+	fn ( -- r:i64) { fn ( -- r:i64) { dup 1 + } call } call print nl
+
+	// strings and structs
+	"text" -> nip
+	fn ( -- r:str) { nip } call print nl
+	Point { x = 1 y = 2 } -> set
+	fn ( -- r:i64) { set <<y } call print nl
+
+	// written in place before a combinator
+	10 -> over
+	[1 2 3] fn { over + } map -> sums
+	0 sums fn { + } each print nl
+
+	// a `for` iterator, outside a lambda and in one
+	0 3 1 for swap {
+		swap print nl
+		fn ( -- r:i64) { swap 10 * } call print nl
+	}
+
+	// a parameter or a local of the lambda's own is not a capture
+	8 def (dup:i64 -- r:i64) { dup } call print nl
+	fn ( -- r:i64) { 6 -> rot rot } call print nl
+
+	// the builtin, while no variable of the name exists yet
+	5 fn (x:i64 -- r:i64) { neg } call print nl
+	2 -> neg
+	neg print nl
+}
