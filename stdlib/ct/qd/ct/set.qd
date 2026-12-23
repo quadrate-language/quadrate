@@ -106,8 +106,12 @@ def set_find_slot(keys:ptr states:ptr cap:i64 key:str -- slot:i64 found:i64) {
 
 // Internal: Rehash all entries into new arrays of given capacity.
 def set_rehash(old_keys:ptr old_states:ptr old_cap:i64 new_cap:i64 -- new_keys:ptr new_states:ptr)! {
+	// An allocation that fails leaves through ?, and the array allocated before it goes back
+	0 -> allocated
 	new_cap 8 * mem::alloc? -> new_keys
+	defer { allocated not if { new_keys mem::free } }
 	new_cap 8 * mem::alloc? -> new_states
+	1 -> allocated
 
 	new_states new_cap 8 * mem::zero
 
