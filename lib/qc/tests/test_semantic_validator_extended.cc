@@ -45,6 +45,17 @@ static bool hasError(const std::vector<Qd::ErrorInfo>& errors, const char* needl
 	return false;
 }
 
+// The messages of the diagnostics that contain 'needle', in the order reported.
+static std::vector<std::string> errorsContaining(const std::vector<Qd::ErrorInfo>& errors, const char* needle) {
+	std::vector<std::string> messages;
+	for (const Qd::ErrorInfo& e : errors) {
+		if (e.message.find(needle) != std::string::npos) {
+			messages.push_back(e.message);
+		}
+	}
+	return messages;
+}
+
 // Stack Operations Edge Cases
 
 TEST(DropEmpty) {
@@ -546,6 +557,34 @@ TEST(StructMissingField) {
 	size_t errors = validateCode(src);
 	// Missing required field y should produce an error
 	ASSERT(errors >= 1, "struct with missing field should error");
+}
+
+// The declaration order is not alphabetical, and is unlikely to match hash-table order.
+TEST(StructMissingFieldsInDeclarationOrder) {
+	const char* src = R"(
+		struct P { zeta:i64 alpha:i64 mid:i64 }
+		fn main() { P { } drop }
+	)";
+	auto missing = errorsContaining(validateCodeErrors(src), "Missing field");
+	const std::vector<std::string> expected = {
+			"Missing field 'zeta' in struct construction 'P'",
+			"Missing field 'alpha' in struct construction 'P'",
+			"Missing field 'mid' in struct construction 'P'",
+	};
+	ASSERT(missing == expected, "missing fields should be reported once each, in declaration order");
+}
+
+TEST(StructMissingFieldsSkipDefaults) {
+	const char* src = R"(
+		struct P { zeta:i64 alpha:i64 = 0 mid:i64 }
+		fn main() { P { } drop }
+	)";
+	auto missing = errorsContaining(validateCodeErrors(src), "Missing field");
+	const std::vector<std::string> expected = {
+			"Missing field 'zeta' in struct construction 'P'",
+			"Missing field 'mid' in struct construction 'P'",
+	};
+	ASSERT(missing == expected, "a field with a default should not be reported missing");
 }
 
 // Constants
