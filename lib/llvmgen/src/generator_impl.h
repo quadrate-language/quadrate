@@ -405,6 +405,7 @@ namespace Qd {
 			std::set<std::string>::node_type indirect;
 			std::set<std::string>::node_type closure;
 		};
+
 		// Numbers the locals a loop body declared under its iterator's name
 		size_t loopShadowCounter = 0;
 
