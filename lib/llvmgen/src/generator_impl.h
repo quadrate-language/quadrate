@@ -227,15 +227,6 @@ namespace Qd {
 		llvm::Function* addFn = nullptr;
 		llvm::Function* subFn = nullptr;
 		llvm::Function* mulFn = nullptr;
-		llvm::Function* andFn = nullptr;
-		llvm::Function* orFn = nullptr;
-		llvm::Function* xorFn = nullptr;
-		llvm::Function* notFn = nullptr;
-		llvm::Function* landFn = nullptr;
-		llvm::Function* lorFn = nullptr;
-		llvm::Function* lnotFn = nullptr;
-		llvm::Function* shlFn = nullptr;
-		llvm::Function* shrFn = nullptr;
 		llvm::Function* exitFn = nullptr;
 		llvm::Function* fatalRecoverFn = nullptr;
 		llvm::Function* printStackTraceFn = nullptr;
@@ -540,9 +531,8 @@ namespace Qd {
 		// words, qd_push_d_bits, since a sixteen-byte struct argument is lowered differently on
 		// every target.
 		static constexpr uint32_t kStackTypeD128 = 4;
-		// A generic struct field: the value, two words as in a slot, then the tag
-		static constexpr size_t kTypeParamTagOffset = 16;
 		static constexpr uint64_t kSlotSize = 24; // sizeof(qd_stack_element_t)
+		// A generic struct field: the value, two words as in a slot, then the tag
 		static constexpr size_t kTypeParamFieldSize = 24;
 		llvm::Value* loadSlotValue(llvm::Value* valuePtr, const std::string& name);
 		void storeSlotValue(llvm::Value* value, llvm::Value* valuePtr);

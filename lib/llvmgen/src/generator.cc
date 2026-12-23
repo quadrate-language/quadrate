@@ -359,15 +359,6 @@ namespace Qd {
 		addFn = declareFn(ctxToResultTy, "qd_add");
 		subFn = declareFn(ctxToResultTy, "qd_sub");
 		mulFn = declareFn(ctxToResultTy, "qd_mul");
-		andFn = declareFn(ctxToResultTy, "qd_and");
-		orFn = declareFn(ctxToResultTy, "qd_or");
-		xorFn = declareFn(ctxToResultTy, "qd_xor");
-		notFn = declareFn(ctxToResultTy, "qd_not");
-		landFn = declareFn(ctxToResultTy, "qd_land");
-		lorFn = declareFn(ctxToResultTy, "qd_lor");
-		lnotFn = declareFn(ctxToResultTy, "qd_lnot");
-		shlFn = declareFn(ctxToResultTy, "qd_shl");
-		shrFn = declareFn(ctxToResultTy, "qd_shr");
 
 		// Call stack management
 		auto pushCallFnTy = llvm::FunctionType::get(builder->getVoidTy(), {contextPtrTy, ptrTy, ptrTy, int64Ty}, false);
