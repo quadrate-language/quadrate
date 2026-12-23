@@ -1296,6 +1296,9 @@ registered it, and MUST NOT carry over to a later iteration that does not reach 
 again. `break` and `continue` MUST run the deferred code registered so far in that iteration
 before transferring control.
 
+A `defer` in an anonymous function belongs to that function: it MUST run each time the
+anonymous function returns, not when the function around it does.
+
 ---
 
 ## 7. Functions

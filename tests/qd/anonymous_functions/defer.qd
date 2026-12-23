@@ -1,0 +1,83 @@
+// A `defer` in a lambda belongs to the lambda: it runs each time the lambda returns, not when
+// the function around it does. It was registered with the enclosing function, which did not
+// compile.
+fn main() {
+	defer { "main's defer" print nl }
+
+	fn ( -- ) {
+		defer { "bye" print nl }
+		"hi" print nl
+	} -> q
+	q call
+	q call
+
+	// Last in, first out, only those reached, before the locals are released
+	def (n:i64 -- r:i64) {
+		$"n{n}" -> s
+		defer { "first " print s print nl }
+		n 0 < if {
+			-1 return
+		}
+		defer { "second " print s print nl }
+		n 2 *
+	} -> f
+	3 f call print nl
+	-3 f call print nl
+
+	// A captured variable, as it is when the lambda returns
+	1 -> count
+	fn ( -- ) {
+		defer { "count " print count print nl }
+		count 1 + -> count
+	} -> bump
+	bump call
+	bump call
+
+	// A failure runs them too
+	def (n:i64 -- r:i64)! {
+		defer { "checked " print n print nl }
+		n 0 == if {
+			"zero" 7 panic
+		}
+		n
+	} -> check
+	3 check call! print nl
+	0 check call -> status
+	print nl
+	status print nl
+
+	// A lambda in a lambda, each with its own
+	fn ( -- ) {
+		defer { "outer" print nl }
+		fn ( -- ) {
+			defer { "inner" print nl }
+			"in inner" print nl
+		} -> inner
+		inner call
+		"in outer" print nl
+	} -> outer
+	outer call
+
+	// In a loop with a defer of its own, and a loop in the lambda
+	0 2 1 for i {
+		defer { "iteration " print i print nl }
+		fn ( -- ) {
+			defer { "lambda" print nl }
+			0 2 1 for j {
+				defer { "j " print j print nl }
+			}
+		} -> g
+		g call
+	}
+
+	// A lambda made in a deferred block
+	defer {
+		fn ( -- ) {
+			defer { "deferred lambda's defer" print nl }
+			"deferred lambda" print nl
+		} -> h
+		h call
+	}
+
+	"end" print nl
+}

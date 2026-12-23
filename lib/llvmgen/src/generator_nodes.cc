@@ -855,6 +855,7 @@ namespace Qd {
 		scope.closureVariables = std::exchange(closureVariables, {});
 		scope.lastStructConstructed = std::exchange(lastStructConstructed, {});
 		scope.lastFieldAccessResultType = std::exchange(lastFieldAccessResultType, {});
+		scope.deferScopeStack = std::exchange(deferScopeStack, {});
 		// The test's own alloca, out of a lambda's reach. The runtime records on the context an
 		// assertion that fails in one, as it does for any helper the test calls.
 		scope.testErrorAlloca = std::exchange(testErrorAlloca, nullptr);
@@ -876,6 +877,7 @@ namespace Qd {
 		closureVariables = std::move(scope.closureVariables);
 		lastStructConstructed = std::move(scope.lastStructConstructed);
 		lastFieldAccessResultType = std::move(scope.lastFieldAccessResultType);
+		deferScopeStack = std::move(scope.deferScopeStack);
 		testErrorAlloca = scope.testErrorAlloca;
 		currentFunctionReturnBlock = scope.returnBlock;
 		currentFunctionIsFallible = scope.isFallible;
@@ -932,16 +934,23 @@ namespace Qd {
 		// The lambda's own variables that lambdas inside it capture
 		collectAllCapturesFromAST(anonFunc->body(), heapAllocatedCaptures);
 		bindLambdaParameters(anonFunc, anonCtx);
+		pushDeferScope();
 		if (anonFunc->body()) {
 			generateNode(anonFunc->body(), anonCtx);
 		}
+
+		// The defers run outside the body, as a named function's do
+		currentFunctionReturnBlock = nullptr;
+		currentFunctionIsFallible = false;
 
 		llvm::BasicBlock* currentBlock = builder->GetInsertBlock();
 		if (currentBlock && !isTerminated(currentBlock)) {
 			builder->CreateBr(returnBB);
 		}
-		// Every way out of the body, a `return` in it included, releases the locals here
+		// Every way out of the body, a `return` in it included, runs the defers and releases
+		// the locals here
 		builder->SetInsertPoint(returnBB);
+		executeDeferScope(anonCtx);
 		generateLocalCleanup();
 		if (failTarget) {
 			std::vector<std::string> outputTypes;

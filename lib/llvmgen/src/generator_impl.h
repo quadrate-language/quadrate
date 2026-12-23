@@ -600,6 +600,7 @@ namespace Qd {
 			std::set<std::string> closureVariables;
 			std::string lastStructConstructed;
 			std::string lastFieldAccessResultType;
+			std::vector<std::vector<DeferEntry>> deferScopeStack;
 			llvm::Value* testErrorAlloca = nullptr;
 			llvm::BasicBlock* returnBlock = nullptr;
 			bool isFallible = false;
