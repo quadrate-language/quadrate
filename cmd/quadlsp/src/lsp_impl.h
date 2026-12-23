@@ -243,6 +243,7 @@ private:
 	void handleInlayHints(const std::string& id, const std::string& uri, size_t startLine, size_t endLine);
 
 	// Semantic tokens (rich syntax highlighting)
+	std::set<std::string> collectStructTypeNames(const std::string& documentText, const std::string& uri);
 	void handleSemanticTokens(const std::string& id, const std::string& uri);
 
 	// Document links (clickable imports)

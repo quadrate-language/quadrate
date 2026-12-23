@@ -1803,6 +1803,127 @@ bool lspIsReservedName(const std::string& name) {
 	return isKeyword(name) || isTypeName(name) || isBuiltinOp(name) || syntax.count(name) > 0;
 }
 
+// Kind of a semantic token: its type and its modifier bitmask
+struct SemanticTokenKind {
+	int type;
+	int modifiers;
+};
+
+// Decide how to highlight the identifier `word`, which starts at `start` in `text`
+static SemanticTokenKind classifyIdentifier(const std::string& word, const std::string& text, size_t start,
+		const std::set<std::string>& structTypeNames) {
+	if (isKeyword(word)) {
+		// 'fn' and 'def' introduce a function
+		return {TOKEN_KEYWORD, (word == "fn" || word == "def") ? MOD_DECLARATION : 0};
+	}
+	// User-defined structs share TOKEN_TYPE with built-in types for consistent coloring
+	if (isTypeName(word) || structTypeNames.count(word) > 0) {
+		return {TOKEN_TYPE, 0};
+	}
+	if (isBuiltinOp(word)) {
+		return {TOKEN_MACRO, MOD_DEFAULT_LIBRARY};
+	}
+
+	// End of whatever precedes the identifier, ignoring whitespace
+	size_t before = start;
+	while (before > 0 && std::isspace(text[before - 1])) {
+		before--;
+	}
+
+	// Function definition
+	if ((before >= 2 && text.compare(before - 2, 2, "fn") == 0) ||
+			(before >= 3 && text.compare(before - 3, 3, "def") == 0)) {
+		return {TOKEN_FUNCTION, MOD_DEFINITION};
+	}
+	// Followed by :: (namespace)
+	if (text.compare(start + word.size(), 2, "::") == 0) {
+		return {TOKEN_NAMESPACE, 0};
+	}
+	// Preceded by :: (function call from module)
+	if (start >= 2 && text.compare(start - 2, 2, "::") == 0) {
+		return {TOKEN_FUNCTION, 0};
+	}
+	// Preceded by -> (local variable assignment)
+	if (before >= 2 && text.compare(before - 2, 2, "->") == 0) {
+		return {TOKEN_VARIABLE, MOD_DECLARATION};
+	}
+	return {TOKEN_VARIABLE, 0};
+}
+
+// Returns the offset just past the string or character literal that opens at `i`.
+// An unterminated literal ends at the end of its line.
+static size_t scanQuoted(const std::string& text, size_t i, char quote) {
+	i++;
+	while (i < text.size() && text[i] != quote && text[i] != '\n') {
+		i += (text[i] == '\\' && i + 1 < text.size()) ? 2 : 1;
+	}
+	if (i < text.size() && text[i] == quote) {
+		i++;
+	}
+	return i;
+}
+
+// Names of the structs visible in a document: its own, its siblings' and its imports'
+std::set<std::string> QuadrateLSP::collectStructTypeNames(const std::string& documentText, const std::string& uri) {
+	std::set<std::string> structTypeNames;
+
+	// Extract struct names from current document
+	std::vector<StructInfo> localStructs = extractStructs(documentText);
+	for (const auto& s : localStructs) {
+		structTypeNames.insert(s.name);
+	}
+
+	// Get source directory for module resolution
+	std::string sourceDir;
+	std::string filePath = lspUriToPath(uri);
+	if (!filePath.empty()) {
+		std::filesystem::path p(filePath);
+		sourceDir = p.parent_path().string();
+	}
+
+	// Extract struct names from sibling files (same directory namespace)
+	if (!filePath.empty()) {
+		std::vector<std::string> siblings = qdcli::getSiblingQdFiles(filePath);
+		for (const auto& siblingPath : siblings) {
+			for (const auto& s : extractStructs(getDocumentText(lspPathToUri(siblingPath)))) {
+				structTypeNames.insert(s.name);
+			}
+		}
+	}
+
+	// Extract struct names from imported modules
+	std::istringstream importStream(documentText);
+	std::string importLine;
+	while (std::getline(importStream, importLine)) {
+		if (auto span = lspFindUseModuleSpan(importLine)) {
+			std::string moduleName = importLine.substr(span->first, span->second - span->first);
+			std::string modulePath = resolveModulePath(moduleName, sourceDir);
+			if (!modulePath.empty()) {
+				// Get the module directory and scan ALL .qd files for structs
+				std::filesystem::path moduleDir = std::filesystem::path(modulePath).parent_path();
+				try {
+					for (const auto& entry : std::filesystem::directory_iterator(moduleDir)) {
+						if (entry.is_regular_file() && entry.path().extension() == ".qd") {
+							std::vector<StructInfo> moduleStructs = extractModuleStructs(entry.path().string());
+							for (const auto& s : moduleStructs) {
+								structTypeNames.insert(s.name);
+							}
+						}
+					}
+				} catch (...) {
+					// Fallback to single file if directory iteration fails
+					std::vector<StructInfo> moduleStructs = extractModuleStructs(modulePath);
+					for (const auto& s : moduleStructs) {
+						structTypeNames.insert(s.name);
+					}
+				}
+			}
+		}
+	}
+
+	return structTypeNames;
+}
+
 void QuadrateLSP::handleSemanticTokens(const std::string& id, const std::string& uri) {
 	json_t* response = json_object();
 	json_object_set_new(response, "jsonrpc", json_string("2.0"));
@@ -1818,62 +1939,7 @@ void QuadrateLSP::handleSemanticTokens(const std::string& id, const std::string&
 	}
 
 	if (!documentText.empty()) {
-		// Collect struct type names for highlighting
-		std::set<std::string> structTypeNames;
-
-		// Extract struct names from current document
-		std::vector<StructInfo> localStructs = extractStructs(documentText);
-		for (const auto& s : localStructs) {
-			structTypeNames.insert(s.name);
-		}
-
-		// Get source directory for module resolution
-		std::string sourceDir;
-		std::string filePath = lspUriToPath(uri);
-		if (!filePath.empty()) {
-			std::filesystem::path p(filePath);
-			sourceDir = p.parent_path().string();
-		}
-
-		// Extract struct names from sibling files (same directory namespace)
-		if (!filePath.empty()) {
-			std::vector<std::string> siblings = qdcli::getSiblingQdFiles(filePath);
-			for (const auto& siblingPath : siblings) {
-				for (const auto& s : extractStructs(getDocumentText(lspPathToUri(siblingPath)))) {
-					structTypeNames.insert(s.name);
-				}
-			}
-		}
-
-		// Extract struct names from imported modules
-		std::istringstream importStream(documentText);
-		std::string importLine;
-		while (std::getline(importStream, importLine)) {
-			if (auto span = lspFindUseModuleSpan(importLine)) {
-				std::string moduleName = importLine.substr(span->first, span->second - span->first);
-				std::string modulePath = resolveModulePath(moduleName, sourceDir);
-				if (!modulePath.empty()) {
-					// Get the module directory and scan ALL .qd files for structs
-					std::filesystem::path moduleDir = std::filesystem::path(modulePath).parent_path();
-					try {
-						for (const auto& entry : std::filesystem::directory_iterator(moduleDir)) {
-							if (entry.is_regular_file() && entry.path().extension() == ".qd") {
-								std::vector<StructInfo> moduleStructs = extractModuleStructs(entry.path().string());
-								for (const auto& s : moduleStructs) {
-									structTypeNames.insert(s.name);
-								}
-							}
-						}
-					} catch (...) {
-						// Fallback to single file if directory iteration fails
-						std::vector<StructInfo> moduleStructs = extractModuleStructs(modulePath);
-						for (const auto& s : moduleStructs) {
-							structTypeNames.insert(s.name);
-						}
-					}
-				}
-			}
-		}
+		std::set<std::string> structTypeNames = collectStructTypeNames(documentText, uri);
 
 		// Track position for delta encoding
 		size_t prevLine = 0;
@@ -1964,49 +2030,12 @@ void QuadrateLSP::handleSemanticTokens(const std::string& id, const std::string&
 				continue;
 			}
 
-			// String literal
-			if (c == '"') {
-				size_t startCol = col;
-				size_t startI = i;
-				i++;
-				col++;
-				while (i < documentText.size() && documentText[i] != '"' && documentText[i] != '\n') {
-					if (documentText[i] == '\\' && i + 1 < documentText.size()) {
-						i += 2;
-						col += 2;
-					} else {
-						i++;
-						col++;
-					}
-				}
-				if (i < documentText.size() && documentText[i] == '"') {
-					i++;
-					col++;
-				}
-				addToken(line, startCol, i - startI, TOKEN_STRING, 0);
-				continue;
-			}
-
-			// Character literal
-			if (c == '\'') {
-				size_t startCol = col;
-				size_t startI = i;
-				i++;
-				col++;
-				while (i < documentText.size() && documentText[i] != '\'' && documentText[i] != '\n') {
-					if (documentText[i] == '\\' && i + 1 < documentText.size()) {
-						i += 2;
-						col += 2;
-					} else {
-						i++;
-						col++;
-					}
-				}
-				if (i < documentText.size() && documentText[i] == '\'') {
-					i++;
-					col++;
-				}
-				addToken(line, startCol, i - startI, TOKEN_STRING, 0);
+			// String or character literal
+			if (c == '"' || c == '\'') {
+				size_t length = scanQuoted(documentText, i, c) - i;
+				addToken(line, col, length, TOKEN_STRING, 0);
+				i += length;
+				col += length;
 				continue;
 			}
 
@@ -2052,70 +2081,8 @@ void QuadrateLSP::handleSemanticTokens(const std::string& id, const std::string&
 					col++;
 				}
 				std::string word = documentText.substr(startI, i - startI);
-
-				// Determine token type
-				int tokenType = TOKEN_VARIABLE;
-				int modifiers = 0;
-
-				if (isKeyword(word)) {
-					tokenType = TOKEN_KEYWORD;
-					// Check if this is 'fn' followed by a function name
-					if (word == "fn" || word == "def") {
-						modifiers = MOD_DECLARATION;
-					}
-				} else if (isTypeName(word)) {
-					tokenType = TOKEN_TYPE;
-				} else if (structTypeNames.count(word) > 0) {
-					// User-defined struct type - use TOKEN_TYPE for consistent blue coloring
-					tokenType = TOKEN_TYPE;
-				} else if (isBuiltinOp(word)) {
-					tokenType = TOKEN_MACRO;
-					modifiers = MOD_DEFAULT_LIBRARY;
-				} else {
-					// Check context: is this a function definition?
-					// Look back to see if preceded by 'fn'
-					size_t lookback = startI;
-					while (lookback > 0 && std::isspace(documentText[lookback - 1])) {
-						lookback--;
-					}
-					if ((lookback >= 2 && documentText.substr(lookback - 2, 2) == "fn") ||
-							(lookback >= 3 && documentText.substr(lookback - 3, 3) == "def")) {
-						tokenType = TOKEN_FUNCTION;
-						modifiers = MOD_DEFINITION;
-					}
-					// Check if followed by :: (namespace)
-					else if (i < documentText.size() && documentText[i] == ':' && i + 1 < documentText.size() &&
-							 documentText[i + 1] == ':') {
-						tokenType = TOKEN_NAMESPACE;
-					}
-					// Check if preceded by :: (function call or struct from module)
-					else if (startI >= 2 && documentText[startI - 1] == ':' && documentText[startI - 2] == ':') {
-						// Check if this is a struct type name - use TOKEN_TYPE for blue coloring
-						if (structTypeNames.count(word) > 0) {
-							tokenType = TOKEN_TYPE;
-						} else {
-							tokenType = TOKEN_FUNCTION;
-						}
-					}
-					// Check if preceded by -> (local variable assignment)
-					else if (startI >= 2) {
-						size_t arrowCheck = startI - 1;
-						while (arrowCheck > 0 && std::isspace(documentText[arrowCheck])) {
-							arrowCheck--;
-						}
-						if (arrowCheck >= 1 && documentText[arrowCheck] == '>' && arrowCheck >= 1 &&
-								documentText[arrowCheck - 1] == '-') {
-							tokenType = TOKEN_VARIABLE;
-							modifiers = MOD_DECLARATION;
-						}
-					}
-					// Check if this is a struct field access (after <<)
-					else if (startI > 0 && documentText[startI - 1] == '@') {
-						tokenType = TOKEN_PROPERTY;
-					}
-				}
-
-				addToken(line, startCol, i - startI, tokenType, modifiers);
+				SemanticTokenKind kind = classifyIdentifier(word, documentText, startI, structTypeNames);
+				addToken(line, startCol, i - startI, kind.type, kind.modifiers);
 				continue;
 			}
 
