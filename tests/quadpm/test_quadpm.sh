@@ -1525,6 +1525,19 @@ fi
 cd - > /dev/null
 
 echo ""
+echo "Test 49b: lib/ must not lead outside the module"
+mkdir -p "$REG/liblink/src" "$REG/liblink_outside"
+echo 'int f(void) { return 1; }' > "$REG/liblink/src/a.c"
+printf '{"name": "liblink"}\n' > "$REG/liblink/qd.json"
+ln -s ../liblink_outside "$REG/liblink/lib"
+output=$(cd "$REG/liblink" && "$QUADPM" build 2>&1)
+if [ $? -ne 0 ] && echo "$output" | grep -q "resolves outside the module" && [ -z "$(ls -A "$REG/liblink_outside")" ]; then
+    pass "a lib/ symlink that leaves the module is rejected and nothing is written through it"
+else
+    fail "a lib/ symlink that leaves the module was followed" "$output"
+fi
+
+echo ""
 echo "Test 50: C files with the same name in different directories"
 mkdir -p "$REG/stem/src/a" "$REG/stem/src/b"
 echo 'int from_a(void) { return 1; }' > "$REG/stem/src/a/util.c"

@@ -421,86 +421,54 @@ static bool isSafeLinkName(const std::string& lib) {
 	return !lib.empty() && lib[0] != '-' && isPlainToken(lib, "-_.+:");
 }
 
-// Compile C sources in a module directory
-// Returns true on success, false on failure
-bool compileCsources(const std::string& moduleDir, const std::string& moduleName, const NativeConfig& nativeConfig) {
-	std::string srcDir = moduleDir + "/src";
-	if (!fs::exists(srcDir) || !fs::is_directory(srcDir)) {
-		return true; // No src dir is not an error
-	}
-
-	// Collect all .c files recursively (including platform subdirectories)
-	std::vector<std::string> cFiles;
-	for (const auto& entry : fs::recursive_directory_iterator(srcDir)) {
-		if (entry.is_regular_file() && entry.path().extension() == ".c") {
-			cFiles.push_back(entry.path().string());
-		}
-	}
-
-	if (cFiles.empty()) {
-		return true; // No C files is not an error
-	}
-	std::sort(cFiles.begin(), cFiles.end());
-
-	if (!isSafeModuleName(moduleName)) {
-		pmError("invalid module name: '" + moduleName + "'");
-		return false;
-	}
-
+// Validate native.cflags. Returns the flags to pass to the compiler, or nullopt
+// (after reporting the error) if any of them is not allowed.
+static std::optional<std::vector<std::string>> resolveCflags(
+		const std::vector<std::string>& cflags, const std::string& moduleDir) {
 	std::vector<std::string> extraFlags;
-	for (const auto& flag : nativeConfig.cflags) {
+	for (const auto& flag : cflags) {
 		std::string resolved;
 		std::string reason;
 		if (!checkCflag(flag, moduleDir, resolved, reason)) {
 			pmError("native.cflags: '" + flag + "' is not allowed: " + reason);
 			std::cerr << "Allowed: -D, -U, -I<path inside the module>, -W<warning>, -O<level>, -std=, -g, "
 						 "-pthread, -m<target option> and a fixed set of -f code-generation options.\n";
-			return false;
+			return std::nullopt;
 		}
 		extraFlags.push_back(resolved);
 	}
-	for (const auto& lib : nativeConfig.link) {
+	return extraFlags;
+}
+
+// Validate native.link: every entry must be a plain library name
+static bool checkLinkNames(const std::vector<std::string>& libs) {
+	for (const auto& lib : libs) {
 		if (!isSafeLinkName(lib)) {
 			pmError("native.link: '" + lib + "' is not a library name");
 			return false;
 		}
 	}
+	return true;
+}
 
-	std::cout << "  → Compiling C sources...\n";
-
-	// Create lib directory
-	std::string libDir = moduleDir + "/lib";
-	fs::create_directories(libDir);
-
-	// A module could ship lib/ as a symlink; the libraries must still land inside the module
-	{
-		std::error_code ec;
-		fs::path base = fs::weakly_canonical(moduleDir, ec);
-		fs::path target = ec ? fs::path() : fs::weakly_canonical(libDir, ec);
-		auto rel = target.lexically_relative(base);
-		if (ec || rel.empty() || *rel.begin() == "..") {
-			pmError("lib/ of '" + moduleName + "' resolves outside the module");
-			return false;
-		}
+// A module could ship lib/ as a symlink; the libraries must still land inside the module
+static bool checkLibDirInsideModule(
+		const std::string& moduleDir, const std::string& libDir, const std::string& moduleName) {
+	std::error_code ec;
+	fs::path base = fs::weakly_canonical(moduleDir, ec);
+	fs::path target = ec ? fs::path() : fs::weakly_canonical(libDir, ec);
+	auto rel = target.lexically_relative(base);
+	if (ec || rel.empty() || *rel.begin() == "..") {
+		pmError("lib/ of '" + moduleName + "' resolves outside the module");
+		return false;
 	}
+	return true;
+}
 
-	// Auto-detect naming convention by checking C source files
-	// If C files use usr_<module>_* functions, use libqd* prefix for name mangling
-	// Otherwise use lib* prefix for plain C functions
-	bool useQdPrefix = usesQuadrateNaming(cFiles, moduleName);
-	std::string libName = useQdPrefix ? ("libqd" + moduleName) : ("lib" + moduleName);
-	std::string sharedLib = libDir + "/" + libName + ".so";
-	std::string staticLib = libDir + "/" + libName + "_static.a";
-
-	// Prefer clang, fallback to gcc
-	std::string compiler = "gcc";
-	if (commandExists("clang")) {
-		compiler = "clang";
-	}
-
-	// Build include paths. (No blanket -I/usr/include: the compiler already
-	// searches its default system include paths, and adding it explicitly only
-	// widens the ambient header surface.)
+// Build the -I flags for native sources. (No blanket -I/usr/include: the compiler already
+// searches its default system include paths, and adding it explicitly only
+// widens the ambient header surface.)
+static std::vector<std::string> nativeIncludePaths(const std::string& moduleDir, const std::string& srcDir) {
 	std::vector<std::string> includePaths;
 	// Module's own include directory
 	std::string moduleIncDir = moduleDir + "/include";
@@ -528,11 +496,16 @@ bool compileCsources(const std::string& moduleDir, const std::string& moduleName
 			includePaths.push_back("-I" + includePath.string());
 		}
 	}
+	return includePaths;
+}
 
-	// Compile to object files
+// Compile each C file to an object file in libDir. Returns the object files, or
+// nullopt on the first failure.
+static std::optional<std::vector<std::string>> compileObjects(const std::string& compiler,
+		const std::vector<std::string>& cFiles, const std::string& srcDir, const std::string& libDir,
+		const std::vector<std::string>& includePaths, const std::vector<std::string>& extraFlags) {
 	std::vector<std::string> objFiles;
 	std::set<std::string> objNames;
-	bool compileFailed = false;
 
 	for (const auto& cFile : cFiles) {
 		fs::path relative = fs::path(cFile).lexically_relative(srcDir);
@@ -563,99 +536,165 @@ bool compileCsources(const std::string& moduleDir, const std::string& moduleName
 		int compileResult = execCommandLive(compileArgs);
 		if (compileResult != 0) {
 			std::cerr << COLOR_RED << "  ✗ Failed to compile " << COLOR_RESET << cFile << "\n";
-			compileFailed = true;
-			break;
+			return std::nullopt;
 		}
 	}
+	return objFiles;
+}
 
-	if (compileFailed || objFiles.empty()) {
-		return false;
-	}
-
-	// Create shared library
+static bool linkSharedLib(const std::string& compiler, const std::vector<std::string>& objFiles,
+		const std::vector<std::string>& libs, const std::string& libDir, const std::string& libName) {
 	std::vector<std::string> linkArgs = {compiler, "-shared"};
 	for (const auto& obj : objFiles) {
 		linkArgs.push_back(obj);
 	}
-	for (const auto& lib : nativeConfig.link) {
+	for (const auto& lib : libs) {
 		linkArgs.push_back("-l" + lib);
 	}
 	linkArgs.push_back("-o");
-	linkArgs.push_back(sharedLib);
+	linkArgs.push_back(libDir + "/" + libName + ".so");
 
-	int linkResult = execCommandLive(linkArgs);
-	bool linkFailed = false;
-
-	if (linkResult == 0) {
-		std::cout << COLOR_GREEN << "  ✓ Built " << COLOR_RESET << libName << ".so\n";
-	} else {
+	if (execCommandLive(linkArgs) != 0) {
 		std::cerr << COLOR_RED << "  ✗ Failed to build shared library" << COLOR_RESET << "\n";
-		linkFailed = true;
+		return false;
 	}
+	std::cout << COLOR_GREEN << "  ✓ Built " << COLOR_RESET << libName << ".so\n";
+	return true;
+}
 
-	// Create static library (note: static libs don't link with other libs directly)
-	std::vector<std::string> arArgs = {"ar", "rcs", staticLib};
+// Create static library (note: static libs don't link with other libs directly)
+static bool buildStaticLib(
+		const std::vector<std::string>& objFiles, const std::string& libDir, const std::string& libName) {
+	std::vector<std::string> arArgs = {"ar", "rcs", libDir + "/" + libName + "_static.a"};
 	for (const auto& obj : objFiles) {
 		arArgs.push_back(obj);
 	}
-	int arResult = execCommandLive(arArgs);
 
-	if (arResult == 0) {
-		std::cout << COLOR_GREEN << "  ✓ Built " << COLOR_RESET << libName << "_static.a\n";
-
-		// Collect all dependencies for the .deps file:
-		// 1. Direct link flags from native.link (e.g., -lssl, -lcrypto)
-		// 2. Static libraries from qd.json dependencies
-		// 3. Transitive deps from dependencies' deps files
-		std::vector<std::string> staticLibs;
-		std::vector<std::string> linkFlags;
-		std::set<std::string> visited;
-
-		// Add direct link flags
-		for (const auto& lib : nativeConfig.link) {
-			linkFlags.push_back("-l" + lib);
-		}
-
-		// Collect transitive dependencies from qd.json
-		std::string manifestPath = moduleDir + "/qd.json";
-		if (fs::exists(manifestPath)) {
-			collectTransitiveDeps(manifestPath, moduleDir, staticLibs, linkFlags, visited);
-		}
-
-		// Write deps file if there are any dependencies
-		if (!linkFlags.empty() || !staticLibs.empty()) {
-			std::string depsFile = libDir + "/" + libName + "_static.deps";
-			std::ofstream deps(depsFile);
-			if (deps.is_open()) {
-				// Write link flags first (deduped)
-				std::set<std::string> seenFlags;
-				for (const auto& flag : linkFlags) {
-					if (seenFlags.insert(flag).second) {
-						deps << flag << "\n";
-					}
-				}
-				// Write static library paths (deduped)
-				std::set<std::string> seenLibs;
-				for (const auto& lib : staticLibs) {
-					if (seenLibs.insert(lib).second) {
-						deps << lib << "\n";
-					}
-				}
-				deps.close();
-				std::cout << COLOR_GREEN << "  ✓ Wrote " << COLOR_RESET << libName << "_static.deps\n";
-			}
-		}
-	} else {
+	if (execCommandLive(arArgs) != 0) {
 		std::cerr << COLOR_RED << "  ✗ Failed to build static library" << COLOR_RESET << "\n";
-		linkFailed = true;
+		return false;
+	}
+	std::cout << COLOR_GREEN << "  ✓ Built " << COLOR_RESET << libName << "_static.a\n";
+	return true;
+}
+
+// Write the .deps file next to the static library, if it has any dependencies:
+// 1. Direct link flags from native.link (e.g., -lssl, -lcrypto)
+// 2. Static libraries from qd.json dependencies
+// 3. Transitive deps from dependencies' deps files
+static void writeStaticDeps(const std::string& moduleDir, const std::string& libDir, const std::string& libName,
+		const std::vector<std::string>& libs) {
+	std::vector<std::string> staticLibs;
+	std::vector<std::string> linkFlags;
+	std::set<std::string> visited;
+
+	// Add direct link flags
+	for (const auto& lib : libs) {
+		linkFlags.push_back("-l" + lib);
+	}
+
+	// Collect transitive dependencies from qd.json
+	std::string manifestPath = moduleDir + "/qd.json";
+	if (fs::exists(manifestPath)) {
+		collectTransitiveDeps(manifestPath, moduleDir, staticLibs, linkFlags, visited);
+	}
+
+	// Write deps file if there are any dependencies
+	if (!linkFlags.empty() || !staticLibs.empty()) {
+		std::string depsFile = libDir + "/" + libName + "_static.deps";
+		std::ofstream deps(depsFile);
+		if (deps.is_open()) {
+			// Write link flags first (deduped)
+			std::set<std::string> seenFlags;
+			for (const auto& flag : linkFlags) {
+				if (seenFlags.insert(flag).second) {
+					deps << flag << "\n";
+				}
+			}
+			// Write static library paths (deduped)
+			std::set<std::string> seenLibs;
+			for (const auto& lib : staticLibs) {
+				if (seenLibs.insert(lib).second) {
+					deps << lib << "\n";
+				}
+			}
+			deps.close();
+			std::cout << COLOR_GREEN << "  ✓ Wrote " << COLOR_RESET << libName << "_static.deps\n";
+		}
+	}
+}
+
+// Compile C sources in a module directory
+// Returns true on success, false on failure
+bool compileCsources(const std::string& moduleDir, const std::string& moduleName, const NativeConfig& nativeConfig) {
+	std::string srcDir = moduleDir + "/src";
+	if (!fs::exists(srcDir) || !fs::is_directory(srcDir)) {
+		return true; // No src dir is not an error
+	}
+
+	// Collect all .c files recursively (including platform subdirectories)
+	std::vector<std::string> cFiles;
+	for (const auto& entry : fs::recursive_directory_iterator(srcDir)) {
+		if (entry.is_regular_file() && entry.path().extension() == ".c") {
+			cFiles.push_back(entry.path().string());
+		}
+	}
+
+	if (cFiles.empty()) {
+		return true; // No C files is not an error
+	}
+	std::sort(cFiles.begin(), cFiles.end());
+
+	if (!isSafeModuleName(moduleName)) {
+		pmError("invalid module name: '" + moduleName + "'");
+		return false;
+	}
+
+	std::optional<std::vector<std::string>> extraFlags = resolveCflags(nativeConfig.cflags, moduleDir);
+	if (!extraFlags || !checkLinkNames(nativeConfig.link)) {
+		return false;
+	}
+
+	std::cout << "  → Compiling C sources...\n";
+
+	// Create lib directory
+	std::string libDir = moduleDir + "/lib";
+	fs::create_directories(libDir);
+	if (!checkLibDirInsideModule(moduleDir, libDir, moduleName)) {
+		return false;
+	}
+
+	// Auto-detect naming convention by checking C source files
+	// If C files use usr_<module>_* functions, use libqd* prefix for name mangling
+	// Otherwise use lib* prefix for plain C functions
+	bool useQdPrefix = usesQuadrateNaming(cFiles, moduleName);
+	std::string libName = useQdPrefix ? ("libqd" + moduleName) : ("lib" + moduleName);
+
+	// Prefer clang, fallback to gcc
+	std::string compiler = "gcc";
+	if (commandExists("clang")) {
+		compiler = "clang";
+	}
+
+	std::optional<std::vector<std::string>> objFiles =
+			compileObjects(compiler, cFiles, srcDir, libDir, nativeIncludePaths(moduleDir, srcDir), *extraFlags);
+	if (!objFiles) {
+		return false;
+	}
+
+	// The static library is built even if linking the shared one failed
+	bool sharedOk = linkSharedLib(compiler, *objFiles, nativeConfig.link, libDir, libName);
+	bool staticOk = buildStaticLib(*objFiles, libDir, libName);
+	if (staticOk) {
+		writeStaticDeps(moduleDir, libDir, libName, nativeConfig.link);
 	}
 
 	// Clean up object files
-	for (const auto& obj : objFiles) {
+	for (const auto& obj : *objFiles) {
 		fs::remove(obj);
 	}
 
-	return !linkFailed;
+	return sharedOk && staticOk;
 }
 
 // List installed modules (handles Go-style host/user/repo@version paths)
