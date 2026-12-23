@@ -78,7 +78,7 @@ fn option(a:str -- mode:i64) {
 		"-d" { drop 1 }
 		"--" { drop 2 }
 		"-" { operand 0 }
-		_ { dup "-" strings::starts_with if { "csvcut: unknown option: " print print nl } else { operand } 0 }
+		_ { dup "-" strings::starts_with if { "csvcut: unknown option: " print print nl 1 os::exit } else { operand } 0 }
 	}
 }
 
@@ -90,9 +90,11 @@ fn argument(mode:i64 a:str -- mode:i64) {
 	}
 }
 
-// The column spec, "1,3": the digits of each part, 1-based, that has any
-fn digits(s:str -- d:str) { "" swap fn { dup 48 57 within if { strings::from_char strings::concat } else { drop } } each }
-fn columns_of(spec:str -- picked:[]i64) { "," strings::split! fn { digits } map fn { len 0 > } filter fn { 10 strconv::parse_int! 1 - } map }
+// The column spec, "1,3": a 1-based number in each part, 0 for a part that is not one
+fn digits(s:str -- yes:i64) { fn { 48 57 within } all }
+fn number(s:str -- n:i64) { 10 strconv::parse_int switch { Ok { } _ { drop 0 } } }
+fn column(part:str -- n:i64) { dup digits if { number } else { drop 0 } }
+fn columns_of(spec:str -- numbers:[]i64) { "," strings::split! fn { column } map }
 fn picked(i:i64 -- yes:i64) { 0 columns fn { pick == or } each nip }
 
 // Rows. A newline in quotes is not the end of one, and "" in quotes is a quote
@@ -132,13 +134,14 @@ fn plain( -- field:str) { pos to_delim since }
 fn quoted( -- field:str) { next pos closing since "\"\"" "\"" strings::replace! 34 at if { next } to_delim }
 fn field( -- f:str) { 34 at if { quoted } else { plain } }
 
-// The row from pos to limit: its picked fields, in the order they come, then a newline
+// The row from pos to limit: its picked fields, in the order they come, then a newline. A
+// delimiter always has a field after it, an empty one where the row ends there
 fn row() {
 	0 0
 	loop {
-		in_row while
 		field pick picked if { swap if { delim strings::from_char print } print 1 } else { drop }
-		delim at if { next }
+		delim at while
+		next
 		swap 1 + swap
 	}
 	drop2 nl
@@ -160,11 +163,12 @@ fn slurp(path:str -- text:str ok:i64) {
 }
 
 fn run() {
-	spec columns_of dup len 0 == if {
+	spec columns_of dup fn { 1 < } any if {
 		drop "csvcut: invalid column spec: " print spec print nl
+		"COLUMNS is a comma-separated list of column numbers, from 1; ranges are not supported" print nl
 		1 os::exit
 	} else {
-		-> columns
+		fn { 1 - } map -> columns
 		path slurp if {
 			dup -> text len -> size
 			rows
@@ -186,6 +190,7 @@ fn main() {
 			spec len 0 == if {
 				"csvcut: missing required COLUMNS argument" print nl
 				"Try 'csvcut --help' for more information." print nl
+				1 os::exit
 			} else {
 				run
 			}

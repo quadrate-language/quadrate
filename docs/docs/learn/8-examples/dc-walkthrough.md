@@ -3,7 +3,8 @@
 The `dc` example in `examples/dc/` is a reverse-polish notation calculator
 modeled on the Unix `dc` tool. It's a uniquely fitting example for a
 stack-based language: `dc` itself is a stack machine, so we're building
-a stack machine inside a stack machine.
+a stack machine inside a stack machine. One thing is not copied: numbers here are
+`f64`, where the original has unlimited precision.
 
 It is also written the way stack code is meant to be written: no named
 parameters, almost no locals, and words of a line or two that each do one
@@ -142,39 +143,65 @@ GNU `dc` does:
 fn operator(op:str -- ) { dup 0 strings::char_at known if { drop } else { unimplemented } }
 ```
 
-## Parsing a token
+## Taking a token off a word
 
-A token is a number when it starts with a digit, or with `_` or `-` and then a
-digit. dc writes negative numbers with `_`, since `-` is subtraction:
+Tokens need no spaces between them, so `2 3+p` is four of them: a number runs for
+as long as it can, and anything else is an operator of one character. `number_len`
+says how long the number at the start of a string is, and `0` when there is none:
 
 <!-- doccheck: skip excerpt from examples/dc/dc.qd, shown piece by piece; the whole program is built by the example suite -->
 ```qd
-fn digit_at(tok:str i:i64 -- yes:i64) { over len over > if { strings::char_at unicode::is_digit } else { drop2 0 } }
-
-fn is_number(tok:str -- yes:i64) {
-	dup 0 digit_at if { drop 1 } else { dup len 1 > if { dup signed swap 1 digit_at and } else { drop 0 } }
+fn digits_end(s:str i:i64 -- s:str end:i64) {
+	over swap fn { unicode::is_digit not } scan dup 0 < if { drop dup len }
 }
 
-fn token(tok:str -- ) { dup is_number if { number } else { dup len 0 > if { operator } else { drop } } }
+fn number_len(first:i64 s:str -- n:i64) {
+	tuck sign_len dup2 numeral_at if {
+		digits_end dup2 point_at if { 1 + digits_end } nip
+	} else {
+		drop2 0
+	}
+}
 ```
 
-`digit_at` asks whether there is a digit at position `i`, and answers `0`
-rather than reading past the end. `token` sends a number to `number`, which
-parses and pushes it, and anything else to `operator`.
+`scan` finds the first character from `i` on that is not a digit, and leaves `-1`
+when they all are, which makes the end of the string the end of the digits.
+`numeral_at` asks whether a number continues at `i`, with a digit or with a point
+and a digit.
+
+dc writes negative numbers with `_`, since `-` is subtraction. This one also takes
+`-2` as a number, but only where a word starts: `5 3-2` subtracts. That is what
+`first` tells `sign_len`.
+
+`token` runs one token and leaves the rest of the string, and `word` repeats it
+until nothing is left:
+
+<!-- doccheck: skip excerpt from examples/dc/dc.qd, shown piece by piece; the whole program is built by the example suite -->
+```qd
+fn token(first:i64 s:str -- rest:str) {
+	tuck number_len dup 0 > if { dup2 head number } else { drop 1 dup2 head operator }
+	tail
+}
+
+fn word(w:str -- ) { 1 swap loop { dup len 0 > while token 0 swap } drop2 }
+```
+
+`head` and `tail` split a string at a length. `dup2` keeps the string and the
+length for `tail`, whichever way the `if` went.
 
 ## Processing a line
 
-A line is a comment-stripped, trimmed string of tokens separated by spaces:
+A line is stripped of its comment and split into words at whitespace:
 
 <!-- doccheck: skip excerpt from examples/dc/dc.qd, shown piece by piece; the whole program is built by the example suite -->
 ```qd
 fn uncomment(input:str -- input:str) { dup "#" strings::index_of dup 0 >= if { 0 swap strings::substring! } else { drop } }
-fn line(input:str -- ) { uncomment strings::trim " " strings::split! fn { token } each }
+
+fn line(input:str -- ) { uncomment strings::words! fn { word } each }
 ```
 
-`strings::split!` makes an array of the tokens, and `each` runs `token` on
-every one. Two spaces in a row make an empty token, which `token` drops. A file
-is a list of lines: `run_file` reads it whole and runs `line` on each one of
+`strings::words!` makes an array of the words, and `each` runs `word` on every one.
+A file is a list of lines: `run_file` reads it whole and runs `line` on each one of
 `strings::lines!`.
 
 ## The REPL
@@ -209,7 +236,7 @@ fn main() {
 	dup "-e" flag::boolean if { dup "-e" flag::string! line 0 os::exit }
 	// ... --expression, -f and --file the same way
 	flag::destroy
-	repl
+	files dup len 0 == if { drop repl } else { fn { run_file } each }
 }
 ```
 
@@ -220,7 +247,8 @@ starting with a `dup` so the flags are still there for the next one.
 - `-V` / `--version` → print version and exit
 - `-e EXPR` / `--expression EXPR` → evaluate EXPR and exit
 - `-f FILE` / `--file FILE` → evaluate FILE and exit
-- No flags → start the REPL
+- `FILE...` → evaluate each file and exit
+- Neither → start the REPL
 
 ## What this example teaches
 
@@ -232,9 +260,9 @@ starting with a `dup` so the flags are still there for the next one.
   stores
 - **A global holding an array**, typed and checked like a local
 - **Dispatch on character** using `switch` and `unicode::` constants
-- **Combinators over data**: `each` over the tokens of a line and the lines of
+- **Combinators over data**: `each` over the words of a line and the lines of
   a file, `times` to print the stack
 - **Stack-based thinking** at its purest: the program IS a stack machine,
   and the implementation mirrors that directly
 
-This is a complete, working CLI tool in 140 lines.
+This is a complete, working CLI tool in under 170 lines.

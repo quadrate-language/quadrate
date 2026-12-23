@@ -36,4 +36,5 @@ curl -X POST http://localhost:8080/echo -d '{"hello":"world"}'
 - Stack code throughout: every handler a `fn` with the request context on the stack
 - Query parameter parsing
 - Switch-based dispatch
-- Error responses with status codes (400, 404)
+- Error responses with status codes (400, 404), and an id that does not parse handled with a
+  `switch` on the fallible call

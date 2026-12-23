@@ -68,7 +68,8 @@ fn handle_root(c:http::Ctx -- ) {
 fn handle_list(c:http::Ctx -- ) { 200 ids links_json http::json }
 
 fn handle_get_one(c:http::Ctx -- ) {
-	dup "id" http::param 10 strconv::parse_int!
+	// An id that is not a number is no link's: -1, which is not found either
+	dup "id" http::param 10 strconv::parse_int switch { Ok { } _ { drop -1 } }
 	dup 0 ids len 1 - within if {
 		link_json 200 swap http::json
 	} else {

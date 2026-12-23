@@ -14,6 +14,7 @@ Press Ctrl-C to stop.
 
 - Terminal graphics
 - `math::` trigonometry
-- Animation loop
+- Animation loop, left on Ctrl-C through `signal::trap` and `signal::pending`, so that the
+  cursor is shown again
 - Words for the drawing (`clamp`, `glyph`, `frame`), with named values kept for the formula,
   where the names are the math

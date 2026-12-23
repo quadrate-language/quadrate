@@ -6,6 +6,8 @@ Desk calculator clone - a reverse-polish notation calculator.
 
 ```bash
 quad run dc.qd
+quad run dc.qd -- FILE...
+quad run dc.qd -- -e "2 3+ p"
 ```
 
 ## Usage
@@ -15,6 +17,10 @@ quad run dc.qd
 10 2 / p   # prints 5
 q          # quit
 ```
+
+Tokens need no spaces between them: `5 3+p` is the same as `5 3 + p`. A negative number is
+written `_2`; `-2` is one too where a word starts, and `5 3-` subtracts. Numbers are `f64`,
+where the original `dc` has unlimited precision.
 
 ## Features
 

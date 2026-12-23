@@ -18,6 +18,7 @@ tests/
 ├── quadpm/       # Package manager tests
 ├── run_all.sh    # Unified test runner (main entry point)
 ├── run_cli_surface_test.sh  # Every tool's --help, completions and shared options
+├── run_examples_test.sh     # Behaviour of the command-line programs in examples/
 ├── run_http_test.sh         # HTTP client and server tests
 ├── run_memory_test.sh       # Peak-memory regression checks
 ├── run_mtls_test.sh         # mTLS tests
@@ -45,7 +46,7 @@ make tests SUITE=linter
 make tests SUITE=embed
 make tests SUITE=args
 
-# Available suites: cpp, lsp, qd, formatter, linter, embed, quadpm, tools, args, stdlib, mtls, fuzz
+# Available suites: cpp, lsp, qd, formatter, linter, embed, quadpm, tools, examples, args, stdlib, mtls, fuzz
 ```
 
 ### Individual tests
@@ -175,6 +176,16 @@ files — `completions/quad.bash` (a `complete -F` line), `completions/_quad` (t
 `#compdef` line and a `$service` branch) and `completions/quad.fish` (the
 `__quad_tools` list). The Makefile's `COMPLETION_LINKS` gives it the bash and
 fish links.
+
+### Example program tests (`examples`)
+
+`run_examples_test.sh` runs `sha256sum`, `csvcut`, `dc` and `donut` from `examples/` and
+checks their output and exit status. `links-api` is a server, and is checked by
+`run_http_test.sh` in the `http` suite.
+
+```bash
+bash tests/run_all.sh --suite examples
+```
 
 ### Standard library tests (`stdlib`)
 

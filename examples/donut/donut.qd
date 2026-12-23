@@ -4,6 +4,7 @@
 // Run: quadc donut.qd -r
 // Press Ctrl+C to stop
 use math
+use signal
 use strings
 
 // Luminance 0 to 11, darkest first; anything else is background
@@ -22,6 +23,7 @@ fn main() {
 	[1760]f64 -> z  // Z-buffer (80x22 screen)
 	[1760]i64 -> o  // Output buffer (char indices)
 
+	signal::SigInt signal::trap  // Ctrl+C sets a flag, and the loop ends after the frame
 	"\x1b[2J" print "\x1b[?25l" print  // Clear screen, hide cursor
 
 	loop {
@@ -76,6 +78,8 @@ fn main() {
 
 		A 0.04 + -> A
 		B 0.02 + -> B
+
+		signal::SigInt signal::pending until
 	}
 
 	"\x1b[?25h" print  // Show cursor

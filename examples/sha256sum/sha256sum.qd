@@ -49,8 +49,11 @@ fn version() {
 	"sha256sum (quadrate) " print VERSION print nl
 }
 
+// Where to read a file operand from: - is standard input
+fn source(file:str -- path:str) { dup "-" strings::compare 0 == if { drop "/dev/stdin" } }
+
 // The SHA-256 of a file's bytes, and whether it could be read
-fn digest(path:str -- hash:str ok:i64) { io::read_file switch { Ok { crypto::sha256! 1 } _ { drop "" 0 } } }
+fn digest(file:str -- hash:str ok:i64) { source io::read_file switch { Ok { crypto::sha256! 1 } _ { drop "" 0 } } }
 
 fn miss() { failures 1 + -> failures }
 fn line_end() { zero_mode if { 0 strings::from_char print } else { nl } }
@@ -96,9 +99,14 @@ fn malformed(path:str n:i64 -- ) {
 
 fn check_line(path:str n:i64 line:str -- ) { dup well_formed if { nip nip verify } else { drop malformed } }
 
+// A file with no checksum in it verifies nothing, which is a failure and not a success
+fn no_checksums(path:str -- ) {
+	miss status_mode if { drop } else { "sha256sum: " print print ": no properly formatted checksum lines found" print nl }
+}
+
 fn check_file(path:str -- ) {
-	dup io::read_file switch {
-		Ok { strings::lines! fn { len 0 > } filter 1 swap fn { pick pick rot check_line 1 + } each drop2 }
+	dup source io::read_file switch {
+		Ok { strings::lines! fn { len 0 > } filter dup fn { well_formed } any not if { over no_checksums } 1 swap fn { pick pick rot check_line 1 + } each drop2 }
 		_ { drop status_mode if { drop } else { missing } miss }
 	}
 }
@@ -119,14 +127,12 @@ fn options(f:flag::Flag -- ) {
 	flag::destroy
 }
 
-fn files( -- names:[]str) { os::args fn { "-" strings::starts_with not } filter }
+// The operands: what is no flag, a - alone being standard input, as is no operand at all
+fn operand(arg:str -- yes:i64) { dup "-" strings::starts_with not swap "-" strings::compare 0 == or }
+fn files( -- names:[]str) { os::args fn { operand } filter dup len 0 == if { drop ["-"] } }
 
 fn run() {
-	files dup len 0 == check_mode not and if {
-		"sha256sum: missing file operand" print nl
-		"Try 'sha256sum --help' for more information." print nl
-	}
-	check_mode if { fn { check_file } each } else { fn { hash_file } each }
+	files check_mode if { fn { check_file } each } else { fn { hash_file } each }
 	check_mode failures 0 > and status_mode not and if {
 		"sha256sum: WARNING: " print failures print " computed checksum did NOT match" print nl
 	}

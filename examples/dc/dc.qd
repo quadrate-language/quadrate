@@ -1,11 +1,11 @@
 // dc - desk calculator clone
 // A reverse-polish notation calculator
 //
-// Usage: dc [options]
+// Usage: dc [options] [file ...]
 //
-// dc is a reverse-polish desk calculator which supports unlimited
-// precision arithmetic. It uses a stack-based approach where numbers
-// are pushed onto a stack and operations pop operands and push results.
+// dc is a reverse-polish desk calculator: numbers are pushed onto a stack,
+// and operations pop operands and push results. Numbers are f64, so they
+// hold 15 to 17 significant digits, unlike the original's unlimited precision.
 use flag
 use io
 use math
@@ -85,30 +85,56 @@ fn unimplemented(op:str -- ) {
 
 fn operator(op:str -- ) { dup 0 strings::char_at known if { drop } else { unimplemented } }
 
-// Tokens: a number is a digit first, or an _ or - and then a digit; _ makes it negative
+// Tokens: a number, or else one character, an operator. They need no space between them:
+// `2 3+p` is four. A number is digits, with a point among or before them, after an _ if it
+// is negative. A - does the same where a word starts, and subtracts elsewhere: `5 -2` is
+// two numbers, `5 3-2` is three and an operator
 
 fn digit_at(tok:str i:i64 -- yes:i64) { over len over > if { strings::char_at unicode::is_digit } else { drop2 0 } }
-fn signed(tok:str -- yes:i64) { 0 strings::char_at dup unicode::underscore == swap unicode::minus == or }
+fn point_at(tok:str i:i64 -- yes:i64) { strings::char_at unicode::dot == }
+fn numeral_at(tok:str i:i64 -- yes:i64) { dup2 digit_at rrot dup2 point_at rrot 1 + digit_at and or }
 
-fn is_number(tok:str -- yes:i64) {
-	dup 0 digit_at if { drop 1 } else { dup len 1 > if { dup signed swap 1 digit_at and } else { drop 0 } }
+// The length of the sign s starts with, first being whether a word starts there
+fn sign_len(first:i64 s:str -- n:i64) {
+	0 strings::char_at dup unicode::underscore == rrot unicode::minus == and or
+}
+
+// Where the digits of s from i on end
+fn digits_end(s:str i:i64 -- s:str end:i64) {
+	over swap fn { unicode::is_digit not } scan dup 0 < if { drop dup len }
+}
+
+// The length of the number s starts with, 0 when it starts with none
+fn number_len(first:i64 s:str -- n:i64) {
+	tuck sign_len dup2 numeral_at if {
+		digits_end dup2 point_at if { 1 + digits_end } nip
+	} else {
+		drop2 0
+	}
 }
 
 fn number(tok:str -- ) {
 	dup 0 strings::char_at unicode::underscore == if {
-		1 over len 1 - strings::substring! strconv::parse_float! 0.0 swap -
-	} else {
-		strconv::parse_float!
+		"_" "-" strings::replace!
 	}
-	push
+	strconv::parse_float switch { Ok { push } _ { drop "dc: number out of range" print nl } }
 }
 
-fn token(tok:str -- ) { dup is_number if { number } else { dup len 0 > if { operator } else { drop } } }
+fn head(s:str n:i64 -- tok:str) { 0 swap strings::substring! }
+fn tail(s:str n:i64 -- rest:str) { over len over - strings::substring! }
 
-// Lines: everything from # on is a comment, and tokens are separated by spaces
+// Runs the token s starts with, and leaves what is after it
+fn token(first:i64 s:str -- rest:str) {
+	tuck number_len dup 0 > if { dup2 head number } else { drop 1 dup2 head operator }
+	tail
+}
+
+fn word(w:str -- ) { 1 swap loop { dup len 0 > while token 0 swap } drop2 }
+
+// Lines: everything from # on is a comment
 
 fn uncomment(input:str -- input:str) { dup "#" strings::index_of dup 0 >= if { 0 swap strings::substring! } else { drop } }
-fn line(input:str -- ) { uncomment strings::trim " " strings::split! fn { token } each }
+fn line(input:str -- ) { uncomment strings::words! fn { word } each }
 
 fn run_file(path:str -- ) {
 	dup io::read_file switch {
@@ -127,6 +153,8 @@ fn repl() {
 	}
 }
 
+fn files( -- names:[]str) { os::args fn { "-" strings::starts_with not } filter }
+
 fn main() {
 	os::args flag::parse
 	dup "-h" "--help" flag::either if { help 0 os::exit }
@@ -136,5 +164,5 @@ fn main() {
 	dup "-f" flag::boolean if { dup "-f" flag::string! run_file 0 os::exit }
 	dup "--file" flag::boolean if { dup "--file" flag::string! run_file 0 os::exit }
 	flag::destroy
-	repl
+	files dup len 0 == if { drop repl } else { fn { run_file } each }
 }

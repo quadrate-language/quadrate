@@ -13,7 +13,7 @@ quad run main.qd
 - Earth-Centered Inertial (ECI) coordinate system
 - Two-stage rocket with realistic parameters
 - Gravity turn trajectory
-- Runge-Kutta 4 numerical integration
+- Euler integration with a fixed time step
 - Real-time terminal display with progress bars
 - Orbital analysis (apoapsis, periapsis, eccentricity)
 - Multi-file project structure (physics, integrator, orbital mechanics)

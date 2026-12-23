@@ -529,6 +529,30 @@ check "SSE loop"      "$(printf 'data: 1\n\ndata: 2\n\ndata: 3\n\ndata: 4\n\ndat
 stop_server
 
 echo ""
+echo "=== examples/links-api ==="
+# It listens on a fixed port, so a copy of it with a free one is what runs
+PORT=$(free_port)
+sed "s/\":8080\"/\":$PORT\"/" "$PROJECT_ROOT/examples/links-api/links-api.qd" > "$WORK_DIR/links-api.qd"
+"$QUADC" "$WORK_DIR/links-api.qd" -o "$WORK_DIR/links-api" > "$WORK_DIR/build.log" 2>&1 || {
+    echo -e "${RED}FAIL${NC}: could not compile links-api.qd"
+    cat "$WORK_DIR/build.log"
+    exit 1
+}
+
+LINKS="http://127.0.0.1:$PORT"
+start_server "$LINKS/" "$WORK_DIR/links-api"
+
+# An id that is not a number aborted the whole server
+for id in abc 1x 99999999999999999999 -1 4; do
+    check "404, GET /links/$id"  '{"error":"not found"}|404'  -w '|%{http_code}' "$LINKS/links/$id"
+done
+check "GET /links/:id after those"  '{"id":1,"url":"https://sr.ht","title":"Sourcehut"}|200'  -w '|%{http_code}' "$LINKS/links/1"
+check "400, search without q"       '{"error":"missing q parameter"}|400'  -w '|%{http_code}' "$LINKS/search"
+check "400, echo without a body"    '{"error":"empty body"}|400'  -w '|%{http_code}' -X POST "$LINKS/echo"
+
+stop_server
+
+echo ""
 if [ "$TESTS_FAILED" -gt 0 ]; then
     echo -e "${RED}FAILED${NC}: $TESTS_FAILED of $TESTS_RUN checks failed"
     exit 1

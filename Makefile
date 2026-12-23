@@ -228,10 +228,16 @@ fuzz:
 	@echo "Running $(TARGET) for $(TIME) seconds..."
 	@./build/fuzz/tests/fuzz/$(TARGET) $(if $(filter fuzz_lsp_text,$(TARGET)),,tests/fuzz/corpus/) -max_len=$(LEN) -max_total_time=$(TIME) >/dev/null 2>&1 && echo "Done. No crashes found." || echo "Fuzzer crashed - check for crash-* files"
 
+# Every example with a meson.build, found rather than listed: the list left out what was
+# added after it. examples/kernel has none, on purpose: it is a freestanding x86_64 image,
+# linked by its own Makefile with a GNU-style ld that writes x86_64 ELF, which macOS and
+# other architectures do not have, and it runs in QEMU only.
+EXAMPLES := $(foreach dir,$(patsubst examples/%/meson.build,%,$(wildcard examples/*/meson.build)),examples/$(dir)/$(dir))
+
 examples: debug
 	@mkdir -p dist/examples
 	meson setup $(BUILD_DIR_DEBUG) --buildtype=debug --reconfigure -Dbuild_examples=true $(MESON_FLAGS)
-	meson compile -C $(BUILD_DIR_DEBUG) examples/embed/embed examples/embed/embed_copy tests/embed/multi-module-test tests/embed/multi-module-test_copy tests/embed/native-functions-test tests/embed/native-functions-test_copy tests/embed/incremental-test tests/embed/incremental-test_copy tests/embed/typed-native-test tests/embed/typed-native-test_copy tests/embed/embed-comprehensive-test tests/embed/embed-comprehensive-test_copy tests/embed/cross-tier-test tests/embed/cross-tier-test_copy examples/ffi/ffi examples/hello-world/hello-world examples/hello-world-c/hello-world-c examples/bmi/bmi examples/dc/dc examples/decimal/decimal examples/defer/defer examples/donut/donut examples/errors/errors examples/fibonacci/fibonacci examples/modules/modules examples/sha256sum/sha256sum examples/sierpinski/sierpinski examples/stars/stars examples/threading/threading
+	meson compile -C $(BUILD_DIR_DEBUG) examples/embed/embed_copy tests/embed/multi-module-test tests/embed/multi-module-test_copy tests/embed/native-functions-test tests/embed/native-functions-test_copy tests/embed/incremental-test tests/embed/incremental-test_copy tests/embed/typed-native-test tests/embed/typed-native-test_copy tests/embed/embed-comprehensive-test tests/embed/embed-comprehensive-test_copy tests/embed/cross-tier-test tests/embed/cross-tier-test_copy $(EXAMPLES)
 	@echo "Copying shared libraries for embed examples..."
 	@install -m 755 $(BUILD_DIR_DEBUG)/lib/qd/libqd.so dist/lib/
 	@install -m 755 $(BUILD_DIR_DEBUG)/lib/rt/libqdrt.so dist/lib/
