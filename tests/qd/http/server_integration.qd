@@ -87,9 +87,18 @@ def v1_middleware(c:http::Ctx -- ) {
 	c "X-Group" "v1" http::set_header
 }
 
+// The engine for handle_stop: a handler gets only the request's context
+var engine:ptr = 0
+
+def handle_stop(c:http::Ctx -- ) {
+	c 200 "stopping" http::string
+	engine http::stop
+}
+
 fn main() {
 	// Create engine with routes
 	http::engine -> e
+	e -> engine
 
 	e "/" &handle_hello http::GET
 	e "/json" &handle_json http::GET
@@ -105,6 +114,7 @@ fn main() {
 	e "/items" &handle_item_put http::PUT
 	e "/items" &handle_item_delete http::DELETE
 	e "/any" &handle_any http::ANY
+	e "/stop" &handle_stop http::GET
 
 	e &global_middleware http::use
 
@@ -121,6 +131,7 @@ fn main() {
 	// Start server (blocking) on the address tests/run_http_test.sh passes, e.g. ":8765"
 	os::args -> args
 	e args 0 nth http::run!
+	"stopped" print nl
 	e http::free_engine
 	args free
 }

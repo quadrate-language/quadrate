@@ -238,7 +238,29 @@ client_check "POST an empty body"  "200"                              "$BASE/bod
 client_check "nothing listening"   "error 2"                          "http://127.0.0.1:1/"
 client_check "not an http URL"     "error 6"                          "ftp://127.0.0.1/"
 
-stop_server
+# Last, as it ends the server: http::stop, called from a handler, makes http::run return
+check "GET /stop"                  "stopping"                         "$BASE/stop"
+TESTS_RUN=$((TESTS_RUN + 1))
+for _ in $(seq 1 50); do
+    kill -0 "$SERVER_PID" 2>/dev/null || break
+    sleep 0.1
+done
+if kill -0 "$SERVER_PID" 2>/dev/null; then
+    stop_status="still running after 5 seconds"
+    stop_server
+else
+    stop_status=0
+    wait "$SERVER_PID" || stop_status=$?
+    SERVER_PID=""
+fi
+if [ "$stop_status" = 0 ] && grep -qx "stopped" "$WORK_DIR/server.log"; then
+    echo -e "  ${GREEN}✓${NC} http::stop ends http::run"
+else
+    echo -e "  ${RED}✗${NC} http::stop ends http::run"
+    echo "      exit status: $stop_status"
+    echo "      server log:  $(cat "$WORK_DIR/server.log")"
+    TESTS_FAILED=$((TESTS_FAILED + 1))
+fi
 
 # A chunked response, which the client must decode
 if command -v python3 > /dev/null 2>&1; then

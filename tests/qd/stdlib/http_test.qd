@@ -40,6 +40,12 @@ test "http engine creation" {
 	e http::free_engine
 }
 
+test "http handle_one without a listening server" {
+	http::engine -> e
+	e http::handle_one 0 testing::assert_eq
+	e http::free_engine
+}
+
 // Smoke test: every kind of registration is accepted and freed without a crash. Which
 // requests the routes answer is checked by tests/run_http_test.sh against a live server.
 test "http registration smoke test" {
