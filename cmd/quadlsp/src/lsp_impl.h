@@ -246,6 +246,7 @@ private:
 		std::uintmax_t size = 0;
 		std::vector<WorkspaceSymbol> symbols;
 	};
+
 	std::vector<WorkspaceSymbol> extractWorkspaceSymbols(const std::string& text);
 	// Bring fileSymbols_ up to date with the disk, parsing only new and changed files
 	void refreshFileSymbols(const std::set<std::string>& openFiles);

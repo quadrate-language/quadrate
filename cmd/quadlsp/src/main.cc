@@ -1760,8 +1760,8 @@ struct SemanticTokenKind {
 };
 
 // Decide how to highlight the identifier `word`, which starts at `start` in `text`
-static SemanticTokenKind classifyIdentifier(const std::string& word, const std::string& text, size_t start,
-		const std::set<std::string>& structTypeNames) {
+static SemanticTokenKind classifyIdentifier(
+		const std::string& word, const std::string& text, size_t start, const std::set<std::string>& structTypeNames) {
 	if (isKeyword(word)) {
 		// 'fn' and 'def' introduce a function
 		return {TOKEN_KEYWORD, (word == "fn" || word == "def") ? MOD_DECLARATION : 0};
@@ -3079,8 +3079,8 @@ std::vector<std::string> QuadrateLSP::collectWorkspaceFiles(const std::string& d
 }
 
 static std::string toLowerAscii(std::string text) {
-	std::transform(text.begin(), text.end(), text.begin(),
-			[](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+	std::transform(
+			text.begin(), text.end(), text.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
 	return text;
 }
 
@@ -3129,6 +3129,7 @@ void QuadrateLSP::handleWorkspaceSymbols(const std::string& id, const std::strin
 		std::string uri;
 		const WorkspaceSymbol* symbol;
 	};
+
 	std::vector<Match> matches[3];
 	auto addMatches = [&](const std::string& path, const std::vector<WorkspaceSymbol>& symbols) {
 		std::string uri;
