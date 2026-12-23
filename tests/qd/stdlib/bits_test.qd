@@ -140,3 +140,23 @@ test "bits::lowest_bit" {
 	12 bits::lowest_bit 4 testing::assert_eq
 	128 bits::lowest_bit 128 testing::assert_eq
 }
+
+test "bits::rotate at full width" {
+	-81985529216486896 0 64 bits::rotate_left -81985529216486896 testing::assert_eq
+	-81985529216486896 0 64 bits::rotate_right -81985529216486896 testing::assert_eq
+	-81985529216486896 64 64 bits::rotate_left -81985529216486896 testing::assert_eq
+	-81985529216486896 64 64 bits::rotate_right -81985529216486896 testing::assert_eq
+	-9223372036854775807 1 64 bits::rotate_left 3 testing::assert_eq
+	3 1 64 bits::rotate_right -9223372036854775807 testing::assert_eq
+}
+
+test "bits::rotate reduces the count" {
+	3 0 4 bits::rotate_left 3 testing::assert_eq
+	3 5 4 bits::rotate_left 6 testing::assert_eq
+	6 5 4 bits::rotate_right 3 testing::assert_eq
+}
+
+test "bits::set_bits at full width" {
+	12345 -2 0 64 bits::set_bits -2 testing::assert_eq
+	-1 0 0 63 bits::set_bits -9223372036854775807 1 - testing::assert_eq
+}

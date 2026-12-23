@@ -378,7 +378,7 @@ Reverse the bottom N bits.
 
 ### `fn` rotate_left
 
-Rotate bits left within a width.
+Rotate bits left within a width. A count of `w` or more is reduced modulo `w`.
 
 **Signature:** `(v:i64 b:i64 w:i64 -- result:i64)`
 
@@ -402,7 +402,7 @@ Rotate bits left within a width.
 
 ### `fn` rotate_right
 
-Rotate bits right within a width.
+Rotate bits right within a width. A count of `w` or more is reduced modulo `w`.
 
 **Signature:** `(v:i64 b:i64 w:i64 -- result:i64)`
 

@@ -185,19 +185,19 @@ namespace Qd {
 
 	void LlvmGenerator::Impl::generateInlineIntAdd(llvm::Value* ctx) {
 		auto boc = setupBinaryOp(ctx);
-		llvm::Value* result = builder->CreateNSWAdd(boc.value1, boc.value2, "add_result");
+		llvm::Value* result = builder->CreateAdd(boc.value1, boc.value2, "add_result");
 		finishBinaryOp(boc, result);
 	}
 
 	void LlvmGenerator::Impl::generateInlineIntSub(llvm::Value* ctx) {
 		auto boc = setupBinaryOp(ctx);
-		llvm::Value* result = builder->CreateNSWSub(boc.value1, boc.value2, "sub_result");
+		llvm::Value* result = builder->CreateSub(boc.value1, boc.value2, "sub_result");
 		finishBinaryOp(boc, result);
 	}
 
 	void LlvmGenerator::Impl::generateInlineIntMul(llvm::Value* ctx) {
 		auto boc = setupBinaryOp(ctx);
-		llvm::Value* result = builder->CreateNSWMul(boc.value1, boc.value2, "mul_result");
+		llvm::Value* result = builder->CreateMul(boc.value1, boc.value2, "mul_result");
 		finishBinaryOp(boc, result);
 	}
 

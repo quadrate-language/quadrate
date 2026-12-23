@@ -780,28 +780,7 @@ pub fn kv(key:str value:str -- kv:str) {
 /// @example "age" 42 json::kv_int print  // "age":42
 pub def kv_int(key:str value:i64 -- kv:str) {
 	key encode ":" strings::concat
-	0 -> neg
-	value 0 < if {
-		value -1 * -> value
-		1 -> neg
-	}
-	"" -> digits
-	value 0 == if {
-		"0" -> digits
-	} else {
-		loop {
-			value 0 > if {
-				value 10 % unicode::digit0 + strings::from_char digits strings::concat -> digits
-				value 10 / -> value
-			} else {
-				break
-			}
-		}
-	}
-	neg 1 == if {
-		"-" digits strings::concat -> digits
-	}
-	digits strings::concat
+	value cast<str> strings::concat
 }
 
 /// Build a key-value pair with boolean value.

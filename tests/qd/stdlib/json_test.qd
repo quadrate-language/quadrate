@@ -1,5 +1,6 @@
 // Unit tests for the json module
 use json
+use limits
 use sb
 use strings
 use strconv
@@ -246,6 +247,13 @@ test "json::kv_int zero" {
 	"count" 0 json::kv_int -> result
 	// Expected: "count":0
 	q strings::from_char "count" strings::concat q strings::from_char strings::concat ":0" strings::concat -> expected
+	result expected testing::assert_eq
+}
+
+test "json::kv_int smallest i64" {
+	34 -> q
+	"k" limits::I64Min json::kv_int -> result
+	q strings::from_char "k" strings::concat q strings::from_char strings::concat ":-9223372036854775808" strings::concat -> expected
 	result expected testing::assert_eq
 }
 

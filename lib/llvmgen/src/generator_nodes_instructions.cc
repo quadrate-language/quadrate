@@ -439,13 +439,13 @@ namespace Qd {
 			}
 			switch (arith.op) {
 			case '+':
-				compileTimeStack.push_back(builder->CreateNSWAdd(a, b, "add"));
+				compileTimeStack.push_back(builder->CreateAdd(a, b, "add"));
 				break;
 			case '-':
-				compileTimeStack.push_back(builder->CreateNSWSub(a, b, "sub"));
+				compileTimeStack.push_back(builder->CreateSub(a, b, "sub"));
 				break;
 			case '*':
-				compileTimeStack.push_back(builder->CreateNSWMul(a, b, "mul"));
+				compileTimeStack.push_back(builder->CreateMul(a, b, "mul"));
 				break;
 			case '/':
 				emitDivisorZeroCheck(ctx, b, "div");
@@ -560,7 +560,7 @@ namespace Qd {
 				compileTimeStack.push_back(
 						builder->CreateFAdd(a, llvm::ConstantFP::get(builder->getDoubleTy(), 1.0), "finc"));
 			} else {
-				compileTimeStack.push_back(builder->CreateNSWAdd(a, builder->getInt64(1), "inc"));
+				compileTimeStack.push_back(builder->CreateAdd(a, builder->getInt64(1), "inc"));
 			}
 			return true;
 		}
@@ -571,7 +571,7 @@ namespace Qd {
 				compileTimeStack.push_back(
 						builder->CreateFSub(a, llvm::ConstantFP::get(builder->getDoubleTy(), 1.0), "fdec"));
 			} else {
-				compileTimeStack.push_back(builder->CreateNSWSub(a, builder->getInt64(1), "dec"));
+				compileTimeStack.push_back(builder->CreateSub(a, builder->getInt64(1), "dec"));
 			}
 			return true;
 		}

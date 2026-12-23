@@ -150,10 +150,9 @@ pub fn (sb:StringBuilder) append_value(x:any -- sb2:StringBuilder) {
 /// @return sb2 StringBuilder Updated builder
 /// @example builder 42 sb::append_int -> builder
 pub def (sb:StringBuilder) append_int(n:i64 -- sb2:StringBuilder) {
-	// Handle negative
+	// Handle negative. n itself stays negative: the smallest i64 has no positive counterpart
 	n 0 < if {
 		sb unicode::minus append_char -> sb
-		0 n - -> n
 	}
 
 	// Handle zero
@@ -193,7 +192,9 @@ pub def (sb:StringBuilder) append_int(n:i64 -- sb2:StringBuilder) {
 			n 0 == if {
 				break
 			}
-			n 10 % unicode::digit0 + -> digit
+			n 10 % -> digit
+			digit 0 < if { digit neg -> digit }
+			digit unicode::digit0 + -> digit
 			digit buf pos mem::set_byte
 			pos 1 - -> pos
 			n 10 / -> n

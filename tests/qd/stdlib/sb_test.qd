@@ -1,4 +1,5 @@
 // Unit tests for the sb (StringBuilder) module
+use limits
 use sb
 use strings
 use testing
@@ -53,6 +54,16 @@ test "sb::append_int zero" {
 	builder 0 sb::append_int -> builder
 	builder sb::build "0" testing::assert_eq
 	builder sb::free
+}
+
+test "sb::append_int at the i64 limits" {
+	sb::new -> builder
+	builder limits::I64Min sb::append_int -> builder
+	builder " " sb::append -> builder
+	builder limits::I64Max sb::append_int -> builder
+	builder sb::finish "-9223372036854775808 9223372036854775807" testing::assert_eq
+	limits::I64Min -> n
+	$"{n}" "-9223372036854775808" testing::assert_eq
 }
 
 test "sb::len" {

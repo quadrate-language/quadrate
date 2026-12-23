@@ -61,7 +61,7 @@ namespace Qd {
 		llvm::Value* value2iPtrCast = builder->CreateBitCast(value2Ptr, ptrTy);
 		llvm::Value* value2 = builder->CreateLoad(int64Ty, value2iPtrCast, "value2");
 
-		llvm::Value* result = builder->CreateNSWAdd(value1, value2, "add_result");
+		llvm::Value* result = builder->CreateAdd(value1, value2, "add_result");
 		finishTypeAwareOp(toc, result, value1iPtrCast);
 
 		// Slow path
@@ -83,7 +83,7 @@ namespace Qd {
 		llvm::Value* value2iPtrCast = builder->CreateBitCast(value2Ptr, ptrTy);
 		llvm::Value* value2 = builder->CreateLoad(int64Ty, value2iPtrCast, "value2");
 
-		llvm::Value* result = builder->CreateNSWSub(value1, value2, "sub_result");
+		llvm::Value* result = builder->CreateSub(value1, value2, "sub_result");
 		finishTypeAwareOp(toc, result, value1iPtrCast);
 
 		builder->SetInsertPoint(toc.slowPath);
@@ -104,7 +104,7 @@ namespace Qd {
 		llvm::Value* value2iPtrCast = builder->CreateBitCast(value2Ptr, ptrTy);
 		llvm::Value* value2 = builder->CreateLoad(int64Ty, value2iPtrCast, "value2");
 
-		llvm::Value* result = builder->CreateNSWMul(value1, value2, "mul_result");
+		llvm::Value* result = builder->CreateMul(value1, value2, "mul_result");
 		finishTypeAwareOp(toc, result, value1iPtrCast);
 
 		builder->SetInsertPoint(toc.slowPath);

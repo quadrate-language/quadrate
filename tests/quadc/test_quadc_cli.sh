@@ -341,6 +341,38 @@ else
     pass "a word with no inputs has a native version, unless it reads a str global or constant"
 fi
 
+# Integer overflow wraps at every optimisation level: LLVM may not assume it never happens
+cat > wrap.qd << 'EOF'
+def add(x:i64 -- r:i64) { x 1 + x < }
+def sub(x:i64 -- r:i64) { x 1 - x > }
+def inc(x:i64 -- r:i64) { x ++ x < }
+def dec(x:i64 -- r:i64) { x -- x > }
+def mul(x:i64 -- r:i64) { x 2 * 2 / x == }
+fn main() {
+	9223372036854775807 add print
+	-9223372036854775807 1 - sub print
+	9223372036854775807 inc print
+	-9223372036854775807 1 - dec print
+	9223372036854775807 mul print nl
+}
+EOF
+for level in -O0 -O1 -O2 -O3; do
+    if ! output=$("$QUADC" "$level" wrap.qd -o "wrap$level" 2>&1); then
+        fail "overflow comparisons did not compile at $level" "$output"
+    elif output=$("./wrap$level" 2>&1); [[ "$output" != "11110" ]]; then
+        fail "integer overflow does not wrap at $level" "expected 11110, got: $output"
+    else
+        pass "integer overflow wraps at $level"
+    fi
+done
+if ! output=$("$QUADC" --dump-ir wrap.qd -o wrap_ir 2>&1); then
+    fail "overflow comparisons did not compile with --dump-ir" "$(tail -n 3 <<< "$output")"
+elif grep -qE '= (add|sub|mul) (nuw )?nsw ' <<< "$output"; then
+    fail "integer arithmetic is emitted as no-signed-wrap"
+else
+    pass "integer arithmetic is not emitted as no-signed-wrap"
+fi
+
 # ===================================================================
 # Summary
 # ===================================================================

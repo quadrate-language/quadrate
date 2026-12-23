@@ -94,34 +94,46 @@ pub fn extract(value:i64 start_bit:i64 num_bits:i64 -- result:i64) {
 /// @return result i64 Modified target
 /// @example 0 0b101 2 3 bits::set_bits print  // 20 (0b10100)
 pub def set_bits(tgt:i64 val:i64 sb:i64 nb:i64 -- result:i64) {
-	1 nb shl 1 - -> bit_mask
+	-1 nb mask -> bit_mask
 	bit_mask sb shl -> positioned_mask
 	positioned_mask __not tgt __and -> cleared
 	val nb mask sb shl cleared __or
 }
 
-/// Rotate bits left within a width.
+/// Rotate bits left within a width. A count of `w` or more is reduced modulo `w`.
 /// @param v i64 Value to rotate
 /// @param b i64 Positions to rotate
 /// @param w i64 Bit width to rotate within
 /// @return result i64 Rotated value
 /// @example 0b0011 1 4 bits::rotate_left print  // 6 (0b0110)
 pub def rotate_left(v:i64 b:i64 w:i64 -- result:i64) {
-	v w b - shr -> high
-	v b shl w mask -> low
-	high low __or
+	b 0 == if { 0 } else { b w % } -> n
+	// Shifting by the full width is out of range when w is 64
+	n 0 == if {
+		v
+	} else {
+		v w n - shr -> high
+		v n shl w mask -> low
+		high low __or
+	}
 }
 
-/// Rotate bits right within a width.
+/// Rotate bits right within a width. A count of `w` or more is reduced modulo `w`.
 /// @param v i64 Value to rotate
 /// @param b i64 Positions to rotate
 /// @param w i64 Bit width to rotate within
 /// @return result i64 Rotated value
 /// @example 0b0110 1 4 bits::rotate_right print  // 3 (0b0011)
 pub def rotate_right(v:i64 b:i64 w:i64 -- result:i64) {
-	v b mask w b - shl -> low
-	v b shr w mask -> high
-	high low __or
+	b 0 == if { 0 } else { b w % } -> n
+	// Shifting by the full width is out of range when w is 64
+	n 0 == if {
+		v
+	} else {
+		v n mask w n - shl -> low
+		v n shr w mask -> high
+		high low __or
+	}
 }
 
 /// Count set bits (population count).

@@ -176,6 +176,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Integer `+`, `-`, `*`, `++` and `--` could break on overflow in optimised builds.** They were emitted with a promise to LLVM that they never overflow, so with `-O1` and up `x 1 + x <` could come out false for the largest i64. They wrap at every level, as the specification says.
+- **`json::kv_int` and `sb::append_int` wrote garbage for the smallest i64**, and so did string interpolation of an integer, which uses the latter. All write `-9223372036854775808`.
+- **`bits::rotate_left`, `bits::rotate_right` and `bits::set_bits` aborted at full width.** Rotating a 64-bit value by 0 and setting a field of 64 bits shifted by 64. A rotation count of the width or more is now reduced modulo the width.
 - **`hex::encode` and `hex::encode_lower` lost bytes of non-ASCII text.** They wrote the low byte of each character, so `"é"` gave `E9`; it is now `C3A9`, which decodes back to `"é"`. `hex::encoded_len` counts bytes too.
 - **`http::body` cut a request body at its first NUL byte**, so a binary upload was sent short. `os::exec` did the same to a command's output, and `os::popen` to each line.
 - **`strings::column` measured cells in bytes**, so a cell with accents got too little padding, and could be cut in the middle of a character. Widths now count characters.
