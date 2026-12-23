@@ -76,6 +76,20 @@ test "time::weekday from epoch" {
 	0 time::weekday time::Thursday testing::assert_eq
 }
 
+test "time::weekday before epoch" {
+	-1 time::weekday time::Wednesday testing::assert_eq // 1969-12-31 23:59:59
+	-86400 time::weekday time::Wednesday testing::assert_eq // 1969-12-31 00:00:00
+	-86401 time::weekday time::Tuesday testing::assert_eq // 1969-12-30 23:59:59
+	-259201 time::weekday time::Sunday testing::assert_eq // 1969-12-28 23:59:59
+	-345601 time::weekday time::Saturday testing::assert_eq // 1969-12-27 23:59:59
+	-604801 time::weekday time::Wednesday testing::assert_eq // 1969-12-24 23:59:59
+}
+
+test "time::iso_week before epoch" {
+	-259201 time::iso_week 52 testing::assert_eq // 1969-12-28 23:59:59, Sunday
+	-259200 time::iso_week 1 testing::assert_eq // 1969-12-29 00:00:00, Monday
+}
+
 test "time::date creates timestamp" {
 	1970 1 1 0 0 0 time::date 0 testing::assert_eq
 }

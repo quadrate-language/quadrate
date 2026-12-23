@@ -282,8 +282,10 @@ pub fn second(ts:i64 -- s:i64) {
 /// @return wd i64 Weekday (0=Sunday)
 /// @example time::unix time::weekday print
 pub fn weekday(ts:i64 -- wd:i64) {
+	// Division rounds toward zero, so before 1970 a partial day needs one day less
+	dup 86400 % 0 < if { 86400 / 1 - } else { 86400 / }
 	// Jan 1, 1970 was Thursday (4)
-	86400 / 4 + -> days
+	4 + -> days
 	days 0 < if {
 		days 7 % 7 + 7 %
 	} else {
