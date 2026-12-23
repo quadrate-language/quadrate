@@ -224,32 +224,46 @@ test "waitgroup::add multiple times" {
 }
 
 test "thread with channel communication" {
-	100 thread::chan_buffered! -> ch
-	ch 100 send!
-	ch 200 send!
-	ch 300 send!
+	thread::chan_new! -> ch
+	fn {
+		ch 100 send!
+		ch 200 send!
+		ch 300 send!
+	} thread::spawn! -> t
 	ch recv! -> v1
 	ch recv! -> v2
 	ch recv! -> v3
+	t join!
 	v1 100 testing::assert_eq
 	v2 200 testing::assert_eq
 	v3 300 testing::assert_eq
 	ch free
 }
 
+// The yield between the read and the write invites another thread in, so updates are
+// lost unless the mutex keeps the others out.
 test "mutex protects shared memory" {
 	8 mem::alloc! -> counter
 	0 counter 0 mem::set_i64
 	thread::mutex_new! -> m
-	m lock!
-	counter 0 mem::get_i64 -> val
-	val 1 + counter 0 mem::set_i64
-	m unlock!
-	m lock!
-	counter 0 mem::get_i64 -> val2
-	val2 1 + counter 0 mem::set_i64
-	m unlock!
-	counter 0 mem::get_i64 2 testing::assert_eq
+	fn {
+		0 1000 1 for i {
+			m lock!
+			counter 0 mem::get_i64 -> val
+			thread::yield
+			val 1 + counter 0 mem::set_i64
+			m unlock!
+		}
+	} -> worker
+	worker thread::spawn! -> t1
+	worker thread::spawn! -> t2
+	worker thread::spawn! -> t3
+	worker thread::spawn! -> t4
+	t1 join!
+	t2 join!
+	t3 join!
+	t4 join!
+	counter 0 mem::get_i64 4000 testing::assert_eq
 	counter mem::free
 	m free
 }
