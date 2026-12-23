@@ -717,7 +717,7 @@ pub def (v:Vec3) distance(other:Vec3 -- result:f64) {
 	math::sqrt
 }
 
-/// Angle between this vector and another.
+/// Angle between this vector and another. 0 if either vector has zero length.
 /// @param other Vec3 Other vector
 /// @return result f64 Angle in radians [0, π]
 /// @example v3 other3 angle_between -> a
@@ -725,7 +725,23 @@ pub def (v:Vec3) angle_between(other:Vec3 -- result:f64) {
 	v <<x other <<x * v <<y other <<y * + v <<z other <<z * + -> dot_val
 	v <<x v <<x * v <<y v <<y * + v <<z v <<z * + math::sqrt -> v_len
 	other <<x other <<x * other <<y other <<y * + other <<z other <<z * + math::sqrt -> o_len
-	dot_val v_len o_len * / math::acos
+	v_len o_len * -> len_product
+	len_product 0.0 == if {
+		0.0
+	} else {
+		// Rounding can push the cosine of (anti)parallel vectors just outside acos's domain.
+		// Not math::clamp: it would turn a NaN into a bound and hide it.
+		dot_val len_product / -> cosine
+		cosine 1.0 > if {
+			0.0
+		} else {
+			cosine -1.0 < if {
+				math::Pi
+			} else {
+				cosine math::acos
+			}
+		}
+	}
 }
 
 // ============================================================================

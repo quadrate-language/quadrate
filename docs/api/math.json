@@ -179,7 +179,7 @@
       "name": "angle_between",
       "signature": "(v:Vec3) angle_between(other:Vec3 -- result:f64)",
       "failable": false,
-      "description": "Angle between this vector and another.",
+      "description": "Angle between this vector and another. 0 if either vector has zero length.",
       "params": [{"name": "other", "type": "Vec3", "description": "Other vector"}],
       "returns": [{"name": "result", "type": "f64", "description": "Angle in radians [0, π]"}],
       "errors": [],

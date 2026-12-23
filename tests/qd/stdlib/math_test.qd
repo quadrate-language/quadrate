@@ -627,6 +627,18 @@ test "math::Vec3 angle_between" {
 	b a angle_between math::Pi 2.0 / 0.0001 testing::assert_approx_eq
 }
 
+test "math::Vec3 angle_between parallel vectors" {
+	// The cosine rounds to 1.0000000000000002 here, outside acos's domain.
+	math::vec3_one math::vec3_one angle_between 0.0 0.0001 testing::assert_approx_eq
+	math::vec3_one math::vec3_one neg angle_between math::Pi 0.0001 testing::assert_approx_eq
+}
+
+test "math::Vec3 angle_between zero-length vector" {
+	math::vec3_zero math::vec3_one angle_between 0.0 testing::assert_eq
+	math::vec3_one math::vec3_zero angle_between 0.0 testing::assert_eq
+	math::vec3_zero math::vec3_zero angle_between 0.0 testing::assert_eq
+}
+
 // ============================================================================
 // Vec4 additional tests
 // ============================================================================

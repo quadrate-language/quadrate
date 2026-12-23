@@ -703,7 +703,7 @@ v3 other3 distance  // d
 
 #### `fn` angle_between
 
-Angle between this vector and another.
+Angle between this vector and another. 0 if either vector has zero length.
 
 **Signature:** `(v:Vec3) angle_between(other:Vec3 -- result:f64)`
 
