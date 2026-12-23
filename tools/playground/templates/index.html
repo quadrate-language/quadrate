@@ -168,6 +168,7 @@
             font-size: inherit;
             line-height: inherit;
         }
+        .hl-line { display: block; }
         /* Syntax highlighting colors */
         .hl-keyword { color: #BB9AF7; }
         .hl-type { color: #e5c07b; }
@@ -910,15 +911,57 @@
             return result;
         }
 
-        function highlightCode(code) {
-            const lines = code.split('\n');
-            return lines.map((line, idx) => highlightLine(line, idx + 1)).join('\n');
+        // What is on screen now, so that a render only touches what differs.
+        // Each entry is the line's source, prefixed by whether it is an error line.
+        let renderedLines = [];
+        let renderedNumbers = '';
+
+        function renderHighlight() {
+            const lines = editor.value.split('\n');
+            const next = lines.map((line, idx) => (errorLines.has(idx + 1) ? '!' : ' ') + line);
+            const prev = renderedLines;
+
+            // An edit leaves the lines before and after it alone: replace only those between
+            let start = 0;
+            while (start < prev.length && start < next.length && prev[start] === next[start]) start++;
+            let prevEnd = prev.length;
+            let nextEnd = next.length;
+            while (prevEnd > start && nextEnd > start && prev[prevEnd - 1] === next[nextEnd - 1]) {
+                prevEnd--;
+                nextEnd--;
+            }
+
+            if (start < prevEnd) {
+                const stale = document.createRange();
+                stale.setStart(highlight, start);
+                stale.setEnd(highlight, prevEnd);
+                stale.deleteContents();
+            }
+            if (start < nextEnd) {
+                // The newline gives an empty line its height
+                const html = lines.slice(start, nextEnd)
+                    .map((line, idx) => `<span class="hl-line">${highlightLine(line, start + idx + 1)}\n</span>`)
+                    .join('');
+                if (start === 0) {
+                    highlight.insertAdjacentHTML('afterbegin', html);
+                } else {
+                    highlight.children[start - 1].insertAdjacentHTML('afterend', html);
+                }
+            }
+            renderedLines = next;
+
+            updateLineNumbers(lines.length);
+            // The scroll event may have come before the new lines existed to scroll to
+            syncScroll();
         }
 
-        function updateLineNumbers() {
-            const lines = editor.value.split('\n');
+        function updateLineNumbers(count) {
+            const key = count + ':' + [...errorLines].join();
+            if (key === renderedNumbers) return;
+            renderedNumbers = key;
+
             const nums = [];
-            for (let i = 1; i <= lines.length; i++) {
+            for (let i = 1; i <= count; i++) {
                 if (errorLines.has(i)) {
                     nums.push(`<span class="error-line">${i}</span>`);
                 } else {
@@ -928,9 +971,14 @@
             lineNumbers.innerHTML = nums.join('<br>');
         }
 
+        // Render before the next paint, once however many changes come before it
+        let highlightFrame = 0;
         function updateHighlight() {
-            highlight.innerHTML = highlightCode(editor.value) + '\n';
-            updateLineNumbers();
+            if (highlightFrame) return;
+            highlightFrame = requestAnimationFrame(() => {
+                highlightFrame = 0;
+                renderHighlight();
+            });
         }
 
         function syncScroll() {
