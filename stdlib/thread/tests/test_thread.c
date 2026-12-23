@@ -8,6 +8,7 @@
 #include <quadrate/rt/runtime.h>
 #include <quadrate/rt/stack.h>
 #include <quadrate/thread/thread.h>
+#include <stdatomic.h>
 #include <stdlib.h>
 #include <string.h>
 #include <threads.h>
@@ -20,6 +21,18 @@ static qd_context* create_test_context(void) {
 
 static void destroy_test_context(qd_context* ctx) {
 	qd_free_context(ctx);
+}
+
+static int64_t pop_int(qd_context* ctx) {
+	qd_stack_element_t elem;
+	qd_stack_pop(ctx->st, &elem);
+	return elem.value.i;
+}
+
+static void* pop_ptr(qd_context* ctx) {
+	qd_stack_element_t elem;
+	qd_stack_pop(ctx->st, &elem);
+	return elem.value.p;
 }
 
 // ============================================================================
@@ -644,6 +657,49 @@ TEST(WaitGroupAddDoneWaitTest) {
 	destroy_test_context(ctx);
 }
 
+typedef struct {
+	void* wg;
+	long delay_ms;
+} waitgroup_peer;
+
+static int delayed_done(void* arg) {
+	waitgroup_peer* peer = arg;
+	qd_context* ctx = create_test_context();
+	sleep_ms(peer->delay_ms);
+	qd_push_p(ctx, peer->wg);
+	usr_thread_raw_wg_done(ctx);
+	destroy_test_context(ctx);
+	return 0;
+}
+
+TEST(WaitGroupWaitBlocksUntilDone) {
+	qd_context* ctx = create_test_context();
+	usr_thread_raw_wg_new(ctx);
+	pop_int(ctx); // discard THREAD_OK
+	void* wg = pop_ptr(ctx);
+
+	qd_push_i(ctx, 1);
+	qd_push_p(ctx, wg);
+	usr_thread_raw_wg_add(ctx);
+
+	const double start = now_ms();
+	waitgroup_peer peer = {wg, 50};
+	thrd_t worker;
+	ASSERT_EQ(thrd_success, thrd_create(&worker, delayed_done, &peer), "worker should start");
+
+	qd_push_p(ctx, wg);
+	usr_thread_raw_wg_wait(ctx);
+	const double waited = now_ms() - start;
+	thrd_join(worker, NULL);
+
+	ASSERT_EQ(THREAD_OK, (int)pop_int(ctx), "wg_wait should push THREAD_OK");
+	ASSERT_TRUE(waited >= 40.0, "wg_wait should block until done is called");
+
+	qd_push_p(ctx, wg);
+	usr_thread_raw_wg_free(ctx);
+	destroy_test_context(ctx);
+}
+
 // ============================================================================
 // Once tests
 // ============================================================================
@@ -850,6 +906,126 @@ TEST(RwLockTryReadTest) {
 	destroy_test_context(ctx);
 }
 
+typedef struct {
+	void* rw;
+	atomic_int* clock; // shared by the peers of one test, orders their acquisitions
+	atomic_int started;
+	atomic_int acquired; // 0 until the lock is held, then the clock's next tick
+} rwlock_peer;
+
+static int rwlock_call(qd_context* ctx, int (*fn)(qd_context*), void* rw) {
+	qd_push_p(ctx, rw);
+	fn(ctx);
+	return (int)pop_int(ctx);
+}
+
+static int locking_writer(void* arg) {
+	rwlock_peer* peer = arg;
+	qd_context* ctx = create_test_context();
+	atomic_store(&peer->started, 1);
+	rwlock_call(ctx, usr_thread_raw_rwlock_write_lock, peer->rw);
+	atomic_store(&peer->acquired, atomic_fetch_add(peer->clock, 1) + 1);
+	rwlock_call(ctx, usr_thread_raw_rwlock_write_unlock, peer->rw);
+	destroy_test_context(ctx);
+	return 0;
+}
+
+static int locking_reader(void* arg) {
+	rwlock_peer* peer = arg;
+	qd_context* ctx = create_test_context();
+	atomic_store(&peer->started, 1);
+	rwlock_call(ctx, usr_thread_raw_rwlock_read_lock, peer->rw);
+	atomic_store(&peer->acquired, atomic_fetch_add(peer->clock, 1) + 1);
+	rwlock_call(ctx, usr_thread_raw_rwlock_read_unlock, peer->rw);
+	destroy_test_context(ctx);
+	return 0;
+}
+
+// Starts the peer and gives it 50 ms to reach the lock
+static void start_rwlock_peer(thrd_t* thread, thrd_start_t fn, rwlock_peer* peer) {
+	ASSERT_EQ(thrd_success, thrd_create(thread, fn, peer), "peer should start");
+	while (!atomic_load(&peer->started)) {
+		sleep_ms(1);
+	}
+	sleep_ms(50);
+}
+
+static void* new_rwlock(qd_context* ctx) {
+	usr_thread_raw_rwlock_new(ctx);
+	pop_int(ctx); // discard THREAD_OK
+	return pop_ptr(ctx);
+}
+
+TEST(RwLockWriterWaitsForReader) {
+	qd_context* ctx = create_test_context();
+	void* rw = new_rwlock(ctx);
+	rwlock_call(ctx, usr_thread_raw_rwlock_read_lock, rw);
+
+	atomic_int clock = 0;
+	rwlock_peer writer = {.rw = rw, .clock = &clock};
+	thrd_t writer_thread;
+	start_rwlock_peer(&writer_thread, locking_writer, &writer);
+	ASSERT_EQ(0, atomic_load(&writer.acquired), "writer should wait while a read lock is held");
+
+	rwlock_call(ctx, usr_thread_raw_rwlock_read_unlock, rw);
+	thrd_join(writer_thread, NULL);
+	ASSERT_EQ(1, atomic_load(&writer.acquired), "read_unlock should wake the writer");
+
+	qd_push_p(ctx, rw);
+	usr_thread_raw_rwlock_free(ctx);
+	destroy_test_context(ctx);
+}
+
+TEST(RwLockReaderWaitsForWriter) {
+	qd_context* ctx = create_test_context();
+	void* rw = new_rwlock(ctx);
+	rwlock_call(ctx, usr_thread_raw_rwlock_write_lock, rw);
+	ASSERT_EQ(0, rwlock_call(ctx, usr_thread_raw_rwlock_try_read, rw), "try_read should fail under a write lock");
+
+	atomic_int clock = 0;
+	rwlock_peer readers[2] = {{.rw = rw, .clock = &clock}, {.rw = rw, .clock = &clock}};
+	thrd_t reader_threads[2];
+	for (int i = 0; i < 2; i++) {
+		start_rwlock_peer(&reader_threads[i], locking_reader, &readers[i]);
+	}
+	ASSERT_EQ(0, atomic_load(&clock), "readers should wait while the write lock is held");
+
+	// Both must wake: signalling just one would leave the other join hanging
+	rwlock_call(ctx, usr_thread_raw_rwlock_write_unlock, rw);
+	for (int i = 0; i < 2; i++) {
+		thrd_join(reader_threads[i], NULL);
+	}
+	ASSERT_EQ(2, atomic_load(&clock), "write_unlock should wake every reader");
+
+	qd_push_p(ctx, rw);
+	usr_thread_raw_rwlock_free(ctx);
+	destroy_test_context(ctx);
+}
+
+TEST(RwLockWaitingWriterGoesBeforeNewReader) {
+	qd_context* ctx = create_test_context();
+	void* rw = new_rwlock(ctx);
+	rwlock_call(ctx, usr_thread_raw_rwlock_read_lock, rw);
+
+	atomic_int clock = 0;
+	rwlock_peer writer = {.rw = rw, .clock = &clock};
+	rwlock_peer reader = {.rw = rw, .clock = &clock};
+	thrd_t writer_thread, reader_thread;
+	start_rwlock_peer(&writer_thread, locking_writer, &writer);
+	start_rwlock_peer(&reader_thread, locking_reader, &reader);
+	ASSERT_EQ(0, atomic_load(&reader.acquired), "a new reader should wait behind a waiting writer");
+
+	rwlock_call(ctx, usr_thread_raw_rwlock_read_unlock, rw);
+	thrd_join(writer_thread, NULL);
+	thrd_join(reader_thread, NULL);
+	ASSERT_EQ(1, atomic_load(&writer.acquired), "the waiting writer should get the lock first");
+	ASSERT_EQ(2, atomic_load(&reader.acquired), "the reader should get the lock after the writer");
+
+	qd_push_p(ctx, rw);
+	usr_thread_raw_rwlock_free(ctx);
+	destroy_test_context(ctx);
+}
+
 // ============================================================================
 // Thread utility tests
 // ============================================================================
@@ -907,7 +1083,7 @@ TEST(ThreadSleepShortTest) {
 }
 
 // ============================================================================
-// Barrier tests (single-thread: threshold=1, should return immediately)
+// Barrier tests
 // ============================================================================
 
 TEST(BarrierSingleThreadTest) {
@@ -939,6 +1115,68 @@ TEST(BarrierSingleThreadTest) {
 	qd_push_p(ctx, barrier_ptr);
 	usr_thread_raw_barrier_free(ctx);
 
+	destroy_test_context(ctx);
+}
+
+#define BARRIER_THREADS 3
+#define BARRIER_ROUNDS 2
+
+typedef struct {
+	void* barrier;
+	long delay_ms;
+	atomic_int* arrived; // one counter per round
+	int64_t serial[BARRIER_ROUNDS];
+	int arrived_at_release[BARRIER_ROUNDS];
+} barrier_peer;
+
+static int barrier_worker(void* arg) {
+	barrier_peer* peer = arg;
+	qd_context* ctx = create_test_context();
+	for (int round = 0; round < BARRIER_ROUNDS; round++) {
+		sleep_ms(peer->delay_ms);
+		atomic_fetch_add(&peer->arrived[round], 1);
+		qd_push_p(ctx, peer->barrier);
+		usr_thread_raw_barrier_wait(ctx);
+		peer->arrived_at_release[round] = atomic_load(&peer->arrived[round]);
+		peer->serial[round] = pop_int(ctx);
+	}
+	destroy_test_context(ctx);
+	return 0;
+}
+
+TEST(BarrierReleasesAllThreads) {
+	qd_context* ctx = create_test_context();
+	qd_push_i(ctx, BARRIER_THREADS);
+	usr_thread_raw_barrier_new(ctx);
+	pop_int(ctx); // discard THREAD_OK
+	void* barrier = pop_ptr(ctx);
+
+	atomic_int arrived[BARRIER_ROUNDS] = {0};
+	barrier_peer peers[BARRIER_THREADS];
+	thrd_t threads[BARRIER_THREADS];
+	for (int i = 0; i < BARRIER_THREADS; i++) {
+		// Staggered, so the early threads really wait for the last one
+		peers[i] = (barrier_peer){.barrier = barrier, .delay_ms = i * 25L, .arrived = arrived};
+		ASSERT_EQ(thrd_success, thrd_create(&threads[i], barrier_worker, &peers[i]), "worker should start");
+	}
+	for (int i = 0; i < BARRIER_THREADS; i++) {
+		thrd_join(threads[i], NULL);
+	}
+
+	for (int round = 0; round < BARRIER_ROUNDS; round++) {
+		int serial = 0, other = 0;
+		for (int i = 0; i < BARRIER_THREADS; i++) {
+			serial += peers[i].serial[round] == 1;
+			other += peers[i].serial[round] == 0;
+			ASSERT_EQ(BARRIER_THREADS, peers[i].arrived_at_release[round],
+					"no thread should pass the barrier before all have arrived");
+		}
+		ASSERT_EQ(1, serial, "exactly one thread per round should be serial");
+		ASSERT_EQ(BARRIER_THREADS - 1, other, "the other threads should get 0");
+	}
+
+	qd_push_p(ctx, barrier);
+	usr_thread_raw_barrier_free(ctx);
 	destroy_test_context(ctx);
 }
 
