@@ -10,9 +10,8 @@
  * goes into a request or response head.
  *
  * usr_http_send is tested against a loopback server for where it stops
- * reading a response, and for its timeout.  Other functions that inherently require networking
- * (usr_http_get, usr_http_run, usr_http_handle_one, usr_http_stop,
- * usr_http_close, and most context/response methods) are not covered
+ * reading a response, and for its timeout, and usr_http_handle_one against a loopback client.
+ * Other functions that inherently require networking (usr_http_get, usr_http_run, and most context/response methods) are not covered
  * here; they need integration tests with a real or loopback server.
  */
 
@@ -1320,8 +1319,15 @@ TEST(HttpResponseEndTest) {
 	EXPECT_FETCH("", "GET", 0, false, "204 has no body", "HTTP/1.1 204 No Content\r\n\r\n");
 	EXPECT_FETCH("", "HEAD", 0, false, "HEAD gets no body", "HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\n");
 	EXPECT_FETCH("hello", "GET", 0, true, "no framing: ends at the close", "HTTP/1.1 200 OK\r\n\r\nhel", "lo");
-	EXPECT_FETCH("error 5", "GET", 0, true, "closed before the final chunk", CHUNKED "5\r\nhello\r\n");
+	EXPECT_FETCH("error 10", "GET", 0, true, "closed before the final chunk", CHUNKED "5\r\nhello\r\n");
+	EXPECT_FETCH("error 10", "GET", 0, true, "closed before Content-Length",
+			"HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\nhello");
+	EXPECT_FETCH("", "HEAD", 0, true, "HEAD, closed after the head", "HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\n");
+	EXPECT_FETCH("", "GET", 0, true, "304, closed after the head",
+			"HTTP/1.1 304 Not Modified\r\nContent-Length: 5\r\n\r\n");
+	EXPECT_FETCH("error 5", "GET", 0, true, "closed within the head", "HTTP/1.1 200 OK\r\nContent-");
 	EXPECT_FETCH("error 5", "GET", 0, false, "a malformed chunk size", CHUNKED "zz\r\n");
+	EXPECT_FETCH("error 5", "GET", 0, false, "a signed chunk size", CHUNKED "+5\r\nhello\r\n0\r\n\r\n");
 	EXPECT_FETCH("error 5", "GET", 0, false, "a chunk longer than its size", CHUNKED "2\r\nhello\r\n");
 	EXPECT_FETCH("error 5", "GET", 0, false, "not HTTP", "SSH-2.0-OpenSSH_9.0\r\n\r\n");
 }
@@ -1503,6 +1509,228 @@ TEST(HttpTimeoutInvalidTest) {
 	qd_stack_push_ptr(ctx->st, elem.value.p);
 	usr_http_free_request(ctx);
 	destroy_test_context(ctx);
+}
+
+/* ------------------------------------------------------------------ */
+/* Test 33: http::handle_one                                          */
+/* ------------------------------------------------------------------ */
+
+/* A route handler that answers with the request's body */
+static int echo_body(qd_context* ctx) {
+	qd_stack_element_t c;
+	qd_stack_pop(ctx->st, &c);
+	qd_stack_push_ptr(ctx->st, c.value.p);
+	qd_push_i(ctx, 200);
+	qd_stack_push_ptr(ctx->st, c.value.p);
+	usr_http_request_body(ctx);
+	return usr_http_string(ctx);
+}
+
+/* A function value, laid out as the runtime's: the function, and no captures */
+static const struct {
+	int (*fn)(qd_context*);
+	void* env;
+} echo_handler = {echo_body, NULL};
+
+/* The number http::handle_one leaves, or minus its error code */
+static int handle_one(qd_context* ctx, void* engine, const char* addr) {
+	qd_stack_push_ptr(ctx->st, engine);
+	qd_push_s(ctx, addr);
+	usr_http_handle_one(ctx);
+	qd_stack_element_t elem;
+	qd_stack_pop(ctx->st, &elem);
+	if (elem.value.i != HTTP_OK) {
+		return -(int)elem.value.i;
+	}
+	qd_stack_pop(ctx->st, &elem);
+	return (int)elem.value.i;
+}
+
+/* A connection to `addr`, or -1 */
+static int connect_to(const struct sockaddr_in* addr) {
+	const int fd = socket(AF_INET, SOCK_STREAM, 0);
+	if (fd >= 0 && connect(fd, (const struct sockaddr*)addr, sizeof(*addr)) != 0) {
+		close(fd);
+		return -1;
+	}
+	return fd;
+}
+
+typedef struct {
+	int fd;
+	const char* parts[4];
+} parts_t;
+
+static void* send_parts(void* arg) {
+	const parts_t* p = arg;
+	for (size_t i = 0; i < 4 && p->parts[i]; i++) {
+		usleep(20000); /* so that the parts arrive apart */
+		if (send(p->fd, p->parts[i], strlen(p->parts[i]), 0) < 0) {
+			break;
+		}
+	}
+	return NULL;
+}
+
+/* Send a request in parts while polling http::handle_one. The status and body of the answer,
+ * as "<status> <body>", for the caller to free. */
+static char* polled_request(qd_context* ctx, void* engine, const char* addr_str, const struct sockaddr_in* addr,
+		parts_t parts) {
+	parts.fd = connect_to(addr);
+	pthread_t thread;
+	if (parts.fd < 0 || pthread_create(&thread, NULL, send_parts, &parts) != 0) {
+		return strdup("could not connect");
+	}
+	/* The connection may take a moment to reach the server's queue */
+	int handled = 0;
+	for (int i = 0; i < 200 && handled == 0; i++) {
+		handled = handle_one(ctx, engine, addr_str);
+		if (handled == 0) {
+			usleep(5000);
+		}
+	}
+	pthread_join(thread, NULL);
+	char response[1024];
+	size_t len = 0;
+	ssize_t got;
+	while (handled == 1 && len < sizeof(response) - 1 &&
+			(got = read(parts.fd, response + len, sizeof(response) - 1 - len)) > 0) {
+		len += (size_t)got;
+	}
+	response[len] = '\0';
+	close(parts.fd);
+	const char* body = strstr(response, "\r\n\r\n");
+	char* result = malloc(sizeof(response));
+	snprintf(result, sizeof(response), "%.3s %s", len > 12 ? response + 9 : "---", body ? body + 4 : "");
+	return result;
+}
+
+#define EXPECT_ANSWER(expected, message, ...)                                                                          \
+	do {                                                                                                               \
+		char* got = polled_request(ctx, engine, addr_str, &addr, (parts_t){-1, {__VA_ARGS__}});                         \
+		ASSERT_STR_EQ(expected, got, message);                                                                         \
+		free(got);                                                                                                     \
+	} while (0)
+
+#define POST_CHUNKED "POST / HTTP/1.1\r\nTransfer-Encoding: chunked\r\n"
+
+TEST(HttpHandleOneTest) {
+	qd_context* ctx = create_test_context();
+	usr_http_engine(ctx);
+	qd_stack_element_t elem;
+	qd_stack_pop(ctx->st, &elem);
+	void* engine = elem.value.p;
+	qd_stack_push_ptr(ctx->st, engine);
+	qd_push_s(ctx, "/");
+	qd_stack_push_ptr(ctx->st, (void*)(uintptr_t)&echo_handler);
+	usr_http_ANY(ctx);
+
+	/* A port that is in use, and then free */
+	struct sockaddr_in addr = {0};
+	addr.sin_family = AF_INET;
+	addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+	socklen_t addr_len = sizeof(addr);
+	const int other = socket(AF_INET, SOCK_STREAM, 0);
+	ASSERT_TRUE(bind(other, (struct sockaddr*)&addr, sizeof(addr)) == 0 && listen(other, 1) == 0 &&
+					getsockname(other, (struct sockaddr*)&addr, &addr_len) == 0,
+			"should find a port");
+	char addr_str[32];
+	snprintf(addr_str, sizeof(addr_str), "127.0.0.1:%d", ntohs(addr.sin_port));
+	ASSERT_EQ(-HTTP_ERR_BIND, handle_one(ctx, engine, addr_str), "the port is in use");
+	close(other);
+	ASSERT_EQ(-HTTP_ERR_BIND, handle_one(ctx, engine, "no-port"), "a malformed address");
+
+	ASSERT_EQ(0, handle_one(ctx, engine, addr_str), "listens, and does not wait for a client");
+	EXPECT_ANSWER("200 ", "no body", "GET / HTTP/1.1\r\n\r\n");
+	EXPECT_ANSWER("200 hello", "Content-Length", "POST / HTTP/1.1\r\nContent-Length: 5\r\n\r\n", "hello");
+	EXPECT_ANSWER("200 hello world", "chunked, at once",
+			POST_CHUNKED "\r\n5\r\nhello\r\n6;x=y\r\n world\r\n0\r\n\r\n");
+	EXPECT_ANSWER("200 hello world", "chunked, split across reads", POST_CHUNKED "\r\n5\r\nhel", "lo\r\n6",
+			"\r\n world\r\n0\r\nX-Trailer: 1\r", "\n\r\n");
+	EXPECT_ANSWER("200 ", "chunked, empty", POST_CHUNKED "\r\n0\r\n\r\n");
+	EXPECT_ANSWER("400 Bad Request", "a malformed chunk size", POST_CHUNKED "\r\nzz\r\n");
+	EXPECT_ANSWER("400 Bad Request", "a chunk longer than its size", POST_CHUNKED "\r\n2\r\nhello\r\n");
+	EXPECT_ANSWER("413 Content Too Large", "a chunk over the maximum", POST_CHUNKED "\r\n100001\r\n");
+	EXPECT_ANSWER("413 Content Too Large", "a chunk size that overflows", POST_CHUNKED "\r\nffffffffffffffffffff\r\n");
+	EXPECT_ANSWER("400 Bad Request", "Content-Length as well", POST_CHUNKED "Content-Length: 5\r\n\r\n");
+	EXPECT_ANSWER("501 Not Implemented", "a second encoding", POST_CHUNKED "Transfer-Encoding: gzip\r\n\r\n");
+	EXPECT_ANSWER("501 Not Implemented", "another encoding", "POST / HTTP/1.1\r\nTransfer-Encoding: gzip\r\n\r\n");
+	ASSERT_EQ(0, handle_one(ctx, engine, addr_str), "no request waiting");
+
+	qd_stack_push_ptr(ctx->st, engine);
+	usr_http_stop(ctx);
+	ASSERT_EQ(-1, connect_to(&addr), "http::stop closes the port");
+	ASSERT_EQ(0, handle_one(ctx, engine, addr_str), "listens again after http::stop");
+	EXPECT_ANSWER("200 ", "and answers", "GET / HTTP/1.1\r\n\r\n");
+
+	ASSERT_EQ(0, (int)qd_stack_size(ctx->st), "the stack should be empty");
+	qd_stack_push_ptr(ctx->st, engine);
+	usr_http_free_engine(ctx);
+	destroy_test_context(ctx);
+}
+
+/* ------------------------------------------------------------------ */
+/* Test 34: The request target the client sends                       */
+/* ------------------------------------------------------------------ */
+
+/* The request line for "http://127.0.0.1:<port>" with `rest` after it, for the caller to free.
+ * The system takes the connection and the request; nobody answers, so the client times out. */
+static char* request_line(const char* rest) {
+	struct sockaddr_in addr = {0};
+	addr.sin_family = AF_INET;
+	addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+	socklen_t addr_len = sizeof(addr);
+	const int listener = socket(AF_INET, SOCK_STREAM, 0);
+	if (listener < 0 || bind(listener, (struct sockaddr*)&addr, sizeof(addr)) != 0 || listen(listener, 1) != 0 ||
+			getsockname(listener, (struct sockaddr*)&addr, &addr_len) != 0) {
+		return strdup("could not listen");
+	}
+	qd_context* ctx = create_test_context();
+	char url[128];
+	snprintf(url, sizeof(url), "http://127.0.0.1:%d%s", ntohs(addr.sin_port), rest);
+	qd_push_s(ctx, url);
+	usr_http_new(ctx);
+	qd_stack_element_t elem;
+	qd_stack_pop(ctx->st, &elem);
+	void* req = elem.value.p;
+	qd_stack_push_ptr(ctx->st, req);
+	qd_push_i(ctx, 200);
+	usr_http_timeout(ctx);
+	qd_stack_push_ptr(ctx->st, req);
+	usr_http_send(ctx);
+	qd_stack_pop(ctx->st, &elem);
+	const int64_t code = elem.value.i;
+	qd_stack_push_ptr(ctx->st, req);
+	usr_http_free_request(ctx);
+	destroy_test_context(ctx);
+
+	char* line = calloc(1, 1024);
+	if (code == HTTP_ERR_TIMEOUT) {
+		const int fd = accept(listener, NULL, NULL);
+		if (read(fd, line, 1023) > 0) {
+			line[strcspn(line, "\r")] = '\0';
+		}
+		close(fd);
+	} else {
+		snprintf(line, 1024, "error %d", (int)code);
+	}
+	close(listener);
+	return line;
+}
+
+#define EXPECT_REQUEST_LINE(expected, rest)                                                                            \
+	do {                                                                                                               \
+		char* got = request_line(rest);                                                                                \
+		ASSERT_STR_EQ(expected, got, "the request line for \"" rest "\"");                                             \
+		free(got);                                                                                                     \
+	} while (0)
+
+TEST(HttpFragmentTest) {
+	EXPECT_REQUEST_LINE("GET /page HTTP/1.1", "/page#top");
+	EXPECT_REQUEST_LINE("GET / HTTP/1.1", "#top");
+	EXPECT_REQUEST_LINE("GET /?q=1 HTTP/1.1", "?q=1#a?b/c#d");
+	EXPECT_REQUEST_LINE("GET /a?q=1 HTTP/1.1", "/a?q=1#");
+	EXPECT_REQUEST_LINE("GET /page HTTP/1.1", "/page");
 }
 
 int main(void) {

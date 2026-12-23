@@ -40,9 +40,14 @@ test "http engine creation" {
 	e http::free_engine
 }
 
-test "http handle_one without a listening server" {
+// That it listens and answers is checked by stdlib/http/tests/test_http.c
+test "http handle_one on an invalid address" {
 	http::engine -> e
-	e http::handle_one 0 testing::assert_eq
+	e "no-port" http::handle_one switch {
+		Ok { drop 0 testing::assert_true }
+		http::ErrBind { drop 1 testing::assert_true }
+		_ { drop 0 testing::assert_true }
+	}
 	e http::free_engine
 }
 

@@ -586,13 +586,13 @@
     },
     {
       "name": "handle_one",
-      "signature": "(engine:ptr -- handled:i64)",
-      "failable": false,
-      "description": "Handle a single request (non-blocking alternative to run). Returns 0 if no request pending, 1 if request handled.",
-      "params": [{"name": "engine", "type": "ptr", "description": "Engine"}],
+      "signature": "(engine:ptr addr:str -- handled:i64)",
+      "failable": true,
+      "description": "Start listening on the address if the engine is not yet, and handle a single request if one is waiting: the non-blocking alternative to `run`, to call in a loop. Later calls go on listening on the first address, until `stop`. A client that has connected is waited for, within the time limits of `run`.",
+      "params": [{"name": "engine", "type": "ptr", "description": "Engine"}, {"name": "addr", "type": "str", "description": "Address like \":8080\" or \"127.0.0.1:3000\""}],
       "returns": [{"name": "handled", "type": "i64", "description": "1 if request was handled, 0 otherwise"}],
-      "errors": [],
-      "examples": ["e http::handle_one -> handled"]
+      "errors": [{"code": "ErrBind", "description": "Failed to bind to address"}],
+      "examples": ["e \":8080\" http::handle_one! -> handled"]
     },
     {
       "name": "header",
@@ -708,7 +708,7 @@
       "name": "request_body",
       "signature": "(c:Ctx -- body:str)",
       "failable": false,
-      "description": "Get the raw request body as a string. Useful for reading JSON payloads in POST/PUT handlers. The server reads as many bytes as the request's Content-Length gives, up to 1 MiB; a larger request gets 413 before any handler runs.",
+      "description": "Get the raw request body as a string. Useful for reading JSON payloads in POST/PUT handlers. The server reads as many bytes as the request's Content-Length gives, or decodes a chunked body, up to 1 MiB; a larger request gets 413 before any handler runs.",
       "params": [{"name": "c", "type": "Ctx", "description": "Context"}],
       "returns": [{"name": "body", "type": "str", "description": "Request body (empty if no body)"}],
       "errors": [],

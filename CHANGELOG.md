@@ -176,6 +176,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`http::handle_one` never handled a request.** Only `http::run` opened the port, so it always returned 0. It now takes the address and can fail, as `http::run` does: `e ":8080" http::handle_one! -> handled` starts listening on the first call.
+- **The `http` server gave handlers an empty body for a chunked request.** It is now decoded, up to the same 1 MiB. A request with both `Transfer-Encoding` and `Content-Length` is refused with 400, and an encoding other than `chunked` with 501.
+- **`http::send` and `http::get` returned a response cut short as if it were complete.** When the server closes before the `Content-Length` is reached they now fail with `http::ErrReceive`, and so does a chunked response without its final chunk, which was `http::ErrParse`.
+- **`http::send` and `http::get` sent the URL's `#fragment` to the server**, and refused `http://host#top`. The fragment is now left out.
 - **`json::get_string` and `json::array_get_string` returned garbage for a value that is not a string.** `{"name":null,"x":"y"}` gave `ull,` with `found = 1` for `name`; it is now an empty string with `found = 0`.
 - **`json::put` of a value already stored under that name dropped the members after it.** Getting a member, changing it and putting it back now leaves the object as it was apart from the change.
 - **A file beside the program could not call its own `import` block's functions.** With `import "libstrings.a" as "strings" { … }` in `helper.qd`, `s strings::upper` there was refused with "Module 'strings' not imported". The same went for a file merged with `use "helper.qd"`. A function of the program with the same bare name as one of them is no longer a duplicate either.

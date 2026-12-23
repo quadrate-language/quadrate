@@ -65,6 +65,8 @@ static int parse_url(const char* url, url_parts_t* parts) {
 	}
 
 	const char* p = url;
+	// The fragment is for the client alone, and is not part of the request
+	const char* url_end = url + strcspn(url, "#");
 
 	// Check scheme
 	if (strncmp(p, "https://", 8) == 0) {
@@ -81,7 +83,7 @@ static int parse_url(const char* url, url_parts_t* parts) {
 	// Extract host (and optional port)
 	const char* host_start = p;
 	const char* host_end = p;
-	while (*host_end && *host_end != '/' && *host_end != ':' && *host_end != '?') {
+	while (host_end < url_end && *host_end != '/' && *host_end != ':' && *host_end != '?') {
 		host_end++;
 	}
 
@@ -113,21 +115,22 @@ static int parse_url(const char* url, url_parts_t* parts) {
 
 	// Path (including query string)
 	if (*p == '/' || *p == '?') {
-		size_t path_len = strlen(p);
+		// `parts` starts out zeroed, so the path ends where the copy does
+		const size_t path_len = (size_t)(url_end - p);
 		if (*p == '?') {
 			// Need room for '/' + path + null
 			if (path_len + 1 >= sizeof(parts->path)) {
 				return HTTP_ERR_INVALID_URL;
 			}
 			parts->path[0] = '/';
-			memcpy(parts->path + 1, p, path_len + 1);
+			memcpy(parts->path + 1, p, path_len);
 		} else {
 			if (path_len >= sizeof(parts->path)) {
 				return HTTP_ERR_INVALID_URL;
 			}
-			memcpy(parts->path, p, path_len + 1);
+			memcpy(parts->path, p, path_len);
 		}
-	} else if (*p != '\0') {
+	} else if (p != url_end) {
 		return HTTP_ERR_INVALID_URL;
 	}
 
@@ -448,18 +451,21 @@ static bool parse_head(const char* data, size_t head_len, bool is_head, response
 /** Longest line that gives a chunk's size, extensions included */
 #define MAX_CHUNK_LINE 4096
 
-// Read the line at `p` that gives a chunk's size. The line's length with its CRLF, 0 when
-// it has not all arrived, or -1 when it is malformed.
-static ssize_t chunk_line(const char* p, size_t len, unsigned long long* size) {
+ssize_t http_chunk_line(const char* p, size_t len, unsigned long long* size) {
 	const char* line_end = memmem(p, len < MAX_CHUNK_LINE ? len : MAX_CHUNK_LINE, "\r\n", 2);
 	if (!line_end) {
 		return len < MAX_CHUNK_LINE ? 0 : -1;
 	}
-	char* digits_end;
-	*size = strtoull(p, &digits_end, 16);
-	if (digits_end == p || digits_end > line_end) {
+	// Only plain hex digits: strtoull also takes a sign, spaces and 0x, and a proxy in front
+	// that reads such a size differently would see other requests in the same bytes
+	const char* digits_end = p;
+	while (isxdigit((unsigned char)*digits_end)) {
+		digits_end++;
+	}
+	if (digits_end == p || (digits_end != line_end && *digits_end != ';' && *digits_end != ' ' && *digits_end != '\t')) {
 		return -1;
 	}
+	*size = strtoull(p, NULL, 16); // ULLONG_MAX when it overflows
 	return line_end - p + 2;
 }
 
@@ -477,7 +483,7 @@ static int check_body(const char* data, size_t len, size_t max, response_head_t*
 	case BODY_CHUNKED:
 		while (head->next_chunk < len) {
 			unsigned long long size;
-			const ssize_t line = chunk_line(data + head->next_chunk, len - head->next_chunk, &size);
+			const ssize_t line = http_chunk_line(data + head->next_chunk, len - head->next_chunk, &size);
 			if (line <= 0) {
 				return line == 0 ? 0 : HTTP_ERR_PARSE;
 			}
@@ -509,7 +515,7 @@ static size_t dechunk(char* body, size_t len) {
 	size_t out = 0;
 	for (;;) {
 		unsigned long long size;
-		const ssize_t line = chunk_line(body + in, len - in, &size);
+		const ssize_t line = http_chunk_line(body + in, len - in, &size);
 		if (line <= 0 || size == 0) {
 			return out;
 		}
@@ -533,9 +539,12 @@ static int receive_response(conn_t* conn, size_t max, bool is_head, qd_string_bu
 			return conn->timed_out ? HTTP_ERR_TIMEOUT : HTTP_ERR_RECEIVE;
 		}
 		if (got == 0) {
-			// The server closed the connection. That ends a body without framing, and one
-			// shorter than its Content-Length is taken as it is.
-			return have_head && head->framing != BODY_CHUNKED ? HTTP_OK : HTTP_ERR_PARSE;
+			// The server closed the connection. That ends a body without framing; any other
+			// would have been found complete before this, so it was cut short.
+			if (!have_head) {
+				return HTTP_ERR_PARSE;
+			}
+			return head->framing == BODY_UNTIL_CLOSE ? HTTP_OK : HTTP_ERR_RECEIVE;
 		}
 
 		// The blank line may have begun in what was read before

@@ -388,22 +388,27 @@ api fn (c:http::Ctx -- ) { "X-Group" "api" http::set_header } http::group_use
 
 ### `fn` handle_one
 
-Handle a single request (non-blocking alternative to run). Returns 0 if no request pending, 1 if request handled.
+Start listening on the address if the engine is not yet, and handle a single request if one is waiting: the non-blocking alternative to `run`, to call in a loop. Later calls go on listening on the first address, until `stop`. A client that has connected is waited for, within the time limits of `run`.
 
-**Signature:** `(engine:ptr -- handled:i64)`
+**Signature:** `(engine:ptr addr:str -- handled:i64)!`
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
 | `engine` | `ptr` | Engine |
+| `addr` | `str` | Address like ":8080" or "127.0.0.1:3000" |
 
 | Output | Type | Description |
 |--------|------|-------------|
 | `handled` | `i64` | 1 if request was handled, 0 otherwise |
 
+| Error | Description |
+|-------|-------------|
+| `http::ErrBind` | Failed to bind to address |
+
 **Example:**
 
 ```qd
-e http::handle_one  // handled
+e ":8080" http::handle_one!  // handled
 ```
 
 ---
@@ -632,7 +637,7 @@ c "page" http::query_param  // page
 
 ### `fn` request_body
 
-Get the raw request body as a string. Useful for reading JSON payloads in POST/PUT handlers. The server reads as many bytes as the request's Content-Length gives, up to 1 MiB; a larger request gets 413 before any handler runs.
+Get the raw request body as a string. Useful for reading JSON payloads in POST/PUT handlers. The server reads as many bytes as the request's Content-Length gives, or decodes a chunked body, up to 1 MiB; a larger request gets 413 before any handler runs.
 
 **Signature:** `(c:Ctx -- body:str)`
 

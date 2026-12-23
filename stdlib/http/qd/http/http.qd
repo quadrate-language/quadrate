@@ -291,12 +291,14 @@ import "libhttp.a" as "http" {
 	/// @example e ":8080" http::run!
 	pub fn run(engine:ptr addr:str -- )!
 
-	/// Handle a single request (non-blocking alternative to run).
-	/// Returns 0 if no request pending, 1 if request handled.
+	/// Start listening on the address if the engine is not yet, and handle a single request if one is waiting: the non-blocking alternative to `run`, to call in a loop.
+	/// Later calls go on listening on the first address, until `stop`. A client that has connected is waited for, within the time limits of `run`.
 	/// @param engine ptr Engine
+	/// @param addr str Address like ":8080" or "127.0.0.1:3000"
 	/// @return handled i64 1 if request was handled, 0 otherwise
-	/// @example e http::handle_one -> handled
-	pub fn handle_one(engine:ptr -- handled:i64)
+	/// @error ErrBind Failed to bind to address
+	/// @example e ":8080" http::handle_one! -> handled
+	pub fn handle_one(engine:ptr addr:str -- handled:i64)!
 
 	/// Stop the server.
 	/// @param engine ptr Engine
@@ -335,8 +337,8 @@ import "libhttp.a" as "http" {
 
 	/// Get the raw request body as a string.
 	/// Useful for reading JSON payloads in POST/PUT handlers. The server reads as many
-	/// bytes as the request's Content-Length gives, up to 1 MiB; a larger request gets 413
-	/// before any handler runs.
+	/// bytes as the request's Content-Length gives, or decodes a chunked body, up to 1 MiB;
+	/// a larger request gets 413 before any handler runs.
 	/// @param c Ctx Context
 	/// @return body str Request body (empty if no body)
 	/// @example c http::request_body -> json_payload

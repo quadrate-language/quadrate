@@ -147,7 +147,7 @@ fn main() {
 - `http::GET/POST/PUT/DELETE/ANY(engine:ptr path:str handler:ptr -- )` - Register routes
 - `http::use(engine:ptr middleware:ptr -- )` - Add middleware
 - `http::run(engine:ptr addr:str -- )!` - Start server (blocking)
-- `http::handle_one(engine:ptr -- handled:i64)` - Handle single request (non-blocking)
+- `http::handle_one(engine:ptr addr:str -- handled:i64)!` - Handle a request if one is waiting (non-blocking); the first call starts listening
 - `http::stop(engine:ptr -- )` - Stop server
 - `http::free_engine(engine:ptr -- )` - Free engine
 

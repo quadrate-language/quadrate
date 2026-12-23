@@ -193,8 +193,8 @@ int usr_http_use(qd_context* ctx);
 int usr_http_run(qd_context* ctx);
 
 /**
- * @brief Handle single request (non-blocking)
- * Stack: ( engine:ptr -- handled:i64 )
+ * @brief Handle a request if one is waiting (non-blocking); the first call starts listening
+ * Stack: ( engine:ptr addr:str -- handled:i64 )!
  */
 int usr_http_handle_one(qd_context* ctx);
 
@@ -231,6 +231,12 @@ int usr_http_query_param(qd_context* ctx);
  * Stack: ( ctx:Ctx name:str -- value:str )
  */
 int usr_http_get_header(qd_context* ctx);
+
+/**
+ * @brief Get the request body
+ * Stack: ( c:Ctx -- body:str )
+ */
+int usr_http_request_body(qd_context* ctx);
 
 /**
  * @brief Send plain text response

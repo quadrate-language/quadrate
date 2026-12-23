@@ -234,6 +234,8 @@ check "403, global middleware"   "blocked|403|yes"  "${ANSWER[@]}" -H "X-Trace: 
 # curl sends the body only once the server answers "100 Continue"; the server read once
 # and saw none of it
 check "POST, body after 100"  "payload"        -H "Expect: 100-continue" --data-binary "payload" "$BASE/body"
+# A chunked body is decoded; curl sends it as such when told to
+check "POST, chunked"         "payload"        -H "Transfer-Encoding: chunked" --data-binary "payload" "$BASE/body"
 # A response head over 4 KB overran the buffer it was formatted into
 check "6000-byte header"      "$(head -c 6000 /dev/zero | tr '\0' x)" -o /dev/null -w '%header{x-big}' "$BASE/big-header"
 
@@ -322,6 +324,9 @@ check "431, head too large"             "431"  -o /dev/null -w '%{http_code}' -H
 raw_check "431, head never ends"        "431"  "GET / HTTP/1.1\r\nX-Big: $BIG"
 raw_check "413, body too large"         "413"  "POST /body HTTP/1.1\r\nContent-Length: 1048577\r\n\r\n"
 raw_check "400, bad Content-Length"     "400"  "POST /body HTTP/1.1\r\nContent-Length: 12abc\r\n\r\n"
+raw_check "413, chunk too large"        "413"  "POST /body HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n100001\r\n"
+raw_check "400, bad chunk size"         "400"  "POST /body HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n0x5\r\n"
+raw_check "501, unknown encoding"       "501"  "POST /body HTTP/1.1\r\nTransfer-Encoding: gzip, chunked\r\n\r\n"
 raw_check "400, bad request line"       "400"  "GARBAGE\r\n\r\n"
 check "404, no such route"              "404"  -o /dev/null -w '%{http_code}' "$BASE/no-such-route"
 check "GET / after the refusals"        "Hello, World!"  "$BASE/"
@@ -360,6 +365,7 @@ client_check "GET"                 "$(printf '200\nHello, World!')"  "$BASE/"
 client_check "GET with a header"   "$(printf '200\nfrom-client')"    "$BASE/echo"
 client_check "POST with a body"    "$(printf '200\npayload')"        "$BASE/body" "payload"
 client_check "POST an empty body"  "200"                              "$BASE/body" ""
+client_check "GET with a fragment" "$(printf '200\nHello, World!')"  "$BASE#top"
 client_check "nothing listening"   "error 2"                          "http://127.0.0.1:1/"
 client_check "not an http URL"     "error 6"                          "ftp://127.0.0.1/"
 

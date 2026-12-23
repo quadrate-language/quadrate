@@ -67,6 +67,8 @@ typedef struct {
 /** HTTP Engine */
 typedef struct {
 	int server_fd;
+	// Whether http::handle_one opened server_fd, rather than http::run, which closes its own
+	bool polled;
 	// `http::stop` runs in a handler's thread while `http::run` waits in accept
 	atomic_bool running;
 
@@ -153,6 +155,8 @@ static const char* http_status_text(int status) {
 		return "Request Header Fields Too Large";
 	case 500:
 		return "Internal Server Error";
+	case 501:
+		return "Not Implemented";
 	case 502:
 		return "Bad Gateway";
 	case 503:
@@ -515,11 +519,62 @@ static int receive_more(int fd, qd_string_builder_t* req, int64_t deadline_ms) {
 	return qd_sb_append(req, chunk, (size_t)got) ? 0 : 500;
 }
 
+// Receive a chunked body and decode it in place: `req` then ends with the decoded body, as if
+// it had come with a Content-Length. HTTP_MAX_BODY applies to the decoded body. As read_request.
+static int read_chunked_body(int fd, qd_string_builder_t* req, size_t head_len, int64_t deadline_ms) {
+	size_t body_end = head_len; // of what is decoded
+	size_t next = head_len;		// the first chunk that is not
+	for (;;) {
+		const size_t left = req->length - next;
+		unsigned long long size = 0;
+		const ssize_t line = left > 0 ? http_chunk_line(req->data + next, left, &size) : 0;
+		if (line < 0) {
+			return 400;
+		}
+		if (line > 0 && size == 0) {
+			// Trailers may follow the last chunk, up to a blank line. They are dropped, but
+			// read, as closing with them unread could cost the client the answer.
+			if (memmem(req->data + next, left, "\r\n\r\n", 4)) {
+				req->length = body_end;
+				req->data[body_end] = '\0';
+				return 0;
+			}
+			if (left > HTTP_MAX_HEADERS) {
+				return 431;
+			}
+		} else if (line > 0) {
+			if (size > HTTP_MAX_BODY - (body_end - head_len)) {
+				return 413;
+			}
+			const size_t chunk_end = (size_t)line + (size_t)size;
+			if (left >= chunk_end + 2) {
+				if (memcmp(req->data + next + chunk_end, "\r\n", 2) != 0) {
+					return 400;
+				}
+				memmove(req->data + body_end, req->data + next + line, (size_t)size);
+				body_end += (size_t)size;
+				next += chunk_end + 2;
+				continue;
+			}
+		}
+
+		// Close the gap decoding left, so that the framing of many small chunks does not add up
+		memmove(req->data + body_end, req->data + next, left);
+		req->length = body_end + left;
+		next = body_end;
+		const int failed = receive_more(fd, req, deadline_ms);
+		if (failed) {
+			return failed;
+		}
+	}
+}
+
 // Read one request into `req`: its head, up to the blank line, then as many body bytes as
-// its Content-Length gives. The body may arrive after the head, and a client that sent
-// `Expect: 100-continue` sends it only once told to go on. 0 when the request is all
-// there, -1 when the client went away, otherwise the status to refuse it with. The head and
-// the body each have a deadline, which a client that sends a byte now and then cannot put off.
+// its Content-Length gives, or a chunked body, which is decoded. The body may arrive after
+// the head, and a client that sent `Expect: 100-continue` sends it only once told to go on.
+// 0 when the request is all there, -1 when the client went away, otherwise the status to
+// refuse it with. The head and the body each have a deadline, which a client that sends a
+// byte now and then cannot put off.
 static int read_request(int fd, qd_string_builder_t* req, size_t* head_len) {
 	int64_t deadline_ms = net_platform_now_ms() + HTTP_HEAD_TIMEOUT_MS;
 	const char* end;
@@ -537,8 +592,24 @@ static int read_request(int fd, qd_string_builder_t* req, size_t* head_len) {
 		return 431;
 	}
 
-	size_t body_len = 0;
 	size_t value_len;
+	size_t te_len;
+	const char* head_end = req->data + *head_len;
+	const char* te = http_find_header(req->data, *head_len, "Transfer-Encoding", &te_len);
+	if (te) {
+		// With both, a proxy in front may have gone by the other one, and what it took for the
+		// body could be read here as another request
+		if (http_find_header(req->data, *head_len, "Content-Length", &value_len)) {
+			return 400;
+		}
+		const char* rest = te + te_len;
+		if (te_len != 7 || strncasecmp(te, "chunked", 7) != 0 ||
+				http_find_header(rest, (size_t)(head_end - rest), "Transfer-Encoding", &value_len)) {
+			return 501;
+		}
+	}
+
+	size_t body_len = 0;
 	const char* cl = http_find_header(req->data, *head_len, "Content-Length", &value_len);
 	if (cl) {
 		char* digits_end;
@@ -553,13 +624,17 @@ static int read_request(int fd, qd_string_builder_t* req, size_t* head_len) {
 	}
 
 	const char* expect = http_find_header(req->data, *head_len, "Expect", &value_len);
-	if (req->length - *head_len < body_len && expect && value_len == 12 && strncasecmp(expect, "100-continue", 12) == 0) {
+	const bool body_missing = te ? req->length == *head_len : req->length - *head_len < body_len;
+	if (body_missing && expect && value_len == 12 && strncasecmp(expect, "100-continue", 12) == 0) {
 		static const char go_on[] = "HTTP/1.1 100 Continue\r\n\r\n";
 		if (!send_all(fd, go_on, sizeof(go_on) - 1)) {
 			return -1;
 		}
 	}
 	deadline_ms = net_platform_now_ms() + HTTP_BODY_TIMEOUT_MS;
+	if (te) {
+		return read_chunked_body(fd, req, *head_len, deadline_ms);
+	}
 	while (req->length - *head_len < body_len) {
 		const int failed = receive_more(fd, req, deadline_ms);
 		if (failed) {
@@ -723,19 +798,14 @@ static bool start_request(http_engine_t* engine, int client_fd, atomic_int* user
 	return true;
 }
 
-// Stack signature: ( engine:ptr addr:str -- )!
-int usr_http_run(qd_context* ctx) {
-	void* handle;
-	qd_string_t* addr;
-	qd_args(ctx, "http::run", "ps", &handle, &addr);
-	http_engine_t* engine = (http_engine_t*)handle;
-
+// Listen on `addr`, which is released, into `fd`. 0, or the error raised as `op`.
+static int listen_on(qd_context* ctx, const char* op, qd_string_t* addr, int* fd) {
 	char host[256];
 	int port;
 	const int parsed = parse_addr(qd_string_data(addr), host, sizeof(host), &port);
 	qd_string_release(addr);
 	if (parsed < 0) {
-		return qd_fail(ctx, HTTP_ERR_BIND, "http::run: could not parse the listen address");
+		return qd_fail(ctx, HTTP_ERR_BIND, "%s: could not parse the listen address", op);
 	}
 
 	struct sockaddr_in server_addr = {0};
@@ -744,19 +814,45 @@ int usr_http_run(qd_context* ctx) {
 	if (strcmp(host, "0.0.0.0") == 0) {
 		server_addr.sin_addr.s_addr = INADDR_ANY;
 	} else if (inet_pton(AF_INET, host, &server_addr.sin_addr) <= 0) {
-		return qd_fail(ctx, HTTP_ERR_BIND, "http::run: %s is not a valid IPv4 address", host);
+		return qd_fail(ctx, HTTP_ERR_BIND, "%s: %s is not a valid IPv4 address", op, host);
 	}
 
 	const int server_fd = socket(AF_INET, SOCK_STREAM, 0);
 	if (server_fd < 0) {
-		return qd_fail(ctx, HTTP_ERR_BIND, "http::run: could not create the server socket: %s", strerror(errno));
+		return qd_fail(ctx, HTTP_ERR_BIND, "%s: could not create the server socket: %s", op, strerror(errno));
 	}
 	int opt = 1;
 	setsockopt(server_fd, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));
 	if (bind(server_fd, (struct sockaddr*)&server_addr, sizeof(server_addr)) < 0 || listen(server_fd, 128) < 0) {
 		const int err = errno;
 		close(server_fd);
-		return qd_fail(ctx, HTTP_ERR_BIND, "http::run: could not listen on %s:%d: %s", host, port, strerror(err));
+		return qd_fail(ctx, HTTP_ERR_BIND, "%s: could not listen on %s:%d: %s", op, host, port, strerror(err));
+	}
+	*fd = server_fd;
+	return 0;
+}
+
+// Close the socket http::handle_one listens on, if there is one
+static void close_polled(http_engine_t* engine) {
+	if (engine->polled) {
+		close(engine->server_fd);
+		engine->server_fd = -1;
+		engine->polled = false;
+	}
+}
+
+// Stack signature: ( engine:ptr addr:str -- )!
+int usr_http_run(qd_context* ctx) {
+	void* handle;
+	qd_string_t* addr;
+	qd_args(ctx, "http::run", "ps", &handle, &addr);
+	http_engine_t* engine = (http_engine_t*)handle;
+
+	close_polled(engine);
+	int server_fd;
+	const int failed = listen_on(ctx, "http::run", addr, &server_fd);
+	if (failed) {
+		return failed;
 	}
 
 	atomic_int* users = malloc(sizeof(atomic_int));
@@ -791,26 +887,47 @@ int usr_http_run(qd_context* ctx) {
 	return qd_push_i(ctx, HTTP_OK);
 }
 
-// Stack signature: ( engine:ptr -- handled:i64 )
+// Stack signature: ( engine:ptr addr:str -- handled:i64 )!
 int usr_http_handle_one(qd_context* ctx) {
 	void* handle;
-	qd_args(ctx, "http::handle_one", "p", &handle);
+	qd_string_t* addr;
+	qd_args(ctx, "http::handle_one", "ps", &handle, &addr);
 	http_engine_t* engine = (http_engine_t*)handle;
-	if (engine->server_fd < 0) {
-		return qd_push_i(ctx, 0);
+	if (engine->server_fd >= 0) {
+		qd_string_release(addr);
+	} else {
+		int server_fd;
+		const int failed = listen_on(ctx, "http::handle_one", addr, &server_fd);
+		if (failed) {
+			return failed;
+		}
+		// A client may leave between the poll and the accept, which must not wait for another
+		const int flags = fcntl(server_fd, F_GETFL);
+		if (flags < 0 || fcntl(server_fd, F_SETFL, flags | O_NONBLOCK) < 0) {
+			const int err = errno;
+			close(server_fd);
+			return qd_fail(ctx, HTTP_ERR_BIND, "http::handle_one: could not set up the server socket: %s", strerror(err));
+		}
+		engine->server_fd = server_fd;
+		engine->polled = true;
 	}
 
-	// Poll for incoming connection (non-blocking)
+	int64_t handled = 0;
 	struct pollfd pfd = {.fd = engine->server_fd, .events = POLLIN};
-	if (poll(&pfd, 1, 0) <= 0) {
-		return qd_push_i(ctx, 0);
+	if (poll(&pfd, 1, 0) > 0) {
+		const int client_fd = net_platform_accept(engine->server_fd);
+		if (client_fd != NET_SOCKET_INVALID) {
+			// Some systems have the connection inherit O_NONBLOCK, and the sends need it off
+			const int flags = fcntl(client_fd, F_GETFL);
+			if (flags >= 0) {
+				fcntl(client_fd, F_SETFL, flags & ~O_NONBLOCK);
+			}
+			handle_request(engine, client_fd, ctx);
+			handled = 1;
+		}
 	}
-	const int client_fd = net_platform_accept(engine->server_fd);
-	if (client_fd == NET_SOCKET_INVALID) {
-		return qd_push_i(ctx, 0);
-	}
-	handle_request(engine, client_fd, ctx);
-	return qd_push_i(ctx, 1);
+	qd_push_i(ctx, handled);
+	return qd_push_i(ctx, HTTP_OK);
 }
 
 // Stack signature: ( engine:ptr -- )
@@ -819,6 +936,7 @@ int usr_http_stop(qd_context* ctx) {
 	qd_args(ctx, "http::stop", "p", &handle);
 	http_engine_t* engine = (http_engine_t*)handle;
 	atomic_store(&engine->running, false);
+	close_polled(engine);
 	// Unblocks the accept in http::run
 	if (engine->server_fd >= 0) {
 		shutdown(engine->server_fd, SHUT_RDWR);
