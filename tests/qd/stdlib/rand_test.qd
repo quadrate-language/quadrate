@@ -205,6 +205,23 @@ test "rand::float with the smallest raw value that rounds up is below 1.0" {
 	f 1.0 < testing::assert_true
 }
 
+// 2 - 2^-53 is halfway between the largest f64 below 2.0 and 2.0, and rounds to 2.0.
+test "rand::float_range is below max when the sum rounds up" {
+	6428963211352451637 rand::with_seed -> rng
+	rng 1.0 2.0 rand::float_range -> f -> rng2
+	f 1.0 >= testing::assert_true
+	f 2.0 < testing::assert_true
+}
+
+// The bounds are adjacent f64 values, so min is the only value in range.
+test "rand::float_range between adjacent values is always min" {
+	42 rand::with_seed -> rng
+	0 100 1 for i {
+		rng 10000000000000000.0 10000000000000002.0 rand::float_range -> f -> rng
+		f 10000000000000000.0 == testing::assert_true
+	}
+}
+
 test "rand::multiple calls advance state" {
 	42 rand::with_seed -> rng
 	rng rand::next -> n1 -> rng
