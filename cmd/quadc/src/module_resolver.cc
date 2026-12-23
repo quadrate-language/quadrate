@@ -16,16 +16,6 @@ void setModuleIncludePaths(const std::vector<std::string>& paths) {
 	g_moduleIncludePaths = paths;
 }
 
-std::string getPackageFromModuleName(const std::string& moduleName) {
-	if (!isQdFile(moduleName)) {
-		return moduleName;
-	}
-	// A file import names its package after the file: `use "lib/geometry.qd"` is geometry
-	const size_t lastSlash = moduleName.find_last_of('/');
-	const std::string filename = lastSlash != std::string::npos ? moduleName.substr(lastSlash + 1) : moduleName;
-	return filename.substr(0, filename.size() - 3);
-}
-
 ResolvedModule findModuleFiles(const std::string& moduleName, const std::string& sourceDir) {
 	Qd::ModuleSearch search;
 	search.sourceDir = sourceDir;
@@ -37,7 +27,7 @@ ResolvedModule findModuleFiles(const std::string& moduleName, const std::string&
 		if (!file.empty()) {
 			resolved.files = {file};
 		}
-		resolved.namespaceName = getPackageFromModuleName(moduleName);
+		resolved.namespaceName = Qd::getPackageFromModuleName(moduleName);
 		return resolved;
 	}
 	const Qd::ModuleLocation location = Qd::findModule(moduleName, search);

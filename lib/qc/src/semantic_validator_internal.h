@@ -83,24 +83,6 @@ inline std::string numericLiteralProblem(const std::string& text) {
 	return isFloatLiteralText(text) ? floatLiteralProblem(text) : integerLiteralProblem(text);
 }
 
-// Extract package name from module identifier
-inline std::string getPackageFromModuleName(const std::string& moduleName) {
-	bool isFilePath = moduleName.size() >= 3 && moduleName.substr(moduleName.size() - 3) == ".qd";
-
-	if (isFilePath) {
-		size_t lastSlash = moduleName.find_last_of('/');
-		std::string filename = (lastSlash != std::string::npos) ? moduleName.substr(lastSlash + 1) : moduleName;
-
-		if (filename.size() >= 3 && filename.substr(filename.size() - 3) == ".qd") {
-			filename = filename.substr(0, filename.size() - 3);
-		}
-
-		return filename;
-	}
-
-	return moduleName;
-}
-
 // Check if a type name looks like a struct type
 // Supports both unqualified (Point) and qualified (math::Vec3) names
 inline bool looksLikeStructType(const std::string& typeName) {

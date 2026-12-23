@@ -175,6 +175,15 @@ namespace Qd {
 		return std::string(home) + path.substr(1);
 	}
 
+	std::string getPackageFromModuleName(const std::string& moduleName) {
+		if (moduleName.size() < 3 || moduleName.compare(moduleName.size() - 3, 3, ".qd") != 0) {
+			return moduleName;
+		}
+		const size_t lastSlash = moduleName.find_last_of('/');
+		const size_t start = lastSlash == std::string::npos ? 0 : lastSlash + 1;
+		return moduleName.substr(start, moduleName.size() - 3 - start);
+	}
+
 	std::string packagesDirectory() {
 		if (const char* quadratePath = std::getenv("QUADRATE_PATH")) {
 			return quadratePath;

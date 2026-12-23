@@ -46,6 +46,10 @@ namespace Qd {
 	/// `~` and `~/...` expanded against $HOME; anything else unchanged
 	std::string expandTilde(const std::string& path);
 
+	/// The package a `use` names: a file import's is the file's name without its directory and
+	/// `.qd` (`use "lib/geometry.qd"` is geometry), a module's is the name as written
+	std::string getPackageFromModuleName(const std::string& moduleName);
+
 	/// Where quadpm installs: $QUADRATE_PATH, else $XDG_DATA_HOME/quadrate/modules, else
 	/// ~/quadrate/modules. Empty when none can be named.
 	std::string packagesDirectory();

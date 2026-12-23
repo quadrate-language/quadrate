@@ -19,6 +19,7 @@
 #include <quadrate/qc/ast_node_struct_field.h>
 #include <quadrate/qc/ast_node_type_alias.h>
 #include <quadrate/qc/ast_node_use.h>
+#include <quadrate/qc/module_resolver.h>
 #include <quadrate/qc/type_names.h>
 #include <set>
 #include <string>
@@ -223,28 +224,6 @@ static void collectImportNamespaces(const IAstNode* node, std::set<std::string>&
 			importedNamespaces.insert(importNode->namespaceName());
 		}
 	}
-}
-
-// Helper to extract package name from module identifier
-static std::string getPackageFromModuleName(const std::string& moduleName) {
-	// Check if this is a file path (ends with .qd)
-	bool isFilePath = moduleName.size() >= 3 && moduleName.substr(moduleName.size() - 3) == ".qd";
-
-	if (isFilePath) {
-		// Extract filename from path
-		size_t lastSlash = moduleName.find_last_of('/');
-		std::string filename = (lastSlash != std::string::npos) ? moduleName.substr(lastSlash + 1) : moduleName;
-
-		// Remove .qd extension
-		if (filename.size() >= 3 && filename.substr(filename.size() - 3) == ".qd") {
-			filename = filename.substr(0, filename.size() - 3);
-		}
-
-		return filename;
-	}
-
-	// Not a file path, return as-is
-	return moduleName;
 }
 
 struct UseLine {

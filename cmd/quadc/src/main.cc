@@ -396,7 +396,7 @@ static bool loadImportedModules(const Options& opts, Timer& timer, std::vector<P
 				} else {
 					// Top-level import: derive package from imported filename
 					// e.g., main.qd imports calculator.qd → calculator functions are calculator::*
-					std::string derivedPackage = getPackageFromModuleName(importedModule);
+					std::string derivedPackage = Qd::getPackageFromModuleName(importedModule);
 					moduleToPackage[importedModule] = derivedPackage;
 					// Mark this module to be merged into main namespace (by package name)
 					modulesToMergeIntoMain.insert(derivedPackage);
@@ -520,7 +520,7 @@ static bool loadImportedModules(const Options& opts, Timer& timer, std::vector<P
 							moduleToPackage[transitiveModule] = packageName;
 						} else {
 							// Top-level import: derive package from filename
-							std::string derivedPackage = getPackageFromModuleName(transitiveModule);
+							std::string derivedPackage = Qd::getPackageFromModuleName(transitiveModule);
 							moduleToPackage[transitiveModule] = derivedPackage;
 							// If the importing module is merged, also merge this transitive import
 							// This allows nested .qd file imports to be accessible without module prefix
