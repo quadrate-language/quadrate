@@ -45,7 +45,7 @@ lib/qd/             Build/execution driver
 stdlib/*/           Standard library modules (40 modules)
 tests/              Test suite
 examples/           Example programs
-docs/               Documentation site (mkdocs)
+docs/               Documentation site (ProperDocs)
 tools/              Playground, scripts
 ```
 

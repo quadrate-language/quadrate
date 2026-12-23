@@ -41,19 +41,19 @@ jobs:
       # for it (its setuptools comes from the lock). Run from docs/ because the
       # path is resolved against the working directory. Without the lexer every
       # Quadrate code block falls back to plain text.
-      - name: Install MkDocs and the Quadrate lexer
+      - name: Install ProperDocs and the Quadrate lexer
         working-directory: docs
         run: |
           pip install --require-hashes -r requirements.lock
           pip install --no-deps --no-build-isolation -e pygments-quadrate
 
-      # --strict turns MkDocs warnings (a broken internal link, a nav entry with
+      # --strict turns ProperDocs warnings (a broken internal link, a nav entry with
       # no file behind it) into a failed build, so a pull request that breaks the
       # site says so before it merges rather than after it deploys. `make docs`
       # runs the same thing.
       - name: Build
         working-directory: docs
-        run: mkdocs build --strict
+        run: properdocs build --strict
 
       - name: Upload artifact
         if: github.event_name != 'pull_request'

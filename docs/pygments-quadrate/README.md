@@ -16,7 +16,7 @@ pip install -e .
 
 ## Usage
 
-### In markdown (mkdocs)
+### In markdown (ProperDocs)
 
 ````markdown
 ```qd

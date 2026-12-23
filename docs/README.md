@@ -1,6 +1,7 @@
 # Documentation
 
-Quadrate documentation built with MkDocs.
+Quadrate documentation built with [ProperDocs](https://properdocs.org/), the maintained
+fork of MkDocs 1.x.
 
 ## Setup
 
@@ -26,16 +27,16 @@ pip-compile --generate-hashes --allow-unsafe --strip-extras --upgrade -o require
 ## Development
 
 ```bash
-mkdocs serve    # http://127.0.0.1:8000
+properdocs serve    # http://127.0.0.1:8000
 ```
 
 ## Build
 
 ```bash
-mkdocs build --strict    # Output in site/
+properdocs build --strict    # Output in site/
 ```
 
-`--strict` is what CI runs: it turns MkDocs warnings -- a broken internal link, a
+`--strict` is what CI runs: it turns ProperDocs warnings -- a broken internal link, a
 nav entry pointing at a file that does not exist -- into a failed build. `make docs`
 from the repository root does the same.
 
@@ -58,7 +59,7 @@ them itself:
 
 `docs/CNAME` carries the domain into the built site so the setting survives a
 redeploy. To publish under a subdomain instead, change that file and `site_url`
-in `mkdocs.yml` together.
+in `properdocs.yml` together.
 
 **Before pointing the apex at Pages**: `quad.r8.rs/play/` is the playground, and
 that is `tools/playground`, a Go server that runs submitted code in a Docker

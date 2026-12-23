@@ -4,7 +4,11 @@
 #   pip-compile --generate-hashes --allow-unsafe --strip-extras -o requirements.lock requirements.in
 #
 # CI installs only from requirements.lock, with --require-hashes.
-mkdocs==1.6.1
+# ProperDocs is the maintained drop-in fork of MkDocs 1.x, which has had no
+# release since August 2024 (MkDocs 2.0 is an incompatible rewrite). The theme is
+# a separate package there.
+properdocs==1.6.7
+properdocs-theme-readthedocs==1.6.5
 pygments>=2.20.0
 
 # Build backend for the local pygments-quadrate package. CI installs that

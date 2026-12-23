@@ -321,10 +321,10 @@ docs:
 	@echo "=========================================="
 	@echo "  Building documentation"
 	@echo "=========================================="
-	@cd docs && mkdocs build --strict
+	@cd docs && properdocs build --strict
 	@echo ""
 	@echo "Documentation built successfully!"
-	@echo "To serve locally: cd docs && mkdocs serve"
+	@echo "To serve locally: cd docs && properdocs serve"
 
 dist: release
 	@VERSION=$$(git describe --tags --abbrev=0 2>/dev/null || echo 0.0.0-unknown) && \

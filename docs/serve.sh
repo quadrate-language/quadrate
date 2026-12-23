@@ -1,5 +1,5 @@
 #!/bin/bash
-# Start the MkDocs development server with Quadrate syntax highlighting
+# Start the ProperDocs development server with Quadrate syntax highlighting
 
 set -e
 
@@ -16,7 +16,7 @@ fi
 source .venv/bin/activate
 
 # Install dependencies if needed
-if ! python -c "import mkdocs" 2>/dev/null; then
+if ! python -c "import properdocs" 2>/dev/null; then
     echo "Installing dependencies..."
     pip install -q --require-hashes -r requirements.lock
 fi
@@ -27,8 +27,8 @@ if ! python -c "from quadrate_lexer import QuadrateLexer" 2>/dev/null; then
     pip install -q --no-deps --no-build-isolation -e pygments-quadrate
 fi
 
-echo "Starting MkDocs server..."
+echo "Starting ProperDocs server..."
 echo "Open http://0.0.0.0:8000 in your browser"
 echo ""
 
-mkdocs serve -a 0.0.0.0:8000
+properdocs serve -a 0.0.0.0:8000

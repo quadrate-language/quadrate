@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Generate mkdocs markdown from documented Quadrate module files.
+# Generate ProperDocs markdown from documented Quadrate module files.
 #
 # Parses /// doc comments with @param, @return, @example, @error, @field tags
 # and generates structured markdown documentation.
