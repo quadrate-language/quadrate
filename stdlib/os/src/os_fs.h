@@ -44,13 +44,14 @@ void os_fs_free_list(char** list);
 
 // Callback type for os_fs_walk
 // path: full path to the file/directory
-// is_dir: 1 if directory, 0 if file
+// is_dir: 1 if directory or a link to one, 0 if file
 // depth: recursion depth (0 for top-level)
 // user_data: user-provided context
 // Return 0 to continue, non-zero to stop
 typedef int (*os_fs_walk_callback)(const char* path, int is_dir, int depth, void* user_data);
 
-// Walk a directory tree recursively
+// Walk a directory tree recursively. Links to directories are reported but not followed;
+// `path` itself may be a link.
 // Returns 0 on success, error code on failure
 int os_fs_walk(const char* path, os_fs_walk_callback callback, void* user_data);
 

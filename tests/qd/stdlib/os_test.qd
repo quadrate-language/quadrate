@@ -282,6 +282,31 @@ test "os::walk goes on when its callback removes a directory" {
 	tmpdir os::rmdir!
 }
 
+test "os::walk reports a link to a directory but does not follow it" {
+	os::mktemp! -> tmpdir
+	tmpdir "/a" strings::concat -> dir
+	dir os::mkdir!
+	".." dir "/loop" strings::concat os::symlink!
+
+	0 -> visited
+	0 -> dirs
+	tmpdir def (path:str is_dir:i64 depth:i64 -- ) {
+		visited 1 + -> visited
+		dirs is_dir + -> dirs
+	} os::walk!
+	visited 2 testing::assert_eq
+	dirs 2 testing::assert_eq
+
+	// The path to walk may itself be a link
+	0 -> visited
+	dir "/loop" strings::concat def (path:str is_dir:i64 depth:i64 -- ) {
+		visited 1 + -> visited
+	} os::walk!
+	visited 2 testing::assert_eq
+
+	tmpdir os::rmdir!
+}
+
 test "os::glob matches one path component at a time" {
 	os::mktemp! -> tmpdir
 	tmpdir "/a/deep/x.qd" strings::concat -> deep

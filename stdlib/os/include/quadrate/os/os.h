@@ -333,6 +333,7 @@ int usr_os_rmdir(qd_context* ctx);
  * @par Stack Effect: ( path:s callback:p -- )
  *
  * Calls the callback for each file and directory in the tree.
+ * A link to a directory is reported as a directory but not descended into.
  * Callback signature: fn (path:str is_dir:i64 depth:i64 -- )
  *
  * @param ctx Execution context

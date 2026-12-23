@@ -738,7 +738,7 @@ os::urandom!  // n
 
 ### `fn` walk
 
-Walk a directory tree recursively. Calls callback for each file and directory.
+Walk a directory tree recursively. Calls callback for each file and directory. A link to a directory is reported as a directory but not descended into, so a link cycle ends.
 
 **Signature:** `(path:str callback:fn(str i64 i64 --) -- )!`
 

@@ -186,6 +186,7 @@ static int walk_recursive(const fs::path& dir_path, os_fs_walk_callback callback
 		std::string path_str = entry.path().string();
 		std::error_code type_ec; // A dangling link is no directory, and no reason to stop
 		int is_dir = entry.is_directory(type_ec) ? 1 : 0;
+		const bool descend = is_dir && !entry.is_symlink(type_ec); // A link may lead back up the tree
 
 		// Call the callback
 		int result = callback(path_str.c_str(), is_dir, depth, user_data);
@@ -194,7 +195,7 @@ static int walk_recursive(const fs::path& dir_path, os_fs_walk_callback callback
 		}
 
 		// Recurse into directories
-		if (is_dir) {
+		if (descend) {
 			int recurse_result = walk_recursive(entry.path(), callback, user_data, depth + 1);
 			if (recurse_result != 0) {
 				return recurse_result;
@@ -206,7 +207,7 @@ static int walk_recursive(const fs::path& dir_path, os_fs_walk_callback callback
 	return ec.value();
 }
 
-// Walk a directory tree recursively
+// Walk a directory tree recursively. Links to directories are reported but not followed.
 // Returns 0 on success, error code on failure
 int os_fs_walk(const char* path, os_fs_walk_callback callback, void* user_data) {
 	try {

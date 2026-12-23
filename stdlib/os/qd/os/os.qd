@@ -164,6 +164,7 @@ import "libos.a" as "os" {
 
 	/// Walk a directory tree recursively.
 	/// Calls callback for each file and directory.
+	/// A link to a directory is reported as a directory but not descended into, so a link cycle ends.
 	/// @param path str Directory path to walk
 	/// @param callback fn(str i64 i64 --) Called with each path, whether it is a directory, and its depth
 	/// @error ErrNotFound Path not found

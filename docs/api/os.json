@@ -396,7 +396,7 @@
       "name": "walk",
       "signature": "(path:str callback:fn(str i64 i64 --) -- )",
       "failable": true,
-      "description": "Walk a directory tree recursively. Calls callback for each file and directory.",
+      "description": "Walk a directory tree recursively. Calls callback for each file and directory. A link to a directory is reported as a directory but not descended into, so a link cycle ends.",
       "params": [{"name": "path", "type": "str", "description": "Directory path to walk"}, {"name": "callback", "type": "fn(str i64 i64 --)", "description": "Called with each path, whether it is a directory, and its depth"}],
       "returns": [],
       "errors": [{"code": "ErrNotFound", "description": "Path not found"}, {"code": "ErrNotDirectory", "description": "Path is not a directory"}, {"code": "ErrPermission", "description": "A directory in the tree cannot be read; the walk stops there"}],

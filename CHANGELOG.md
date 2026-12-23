@@ -314,6 +314,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`os::copy` ignored read errors and a failed close of the destination**, where a full disk can first show. Both now fail the copy.
 - **`os::copy` of a file onto itself emptied it** and reported success, by the same path or through a link. It now fails with `ErrInvalidArg` and leaves the file alone.
 - **`os::list` and `os::walk` reported success for a directory they could not read**, with no entries. They now fail, with `ErrPermission` when that is the cause; `os::walk` stops at the first such directory in the tree.
+- **`os::walk` followed links to directories**, so a link back up the tree was walked over and over until the path was too long. It now reports such a link, with `is_dir` 1, but does not descend into it.
 - **`os::list` corrupted memory when the directory changed while it was read.** It read the directory twice, once to size the array; it now reads it once.
 - **`os::glob` matched a plain file name twice, and nothing for `/*` or `src/*/x.qd`.** Patterns are now matched one path component at a time, so a wildcard or `**` can be in any of them; a trailing `/` matches directories only.
 - **An unexpected filesystem exception in `os` said `ErrPermission`.** It reported errno 1, which is `EPERM`; it now says `ErrIo`.
