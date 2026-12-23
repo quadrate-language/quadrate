@@ -155,8 +155,12 @@ pub fn (rng:Rng) boolean( -- rng2:Rng b:i64) {
 pub fn (rng:Rng) float( -- rng2:Rng f:f64) {
 	rng next -> raw -> newrng
 	raw non_negative -> pos
-	// Divide by max i64 to get [0, 1)
-	pos cast<f64> 9223372036854775807.0 / -> result
+	// From 2^63 - 512 up, the cast rounds to 2^63 and the result would be 1.0.
+	// Use the largest f64 below 2^63 instead; no other draw is affected.
+	pos 9223372036854774784 > if {
+		9223372036854774784 -> pos
+	}
+	pos cast<f64> 9223372036854775808.0 / -> result
 	newrng
 	result
 }

@@ -184,6 +184,27 @@ test "rand::int and rand::float with the smallest raw value" {
 	f 0.0 == testing::assert_true
 }
 
+// The first draw from this seed is the largest i64, which rounds up to 2^63 as f64.
+test "rand::float with the largest raw value is below 1.0" {
+	6428963211352451637 rand::with_seed -> rng
+	rng rand::next -> raw -> rng2
+	raw 9223372036854775807 testing::assert_eq
+	rng rand::float -> f -> rng2
+	f 1.0 < testing::assert_true
+	f 0.9999999999999999 >= testing::assert_true
+	rng 0.0 10.0 rand::float_range -> r -> rng2
+	r 10.0 < testing::assert_true
+}
+
+// The first draw from this seed is 2^63 - 512, the smallest value that rounds up to 2^63.
+test "rand::float with the smallest raw value that rounds up is below 1.0" {
+	6606015030623963668 rand::with_seed -> rng
+	rng rand::next -> raw -> rng2
+	raw 9223372036854775296 testing::assert_eq
+	rng rand::float -> f -> rng2
+	f 1.0 < testing::assert_true
+}
+
 test "rand::multiple calls advance state" {
 	42 rand::with_seed -> rng
 	rng rand::next -> n1 -> rng
