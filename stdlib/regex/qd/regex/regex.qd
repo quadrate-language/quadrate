@@ -24,30 +24,38 @@ enum StateType {
 //   Char            -- ch, out1
 //   Any, Bol, Eol   -- out1
 //   Split           -- out1 and out2
-//   Cclass, Ncclass -- cclass, out1
+//   Cclass, Ncclass -- cclass, cclass_end, out1
 //   Match           -- none of them
 // The language cannot express that, so every state carries every field and the rule
 // lives in this comment; `kind` is checked in the places a match on a variant type
 // would have been.
 struct State {
-	kind:   i64
-	ch:     i64
-	out1:   i64
-	out2:   i64
-	cclass: i64
+	kind:       i64
+	ch:         i64
+	out1:       i64
+	out2:       i64
+	cclass:     i64
+	cclass_end: i64
 }
 
-// The compiled machine, held by the public Regex above.
+// The codepoints lo to hi, both included.
+struct CharRange {
+	lo: i64
+	hi: i64
+}
+
+// The compiled machine, held by the public Regex above. The ranges of all character classes
+// share one array; a class state's own are those from its cclass up to its cclass_end.
 struct Nfa {
-	states:   []State
-	nstates:  i64
-	start:    i64
-	cclasses: []ptr
+	states:  []State
+	nstates: i64
+	start:   i64
+	ranges:  []CharRange
 }
 
-// Parser state
+// Parser state. pos and len count characters, not bytes.
 struct Parser {
-	pat: ptr
+	pat: str
 	pos: i64
 	len: i64
 	nfa: Nfa
@@ -65,7 +73,7 @@ fn regex_new( -- re:Nfa) {
 		states = []State
 		nstates = 0
 		start = 0
-		cclasses = []ptr
+		ranges = []CharRange
 	}
 }
 
@@ -84,66 +92,48 @@ def add_state(re:Nfa stype:i64 -- idx:i64) {
 		ch = 0
 		out1 = -1
 		out2 = -1
-		cclass = -1
+		cclass = 0
+		cclass_end = 0
 	} -> s
 	re <<states s append drop
 	re n 1 + >>nstates drop
 	n
 }
 
-// Create character class bitmap (32 bytes = 256 bits)
-fn cclass_new( -- cc:ptr) {
-	32 mem::alloc! -> cc
-	cc 32 mem::zero
-	cc
+// Add the codepoints lo to hi to the class being parsed
+def add_range(re:Nfa lo:i64 hi:i64 -- ) {
+	re <<ranges CharRange {
+		lo = lo
+		hi = hi
+	} append drop
 }
 
-// Add cclass to regex, returns cclass index
-def add_cclass(re:Nfa cc:ptr -- idx:i64) {
-	re <<cclasses -> ccs
-	ccs len -> n
-	ccs cc append drop
-	n
-}
-
-// Get cclass pointer by index
-def get_cclass(re:Nfa idx:i64 -- cc:ptr) {
-	re <<cclasses idx nth
-}
-
-// Set bit in character class
-def cclass_set(cc:ptr c:i64 -- ) {
-	c 255 bits::and -> c
-	c 8 / -> byte_idx
-	c 8 % -> bit_idx
-	cc byte_idx mem::get_byte -> b
-	1 bit_idx bits::shl b bits::or -> b
-	b cc byte_idx mem::set_byte
-}
-
-// Test bit in character class
-def cclass_test(cc:ptr c:i64 -- result:i64) {
-	c 255 bits::and -> c
-	c 8 / -> byte_idx
-	c 8 % -> bit_idx
-	cc byte_idx mem::get_byte -> b
-	b bit_idx bits::shr 1 bits::and
+// Test if a class state's ranges hold a codepoint
+def cclass_test(re:Nfa s:State c:i64 -- result:i64) {
+	re <<ranges -> ranges
+	s <<cclass_end -> end
+	0 -> result
+	s <<cclass -> i
+	loop {
+		i end >= if { break }
+		ranges i nth -> range
+		c range <<lo >= c range <<hi <= and if {
+			1 -> result
+			break
+		}
+		i 1 + -> i
+	}
+	result
 }
 
 // Parser: create parser state
 def parser_new(pattern:str re:Nfa -- ps:Parser) {
-	pattern mem::from_string -> plen -> pbuf
 	Parser {
-		pat = pbuf
+		pat = pattern
 		pos = 0
-		len = plen
+		len = pattern len
 		nfa = re
 	}
-}
-
-// Parser: free
-fn parser_free(ps:Parser -- ) {
-	<<pat mem::free
 }
 
 // Parser: peek current char (or -1 if at end)
@@ -153,7 +143,7 @@ def parser_peek(ps:Parser -- c:i64) {
 	pos plen >= if {
 		-1
 	} else {
-		ps <<pat pos mem::get_byte
+		ps <<pat pos strings::char_at
 	}
 }
 
@@ -197,7 +187,7 @@ def parse_cclass(ps:Parser -- start:i64) {
 		1 -> negated
 	}
 
-	cclass_new -> cc
+	re <<ranges len -> first
 
 	// Parse characters until ]
 	loop {
@@ -217,24 +207,17 @@ def parse_cclass(ps:Parser -- start:i64) {
 			ps parser_next drop
 			ps parser_peek -> end_c
 			end_c unicode::rbracket == end_c -1 == or if {
-				cc c cclass_set
-				cc unicode::minus cclass_set
+				re c c add_range
+				re unicode::minus unicode::minus add_range
 			} else {
 				ps parser_next drop
 				end_c unicode::backslash == if {
 					ps parse_escape -> end_c
 				}
-				c -> i
-				loop {
-					i end_c > if {
-						break
-					}
-					cc i cclass_set
-					i 1 + -> i
-				}
+				re c end_c add_range
 			}
 		} else {
-			cc c cclass_set
+			re c c add_range
 		}
 	}
 
@@ -249,8 +232,7 @@ def parse_cclass(ps:Parser -- start:i64) {
 	}
 	-> stype
 	re stype add_state -> start
-	re cc add_cclass -> ccidx
-	re start state_at ccidx >>cclass drop
+	re start state_at first >>cclass re <<ranges len >>cclass_end drop
 	start
 }
 
@@ -432,7 +414,6 @@ pub def compile(pattern:str -- re:Regex) {
 	raw end match_state connect_state
 	raw start >>start drop
 
-	ps parser_free
 	Regex {
 		re = raw
 	}
@@ -441,9 +422,9 @@ pub def compile(pattern:str -- re:Regex) {
 /// Free a compiled regex.
 /// @example "a+" regex::compile regex::release
 pub fn (self:Regex) release() {
-	self <<re -> re
-	re <<cclasses fn { mem::free } each
-	// The arrays and the Nfa itself are refcounted values, not raw allocations.
+	// The arrays and the Nfa itself are refcounted values, not raw allocations, so there is
+	// nothing to free by hand.
+	self drop
 }
 
 // Add a state to a set unless it is already there for this listid
@@ -486,16 +467,14 @@ def state_matches(re:Nfa idx:i64 c:i64 -- result:i64) {
 		} else {
 			stype StateType::Cclass == if {
 				c -1 != if {
-					re idx state_at <<cclass -> ccidx
-					re ccidx get_cclass c cclass_test
+					re re idx state_at c cclass_test
 				} else {
 					0
 				}
 			} else {
 				stype StateType::Ncclass == if {
 					c -1 != if {
-						re idx state_at <<cclass -> ccidx
-						re ccidx get_cclass c cclass_test 0 ==
+						re re idx state_at c cclass_test 0 ==
 					} else {
 						0
 					}

@@ -257,3 +257,44 @@ test "regex find with a group" {
 	end 8 testing::assert_eq
 	re regex::release
 }
+
+test "regex literal outside ASCII" {
+	"é" "é" regex::is_match testing::assert_true
+	"é" "e" regex::is_match testing::assert_false
+	"é" "Ã©" regex::is_match testing::assert_false
+	"caf\\é+" "cafééé" regex::is_match testing::assert_true
+	"a😀?b" "a😀b" regex::is_match testing::assert_true
+	"a😀?b" "ab" regex::is_match testing::assert_true
+	"(ж|語)x" "語x" regex::is_match testing::assert_true
+}
+
+// š is U+0161, whose low byte is the code of a
+test "regex class does not confuse characters with the same low byte" {
+	"[a]" "š" regex::is_match testing::assert_false
+	"[^a]" "š" regex::is_match testing::assert_true
+	"[š]" "š" regex::is_match testing::assert_true
+	"[š]" "a" regex::is_match testing::assert_false
+	"[^š]" "a" regex::is_match testing::assert_true
+	"[^š]" "š" regex::is_match testing::assert_false
+}
+
+test "regex class outside ASCII" {
+	"[é]" "é" regex::is_match testing::assert_true
+	"[é]" "Ã" regex::is_match testing::assert_false
+	"[а-я]+" "привет" regex::is_match testing::assert_true
+	"[а-я]+" "hello" regex::is_match testing::assert_false
+	"[^а-я]+" "hello" regex::is_match testing::assert_true
+	"[a-zà-ÿ😀]+" "déjà😀" regex::is_match testing::assert_true
+	"[a-é]" "é" regex::is_match testing::assert_true
+	"[é-]+" "é-" regex::is_match testing::assert_true
+	"[z-a]" "m" regex::is_match testing::assert_false
+}
+
+test "regex find and replace outside ASCII" {
+	"[а-я]+é" regex::compile -> re
+	re "é, жукé!" regex::find -> end -> start
+	start 3 testing::assert_eq
+	end 7 testing::assert_eq
+	re "é, жукé!" "#" regex::replace "é, #!" testing::assert_eq
+	re regex::release
+}
