@@ -2340,15 +2340,7 @@ void QuadrateLSP::handleIncomingCalls(const std::string& id, const std::string& 
 						// Look for calls to targetFunc
 						size_t pos = 0;
 						while ((pos = line.find(targetFunc, pos)) != std::string::npos) {
-							// Check it's not part of a larger identifier
-							bool validStart = (pos == 0 || (!std::isalnum(static_cast<unsigned char>(line[pos - 1])) &&
-																   line[pos - 1] != '_'));
-							bool validEnd =
-									(pos + targetFunc.size() >= line.size() ||
-											(!std::isalnum(static_cast<unsigned char>(line[pos + targetFunc.size()])) &&
-													line[pos + targetFunc.size()] != '_'));
-
-							if (validStart && validEnd && lineNum > func.line) {
+							if (nameAtOffset(line, pos, targetFunc) && lineNum > func.line) {
 								// Found a call! Create incoming call item
 								json_t* call = json_object();
 
@@ -2461,13 +2453,7 @@ void QuadrateLSP::handleOutgoingCalls(const std::string& id, const std::string& 
 
 						size_t pos = 0;
 						while ((pos = line.find(funcName, pos)) != std::string::npos) {
-							bool validStart = (pos == 0 || (!std::isalnum(static_cast<unsigned char>(line[pos - 1])) &&
-																   line[pos - 1] != '_'));
-							bool validEnd = (pos + funcName.size() >= line.size() ||
-											 (!std::isalnum(static_cast<unsigned char>(line[pos + funcName.size()])) &&
-													 line[pos + funcName.size()] != '_'));
-
-							if (validStart && validEnd) {
+							if (nameAtOffset(line, pos, funcName)) {
 								callSites[funcName].push_back({lineNum, pos});
 							}
 							pos++;
@@ -3213,14 +3199,7 @@ void QuadrateLSP::handleLinkedEditingRange(
 				const std::string& currLine = lines[i];
 				size_t pos = 0;
 				while ((pos = currLine.find(word, pos)) != std::string::npos) {
-					// Check it's a whole word match
-					bool validStart = (pos == 0 || (!std::isalnum(static_cast<unsigned char>(currLine[pos - 1])) &&
-														   currLine[pos - 1] != '_'));
-					bool validEnd = (pos + word.size() >= currLine.size() ||
-									 (!std::isalnum(static_cast<unsigned char>(currLine[pos + word.size()])) &&
-											 currLine[pos + word.size()] != '_'));
-
-					if (validStart && validEnd) {
+					if (nameAtOffset(currLine, pos, word)) {
 						json_t* range = json_object();
 						json_t* start = json_object();
 						json_object_set_new(start, "line", json_integer(static_cast<json_int_t>(i)));

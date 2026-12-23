@@ -59,6 +59,10 @@ WordIndex lspIndexWords(const std::string& text);
 // `name` ends in a word but may be qualified, as in `namespace::function`.
 size_t lspCountWholeWord(const std::string& text, const WordIndex& index, const std::string& name);
 
+// True if `name` is spelled at byte `offset` of `text` as a whole identifier, not as part of
+// a longer one. False for an empty name.
+bool nameAtOffset(const std::string& text, size_t offset, const std::string& name);
+
 // Convert a file:// URI to a filesystem path, percent-decoding it. Returns ""
 // for anything that is not a file URI.
 std::string lspUriToPath(const std::string& uri);

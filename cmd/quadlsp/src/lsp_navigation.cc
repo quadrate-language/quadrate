@@ -60,7 +60,7 @@ static size_t lineEndOfOffset(const std::string& text, size_t offset) {
 	return end == std::string::npos ? text.size() : end;
 }
 
-static bool nameAtOffset(const std::string& text, size_t offset, const std::string& name) {
+bool nameAtOffset(const std::string& text, size_t offset, const std::string& name) {
 	if (name.empty() || offset + name.size() > text.size() || text.compare(offset, name.size(), name) != 0) {
 		return false;
 	}
