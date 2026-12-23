@@ -1,5 +1,6 @@
 // Unit tests for the regex module
 use regex
+use strings
 use testing
 
 test "regex literal match" {
@@ -111,5 +112,64 @@ test "regex replace no match" {
 	"[0-9]+" regex::compile -> re
 	re "abcdef" "#" regex::replace -> result
 	result "abcdef" testing::assert_eq
+	re regex::release
+}
+
+test "regex find prefers earlier start over earlier end" {
+	"abcde|c" regex::compile -> re
+	re "xabcde" regex::find -> end -> start
+	start 1 testing::assert_eq
+	end 6 testing::assert_eq
+	re regex::release
+}
+
+test "regex find falls back to later start" {
+	"abcde|c" regex::compile -> re
+	re "xabcdx" regex::find -> end -> start
+	start 3 testing::assert_eq
+	end 4 testing::assert_eq
+	re regex::release
+}
+
+test "regex find takes longest from leftmost start" {
+	"ab|abcd|bcdef" regex::compile -> re
+	re "abcdef" regex::find -> end -> start
+	start 0 testing::assert_eq
+	end 4 testing::assert_eq
+	re regex::release
+}
+
+test "regex find retries inside a failed attempt" {
+	"aab" regex::compile -> re
+	re "aaab" regex::find -> end -> start
+	start 1 testing::assert_eq
+	end 4 testing::assert_eq
+	re regex::release
+}
+
+test "regex find zero-width" {
+	"a*" regex::compile -> re
+	re "baa" regex::find -> end -> start
+	start 0 testing::assert_eq
+	end 0 testing::assert_eq
+	re regex::release
+}
+
+test "regex find at end of string" {
+	"b*c|x" regex::compile -> re
+	re "aabbc" regex::find -> end -> start
+	start 2 testing::assert_eq
+	end 5 testing::assert_eq
+	re regex::release
+}
+
+// Quadratic if every start position scans the run again: 100,000 letters would then take
+// billions of steps.
+test "regex find long run without match" {
+	"a" 100000 strings::repeat -> s
+	"[a-z]+X" regex::compile -> re
+	re s regex::find -> end -> start
+	start -1 testing::assert_eq
+	end -1 testing::assert_eq
 	re regex::release
 }

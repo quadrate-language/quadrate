@@ -660,100 +660,105 @@ pub def is_match(pattern:str s:str -- result:i64) {
 	result
 }
 
+// Add a state and its epsilon closure to a list, recording in 'starts' where the match
+// attempt that reached them began. States already in the list keep the start they have.
+def add_thread(re:Nfa states:ptr starts:ptr visited:ptr idx:i64 listid:i64 start:i64 -- ) {
+	states 0 mem::get_i64 -> i
+	re states visited idx listid addstate
+	states 0 mem::get_i64 -> n
+	loop {
+		i n >= if { break }
+		start starts i 8 * mem::set_i64
+		i 1 + -> i
+	}
+}
+
 // Internal: find first match of compiled regex starting at or after 'from'.
 // Returns start/end indices (end is exclusive), or -1/-1 if no match.
-// This works by trying the NFA from each start position.
+// The match is the leftmost one, and the longest from that start.
+//
+// One pass over the string runs the attempts from every start position together: each
+// position adds the start state to the end of the active list. That keeps the list ordered
+// by start, earliest first, so when two attempts reach the same state the earlier one gets
+// it. The later one is not needed: whatever it could go on to match, the earlier one will.
 def match_from(re:Nfa s:str from:i64 -- start:i64 end:i64) {
 	s len -> slen
 	re <<nstates -> nstates
 
 	nstates 1 + 8 * mem::alloc! -> clist
 	nstates 1 + 8 * mem::alloc! -> nlist
+	nstates 8 * mem::alloc! -> cstarts
+	nstates 8 * mem::alloc! -> nstarts
 	nstates 8 * mem::alloc! -> visited
 	visited nstates 8 * mem::zero
+	0 clist 0 mem::set_i64
 
 	-1 -> mstart
 	-1 -> mend
 	1 -> listid
 
-	from -> trypos
+	from -> pos
 	loop {
-		trypos slen > mstart -1 != or if {
-			break
+		pos slen > if { break }
+
+		// Until something matches, a match can still start here
+		mstart -1 == if {
+			re clist cstarts visited re <<start listid pos add_thread
 		}
 
-		// Seed NFA at this start position
-		listid 1 + -> listid
-		0 clist 0 mem::set_i64
-		re clist visited re <<start listid addstate
-
-		// Check if start state already matches (zero-width)
+		// Record a match ending here. The list holds the match state at most once, with its
+		// earliest start; attempts later than a match already found were dropped below.
 		clist 0 mem::get_i64 -> n
 		0 -> i
 		loop {
 			i n >= if { break }
 			clist i 1 + 8 * mem::get_i64 -> sidx
 			re sidx state_at <<kind StateType::Match == if {
-				trypos -> mstart
-				trypos -> mend
+				cstarts i 8 * mem::get_i64 -> mstart
+				pos -> mend
+				break
 			}
 			i 1 + -> i
 		}
 
-		// Walk characters from trypos
-		trypos -> pos
+		pos slen >= if { break }
+
+		s pos strings::char_at -> c
+		listid 1 + -> listid
+
+		0 nlist 0 mem::set_i64
+		0 -> i
 		loop {
-			pos slen >= if { break }
-			clist 0 mem::get_i64 -> cn
-			cn 0 == if { break }
-
-			s pos strings::char_at -> c
-			listid 1 + -> listid
-
-			0 nlist 0 mem::set_i64
-			0 -> i
-			loop {
-				i cn >= if { break }
-				clist i 1 + 8 * mem::get_i64 -> sidx
-				re sidx c state_matches if {
-					re sidx state_at <<out1 -> out
-					re nlist visited out listid addstate
-				}
-				i 1 + -> i
+			i n >= if { break }
+			cstarts i 8 * mem::get_i64 -> tstart
+			// The rest of the list starts after the match found, so it cannot win
+			mstart -1 != tstart mstart > and if { break }
+			clist i 1 + 8 * mem::get_i64 -> sidx
+			re sidx c state_matches if {
+				re sidx state_at <<out1 -> out
+				re nlist nstarts visited out listid tstart add_thread
 			}
-
-			// Swap
-			clist -> tmp
-			nlist -> clist
-			tmp -> nlist
-
-			pos 1 + -> pos
-
-			// Check for match in new state set
-			clist 0 mem::get_i64 -> n2
-			0 -> i
-			loop {
-				i n2 >= if { break }
-				clist i 1 + 8 * mem::get_i64 -> sidx
-				re sidx state_at <<kind StateType::Match == if {
-					mstart -1 == if {
-						trypos -> mstart
-					}
-					pos -> mend
-				}
-				i 1 + -> i
-			}
+			i 1 + -> i
 		}
 
-		mstart -1 != if {
-			break
-		}
+		// Swap
+		clist -> tmp
+		nlist -> clist
+		tmp -> nlist
+		cstarts -> tmp
+		nstarts -> cstarts
+		tmp -> nstarts
 
-		trypos 1 + -> trypos
+		// A match was found and nothing is left that could extend or precede it
+		mstart -1 != clist 0 mem::get_i64 0 == and if { break }
+
+		pos 1 + -> pos
 	}
 
 	clist mem::free
 	nlist mem::free
+	cstarts mem::free
+	nstarts mem::free
 	visited mem::free
 
 	mstart mend

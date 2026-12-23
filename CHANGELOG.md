@@ -175,6 +175,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`regex` searches took quadratic time when attempts ran long before failing.** `find`, `find_all`, `replace` and `match_count` ran the matcher again from every start position, so `[a-z]+X` on a long run of letters read to the end of the run from each one. A search for one match now runs all the attempts together in a single pass; the match found is the same, leftmost and then longest.
 - **`Vec3`'s `angle_between` stopped the program for some parallel vectors.** Rounding could put the cosine just above 1, which `math::acos` refuses: `math::vec3_one math::vec3_one angle_between` was a domain error and is now 0. A zero-length vector gives 0 rather than NaN.
 - **`quad build --default-float d128 x.qd` took `d128` for a source file.** quad kept its own copy of which quadc options take a value, and it lacked `--default-float`. quad and quadc now share one table in `lib/cli`, which quadc's parser checks too, along with the rule that a directory stands for its `main.qd` (quad's copy of that could abort on an overlong path).
 - **Compiled `!=` on floats said NaN was equal to NaN.** The inlined compare used an ordered not-equal, so `nan nan !=` gave 0 where the runtime gave 1, depending on whether the compiler knew the operand types. It is now unordered, as IEEE 754 and the runtime have it.
