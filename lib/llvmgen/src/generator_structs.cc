@@ -628,8 +628,6 @@ namespace Qd {
 
 		// Track that we just constructed this struct type
 		lastStructConstructed = structName;
-		// Reset array flag — the struct is not an array, even if a field value was
-		lastPushedWasArray = false;
 	}
 
 	void LlvmGenerator::Impl::generateFieldAccess(AstNodeFieldAccess* fieldAccess, llvm::Value* ctx) {
@@ -1040,7 +1038,6 @@ namespace Qd {
 		builder->CreateBr(condBlock);
 
 		builder->SetInsertPoint(doneBlock);
-		lastPushedWasArray = true;
 	}
 
 	// `[n]T` for a struct T: n distinct `T {}`. Null slots are what makes field access on an
@@ -1100,7 +1097,6 @@ namespace Qd {
 		}
 
 		callArrayMake(elemType, ctx);
-		lastPushedWasArray = true;
 	}
 
 	void LlvmGenerator::Impl::generateArrayLiteral(AstNodeArrayLiteral* arrayLiteral, llvm::Value* ctx) {
@@ -1162,7 +1158,6 @@ namespace Qd {
 				generateNode(elemPtr.get(), ctx);
 				builder->CreateCall(appendFn, {ctx});
 			}
-			lastPushedWasArray = true;
 			return;
 		}
 
@@ -1237,9 +1232,6 @@ namespace Qd {
 
 		// Push array pointer onto the Quadrate stack
 		builder->CreateCall(pushArrayFn, {ctx, arrPtr});
-
-		// Mark that the last pushed value was an array
-		lastPushedWasArray = true;
 	}
 
 	void LlvmGenerator::Impl::pushDeferScope() {

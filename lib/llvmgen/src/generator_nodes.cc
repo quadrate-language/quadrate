@@ -320,12 +320,7 @@ namespace Qd {
 			}
 
 			pushStackElement(storagePtr, ctx, name);
-			// An array an earlier literal pushed is no longer the last value pushed, so it must
-			// not mark what a following `-> name` binds: `[1 2] f -> q -> a` marked the function
-			// value `q` an array. Only cleared: calls do not clear it, so setting it here for an
-			// array local would mark whatever a call on that array returned.
-			lastPushedWasArray = false;
-			// Likewise the type a field access left: `a <<pos … -> p  a <<mass` resolved
+			// The type a field access left is not this value's: `a <<pos … -> p  a <<mass` resolved
 			// `<<mass` against `pos`'s type, since `-> p` took its type from the call
 			// in between and never cleared the field's.
 			lastFieldAccessResultType.clear();
@@ -500,8 +495,6 @@ namespace Qd {
 			// runtime release ever sees.)
 			// A global's type says what it holds, and so how it is counted
 			retainAndPushOfType(ctx, v, typeName);
-			// What `-> local` takes it for, as when an array is read from a local
-			lastPushedWasArray = typeName.rfind("[]", 0) == 0;
 		} else {
 			// Integer (sized or unknown → i64 default).
 			builder->CreateCall(pushIntFn, {ctx, v});
@@ -814,9 +807,6 @@ namespace Qd {
 
 	void LlvmGenerator::Impl::generateFunctionPointer(AstNodeFunctionPointerReference* funcPtr, llvm::Value* ctx) {
 		const std::string& funcName = funcPtr->functionName();
-		// A function value is no array, whatever was pushed before it: `-> name` reads this to
-		// decide how the local is released, and an array read earlier left it set
-		lastPushedWasArray = false;
 
 		// Look up the function in the user functions map
 		auto it = userFunctions.find(funcName);
@@ -836,9 +826,6 @@ namespace Qd {
 		EnclosingScope enclosing = enterLambdaScope();
 		llvm::Function* fn = generateLambdaFunction(anonFunc, funcName, enclosing);
 		leaveLambdaScope(std::move(enclosing));
-		// As for &name -- and after the body, whose last array read left the flag set for the
-		// function value bound next
-		lastPushedWasArray = false;
 
 		if (captures.empty()) {
 			// No captures: the function's static value
@@ -859,7 +846,6 @@ namespace Qd {
 		EnclosingScope scope;
 		scope.localVariables = std::exchange(localVariables, {});
 		scope.localVariableStructTypes = std::exchange(localVariableStructTypes, {});
-		scope.localArrayVariables = std::exchange(localArrayVariables, {});
 		scope.capturedVariableRefs = std::exchange(capturedVariableRefs, {});
 		scope.heapAllocatedCaptures = std::exchange(heapAllocatedCaptures, {});
 		scope.indirectLocalVariables = std::exchange(indirectLocalVariables, {});
@@ -876,7 +862,6 @@ namespace Qd {
 	void LlvmGenerator::Impl::leaveLambdaScope(EnclosingScope&& scope) {
 		localVariables = std::move(scope.localVariables);
 		localVariableStructTypes = std::move(scope.localVariableStructTypes);
-		localArrayVariables = std::move(scope.localArrayVariables);
 		capturedVariableRefs = std::move(scope.capturedVariableRefs);
 		heapAllocatedCaptures = std::move(scope.heapAllocatedCaptures);
 		indirectLocalVariables = std::move(scope.indirectLocalVariables);

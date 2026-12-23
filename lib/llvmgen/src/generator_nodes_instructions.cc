@@ -224,7 +224,6 @@ namespace Qd {
 		if (inst->resolvedType().compare(0, 2, "[]") == 0) {
 			builder->CreateCall(declareRuntimeFunction("qd_clone_array"), {ctx});
 			lastFieldAccessResultType.clear();
-			lastPushedWasArray = true;
 			return;
 		}
 		// The struct type is not on the stack -- what is popped is a bare pointer -- so the
@@ -261,7 +260,6 @@ namespace Qd {
 		// `-> name`, a method call -- resolves against it the way it would after `nth`.
 		lastFieldAccessResultType = structName;
 		lastStructConstructed = structName;
-		lastPushedWasArray = false;
 		return;
 	}
 
@@ -296,11 +294,6 @@ namespace Qd {
 			builder->CreateBr(currentFunctionReturnBlock);
 		}
 
-		// `append` leaves the array it appended to
-		if (name == "append") {
-			lastPushedWasArray = true;
-		}
-
 		// `arr i nth` leaves an element, and its type is what a following `<<field` or
 		// `-> name` reads. Nothing here can work it out -- by the time `nth` runs the array
 		// is two pushes back and which name put it there is not recoverable -- so the
@@ -317,7 +310,6 @@ namespace Qd {
 			if (!element.empty()) {
 				lastFieldAccessResultType = isKnownStruct(element) ? element : std::string();
 				lastStructConstructed = element;
-				lastPushedWasArray = isArrayType(element);
 			}
 		}
 	}

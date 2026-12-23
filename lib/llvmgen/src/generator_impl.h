@@ -379,7 +379,6 @@ namespace Qd {
 		// Local variables
 		std::map<std::string, llvm::AllocaInst*> localVariables;
 		std::map<std::string, std::string> localVariableStructTypes;
-		std::set<std::string> localArrayVariables;
 
 		// Captured variables
 		std::map<std::string, llvm::AllocaInst*> capturedVariableRefs;
@@ -390,7 +389,6 @@ namespace Qd {
 		// Tracking for smart operations
 		std::string lastStructConstructed;
 		std::string lastFieldAccessResultType;
-		bool lastPushedWasArray = false;
 
 		// Anonymous function tracking
 		size_t anonymousFunctionCounter = 0;
@@ -577,7 +575,6 @@ namespace Qd {
 		struct EnclosingScope {
 			std::map<std::string, llvm::AllocaInst*> localVariables;
 			std::map<std::string, std::string> localVariableStructTypes;
-			std::set<std::string> localArrayVariables;
 			std::map<std::string, llvm::AllocaInst*> capturedVariableRefs;
 			std::set<std::string> heapAllocatedCaptures;
 			std::set<std::string> indirectLocalVariables;
@@ -608,6 +605,7 @@ namespace Qd {
 		llvm::AllocaInst* createCapturedSlot(const std::string& name);
 		void bindParameter(const std::string& name, llvm::Value* ctx);
 		void generateLocalCleanup();
+		void emitSlotRelease(llvm::Value* slot, const std::string& name);
 		void emitCaptureBlockRelease(llvm::Value* elemPtr, const std::string& name);
 		void generateCastInstructions(const std::vector<CastDirection>& casts, const std::string& callee,
 				bool receiverFirst, llvm::Value* ctx);

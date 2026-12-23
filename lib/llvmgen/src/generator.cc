@@ -1065,7 +1065,6 @@ namespace Qd {
 	void LlvmGenerator::Impl::resetFunctionState() {
 		localVariables.clear();
 		localVariableStructTypes.clear();
-		localArrayVariables.clear();
 		lastStructConstructed.clear();
 		lastFieldAccessResultType.clear();
 		heapAllocatedCaptures.clear();
@@ -1497,7 +1496,6 @@ namespace Qd {
 		// Save and reset state for native body generation
 		auto savedLocalVars = localVariables;
 		auto savedLocalVarStructTypes = localVariableStructTypes;
-		auto savedLocalArrayVars = localArrayVariables;
 		auto savedNativeLocalVars = nativeLocalVariables;
 		auto savedReturnBlock = currentFunctionReturnBlock;
 		auto savedIsFallible = currentFunctionIsFallible;
@@ -1507,7 +1505,6 @@ namespace Qd {
 
 		localVariables.clear();
 		localVariableStructTypes.clear();
-		localArrayVariables.clear();
 		nativeLocalVariables.clear();
 		iteratorVars.clear();
 		iteratorFloatVars.clear();
@@ -1603,7 +1600,6 @@ namespace Qd {
 		// Restore state
 		localVariables = savedLocalVars;
 		localVariableStructTypes = savedLocalVarStructTypes;
-		localArrayVariables = savedLocalArrayVars;
 		nativeLocalVariables = savedNativeLocalVars;
 		currentFunctionReturnBlock = savedReturnBlock;
 		currentFunctionIsFallible = savedIsFallible;

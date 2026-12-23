@@ -315,53 +315,10 @@ namespace Qd {
 			return;
 		}
 
-		// ALWAYS check and release old value before storing new one
-		// This handles both explicit reassignment and loop iterations
-		// The type == -1 check handles the first assignment (no old value to release)
-		llvm::Value* oldTypePtr = builder->CreateStructGEP(stackElementTy, storagePtr, 1, name + "_old_type_ptr");
-		llvm::Value* oldType = builder->CreateLoad(int32Ty, oldTypePtr, name + "_old_type");
-
-		// Create basic blocks for conditional release (strings only - structs are stack-allocated)
-		llvm::Function* currentFn = builder->GetInsertBlock()->getParent();
-		llvm::BasicBlock* checkStrBlock = llvm::BasicBlock::Create(*context, name + "_check_old_str", currentFn);
-		llvm::BasicBlock* releaseStrBlock = llvm::BasicBlock::Create(*context, name + "_release_old_str", currentFn);
-		llvm::BasicBlock* checkPtrBlock = llvm::BasicBlock::Create(*context, name + "_check_old_ptr", currentFn);
-		llvm::BasicBlock* afterReleaseBlock = llvm::BasicBlock::Create(*context, name + "_after_release", currentFn);
-
-		// First check if type == -1 (uninitialized) - skip release if first assignment
-		llvm::Value* isUninitialized =
-				builder->CreateICmpEQ(oldType, builder->getInt32(static_cast<uint32_t>(-1)), name + "_was_uninit");
-		builder->CreateCondBr(isUninitialized, afterReleaseBlock, checkStrBlock);
-
-		// Check if old type == QD_STACK_TYPE_STR (3)
-		builder->SetInsertPoint(checkStrBlock);
-		llvm::Value* wasString = builder->CreateICmpEQ(oldType, builder->getInt32(3), name + "_was_str");
-		builder->CreateCondBr(wasString, releaseStrBlock, checkPtrBlock);
-
-		// Release old string block
-		builder->SetInsertPoint(releaseStrBlock);
-		llvm::Value* oldValuePtrStr =
-				builder->CreateStructGEP(stackElementTy, storagePtr, 0, name + "_old_value_ptr_str");
-		llvm::Value* oldStrPtr = builder->CreateLoad(ptrTy, oldValuePtrStr, name + "_old_str");
-
-		// Call qd_string_release() on the old string
-		builder->CreateCall(qdStringReleaseFn, {oldStrPtr});
-		builder->CreateBr(afterReleaseBlock);
-
-		// Check if old value was a pointer - release appropriately
-		builder->SetInsertPoint(checkPtrBlock);
-		llvm::BasicBlock* releasePtrBlock = llvm::BasicBlock::Create(*context, name + "_release_old_ptr", currentFn);
-		llvm::Value* wasPtr = builder->CreateICmpEQ(oldType, builder->getInt32(2), name + "_was_ptr");
-		builder->CreateCondBr(wasPtr, releasePtrBlock, afterReleaseBlock);
-
-		// Release the old pointer by the kind its slot carries: a closure is a struct, so this
-		// is the same release whatever the local held
-		builder->SetInsertPoint(releasePtrBlock);
-		builder->CreateCall(releaseSlotFn, {storagePtr});
-		builder->CreateBr(afterReleaseBlock);
-
-		// Continue after release
-		builder->SetInsertPoint(afterReleaseBlock);
+		// ALWAYS release the old value before storing the new one: this handles both explicit
+		// reassignment and loop iterations. On the first assignment the slot is unset (type -1)
+		// and there is nothing to release.
+		emitSlotRelease(storagePtr, name + "_old");
 
 		// Get the stack pointer from context
 		llvm::Value* stackPtrPtr = builder->CreateStructGEP(contextStructTy, ctx, 0, "stack_ptr");
@@ -375,6 +332,7 @@ namespace Qd {
 
 		// Check result for errors (0 = success, non-zero = error)
 		llvm::Value* popFailed = builder->CreateICmpNE(popResult, builder->getInt32(0), name + "_pop_failed");
+		llvm::Function* currentFn = builder->GetInsertBlock()->getParent();
 		llvm::BasicBlock* popErrorBB = llvm::BasicBlock::Create(*context, name + "_pop_error", currentFn);
 		llvm::BasicBlock* popOkBB = llvm::BasicBlock::Create(*context, name + "_pop_ok", currentFn);
 		builder->CreateCondBr(popFailed, popErrorBB, popOkBB);
@@ -401,12 +359,6 @@ namespace Qd {
 		// This correctly handles both owned structs (created locally) and borrowed structs
 		// (received from function calls).
 
-		// If the last pushed value was an array, track this variable as an array variable
-		if (lastPushedWasArray) {
-			localArrayVariables.insert(name);
-			lastPushedWasArray = false;
-		}
-
 		// If the stored value was an anonymous function, create an alias for function pointer lookup
 		// This allows nested anonymous functions to reference outer function pointer variables
 		if (!lastGeneratedAnonFuncName.empty()) {
@@ -422,6 +374,26 @@ namespace Qd {
 			closureVariables.insert(name);
 			lastGeneratedWasClosure = false;
 		}
+	}
+
+	// Releases what a slot holds, if anything. qd_release_slot does the work, by the slot's type and
+	// pointer kind; the inline test only saves the call for a number or an unset local (type -1).
+	void LlvmGenerator::Impl::emitSlotRelease(llvm::Value* slot, const std::string& name) {
+		llvm::Function* currentFn = builder->GetInsertBlock()->getParent();
+		llvm::BasicBlock* releaseBlock = llvm::BasicBlock::Create(*context, name + "_release", currentFn);
+		llvm::BasicBlock* doneBlock = llvm::BasicBlock::Create(*context, name + "_released", currentFn);
+
+		llvm::Value* typePtr = builder->CreateStructGEP(stackElementTy, slot, 1, name + "_type_ptr");
+		llvm::Value* type = builder->CreateLoad(int32Ty, typePtr, name + "_type");
+		llvm::Value* isPtr = builder->CreateICmpEQ(type, builder->getInt32(2), name + "_is_ptr"); // QD_STACK_TYPE_PTR
+		llvm::Value* isStr = builder->CreateICmpEQ(type, builder->getInt32(3), name + "_is_str"); // QD_STACK_TYPE_STR
+		builder->CreateCondBr(builder->CreateOr(isPtr, isStr, name + "_is_counted"), releaseBlock, doneBlock);
+
+		builder->SetInsertPoint(releaseBlock);
+		builder->CreateCall(releaseSlotFn, {slot});
+		builder->CreateBr(doneBlock);
+
+		builder->SetInsertPoint(doneBlock);
 	}
 
 	// Drops one reference to a capture block and frees it at zero, releasing whatever the element
@@ -450,31 +422,7 @@ namespace Qd {
 
 		// Release the value the element held before the block goes away.
 		builder->SetInsertPoint(freeCapBlock);
-		llvm::Value* capTypePtr = builder->CreateStructGEP(stackElementTy, elemPtr, 1, name + "_cap_type_ptr");
-		llvm::Value* capType = builder->CreateLoad(int32Ty, capTypePtr, "cap_type");
-
-		llvm::BasicBlock* capIsStr = llvm::BasicBlock::Create(*context, name + "_cap_is_str", currentFn);
-		llvm::BasicBlock* capCheckPtr = llvm::BasicBlock::Create(*context, name + "_cap_check_ptr", currentFn);
-		llvm::BasicBlock* capIsPtr = llvm::BasicBlock::Create(*context, name + "_cap_is_ptr", currentFn);
-		llvm::BasicBlock* capDoFree = llvm::BasicBlock::Create(*context, name + "_cap_do_free", currentFn);
-
-		llvm::Value* capIsStrCond = builder->CreateICmpEQ(capType, builder->getInt32(3), "cap_is_str_cond");
-		builder->CreateCondBr(capIsStrCond, capIsStr, capCheckPtr);
-
-		builder->SetInsertPoint(capIsStr);
-		llvm::Value* capStrVal = builder->CreateLoad(ptrTy, elemPtr, "cap_str");
-		builder->CreateCall(qdStringReleaseFn, {capStrVal});
-		builder->CreateBr(capDoFree);
-
-		builder->SetInsertPoint(capCheckPtr);
-		llvm::Value* capIsPtrCond = builder->CreateICmpEQ(capType, builder->getInt32(2), "cap_is_ptr_cond");
-		builder->CreateCondBr(capIsPtrCond, capIsPtr, capDoFree);
-
-		builder->SetInsertPoint(capIsPtr);
-		builder->CreateCall(releaseSlotFn, {elemPtr}); // as the captured slot's kind says
-		builder->CreateBr(capDoFree);
-
-		builder->SetInsertPoint(capDoFree);
+		emitSlotRelease(elemPtr, name + "_cap");
 		builder->CreateCall(freeFn, {refCountPtr});
 		builder->CreateBr(doneBlock);
 
@@ -482,8 +430,7 @@ namespace Qd {
 	}
 
 	void LlvmGenerator::Impl::generateLocalCleanup() {
-		// Free any string and array locals to prevent memory leaks
-		// Iterate through all local variables and check their type
+		// Release what each local still holds
 		for (const auto& pair : localVariables) {
 			const std::string& varName = pair.first;
 			llvm::AllocaInst* localAlloca = pair.second;
@@ -496,74 +443,7 @@ namespace Qd {
 				continue;
 			}
 
-			// Check if this is a known array variable (needs ref counting cleanup)
-			bool isArray = (localArrayVariables.find(varName) != localArrayVariables.end());
-
-			// Load the type field to check if it's a string or array
-			llvm::Value* typePtr =
-					builder->CreateStructGEP(stackElementTy, localAlloca, 1, varName + "_cleanup_type_ptr");
-			llvm::Value* type = builder->CreateLoad(int32Ty, typePtr, varName + "_cleanup_type");
-
-			// Create basic blocks for conditional free
-			llvm::Function* currentFn = builder->GetInsertBlock()->getParent();
-			llvm::BasicBlock* checkInitBlock = llvm::BasicBlock::Create(*context, varName + "_check_init", currentFn);
-			llvm::BasicBlock* freeStrBlock = llvm::BasicBlock::Create(*context, varName + "_free_str", currentFn);
-			llvm::BasicBlock* checkPtrBlock = llvm::BasicBlock::Create(*context, varName + "_check_ptr", currentFn);
-			llvm::BasicBlock* skipFreeBlock = llvm::BasicBlock::Create(*context, varName + "_skip_free", currentFn);
-
-			// First check if type == 0xFFFFFFFF (uninitialized) - skip cleanup if never assigned
-			llvm::Value* isUninitialized =
-					builder->CreateICmpEQ(type, builder->getInt32(static_cast<uint32_t>(-1)), varName + "_is_uninit");
-			builder->CreateCondBr(isUninitialized, skipFreeBlock, checkInitBlock);
-
-			// Variable was initialized, check its type
-			builder->SetInsertPoint(checkInitBlock);
-
-			// Check if type == QD_STACK_TYPE_STR (3)
-			llvm::Value* isString = builder->CreateICmpEQ(type, builder->getInt32(3), varName + "_is_str");
-			builder->CreateCondBr(isString, freeStrBlock, checkPtrBlock);
-
-			// Free string block
-			builder->SetInsertPoint(freeStrBlock);
-			llvm::Value* valuePtr =
-					builder->CreateStructGEP(stackElementTy, localAlloca, 0, varName + "_cleanup_value_ptr");
-			llvm::Value* strPtr = builder->CreateLoad(ptrTy, valuePtr, varName + "_cleanup_str");
-
-			// Call qd_string_release() on the string
-			builder->CreateCall(qdStringReleaseFn, {strPtr});
-			builder->CreateBr(skipFreeBlock);
-
-			// Check if type == QD_STACK_TYPE_PTR (2) and handle appropriately
-			builder->SetInsertPoint(checkPtrBlock);
-			if (isArray) {
-				// Array variable - call qd_array_release
-				llvm::BasicBlock* freePtrBlock = llvm::BasicBlock::Create(*context, varName + "_free_ptr", currentFn);
-				llvm::Value* isPtr = builder->CreateICmpEQ(type, builder->getInt32(2), varName + "_is_ptr");
-				builder->CreateCondBr(isPtr, freePtrBlock, skipFreeBlock);
-
-				// Free array block
-				builder->SetInsertPoint(freePtrBlock);
-				llvm::Value* ptrValuePtr =
-						builder->CreateStructGEP(stackElementTy, localAlloca, 0, varName + "_cleanup_ptr_value_ptr");
-				llvm::Value* arrPtr = builder->CreateLoad(ptrTy, ptrValuePtr, varName + "_cleanup_arr");
-
-				// Call qd_array_release() on the array
-				builder->CreateCall(releaseArrayFn, {arrPtr});
-				builder->CreateBr(skipFreeBlock);
-			} else {
-				// Non-array, non-closure pointer - could be a struct pointer
-				llvm::BasicBlock* freePtrBlock = llvm::BasicBlock::Create(*context, varName + "_free_ptr", currentFn);
-				llvm::Value* isPtr = builder->CreateICmpEQ(type, builder->getInt32(2), varName + "_is_ptr");
-				builder->CreateCondBr(isPtr, freePtrBlock, skipFreeBlock);
-
-				// As the slot's kind says
-				builder->SetInsertPoint(freePtrBlock);
-				builder->CreateCall(releaseSlotFn, {localAlloca});
-				builder->CreateBr(skipFreeBlock);
-			}
-
-			// Skip free block
-			builder->SetInsertPoint(skipFreeBlock);
+			emitSlotRelease(localAlloca, varName + "_cleanup");
 		}
 	}
 
