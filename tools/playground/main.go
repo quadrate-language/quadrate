@@ -193,12 +193,13 @@ func (lw limitedWriter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-// runSandbox runs quadc with args in a fresh container, and returns only once the
-// container is gone (or removing it failed), so callers can hold a run slot for
-// the container's whole life. It returns context.DeadlineExceeded on timeout, and
-// errOutputLimit if the run was stopped for writing more than maxOutputBytes, in
-// which case stdout and stderr hold the output up to that point.
-func runSandbox(limit time.Duration, stdin io.Reader, stdout, stderr io.Writer, dockerFlags, args []string) error {
+// runSandbox runs command (a program in the sandbox image and its arguments) in a
+// fresh container, and returns only once the container is gone (or removing it
+// failed), so callers can hold a run slot for the container's whole life. It
+// returns context.DeadlineExceeded on timeout, and errOutputLimit if the run was
+// stopped for writing more than maxOutputBytes, in which case stdout and stderr
+// hold the output up to that point.
+func runSandbox(limit time.Duration, stdin io.Reader, stdout, stderr io.Writer, dockerFlags, command []string) error {
 	name := "quadrate-playground-" + rand.Text()
 
 	cmdArgs := []string{"run",
@@ -220,8 +221,8 @@ func runSandbox(limit time.Duration, stdin io.Reader, stdout, stderr io.Writer, 
 	}
 	cmdArgs = append(cmdArgs, dockerFlags...)
 	cmdArgs = append(cmdArgs, sandboxImage,
-		"-s", "KILL", strconv.FormatFloat(limit.Seconds(), 'f', -1, 64), "quadc")
-	cmdArgs = append(cmdArgs, args...)
+		"-s", "KILL", strconv.FormatFloat(limit.Seconds(), 'f', -1, 64))
+	cmdArgs = append(cmdArgs, command...)
 
 	parent, stop := context.WithCancelCause(context.Background())
 	defer stop(nil)
@@ -286,7 +287,7 @@ func runCode(code string) (string, error) {
 			"--pids-limit", "32",
 			"-v", tmpDir + ":/sandbox:ro",
 		},
-		[]string{"-r", "/sandbox/main.qd"},
+		[]string{"quadc", "-r", "/sandbox/main.qd"},
 	)
 
 	output := stdout.String()

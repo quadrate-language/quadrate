@@ -57,7 +57,7 @@ func containerName(t *testing.T, runCall string) string {
 func TestRunSandboxRemovesContainerOnTimeout(t *testing.T) {
 	calls := fakeDocker(t, "exec sleep 30")
 	var out bytes.Buffer
-	err := runSandbox(time.Second, nil, &out, &out, nil, []string{"-r", "x.qd"})
+	err := runSandbox(time.Second, nil, &out, &out, nil, []string{"quadc", "-r", "x.qd"})
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("err = %v, want DeadlineExceeded", err)
 	}
@@ -76,7 +76,7 @@ func TestRunSandboxNormalExit(t *testing.T) {
 	names := map[string]bool{}
 	for range 2 {
 		var out bytes.Buffer
-		err := runSandbox(10*time.Second, strings.NewReader("hello"), &out, &out, []string{"-i"}, []string{"-r", "x.qd"})
+		err := runSandbox(10*time.Second, strings.NewReader("hello"), &out, &out, []string{"-i"}, []string{"quadc", "-r", "x.qd"})
 		if err == nil || errors.Is(err, context.DeadlineExceeded) {
 			t.Fatalf("err = %v, want exit status", err)
 		}
@@ -104,7 +104,7 @@ func TestRunSandboxStopsOnOutputLimit(t *testing.T) {
 	calls := fakeDocker(t, "yes err >&2 &\nexec yes out")
 	var stdout, stderr bytes.Buffer
 	start := time.Now()
-	err := runSandbox(20*time.Second, nil, &stdout, &stderr, nil, []string{"-r", "x.qd"})
+	err := runSandbox(20*time.Second, nil, &stdout, &stderr, nil, []string{"quadc", "-r", "x.qd"})
 	if !errors.Is(err, errOutputLimit) {
 		t.Fatalf("err = %v, want errOutputLimit", err)
 	}
@@ -130,7 +130,7 @@ func TestRunSandboxAllowsOutputAtLimit(t *testing.T) {
 	fakeDocker(t, "cat")
 	var stdout, stderr bytes.Buffer
 	in := strings.Repeat("x", maxOutputBytes)
-	if err := runSandbox(10*time.Second, strings.NewReader(in), &stdout, &stderr, nil, nil); err != nil {
+	if err := runSandbox(10*time.Second, strings.NewReader(in), &stdout, &stderr, nil, []string{"quadc"}); err != nil {
 		t.Fatal(err)
 	}
 	if stdout.String() != in {
@@ -148,5 +148,22 @@ func TestHandleFmtRejectsTruncatedCode(t *testing.T) {
 	}
 	if resp.Code != "" || !strings.Contains(resp.Error, "exceeds 256KB") {
 		t.Errorf("got %d bytes of code, error %q", len(resp.Code), resp.Error)
+	}
+}
+
+func TestHandleFmtRunsQuadfmt(t *testing.T) {
+	calls := fakeDocker(t, "cat")
+	sandboxImage = "img"
+	w := httptest.NewRecorder()
+	handleFmt(w, httptest.NewRequest("POST", "/fmt", strings.NewReader(`{"code":"fn main() {}"}`)))
+	var resp FmtResponse
+	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if resp.Code != "fn main() {}" || resp.Error != "" {
+		t.Errorf("response = %+v", resp)
+	}
+	if got := calls(); len(got) != 1 || !strings.HasSuffix(got[0], " -i img -s KILL 5 quadfmt -") {
+		t.Errorf("docker calls = %q, want one running quadfmt on stdin", got)
 	}
 }

@@ -9,10 +9,12 @@ IMAGE_NAME="${1:-quadrate-sandbox}"
 cd "$REPO_ROOT"
 
 # Check if dist/ exists with required files
-if [[ ! -f "dist/bin/quadc" ]]; then
-    echo "Error: dist/bin/quadc not found. Run 'make release' first."
-    exit 1
-fi
+for tool in quadc quadfmt; do
+    if [[ ! -f "dist/bin/$tool" ]]; then
+        echo "Error: dist/bin/$tool not found. Run 'make release' first."
+        exit 1
+    fi
+done
 
 # Create a temporary build context with required files
 TMPDIR=$(mktemp -d)
@@ -25,15 +27,15 @@ else
     DIST_DATADIR="dist/share"
 fi
 mkdir -p "$TMPDIR/dist/bin" "$TMPDIR/dist/lib" "$TMPDIR/$DIST_DATADIR" "$TMPDIR/libs"
-cp dist/bin/quadc "$TMPDIR/dist/bin/"
+cp dist/bin/quadc dist/bin/quadfmt "$TMPDIR/dist/bin/"
 cp dist/lib/*.so "$TMPDIR/dist/lib/" 2>/dev/null || true
 cp dist/lib/*.a "$TMPDIR/dist/lib/" 2>/dev/null || true
 cp -r "$DIST_DATADIR/quadrate" "$TMPDIR/$DIST_DATADIR/"
 
-# Copy shared library dependencies that quadc needs
+# Copy shared library dependencies that quadc and quadfmt need
 # Exclude core system libraries that come from the base image
 echo "Copying shared library dependencies..."
-ldd dist/bin/quadc | grep "=> /" | awk '{print $3}' | while read lib; do
+for tool in quadc quadfmt; do ldd "dist/bin/$tool"; done | grep "=> /" | awk '{print $3}' | sort -u | while read lib; do
     name=$(basename "$lib")
     # Skip core glibc libraries - use container's versions
     case "$name" in

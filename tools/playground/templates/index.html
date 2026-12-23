@@ -108,23 +108,6 @@
             border-radius: 0 0 8px 8px;
             overflow: hidden;
         }
-        #line-numbers {
-            padding: 1rem 0.5rem 1rem 0.75rem;
-            font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
-            font-size: 14px;
-            line-height: 1.5;
-            color: #a0a4b0;
-            text-align: right;
-            user-select: none;
-            background: #0a0a1a;
-            border-right: 1px solid #1a1a2e;
-            overflow: hidden;
-            white-space: pre-wrap;
-        }
-        #line-numbers .error-line {
-            color: #f55;
-            font-weight: bold;
-        }
         .editor-container {
             flex: 1;
             position: relative;
@@ -136,7 +119,9 @@
             left: 0;
             width: 100%;
             height: 100%;
-            padding: 1rem;
+            /* Line numbers go in the left padding; renderHighlight() sets --digits */
+            --gutter: calc(1.25rem + var(--digits, 1) * 1ch);
+            padding: 1rem 1rem 1rem calc(var(--gutter) + 1rem);
             font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
             font-size: 14px;
             line-height: 1.5;
@@ -161,14 +146,32 @@
             z-index: 1;
             pointer-events: none;
             color: #ccc;
+            background: linear-gradient(to right, #0a0a1a calc(100% - 1px), #1a1a2e 0) no-repeat left / var(--gutter) 100%;
         }
         #highlight code {
             display: block;
             font-family: inherit;
             font-size: inherit;
             line-height: inherit;
+            counter-reset: line;
         }
-        .hl-line { display: block; }
+        .hl-line {
+            display: block;
+            position: relative;
+            counter-increment: line;
+        }
+        /* The number belongs to its line, so it stays beside it when lines above wrap */
+        .hl-line::before {
+            content: counter(line);
+            position: absolute;
+            top: 0;
+            right: calc(100% + 1.5rem);
+            color: #a0a4b0;
+        }
+        .hl-line:has(> .hl-error-line)::before {
+            color: #f55;
+            font-weight: bold;
+        }
         /* Syntax highlighting colors */
         .hl-keyword { color: #BB9AF7; }
         .hl-type { color: #e5c07b; }
@@ -742,7 +745,6 @@
             </div>
             <p id="editor-help" class="keyboard-hint">Tab indents. Press Esc, then Tab, to leave the editor.</p>
             <div class="editor-wrapper">
-                <div id="line-numbers" aria-hidden="true"></div>
                 <div class="editor-container">
                     <div id="highlight" aria-hidden="true"><code></code></div>
                     <textarea id="editor" aria-labelledby="code-heading" aria-describedby="editor-help" spellcheck="false" placeholder="Enter your Quadrate code here...">fn main() {
@@ -783,7 +785,6 @@
     <script>
         const editor = document.getElementById('editor');
         const highlight = document.getElementById('highlight').querySelector('code');
-        const lineNumbers = document.getElementById('line-numbers');
         const output = document.getElementById('output');
         const runBtn = document.getElementById('run-btn');
         const statusEl = document.getElementById('status');
@@ -914,7 +915,6 @@
         // What is on screen now, so that a render only touches what differs.
         // Each entry is the line's source, prefixed by whether it is an error line.
         let renderedLines = [];
-        let renderedNumbers = '';
 
         function renderHighlight() {
             const lines = editor.value.split('\n');
@@ -950,25 +950,9 @@
             }
             renderedLines = next;
 
-            updateLineNumbers(lines.length);
+            editor.parentElement.style.setProperty('--digits', String(lines.length).length);
             // The scroll event may have come before the new lines existed to scroll to
             syncScroll();
-        }
-
-        function updateLineNumbers(count) {
-            const key = count + ':' + [...errorLines].join();
-            if (key === renderedNumbers) return;
-            renderedNumbers = key;
-
-            const nums = [];
-            for (let i = 1; i <= count; i++) {
-                if (errorLines.has(i)) {
-                    nums.push(`<span class="error-line">${i}</span>`);
-                } else {
-                    nums.push(i);
-                }
-            }
-            lineNumbers.innerHTML = nums.join('<br>');
         }
 
         // Render before the next paint, once however many changes come before it
@@ -985,7 +969,6 @@
             const highlightContainer = document.getElementById('highlight');
             highlightContainer.scrollTop = editor.scrollTop;
             highlightContainer.scrollLeft = editor.scrollLeft;
-            lineNumbers.scrollTop = editor.scrollTop;
         }
 
         function parseErrorLines(text) {

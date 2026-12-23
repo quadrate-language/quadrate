@@ -9,8 +9,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Create sandbox user
 RUN useradd -r -s /bin/false sandbox
 
-# Copy quadc and runtime libraries
-COPY dist/bin/quadc /usr/local/bin/
+# Copy quadc, quadfmt and runtime libraries
+COPY dist/bin/quadc dist/bin/quadfmt /usr/local/bin/
 COPY dist/lib/*.so /usr/local/lib/
 COPY dist/lib/*.a /usr/local/lib/
 COPY dist/share/quadrate /usr/local/share/quadrate
