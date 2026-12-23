@@ -3,16 +3,21 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"embed"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"html/template"
+	"io"
 	"log"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"time"
 )
 
@@ -42,6 +47,9 @@ const (
 	maxCodeBytes    = 64 * 1024
 	// Concurrent sandbox containers. Each is capped at 64MB / 0.5 CPU.
 	maxConcurrentRuns = 8
+	fmtTimeout        = 5 * time.Second
+	// How long to wait for the daemon to remove a timed-out container.
+	cleanupTimeout = 10 * time.Second
 )
 
 // runSlots bounds how many sandboxes run at once; a full channel sheds load.
@@ -148,6 +156,60 @@ func handleRun(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, RunResponse{Output: output})
 }
 
+// runSandbox runs quadc with args in a fresh container, and returns only once the
+// container is gone (or removing it failed), so callers can hold a run slot for
+// the container's whole life. It returns context.DeadlineExceeded on timeout.
+func runSandbox(limit time.Duration, stdin io.Reader, stdout, stderr io.Writer, dockerFlags, args []string) error {
+	name := "quadrate-playground-" + rand.Text()
+
+	cmdArgs := []string{"run",
+		"--rm",
+		"--name", name,
+		"--network", "none",
+		"--read-only",
+		"--security-opt", "no-new-privileges",
+		"--cap-drop", "ALL",
+		"-e", "NO_COLOR=1",
+		// Backstop for when the removal below cannot happen, such as the server
+		// dying mid-run. As PID 1, timeout takes every other process in the
+		// container with it when it exits. It starts after our own clock does,
+		// so it never cuts a run short.
+		"--entrypoint", "timeout",
+	}
+	cmdArgs = append(cmdArgs, dockerFlags...)
+	cmdArgs = append(cmdArgs, sandboxImage,
+		"-s", "KILL", strconv.FormatFloat(limit.Seconds(), 'f', -1, 64), "quadc")
+	cmdArgs = append(cmdArgs, args...)
+
+	ctx, cancel := context.WithTimeout(context.Background(), limit)
+	defer cancel()
+
+	cmd := exec.CommandContext(ctx, "docker", cmdArgs...)
+	cmd.Stdin = stdin
+	cmd.Stdout = stdout
+	cmd.Stderr = stderr
+	// Don't wait forever on output pipes held open by a child of the killed CLI.
+	cmd.WaitDelay = time.Second
+
+	err := cmd.Run()
+	if ctx.Err() != nil {
+		// Only the docker CLI was killed; the container belongs to the daemon.
+		removeContainer(name)
+		return ctx.Err()
+	}
+	return err
+}
+
+// removeContainer force-removes a container, killing it if it is running.
+func removeContainer(name string) {
+	ctx, cancel := context.WithTimeout(context.Background(), cleanupTimeout)
+	defer cancel()
+	// This may lose a race with --rm, in which case the error is harmless.
+	if out, err := exec.CommandContext(ctx, "docker", "rm", "-f", name).CombinedOutput(); err != nil {
+		log.Printf("failed to remove container %s: %v: %s", name, err, bytes.TrimSpace(out))
+	}
+}
+
 func runCode(code string) (string, error) {
 	tmpDir, err := os.MkdirTemp("/var/lib/playground", "run-*")
 	if err != nil {
@@ -169,30 +231,17 @@ func runCode(code string) (string, error) {
 		return "", fmt.Errorf("failed to set temp dir permissions: %v", err)
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
-	defer cancel()
-
-	cmd := exec.CommandContext(ctx, "docker", "run",
-		"--rm",
-		"--network", "none",
-		"--read-only",
-		"--tmpfs", "/tmp:rw,exec,nosuid,size=16m",
-		"--memory", "64m",
-		"--cpus", "0.5",
-		"--pids-limit", "32",
-		"--security-opt", "no-new-privileges",
-		"--cap-drop", "ALL",
-		"-v", tmpDir+":/sandbox:ro",
-		"-e", "NO_COLOR=1",
-		sandboxImage,
-		"-r", "/sandbox/main.qd",
-	)
-
 	var stdout, stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
-
-	err = cmd.Run()
+	err = runSandbox(timeout, nil, &stdout, &stderr,
+		[]string{
+			"--tmpfs", "/tmp:rw,exec,nosuid,size=16m",
+			"--memory", "64m",
+			"--cpus", "0.5",
+			"--pids-limit", "32",
+			"-v", tmpDir + ":/sandbox:ro",
+		},
+		[]string{"-r", "/sandbox/main.qd"},
+	)
 
 	output := stdout.String()
 	if stderr.Len() > 0 {
@@ -202,7 +251,7 @@ func runCode(code string) (string, error) {
 		output += stderr.String()
 	}
 
-	if ctx.Err() == context.DeadlineExceeded {
+	if errors.Is(err, context.DeadlineExceeded) {
 		return output, fmt.Errorf("execution timed out after %v", timeout)
 	}
 
@@ -254,30 +303,21 @@ func handleFmt(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-
-	cmd := exec.CommandContext(ctx, "docker", "run",
-		"--rm",
-		"--network", "none",
-		"--read-only",
-		"--memory", "32m",
-		"--cpus", "0.25",
-		"--pids-limit", "8",
-		"--security-opt", "no-new-privileges",
-		"--cap-drop", "ALL",
-		"-i",
-		"-e", "NO_COLOR=1",
-		sandboxImage,
-		"quadfmt", "-",
-	)
-
-	cmd.Stdin = bytes.NewReader([]byte(req.Code))
 	var stdout, stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
-
-	if err := cmd.Run(); err != nil {
+	err := runSandbox(fmtTimeout, strings.NewReader(req.Code), &stdout, &stderr,
+		[]string{
+			"--memory", "32m",
+			"--cpus", "0.25",
+			"--pids-limit", "8",
+			"-i",
+		},
+		[]string{"quadfmt", "-"},
+	)
+	if errors.Is(err, context.DeadlineExceeded) {
+		writeJSON(w, http.StatusOK, FmtResponse{Error: fmt.Sprintf("formatting timed out after %v", fmtTimeout)})
+		return
+	}
+	if err != nil {
 		errMsg := stderr.String()
 		if errMsg == "" {
 			errMsg = "formatting failed"
