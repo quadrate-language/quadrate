@@ -59,6 +59,8 @@ test "path::with_ext" {
 	"file.txt" "md" path::with_ext "file.md" testing::assert_eq
 	"file" ".txt" path::with_ext "file.txt" testing::assert_eq
 	"/home/user/file.txt" ".md" path::with_ext "/home/user/file.md" testing::assert_eq
+	"/file.txt" "md" path::with_ext "/file.md" testing::assert_eq
+	"/file" ".md" path::with_ext "/file.md" testing::assert_eq
 }
 
 test "path::has_ext" {
@@ -105,6 +107,15 @@ test "path::starts_with" {
 	"/home/user" "/home/user" path::starts_with testing::assert_true
 	"/home/user" "/home/other" path::starts_with testing::assert_false
 	"/home/user" "/etc" path::starts_with testing::assert_false
+	"/home/user" "/home/us" path::starts_with testing::assert_false
+}
+
+test "path::starts_with a prefix ending in a slash" {
+	"/home" "/" path::starts_with testing::assert_true
+	"/" "/" path::starts_with testing::assert_true
+	"/home/u" "/home/" path::starts_with testing::assert_true
+	"/homes/u" "/home/" path::starts_with testing::assert_false
+	"home" "/" path::starts_with testing::assert_false
 }
 
 test "path::strip_prefix" {
@@ -112,4 +123,6 @@ test "path::strip_prefix" {
 	"/home/user/file.txt" "/home/user" path::strip_prefix "file.txt" testing::assert_eq
 	"/home/user" "/home/user" path::strip_prefix "" testing::assert_eq
 	"/home/user" "/etc" path::strip_prefix "/home/user" testing::assert_eq
+	"/home" "/" path::strip_prefix "home" testing::assert_eq
+	"/home/u" "/home/" path::strip_prefix "u" testing::assert_eq
 }

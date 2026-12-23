@@ -89,6 +89,17 @@ def is_unreserved(c:i64 -- result:i64) {
 	}
 }
 
+// Check if character is an ASCII letter
+def is_alpha(c:i64 -- result:i64) {
+	c unicode::A >= c unicode::Z <= and c unicode::a >= c unicode::z <= and or
+}
+
+// Check if character may appear in a scheme: letter, digit, '+', '-' or '.'
+def is_scheme_char(c:i64 -- result:i64) {
+	c is_alpha c unicode::digit0 >= c unicode::digit9 <= and or -> alnum
+	alnum c unicode::plus == or c unicode::minus == or c unicode::dot == or
+}
+
 /// Percent-encode a string for use in URIs.
 /// @param s str String to encode
 /// @return encoded str Percent-encoded string
@@ -216,16 +227,13 @@ pub def parse(s:str -- u:Uri) {
 
 	0 -> pos
 
-	// Find scheme (ends with "://")
-	s pos fn { unicode::colon == } scan -> colon_pos
-	colon_pos -1 != if {
-		colon_pos 2 + slen < if {
-			s colon_pos 1 + strings::char_at unicode::slash == if {
-				s colon_pos 2 + strings::char_at unicode::slash == if {
-					s 0 colon_pos strings::substring! -> scheme
-					colon_pos 3 + -> pos
-				}
-			}
+	// Find scheme (ends with "://"). The first character that cannot be part of a scheme must be
+	// the colon: a "://" further on belongs to the path, query or fragment of a relative URL.
+	s pos fn { is_scheme_char 0 == } scan -> colon_pos
+	colon_pos 0 > colon_pos 2 + slen < and if {
+		s 0 strings::char_at is_alpha s colon_pos 3 strings::substring! "://" == and if {
+			s 0 colon_pos strings::substring! -> scheme
+			colon_pos 3 + -> pos
 		}
 	}
 
@@ -442,8 +450,12 @@ pub fn (u:Uri) build( -- s:str) {
 		result "://" strings::concat -> result
 	}
 
-	// host
-	result host strings::concat -> result
+	// host; parse stores an IPv6 address without the brackets a URI needs around it
+	host ":" strings::contains host "[" strings::starts_with 0 == and if {
+		result "[" strings::concat host strings::concat "]" strings::concat -> result
+	} else {
+		result host strings::concat -> result
+	}
 
 	// :port
 	port 0 > if {

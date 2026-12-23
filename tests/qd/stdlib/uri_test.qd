@@ -79,6 +79,46 @@ test "uri IPv6 addresses" {
 	u <<port 8080 testing::assert_eq
 }
 
+test "uri::parse finds no scheme in a relative URL" {
+	"/login?next=https://x/y" uri::parse -> u
+	u <<scheme "" testing::assert_eq
+	u <<host "" testing::assert_eq
+	u <<path "/login" testing::assert_eq
+	u <<query "next=https://x/y" testing::assert_eq
+	u uri::build "/login?next=https://x/y" testing::assert_eq
+
+	"/a#http://x/y" uri::parse -> f
+	f <<scheme "" testing::assert_eq
+	f <<path "/a" testing::assert_eq
+	f <<fragment "http://x/y" testing::assert_eq
+
+	"/go/http://x/y" uri::parse -> p
+	p <<scheme "" testing::assert_eq
+	p <<path "/go/http://x/y" testing::assert_eq
+}
+
+test "uri::parse scheme characters" {
+	"git+ssh://h/p" uri::parse -> u
+	u <<scheme "git+ssh" testing::assert_eq
+	u <<host "h" testing::assert_eq
+	"1http://h/p" uri::parse -> d
+	d <<scheme "" testing::assert_eq
+}
+
+test "uri::build puts an IPv6 host in brackets" {
+	"http://[::1]:80/" uri::parse uri::build "http://[::1]:80/" testing::assert_eq
+	"http://[2001:db8::1]/p?q=1" uri::parse uri::build "http://[2001:db8::1]/p?q=1" testing::assert_eq
+	// Already bracketed by whoever filled in the struct
+	uri::Uri {
+		scheme = "http"
+		host = "[::1]"
+		port = 80
+		path = "/"
+		query = ""
+		fragment = ""
+	} uri::build "http://[::1]:80/" testing::assert_eq
+}
+
 test "uri port validation" {
 	// Valid max port
 	"http://host:65535/path" uri::parse -> u

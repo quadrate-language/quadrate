@@ -168,7 +168,7 @@ pub def with_ext(path:str newext:str -- result:str) {
 	dir "." strings::compare 0 == if {
 		base newext strings::concat
 	} else {
-		dir "/" strings::concat base strings::concat newext strings::concat
+		dir base newext strings::concat join
 	}
 }
 
@@ -249,16 +249,11 @@ pub def depth(path:str -- depth:i64) {
 /// @example "/home/user/file.txt" "/home" path::starts_with -> 1
 pub def starts_with(path:str prefix:str -- result:i64) {
 	path prefix strings::starts_with -> result
-	// Also check it's at a path boundary
-	result if {
+	// Also check it's at a path boundary: a prefix ending in a slash is one already
+	result prefix "/" strings::ends_with 0 == and if {
 		prefix len -> plen
-		path len -> pathlen
-		plen pathlen == if {
-			1 -> result
-		} else {
-			pathlen plen > if {
-				path plen strings::char_at 47 == -> result
-			}
+		path len plen > if {
+			path plen strings::char_at 47 == -> result
 		}
 	}
 	result
