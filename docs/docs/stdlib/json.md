@@ -659,6 +659,7 @@ A parsed JSON value.  Children are a singly linked list rather than an array: `h
 | `tail` | `ptr` | Last child, or null |
 | `next` | `ptr` | Next sibling, or null |
 | `count` | `i64` | Number of children |
+| `held` | `i64` | 1 when the value was stored in an array or object |
 
 ### Constructors
 
@@ -1250,7 +1251,7 @@ doc 2 json::pretty print
 
 #### `fn` push
 
-Append a value to an array.
+Append a value to an array. A value that was already stored in an array or object, this one or another, stays there, and a copy of it is appended.
 
 **Signature:** `(v:Value) push(child:Value -- v2:Value)!`
 
@@ -1273,7 +1274,7 @@ arr 42 json::new_int json::push!  // arr
 
 #### `fn` put
 
-Set an object member. Replaces the member of that name if there is one, keeping its position. A value that is already a member of the object under another name is moved: it is a member under the new name only.
+Set an object member. Replaces the member of that name if there is one, keeping its position. A value that is already a member of the object under another name is moved: it is a member under the new name only. A value that was stored in another array or object stays there, and a copy of it is set.
 
 **Signature:** `(v:Value) put(key:str child:Value -- v2:Value)!`
 

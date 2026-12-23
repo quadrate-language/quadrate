@@ -889,6 +889,7 @@ pub const MaxDepth = 200
 /// @field tail ptr Last child, or null
 /// @field next ptr Next sibling, or null
 /// @field count i64 Number of children
+/// @field held i64 1 when the value was stored in an array or object
 pub struct Value {
 	kind:  i64
 	inum:  i64
@@ -900,6 +901,7 @@ pub struct Value {
 	tail:  *Value
 	next:  *Value
 	count: i64
+	held:  i64
 }
 
 def node(kind:i64 -- v:Value) {
@@ -914,6 +916,7 @@ def node(kind:i64 -- v:Value) {
 		tail = null
 		next = null
 		count = 0
+		held = 0
 	}
 }
 
@@ -1214,6 +1217,7 @@ def (parent:Value) link(child:Value -- p:Value) {
 	}
 	parent child >>tail drop
 	parent parent <<count 1 + >>count drop
+	child 1 >>held drop
 	parent
 }
 
@@ -1235,6 +1239,7 @@ def (parent:Value) unlink(child:Value -- p:Value) {
 				parent prev >>tail drop
 			}
 			child null >>next drop
+			child 0 >>held drop
 			parent parent <<count 1 - >>count drop
 			break
 		}
@@ -1244,7 +1249,47 @@ def (parent:Value) unlink(child:Value -- p:Value) {
 	parent
 }
 
-/// Append a value to an array.
+// Whether child is in the parent's list, by identity.
+def (parent:Value) holds(child:Value -- b:i64) {
+	parent <<head -> c
+	0 -> found
+	loop {
+		c null == if {
+			break
+		}
+		c child == if {
+			1 -> found
+			break
+		}
+		c <<next -> c
+	}
+	found
+}
+
+// A value like v, with copies of everything in it, that is in no list. A Value has
+// one `next`, so it can be in one list only; storing it a second time stores this.
+// It cannot be moved instead: a child has no way to find the list it is in, since a
+// reference to its parent would be a cycle, and the tree would never be freed.
+fn (v:Value) duplicate( -- v2:Value) {
+	v <<kind node -> v2
+	v2 v <<inum >>inum drop
+	v2 v <<num >>num drop
+	v2 v <<isint >>isint drop
+	v2 v <<text >>text drop
+	v2 v <<key >>key drop
+	v <<head -> c
+	loop {
+		c null == if {
+			break
+		}
+		v2 c duplicate link drop
+		c <<next -> c
+	}
+	v2
+}
+
+/// Append a value to an array. A value that was already stored in an array or
+/// object, this one or another, stays there, and a copy of it is appended.
 /// @param v Value Array
 /// @param child Value Value to append
 /// @return v2 Value The same array
@@ -1253,13 +1298,17 @@ pub def (v:Value) push(child:Value -- v2:Value)! {
 	v <<kind Array != if {
 		"json: push on a value that is not an array" ErrType panic
 	}
+	child <<held if {
+		child duplicate -> child
+	}
 	child null >>next drop
 	v child link
 }
 
 /// Set an object member. Replaces the member of that name if there is one,
 /// keeping its position. A value that is already a member of the object under
-/// another name is moved: it is a member under the new name only.
+/// another name is moved: it is a member under the new name only. A value that
+/// was stored in another array or object stays there, and a copy of it is set.
 /// @param v Value Object
 /// @param key str Member name
 /// @param child Value Member value
@@ -1269,11 +1318,20 @@ pub def (v:Value) put(key:str child:Value -- v2:Value)! {
 	v <<kind Object != if {
 		"json: put on a value that is not an object" ErrType panic
 	}
-	child <<key key strings::compare 0 != if {
-		// A value has one name and one place in the list, so it leaves the old one.
-		v child unlink drop
-		child key >>key drop
+	child <<held if {
+		v child holds if {
+			child <<key key strings::compare 0 == if {
+				// Put back under its own name, it is in place already.
+				v
+				return
+			}
+			// A value has one name and one place in the list, so it leaves the old one.
+			v child unlink drop
+		} else {
+			child duplicate -> child
+		}
 	}
+	child key >>key drop
 	v <<head -> c
 	null -> prev
 	0 -> replaced
@@ -1282,13 +1340,10 @@ pub def (v:Value) put(key:str child:Value -- v2:Value)! {
 			break
 		}
 		c <<key key strings::compare 0 == if {
-			// A member put back under its own name is in place already. Its links
-			// are the list's own, so leave them alone.
-			c child == if {
-				1 -> replaced
-				break
-			}
 			child c <<next >>next drop
+			child 1 >>held drop
+			// c keeps its `next`, so that a walk that is at c can go on.
+			c 0 >>held drop
 			prev null == if {
 				v child >>head drop
 			} else {

@@ -747,6 +747,61 @@ test "json::put of a member under another name moves it" {
 	grown "{\"b\":1,\"new\":0}" testing::assert_eq
 }
 
+test "json::push of a value already in the array appends a copy" {
+	"[1,[2],3]" json::parse! -> a
+	// The last element, twice, then the first and a nested one.
+	a a 2 json::at! json::push! -> a
+	a a 3 json::at! json::push! -> a
+	a json::stringify "[1,[2],3,3,3]" testing::assert_eq
+	a a 0 json::at! json::push! -> a
+	a a 1 json::at! json::push! -> a
+	a json::len 7 testing::assert_eq
+	a json::stringify "[1,[2],3,3,3,1,[2]]" testing::assert_eq
+
+	// The copy is a value of its own.
+	a 6 json::at! 9 json::new_int json::push! drop
+	a json::stringify "[1,[2],3,3,3,1,[2,9]]" testing::assert_eq
+
+	// Every kind of value survives being copied.
+	"[{\"s\":\"x\",\"f\":0.5,\"n\":-7,\"t\":true,\"z\":null,\"o\":{\"a\":[]}}]" json::parse! -> all
+	all all 0 json::at! json::push! -> all
+	all 1 json::at! json::stringify all 0 json::at! json::stringify testing::assert_eq
+	all 1 json::at! "n" json::get! json::as_int! -7 testing::assert_eq
+	all json::len 2 testing::assert_eq
+}
+
+test "json::push and json::put of a value stored elsewhere leave it there" {
+	"{\"a\":1,\"b\":[2],\"c\":3}" json::parse! -> src
+	json::new_array -> a
+	// First, middle and last member; the last has no sibling to give it away.
+	a src "a" json::get! json::push! -> a
+	a src "b" json::get! json::push! -> a
+	a src "c" json::get! json::push! -> a
+	a 4 json::new_int json::push! -> a
+	a json::stringify "[1,[2],3,4]" testing::assert_eq
+	src json::stringify "{\"a\":1,\"b\":[2],\"c\":3}" testing::assert_eq
+
+	"{\"b\":0,\"y\":8}" json::parse! -> o
+	// Replacing a member, under the name the value has already, and adding one.
+	o "b" src "b" json::get! json::put! -> o
+	o "z" src "a" json::get! json::put! -> o
+	o "last" a 3 json::at! json::put! -> o
+	o "end" 5 json::new_int json::put! -> o
+	o json::stringify "{\"b\":[2],\"y\":8,\"z\":1,\"last\":4,\"end\":5}" testing::assert_eq
+	src json::stringify "{\"a\":1,\"b\":[2],\"c\":3}" testing::assert_eq
+	a json::stringify "[1,[2],3,4]" testing::assert_eq
+}
+
+test "json::put stores a value it replaced earlier" {
+	"{\"a\":[1],\"b\":2}" json::parse! -> o
+	o "a" json::get! -> old
+	o "a" 0 json::new_int json::put! -> o
+	o "c" old json::put! -> o
+	// It is in no list when put, so it is stored itself rather than copied.
+	old 9 json::new_int json::push! drop
+	o json::stringify "{\"a\":0,\"b\":2,\"c\":[1,9]}" testing::assert_eq
+}
+
 test "json::push and json::put refuse the wrong container" {
 	json::new_object -> o
 	o 1 json::new_int json::push ok if { drop "expected a failure" testing::fail } else { drop err -> code -> _ code json::ErrType testing::assert_eq }

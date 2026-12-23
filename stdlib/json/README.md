@@ -73,7 +73,8 @@ json::stringify print nl        // {"n":42,"xs":["a"]}
 - `(v:Value) first( -- child:Value)!`, `(v:Value) next( -- sibling:Value)!`,
   `(v:Value) has_next( -- b:i64)`, `(v:Value) name( -- k:str)`
 - `new_null/new_bool/new_int/new_float/new_string/new_array/new_object`
-- `(v:Value) push(child:Value -- v2:Value)!`, `(v:Value) put(key:str child:Value -- v2:Value)!`
+- `(v:Value) push(child:Value -- v2:Value)!`, `(v:Value) put(key:str child:Value -- v2:Value)!` —
+  a value already in an array or object is copied; `put` of a member of the same object moves it
 
 ### Scanner
 
