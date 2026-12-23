@@ -275,6 +275,9 @@ static int qdrt_equality_op(qd_context* ctx, const char* name, bool want_equal) 
 		void* ptr_val = (a.type == QD_STACK_TYPE_PTR) ? a.value.p : b.value.p;
 		int64_t int_val = (a.type == QD_STACK_TYPE_INT) ? a.value.i : b.value.i;
 		equal = ((int64_t)(uintptr_t)ptr_val == int_val);
+	} else if (a.type == QD_STACK_TYPE_INT && b.type == QD_STACK_TYPE_INT) {
+		// Two ints compare exactly; through double they would collide above 2^53.
+		equal = (a.value.i == b.value.i);
 	} else {
 		equal = (qdrt_to_double(&a) == qdrt_to_double(&b));
 	}

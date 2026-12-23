@@ -175,6 +175,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`==` and `!=` in the interpreter treated different large integers as equal.** Two integers were compared as doubles, so `9007199254740992 9007199254740993 ==` was 1. They are now compared exactly, as `<` and `>` already did and as compiled code does.
 - **`strings::last_index_of` missed a last match overlapping an earlier one.** `"aaa" "aa" strings::last_index_of` gave 0 and now gives 1.
 - **`strings::truncate` could return more characters than the maximum.** A suffix as long as the maximum or longer was added on top of it: `"hello" 3 "..."` gave `hel...`. Such a suffix is now left out, giving `hel`.
 - **`time::weekday` was one day late for most times before 1970.** The day count was rounded toward zero, so a negative timestamp that was not exactly midnight counted as the next day: `-1 time::weekday` was Thursday and is now Wednesday. `time::iso_week` gave the wrong week for the same reason.

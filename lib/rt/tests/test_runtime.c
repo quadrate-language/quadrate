@@ -2413,6 +2413,32 @@ TEST(NeqMixedTypesTest) {
 	destroy_test_context(ctx);
 }
 
+// 2^53 and 2^53 + 1 are the same double, so ints must not be compared through one.
+TEST(EqNeqLargeIntegersExactTest) {
+	qd_context* ctx = create_test_context();
+	qd_stack_element_t elem;
+
+	qd_push_i(ctx, INT64_C(9007199254740992));
+	qd_push_i(ctx, INT64_C(9007199254740993));
+	qd_eq(ctx);
+	qd_stack_pop(ctx->st, &elem);
+	ASSERT_EQ((int)elem.value.i, 0, "2^53 == 2^53 + 1 should be 0");
+
+	qd_push_i(ctx, INT64_C(9007199254740992));
+	qd_push_i(ctx, INT64_C(9007199254740993));
+	qd_neq(ctx);
+	qd_stack_pop(ctx->st, &elem);
+	ASSERT_EQ((int)elem.value.i, 1, "2^53 != 2^53 + 1 should be 1");
+
+	qd_push_i(ctx, INT64_C(9007199254740993));
+	qd_push_i(ctx, INT64_C(9007199254740993));
+	qd_eq(ctx);
+	qd_stack_pop(ctx->st, &elem);
+	ASSERT_EQ((int)elem.value.i, 1, "2^53 + 1 == itself should be 1");
+
+	destroy_test_context(ctx);
+}
+
 // qd_lt tests
 TEST(LtIntegersLessThanTest) {
 	qd_context* ctx = create_test_context();
