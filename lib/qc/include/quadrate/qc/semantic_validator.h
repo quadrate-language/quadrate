@@ -258,6 +258,20 @@ namespace Qd {
 	private:
 		// Print source context with line number and caret pointer
 		void printSourceContext(size_t line, size_t column);
+
+		// The steps of validate(), in the order it runs them.
+		// Clears what an earlier run left and derives the source directory and package from `filename`.
+		void resetState(const char* filename, bool isModuleFile, bool werror);
+		// Collects the main file's structs and constants so sibling files can refer to them.
+		// Does nothing without sibling files.
+		void preCollectMainDefinitions(IAstNode* program);
+		// Parses the sibling files and collects their definitions, then analyzes their signatures.
+		void loadSiblingFiles();
+		// Pass 3a: Repeats analyzeFunctionSignatures until the signatures stop changing.
+		void inferSignatures(IAstNode* program);
+		// Pass 3c: Validates references in, and type checks, the modules merged into the main namespace.
+		void typeCheckMergedModules();
+
 		// Pass 1: Collect all function definitions
 		void collectDefinitions(IAstNode* node);
 		// One per declaration kind collectDefinitions registers. Each returns false when the

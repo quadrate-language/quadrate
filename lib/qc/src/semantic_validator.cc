@@ -431,19 +431,7 @@ namespace Qd {
 		mWarningCount++;
 	}
 
-	size_t SemanticValidator::validate(IAstNode* program, const char* filename, bool isModuleFile, bool werror) {
-		// Timing helper - only active when QUADC_TIMING is set
-		static bool timing = std::getenv("QUADC_TIMING") != nullptr;
-		auto timeLast = std::chrono::steady_clock::now();
-		auto printTiming = [&](const char* label) {
-			if (timing) {
-				auto now = std::chrono::steady_clock::now();
-				auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(now - timeLast).count();
-				std::cerr << "[TIMING]   semantic/" << label << ": " << ms << "ms" << std::endl;
-				timeLast = now;
-			}
-		};
-
+	void SemanticValidator::resetState(const char* filename, bool isModuleFile, bool werror) {
 		mErrorCount = 0;
 		mWarningCount = 0;
 		mWerror = werror;
@@ -488,55 +476,54 @@ namespace Qd {
 			mSourceDirectory = ".";
 			mCurrentPackage = "main";
 		}
+	}
 
-		// Directory-based namespace: load sibling files as merged modules
-		// This makes symbols from sibling files available without explicit imports
-		//
-		// Three-pass approach to handle dependencies between sibling files:
-		// Pass 0: Collect definitions from main file first (so siblings can reference main file types)
-		// Pass 1: Parse all siblings and collect definitions (structs, functions)
-		// Pass 2: Validate function signatures (requires all types to be known)
+	void SemanticValidator::preCollectMainDefinitions(IAstNode* program) {
+		if (mSiblingFiles.empty()) {
+			return;
+		}
+
 		static bool debugSibling = std::getenv("QUADC_DEBUG_SIBLING") != nullptr;
 
-		// Pass 0: Pre-collect main file's definitions so siblings can reference them
-		// This is crucial for directory-based namespaces where any file can reference types from any other
-		if (!mSiblingFiles.empty()) {
-			if (debugSibling) {
-				std::cerr << "[DEBUG SIBLING] Pass 0: Pre-collecting main file definitions" << std::endl;
-			}
-
-			// Collect structs from main file
-			std::unordered_map<std::string, bool> mainStructs;
-			collectModuleStructs(program, mainStructs);
-			for (const auto& s : mainStructs) {
-				mDefinedStructs.insert(s.first);
-				mPreCollectedStructs.insert(s.first); // Track for duplicate check bypass
-			}
-
-			// Collect struct field types and declarations
-			collectModuleStructFieldTypes(program, "main", true);
-
-			// Collect constants from main file
-			std::unordered_map<std::string, bool> mainConstants;
-			collectModuleConstants(program, mainConstants);
-			for (const auto& c : mainConstants) {
-				mDefinedConstants.insert(c.first);
-				mPreCollectedConstants.insert(c.first); // Track for duplicate check bypass
-			}
-			collectModuleConstantValues(program, "main", true);
-
-			// Note: We don't collect functions in pass 0 because collectDefinitions()
-			// will add them later and includes duplicate checking. Functions are not needed
-			// for type resolution in sibling files - only structs and constants are.
-
-			if (debugSibling) {
-				std::cerr << "[DEBUG SIBLING] After pass 0, mDefinedStructs: ";
-				for (const auto& s : mDefinedStructs) {
-					std::cerr << s << " ";
-				}
-				std::cerr << std::endl;
-			}
+		if (debugSibling) {
+			std::cerr << "[DEBUG SIBLING] Pass 0: Pre-collecting main file definitions" << std::endl;
 		}
+
+		// Collect structs from main file
+		std::unordered_map<std::string, bool> mainStructs;
+		collectModuleStructs(program, mainStructs);
+		for (const auto& s : mainStructs) {
+			mDefinedStructs.insert(s.first);
+			mPreCollectedStructs.insert(s.first); // Track for duplicate check bypass
+		}
+
+		// Collect struct field types and declarations
+		collectModuleStructFieldTypes(program, "main", true);
+
+		// Collect constants from main file
+		std::unordered_map<std::string, bool> mainConstants;
+		collectModuleConstants(program, mainConstants);
+		for (const auto& c : mainConstants) {
+			mDefinedConstants.insert(c.first);
+			mPreCollectedConstants.insert(c.first); // Track for duplicate check bypass
+		}
+		collectModuleConstantValues(program, "main", true);
+
+		// Note: We don't collect functions in pass 0 because collectDefinitions()
+		// will add them later and includes duplicate checking. Functions are not needed
+		// for type resolution in sibling files - only structs and constants are.
+
+		if (debugSibling) {
+			std::cerr << "[DEBUG SIBLING] After pass 0, mDefinedStructs: ";
+			for (const auto& s : mDefinedStructs) {
+				std::cerr << s << " ";
+			}
+			std::cerr << std::endl;
+		}
+	}
+
+	void SemanticValidator::loadSiblingFiles() {
+		static bool debugSibling = std::getenv("QUADC_DEBUG_SIBLING") != nullptr;
 
 		if (debugSibling && !mSiblingFiles.empty()) {
 			std::cerr << "[DEBUG SIBLING] Loading " << mSiblingFiles.size()
@@ -680,16 +667,9 @@ namespace Qd {
 		for (const auto& [moduleName, moduleAstRoot] : siblingAsts) {
 			analyzeModuleFunctionSignatures(moduleAstRoot, moduleName, true);
 		}
+	}
 
-		// Pass 1: Collect all function definitions
-		collectDefinitions(program);
-		printTiming("collectDefinitions");
-
-		// Pass 2: Validate all references
-		validateReferences(program);
-		printTiming("validateReferences");
-
-		// Pass 3a: Analyze function signatures (stack effects)
+	void SemanticValidator::inferSignatures(IAstNode* program) {
 		// Use iterative analysis until signatures converge (fixed point)
 		static const int MAX_SIGNATURE_ANALYSIS_ITERATIONS = 100; // Prevent infinite loops in signature inference
 		bool signaturesChanged = true;
@@ -732,17 +712,9 @@ namespace Qd {
 					  << "Function signature analysis did not converge after " << MAX_SIGNATURE_ANALYSIS_ITERATIONS
 					  << " iterations. Type checking may be incomplete." << std::endl;
 		}
-		printTiming("analyzeFunctionSignatures");
+	}
 
-		// Pass 3b: Type check using function signatures
-		checkGlobalInitializers(program);
-		typeCheckFunction(program);
-
-		// Pass 3c: Type check merged module functions
-		// Merged modules (local file imports that merge into main namespace) need
-		// full type checking so that method calls get properly marked for the code generator.
-		// We iterate in parsing order (stored in mParsedModuleOrder) which is dependency-aware:
-		// modules that define structs are parsed before modules that use them.
+	void SemanticValidator::typeCheckMergedModules() {
 		static bool debug = std::getenv("QUADC_DEBUG_MERGE") != nullptr;
 		const char* savedFilename = mFilename;
 		const char* savedSource = mSource;
@@ -787,10 +759,6 @@ namespace Qd {
 						std::cerr << "] ";
 					}
 					std::cerr << std::endl;
-					std::cerr << "[DEBUG]   isStructTypeName(MyState): "
-							  << (isStructTypeName("MyState") ? "true" : "false") << std::endl;
-					std::cerr << "[DEBUG]   isStructTypeName(math::Vec3): "
-							  << (isStructTypeName("math::Vec3") ? "true" : "false") << std::endl;
 				}
 
 				// Type check this merged module's AST
@@ -830,6 +798,55 @@ namespace Qd {
 		}
 		mFilename = savedFilename;
 		mSource = savedSource;
+	}
+
+	size_t SemanticValidator::validate(IAstNode* program, const char* filename, bool isModuleFile, bool werror) {
+		// Timing helper - only active when QUADC_TIMING is set
+		static bool timing = std::getenv("QUADC_TIMING") != nullptr;
+		auto timeLast = std::chrono::steady_clock::now();
+		auto printTiming = [&](const char* label) {
+			if (timing) {
+				auto now = std::chrono::steady_clock::now();
+				auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(now - timeLast).count();
+				std::cerr << "[TIMING]   semantic/" << label << ": " << ms << "ms" << std::endl;
+				timeLast = now;
+			}
+		};
+
+		resetState(filename, isModuleFile, werror);
+
+		// Directory-based namespace: load sibling files as merged modules
+		// This makes symbols from sibling files available without explicit imports
+		//
+		// Three-pass approach to handle dependencies between sibling files:
+		// Sibling pass 0: Collect definitions from main file first (so siblings can reference main file types)
+		// Sibling pass 1: Parse all siblings and collect definitions (structs, functions)
+		// Sibling pass 2: Validate function signatures (requires all types to be known)
+		preCollectMainDefinitions(program);
+		loadSiblingFiles();
+
+		// Pass 1: Collect all function definitions
+		collectDefinitions(program);
+		printTiming("collectDefinitions");
+
+		// Pass 2: Validate all references
+		validateReferences(program);
+		printTiming("validateReferences");
+
+		// Pass 3a: Analyze function signatures (stack effects)
+		inferSignatures(program);
+		printTiming("analyzeFunctionSignatures");
+
+		// Pass 3b: Type check using function signatures
+		checkGlobalInitializers(program);
+		typeCheckFunction(program);
+
+		// Pass 3c: Type check merged module functions
+		// Merged modules (local file imports that merge into main namespace) need
+		// full type checking so that method calls get properly marked for the code generator.
+		// We iterate in parsing order (stored in mParsedModuleOrder) which is dependency-aware:
+		// modules that define structs are parsed before modules that use them.
+		typeCheckMergedModules();
 		printTiming("typeCheck");
 
 		return mErrorCount;
