@@ -479,6 +479,55 @@ fn main() {{
         self.assert_test("create" in labels, "Module completion has 'create' function")
         self.assert_test("helper" in labels, "Module completion has 'helper' function from extra.qd")
 
+    def test_imported_function_signatures(self):
+        """An imported function reads the same wherever it is shown"""
+        print("\n=== Testing Imported Function Signatures ===")
+
+        block = """import "libext.so" as "ext" {
+    pub fn risky(x:i64 str -- i64)!
+    pub fn safe(x:i64 -- y:i64)
+}
+"""
+        risky = "fn risky(x:i64 str -- i64)!"
+        safe = "fn safe(x:i64 -- y:i64)"
+
+        def find(items, label):
+            return next((i for i in items if i.get("label") == label), {})
+
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "extmod"))
+            with open(os.path.join(root, "extmod", "module.qd"), "w") as f:
+                f.write(block)
+
+            # The document's own import, after `ext::` and in a function body
+            uri = f"file://{root}/own.qd"
+            self.open_document(uri, block + "\nfn main() {\n    ext::\n    \n}\n")
+            items = self.get_completions(uri, 6, 9)
+            self.assert_test(find(items, "risky").get("detail") == risky, "Import completion marks a fallible import",
+                             str(find(items, "risky")))
+            self.assert_test(find(items, "safe").get("detail") == safe, "Import completion leaves others unmarked",
+                             str(find(items, "safe")))
+            item = find(self.get_completions(uri, 7, 4), "ext::risky")
+            self.assert_test(item.get("detail") == risky, "Body completion shows the import's signature", str(item))
+            self.assert_test(item.get("insertText") == "${1:x} ${2:str} ext::risky!",
+                             "Body completion snippet is qualified and marked", str(item))
+
+            # The same import inside a module
+            uri = f"file://{root}/user.qd"
+            self.open_document(uri, "use extmod\n\nfn main() {\n    extmod::\n    1 extmod::risky \n}\n")
+            item = find(self.get_completions(uri, 3, 12), "risky")
+            self.assert_test(item.get("detail") == risky, "Module completion shows the import's signature", str(item))
+            self.assert_test(item.get("insertText") == "${1:x} ${2:str} risky!",
+                             "Module completion snippet is marked", str(item))
+
+            position = {"textDocument": {"uri": uri}, "position": {"line": 4, "character": 16}}
+            hover = self.session.send_request("textDocument/hover", position)
+            self.assert_test(f"`{risky}`" in json.dumps(hover), "Hover shows the import's signature", str(hover))
+            position["position"]["character"] = 20
+            sig = self.session.send_request("textDocument/signatureHelp", position)
+            self.assert_test(f'"label": "{risky}"' in json.dumps(sig), "Signature help shows the import's signature",
+                             str(sig))
+
     # ============================================================================
     # Field access completion tests
     # ============================================================================
@@ -612,6 +661,7 @@ fn main() {
 
             # Module completion tests
             self.test_module_prefix_completion()
+            self.test_imported_function_signatures()
 
             # Field access tests
             self.test_field_access_completion()

@@ -3682,33 +3682,8 @@ void QuadrateLSP::handleHover(const std::string& id, const std::string& uri, siz
 										if (importedFunc->name == symbolName) {
 											// Build imported function documentation
 											std::ostringstream docStream;
-											docStream << "**Function (from " << moduleName << "):** `fn "
-													  << importedFunc->name << "(";
-
-											// Input parameters
-											for (size_t j = 0; j < importedFunc->inputParameters.size(); j++) {
-												if (j > 0) {
-													docStream << " ";
-												}
-												const auto* param = importedFunc->inputParameters[j].get();
-												docStream << param->displayString();
-											}
-
-											if (!importedFunc->inputParameters.empty() ||
-													!importedFunc->outputParameters.empty()) {
-												docStream << " -- ";
-											}
-
-											// Output parameters
-											for (size_t j = 0; j < importedFunc->outputParameters.size(); j++) {
-												if (j > 0) {
-													docStream << " ";
-												}
-												const auto* param = importedFunc->outputParameters[j].get();
-												docStream << param->displayString();
-											}
-
-											docStream << ")`";
+											docStream << "**Function (from " << moduleName << "):** `"
+													  << lspMakeImportedFunctionInfo(*importedFunc, "").signature << "`";
 
 											result = json_object();
 											json_t* contents = json_object();
@@ -3859,32 +3834,7 @@ void QuadrateLSP::handleSignatureHelp(const std::string& id, const std::string& 
 										Qd::AstNodeImport* importNode = static_cast<Qd::AstNodeImport*>(child);
 										for (const auto& importedFunc : importNode->functions()) {
 											if (importedFunc->name == symbolName) {
-												std::ostringstream sigStream;
-												sigStream << "fn " << importedFunc->name << "(";
-
-												for (size_t j = 0; j < importedFunc->inputParameters.size(); j++) {
-													if (j > 0) {
-														sigStream << " ";
-													}
-													const auto* param = importedFunc->inputParameters[j].get();
-													sigStream << param->displayString();
-												}
-
-												if (!importedFunc->inputParameters.empty() ||
-														!importedFunc->outputParameters.empty()) {
-													sigStream << " -- ";
-												}
-
-												for (size_t j = 0; j < importedFunc->outputParameters.size(); j++) {
-													if (j > 0) {
-														sigStream << " ";
-													}
-													const auto* param = importedFunc->outputParameters[j].get();
-													sigStream << param->displayString();
-												}
-
-												sigStream << ")";
-												signature = sigStream.str();
+												signature = lspMakeImportedFunctionInfo(*importedFunc, "").signature;
 												documentation = "From module: " + moduleName;
 												break;
 											}
@@ -4137,68 +4087,7 @@ std::vector<FunctionInfo> QuadrateLSP::extractFunctions(Qd::IAstNode* root) {
 			// Iterate through imported functions
 			const auto& importedFuncs = importNode->functions();
 			for (const auto& importedFunc : importedFuncs) {
-				FunctionInfo info;
-				// Use namespace::function format
-				info.name = namespaceName + "::" + importedFunc->name;
-
-				// Build signature parts
-				std::ostringstream sigStream;
-				sigStream << "fn " << importedFunc->name << "(";
-
-				// Extract input parameters
-				const auto& inputs = importedFunc->inputParameters;
-				for (size_t j = 0; j < inputs.size(); j++) {
-					Qd::AstNodeParameter* param = inputs[j].get();
-					std::string paramStr = param->displayString();
-					info.inputParams.push_back(paramStr);
-
-					if (j > 0) {
-						sigStream << " ";
-					}
-					sigStream << paramStr;
-				}
-
-				if (!inputs.empty() || !importedFunc->outputParameters.empty()) {
-					sigStream << " -- ";
-				}
-
-				// Extract output parameters
-				const auto& outputs = importedFunc->outputParameters;
-				for (size_t j = 0; j < outputs.size(); j++) {
-					Qd::AstNodeParameter* param = outputs[j].get();
-					std::string paramStr = param->displayString();
-					info.outputParams.push_back(paramStr);
-
-					if (j > 0) {
-						sigStream << " ";
-					}
-					sigStream << paramStr;
-				}
-
-				sigStream << ")";
-				info.signature = sigStream.str();
-
-				// Build snippet with placeholders for input parameters
-				std::ostringstream snippetStream;
-				for (size_t j = 0; j < info.inputParams.size(); j++) {
-					const std::string& param = info.inputParams[j];
-					// Extract just the name part (before the colon)
-					size_t colonPos = param.find(':');
-					std::string paramName = (colonPos != std::string::npos) ? param.substr(0, colonPos) : param;
-
-					snippetStream << "${" << (j + 1) << ":" << paramName << "}";
-					if (j < info.inputParams.size() - 1) {
-						snippetStream << " ";
-					}
-				}
-				if (!info.inputParams.empty()) {
-					snippetStream << " ";
-				}
-				snippetStream << info.name;
-
-				info.snippet = snippetStream.str();
-
-				functions.push_back(info);
+				functions.push_back(lspMakeImportedFunctionInfo(*importedFunc, namespaceName + "::"));
 			}
 		}
 	}

@@ -14,6 +14,7 @@
 #include <quadrate/qc/ast.h>
 #include <quadrate/qc/ast_node.h>
 #include <quadrate/qc/ast_node_function.h>
+#include <quadrate/qc/ast_node_import.h>
 #include <quadrate/qc/ast_node_local.h>
 #include <quadrate/qc/error_reporter.h>
 #include <set>
@@ -78,6 +79,10 @@ bool lspIsReservedName(const std::string& name);
 // Completion and hover information for a declared function: its signature as written
 // (receiver, `<…>` parameters, `( … -- … )` list, `!`), its parameters and call snippet
 FunctionInfo lspMakeFunctionInfo(const Qd::AstNodeFunctionDeclaration* funcNode);
+
+// The same for a function an `import` block declares. `namePrefix` ("namespace::" or "") goes
+// before the name in `name` and the snippet; the signature shows the name as declared.
+FunctionInfo lspMakeImportedFunctionInfo(const Qd::ImportedFunction& func, const std::string& namePrefix);
 
 // Read a module file from disk (regular files only, via qdcli::readFile) and parse it into
 // `ast`. Returns the PROGRAM root, or nullptr if the file cannot be read or has parse errors.
