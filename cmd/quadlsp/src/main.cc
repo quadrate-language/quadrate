@@ -1474,16 +1474,7 @@ void QuadrateLSP::handleCodeAction(const std::string& id, const std::string& uri
 					json_t* edits = json_array();
 
 					json_t* textEdit = json_object();
-					json_t* range = json_object();
-					json_t* start = json_object();
-					json_object_set_new(start, "line", json_integer(0));
-					json_object_set_new(start, "character", json_integer(0));
-					json_t* end = json_object();
-					json_object_set_new(end, "line", json_integer(0));
-					json_object_set_new(end, "character", json_integer(0));
-					json_object_set_new(range, "start", start);
-					json_object_set_new(range, "end", end);
-					json_object_set_new(textEdit, "range", range);
+					json_object_set_new(textEdit, "range", lspMakeRange(0, 0, 0, 0));
 					json_object_set_new(textEdit, "newText", json_string(("use " + moduleName + "\n").c_str()));
 					json_array_append_new(edits, textEdit);
 
@@ -1523,17 +1514,8 @@ void QuadrateLSP::handleCodeAction(const std::string& id, const std::string& uri
 						json_t* edits = json_array();
 
 						json_t* textEdit = json_object();
-						json_t* range = json_object();
-						json_t* start = json_object();
-						json_object_set_new(start, "line", json_integer(static_cast<json_int_t>(diagLine)));
-						json_object_set_new(start, "character", json_integer(static_cast<json_int_t>(diagCol)));
-						json_t* end = json_object();
-						json_object_set_new(end, "line", json_integer(static_cast<json_int_t>(diagLine)));
-						json_object_set_new(
-								end, "character", json_integer(static_cast<json_int_t>(diagCol + varName.length())));
-						json_object_set_new(range, "start", start);
-						json_object_set_new(range, "end", end);
-						json_object_set_new(textEdit, "range", range);
+						json_object_set_new(textEdit, "range",
+								lspMakeRange(diagLine, diagCol, diagLine, diagCol + varName.length()));
 						json_object_set_new(textEdit, "newText", json_string(("_" + varName).c_str()));
 						json_array_append_new(edits, textEdit);
 
@@ -2145,16 +2127,7 @@ void QuadrateLSP::handleDocumentLinks(const std::string& id, const std::string& 
 					json_t* link = json_object();
 
 					// Range covers the module name
-					json_t* range = json_object();
-					json_t* start = json_object();
-					json_object_set_new(start, "line", json_integer(static_cast<json_int_t>(lineNum)));
-					json_object_set_new(start, "character", json_integer(static_cast<json_int_t>(moduleStart)));
-					json_t* end = json_object();
-					json_object_set_new(end, "line", json_integer(static_cast<json_int_t>(lineNum)));
-					json_object_set_new(end, "character", json_integer(static_cast<json_int_t>(moduleEnd)));
-					json_object_set_new(range, "start", start);
-					json_object_set_new(range, "end", end);
-					json_object_set_new(link, "range", range);
+					json_object_set_new(link, "range", lspMakeRange(lineNum, moduleStart, lineNum, moduleEnd));
 
 					json_object_set_new(link, "target", json_string(lspPathToUri(modulePath).c_str()));
 
@@ -2294,17 +2267,8 @@ void QuadrateLSP::handleIncomingCalls(const std::string& id, const std::string& 
 
 								// fromRanges - where the call appears
 								json_t* fromRanges = json_array();
-								json_t* callRange = json_object();
-								json_t* callStart = json_object();
-								json_object_set_new(callStart, "line", json_integer(static_cast<json_int_t>(lineNum)));
-								json_object_set_new(callStart, "character", json_integer(static_cast<json_int_t>(pos)));
-								json_t* callEnd = json_object();
-								json_object_set_new(callEnd, "line", json_integer(static_cast<json_int_t>(lineNum)));
-								json_object_set_new(callEnd, "character",
-										json_integer(static_cast<json_int_t>(pos + targetFunc.size())));
-								json_object_set_new(callRange, "start", callStart);
-								json_object_set_new(callRange, "end", callEnd);
-								json_array_append_new(fromRanges, callRange);
+								json_array_append_new(
+										fromRanges, lspMakeRange(lineNum, pos, lineNum, pos + targetFunc.size()));
 								json_object_set_new(call, "fromRanges", fromRanges);
 
 								json_array_append_new(calls, call);
@@ -2421,17 +2385,8 @@ void QuadrateLSP::handleOutgoingCalls(const std::string& id, const std::string& 
 					// fromRanges
 					json_t* fromRanges = json_array();
 					for (const auto& [callLine, callCol] : sites) {
-						json_t* callRange = json_object();
-						json_t* callStart = json_object();
-						json_object_set_new(callStart, "line", json_integer(static_cast<json_int_t>(callLine)));
-						json_object_set_new(callStart, "character", json_integer(static_cast<json_int_t>(callCol)));
-						json_t* callEnd = json_object();
-						json_object_set_new(callEnd, "line", json_integer(static_cast<json_int_t>(callLine)));
-						json_object_set_new(callEnd, "character",
-								json_integer(static_cast<json_int_t>(callCol + calledFunc.size())));
-						json_object_set_new(callRange, "start", callStart);
-						json_object_set_new(callRange, "end", callEnd);
-						json_array_append_new(fromRanges, callRange);
+						json_array_append_new(
+								fromRanges, lspMakeRange(callLine, callCol, callLine, callCol + calledFunc.size()));
 					}
 					json_object_set_new(call, "fromRanges", fromRanges);
 
@@ -2736,16 +2691,7 @@ void QuadrateLSP::handleCodeLens(const std::string& id, const std::string& uri) 
 			json_t* lens = json_object();
 
 			// Range is above the function (on the function line)
-			json_t* range = json_object();
-			json_t* start = json_object();
-			json_object_set_new(start, "line", json_integer(static_cast<json_int_t>(func.line)));
-			json_object_set_new(start, "character", json_integer(0));
-			json_t* end = json_object();
-			json_object_set_new(end, "line", json_integer(static_cast<json_int_t>(func.line)));
-			json_object_set_new(end, "character", json_integer(0));
-			json_object_set_new(range, "start", start);
-			json_object_set_new(range, "end", end);
-			json_object_set_new(lens, "range", range);
+			json_object_set_new(lens, "range", lspMakeRange(func.line, 0, func.line, 0));
 
 			// Command to show references
 			json_t* command = json_object();
@@ -2777,16 +2723,7 @@ void QuadrateLSP::handleCodeLens(const std::string& id, const std::string& uri) 
 				// Add "Run test" lens
 				json_t* testLens = json_object();
 
-				json_t* testRange = json_object();
-				json_t* testStart = json_object();
-				json_object_set_new(testStart, "line", json_integer(static_cast<json_int_t>(func.line)));
-				json_object_set_new(testStart, "character", json_integer(0));
-				json_t* testEnd = json_object();
-				json_object_set_new(testEnd, "line", json_integer(static_cast<json_int_t>(func.line)));
-				json_object_set_new(testEnd, "character", json_integer(0));
-				json_object_set_new(testRange, "start", testStart);
-				json_object_set_new(testRange, "end", testEnd);
-				json_object_set_new(testLens, "range", testRange);
+				json_object_set_new(testLens, "range", lspMakeRange(func.line, 0, func.line, 0));
 
 				json_t* testCommand = json_object();
 				json_object_set_new(testCommand, "title", json_string("Run test"));
@@ -2859,29 +2796,11 @@ void QuadrateLSP::handlePrepareTypeHierarchy(
 					}
 
 					// Range
-					json_t* range = json_object();
-					json_t* start = json_object();
-					json_object_set_new(start, "line", json_integer(static_cast<json_int_t>(structLine)));
-					json_object_set_new(start, "character", json_integer(0));
-					json_t* end = json_object();
-					json_object_set_new(end, "line", json_integer(static_cast<json_int_t>(structLine)));
-					json_object_set_new(end, "character", json_integer(static_cast<json_int_t>(searchPattern.size())));
-					json_object_set_new(range, "start", start);
-					json_object_set_new(range, "end", end);
-					json_object_set_new(item, "range", range);
+					json_object_set_new(item, "range", lspMakeRange(structLine, 0, structLine, searchPattern.size()));
 
-					// Selection range (just the struct name)
-					json_t* selRange = json_object();
-					json_t* selStart = json_object();
-					json_object_set_new(selStart, "line", json_integer(static_cast<json_int_t>(structLine)));
-					json_object_set_new(selStart, "character", json_integer(7)); // After "struct "
-					json_t* selEnd = json_object();
-					json_object_set_new(selEnd, "line", json_integer(static_cast<json_int_t>(structLine)));
-					json_object_set_new(
-							selEnd, "character", json_integer(static_cast<json_int_t>(7 + structInfo.name.size())));
-					json_object_set_new(selRange, "start", selStart);
-					json_object_set_new(selRange, "end", selEnd);
-					json_object_set_new(item, "selectionRange", selRange);
+					// Selection range (just the struct name, 7 columns in, after "struct ")
+					json_object_set_new(item, "selectionRange",
+							lspMakeRange(structLine, 7, structLine, 7 + structInfo.name.size()));
 
 					// Data for supertypes/subtypes
 					std::string data = uri + "|" + structInfo.name;
@@ -2963,16 +2882,7 @@ void QuadrateLSP::handleOnTypeFormatting(
 			// Only add edit if there's indentation to add
 			if (!indentStr.empty()) {
 				json_t* edit = json_object();
-				json_t* range = json_object();
-				json_t* start = json_object();
-				json_object_set_new(start, "line", json_integer(static_cast<json_int_t>(line)));
-				json_object_set_new(start, "character", json_integer(0));
-				json_t* end = json_object();
-				json_object_set_new(end, "line", json_integer(static_cast<json_int_t>(line)));
-				json_object_set_new(end, "character", json_integer(static_cast<json_int_t>(character)));
-				json_object_set_new(range, "start", start);
-				json_object_set_new(range, "end", end);
-				json_object_set_new(edit, "range", range);
+				json_object_set_new(edit, "range", lspMakeRange(line, 0, line, character));
 				json_object_set_new(edit, "newText", json_string(indentStr.c_str()));
 				json_array_append_new(edits, edit);
 			}
@@ -3007,16 +2917,7 @@ void QuadrateLSP::handleOnTypeFormatting(
 				}
 
 				json_t* edit = json_object();
-				json_t* range = json_object();
-				json_t* start = json_object();
-				json_object_set_new(start, "line", json_integer(static_cast<json_int_t>(line)));
-				json_object_set_new(start, "character", json_integer(0));
-				json_t* end = json_object();
-				json_object_set_new(end, "line", json_integer(static_cast<json_int_t>(line)));
-				json_object_set_new(end, "character", json_integer(static_cast<json_int_t>(currentIndent)));
-				json_object_set_new(range, "start", start);
-				json_object_set_new(range, "end", end);
-				json_object_set_new(edit, "range", range);
+				json_object_set_new(edit, "range", lspMakeRange(line, 0, line, currentIndent));
 				json_object_set_new(edit, "newText", json_string(newIndent.c_str()));
 				json_array_append_new(edits, edit);
 			}
@@ -3092,16 +2993,7 @@ void QuadrateLSP::handleLinkedEditingRange(
 				size_t pos = 0;
 				while ((pos = currLine.find(word, pos)) != std::string::npos) {
 					if (nameAtOffset(currLine, pos, word)) {
-						json_t* range = json_object();
-						json_t* start = json_object();
-						json_object_set_new(start, "line", json_integer(static_cast<json_int_t>(i)));
-						json_object_set_new(start, "character", json_integer(static_cast<json_int_t>(pos)));
-						json_t* end = json_object();
-						json_object_set_new(end, "line", json_integer(static_cast<json_int_t>(i)));
-						json_object_set_new(end, "character", json_integer(static_cast<json_int_t>(pos + word.size())));
-						json_object_set_new(range, "start", start);
-						json_object_set_new(range, "end", end);
-						json_array_append_new(ranges, range);
+						json_array_append_new(ranges, lspMakeRange(i, pos, i, pos + word.size()));
 					}
 					pos++;
 				}
@@ -3736,19 +3628,8 @@ void QuadrateLSP::handleDocumentSymbols(const std::string& id, const std::string
 					json_object_set_new(symbol, "detail", json_string(detail.str().c_str()));
 
 					// Add range (line is 1-based in AST, LSP uses 0-based)
-					json_t* range = json_object();
-					json_t* start = json_object();
 					size_t lspLine = (funcNode->line() > 0) ? funcNode->line() - 1 : 0;
-					json_object_set_new(start, "line", json_integer(static_cast<json_int_t>(lspLine)));
-					json_object_set_new(start, "character", json_integer(0));
-					json_object_set_new(range, "start", start);
-
-					json_t* end = json_object();
-					json_object_set_new(end, "line", json_integer(static_cast<json_int_t>(lspLine)));
-					json_object_set_new(
-							end, "character", json_integer(static_cast<json_int_t>(funcNode->name().length())));
-					json_object_set_new(range, "end", end);
-
+					json_t* range = lspMakeRange(lspLine, 0, lspLine, funcNode->name().length());
 					json_object_set_new(symbol, "range", range);
 					json_object_set_new(symbol, "selectionRange", json_deep_copy(range));
 
@@ -3776,19 +3657,8 @@ void QuadrateLSP::handleDocumentSymbols(const std::string& id, const std::string
 					json_object_set_new(symbol, "detail", json_string(detail.str().c_str()));
 
 					// Add range
-					json_t* range = json_object();
-					json_t* start = json_object();
 					size_t lspLine = (structNode->line() > 0) ? structNode->line() - 1 : 0;
-					json_object_set_new(start, "line", json_integer(static_cast<json_int_t>(lspLine)));
-					json_object_set_new(start, "character", json_integer(0));
-					json_object_set_new(range, "start", start);
-
-					json_t* end = json_object();
-					json_object_set_new(end, "line", json_integer(static_cast<json_int_t>(lspLine)));
-					json_object_set_new(
-							end, "character", json_integer(static_cast<json_int_t>(structNode->name().length())));
-					json_object_set_new(range, "end", end);
-
+					json_t* range = lspMakeRange(lspLine, 0, lspLine, structNode->name().length());
 					json_object_set_new(symbol, "range", range);
 					json_object_set_new(symbol, "selectionRange", json_deep_copy(range));
 
@@ -3803,19 +3673,8 @@ void QuadrateLSP::handleDocumentSymbols(const std::string& id, const std::string
 					json_object_set_new(nsSymbol, "kind", json_integer(3)); // Namespace kind
 
 					// Add range
-					json_t* range = json_object();
-					json_t* start = json_object();
 					size_t lspLine = (importNode->line() > 0) ? importNode->line() - 1 : 0;
-					json_object_set_new(start, "line", json_integer(static_cast<json_int_t>(lspLine)));
-					json_object_set_new(start, "character", json_integer(0));
-					json_object_set_new(range, "start", start);
-
-					json_t* end = json_object();
-					json_object_set_new(end, "line", json_integer(static_cast<json_int_t>(lspLine)));
-					json_object_set_new(
-							end, "character", json_integer(static_cast<json_int_t>(namespaceName.length())));
-					json_object_set_new(range, "end", end);
-
+					json_t* range = lspMakeRange(lspLine, 0, lspLine, namespaceName.length());
 					json_object_set_new(nsSymbol, "range", range);
 					json_object_set_new(nsSymbol, "selectionRange", json_deep_copy(range));
 
@@ -3832,19 +3691,8 @@ void QuadrateLSP::handleDocumentSymbols(const std::string& id, const std::string
 					json_object_set_new(symbol, "detail", json_string(detail.c_str()));
 
 					// Add range (line is 1-based in AST, LSP uses 0-based)
-					json_t* range = json_object();
-					json_t* start = json_object();
 					size_t lspLine = (testNode->line() > 0) ? testNode->line() - 1 : 0;
-					json_object_set_new(start, "line", json_integer(static_cast<json_int_t>(lspLine)));
-					json_object_set_new(start, "character", json_integer(0));
-					json_object_set_new(range, "start", start);
-
-					json_t* end = json_object();
-					json_object_set_new(end, "line", json_integer(static_cast<json_int_t>(lspLine)));
-					json_object_set_new(
-							end, "character", json_integer(static_cast<json_int_t>(testNode->name().length())));
-					json_object_set_new(range, "end", end);
-
+					json_t* range = lspMakeRange(lspLine, 0, lspLine, testNode->name().length());
 					json_object_set_new(symbol, "range", range);
 					json_object_set_new(symbol, "selectionRange", json_deep_copy(range));
 
