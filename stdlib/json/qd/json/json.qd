@@ -55,33 +55,38 @@ fn skip_ws(json:str pos:i64 -- new_pos:i64) {
 	over swap fn { is_ws not } scan or_end
 }
 
+// The position of the quote closing the string opened at pos, or -1 when the
+// document ends without one
+def closing_quote(json:str pos:i64 -- quote:i64) {
+	json len -> slen
+	0 -> ch
+	-1 -> quote
+	pos 1 + -> pos
+	loop {
+		pos slen >= if {
+			break
+		}
+		json pos strings::char_at -> ch
+		ch unicode::dquote == if {
+			pos -> quote
+			break
+		}
+		ch unicode::backslash == if {
+			pos 2 + -> pos
+		} else {
+			pos 1 + -> pos
+		}
+	}
+	quote
+}
+
 /// Find end of JSON string (pos at opening quote).
 /// @param json str JSON string
 /// @param pos i64 Position of opening quote
-/// @return end_pos i64 Position after closing quote
+/// @return end_pos i64 Position after closing quote, or the end of the document if there is none
 pub def find_str_end(json:str pos:i64 -- end_pos:i64) {
-	0 -> slen
-	0 -> ch
-	json len -> slen
-	pos 1 + -> pos
-	loop {
-		pos slen < if {
-			json pos strings::char_at -> ch
-			ch unicode::dquote == if {
-				pos 1 + -> pos
-				break
-			} else {
-				ch unicode::backslash == if {
-					pos 2 + -> pos
-				} else {
-					pos 1 + -> pos
-				}
-			}
-		} else {
-			break
-		}
-	}
-	pos
+	json pos closing_quote -> quote
+	quote 0 < if { json len } else { quote 1 + }
 }
 
 fn find_num_end(json:str pos:i64 -- end_pos:i64) {
@@ -169,25 +174,32 @@ pub def type_at(json:str pos:i64 -- result:i64) {
 	}
 }
 
+// The string opened at pos with its escapes decoded, or "" 0 when it is not closed
+def string_at(json:str pos:i64 -- value:str found:i64) {
+	pos 1 + -> start
+	json pos closing_quote start - -> length
+	length 0 < if {
+		"" 0
+	} else {
+		length 0 == if {
+			"" 1
+		} else {
+			json start length strings::substring! -> raw
+			raw "\\" strings::contains if {
+				raw decode_escapes 1
+			} else {
+				raw 1
+			}
+		}
+	}
+}
+
 /// Extract string value at position.
 /// @param json str JSON string
 /// @param pos i64 Position of opening quote
-/// @return value str Extracted string
-pub def extract_str(json:str pos:i64 -- value:str) {
-	pos 1 + -> start
-	json pos find_str_end -> after_end
-	after_end 1 - -> end_pos
-	end_pos start - -> length
-	length 0 > if {
-		json start length strings::substring! -> raw
-		raw "\\" strings::contains if {
-			raw decode_escapes
-		} else {
-			raw
-		}
-	} else {
-		""
-	}
+/// @return value str Extracted string, empty if it has no closing quote
+pub fn extract_str(json:str pos:i64 -- value:str) {
+	string_at drop
 }
 
 def decode_escapes(raw:str -- value:str) {
@@ -327,7 +339,7 @@ def parse_int(num_str:str -- value:i64) {
 /// @param json str JSON object string
 /// @param key str Key to look up
 /// @return value str String value
-/// @return found i64 1 if found, 0 if missing or not a string
+/// @return found i64 1 if found, 0 if missing, not a string or not closed
 /// @example "{\"name\":\"Bob\"}" "name" json::get_string  // "Bob" 1
 pub def get_string(json:str key:str -- value:str found:i64) {
 	json 0 key find_key -> pos
@@ -337,7 +349,7 @@ pub def get_string(json:str key:str -- value:str found:i64) {
 		json pos strings::char_at unicode::dquote != if {
 			"" 0
 		} else {
-			json pos extract_str 1
+			json pos string_at
 		}
 	}
 }
@@ -550,7 +562,7 @@ def find_elem(json:str pos:i64 index:i64 -- elem_pos:i64) {
 /// @param json str JSON array string
 /// @param index i64 Element index (0-based)
 /// @return value str String value
-/// @return found i64 1 if found, 0 if missing or not a string
+/// @return found i64 1 if found, 0 if missing, not a string or not closed
 /// @example "[\"a\",\"b\"]" 1 json::array_get_string  // "b" 1
 pub def array_get_string(json:str index:i64 -- value:str found:i64) {
 	json 0 index find_elem -> pos
@@ -560,7 +572,7 @@ pub def array_get_string(json:str index:i64 -- value:str found:i64) {
 		json pos strings::char_at unicode::dquote != if {
 			"" 0
 		} else {
-			json pos extract_str 1
+			json pos string_at
 		}
 	}
 }
@@ -1205,6 +1217,33 @@ def (parent:Value) link(child:Value -- p:Value) {
 	parent
 }
 
+// Take child out of the parent's list, if it is there.
+def (parent:Value) unlink(child:Value -- p:Value) {
+	parent <<head -> c
+	null -> prev
+	loop {
+		c null == if {
+			break
+		}
+		c child == if {
+			prev null == if {
+				parent child <<next >>head drop
+			} else {
+				prev child <<next >>next drop
+			}
+			child <<next null == if {
+				parent prev >>tail drop
+			}
+			child null >>next drop
+			parent parent <<count 1 - >>count drop
+			break
+		}
+		c -> prev
+		c <<next -> c
+	}
+	parent
+}
+
 /// Append a value to an array.
 /// @param v Value Array
 /// @param child Value Value to append
@@ -1219,7 +1258,8 @@ pub def (v:Value) push(child:Value -- v2:Value)! {
 }
 
 /// Set an object member. Replaces the member of that name if there is one,
-/// keeping its position.
+/// keeping its position. A value that is already a member of the object under
+/// another name is moved: it is a member under the new name only.
 /// @param v Value Object
 /// @param key str Member name
 /// @param child Value Member value
@@ -1229,7 +1269,11 @@ pub def (v:Value) put(key:str child:Value -- v2:Value)! {
 	v <<kind Object != if {
 		"json: put on a value that is not an object" ErrType panic
 	}
-	child key >>key drop
+	child <<key key strings::compare 0 != if {
+		// A value has one name and one place in the list, so it leaves the old one.
+		v child unlink drop
+		child key >>key drop
+	}
 	v <<head -> c
 	null -> prev
 	0 -> replaced

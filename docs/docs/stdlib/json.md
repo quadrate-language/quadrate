@@ -148,7 +148,7 @@ Get array element as string by index.
 | Output | Type | Description |
 |--------|------|-------------|
 | `value` | `str` | String value |
-| `found` | `i64` | 1 if found, 0 if missing or not a string |
+| `found` | `i64` | 1 if found, 0 if missing, not a string or not closed |
 
 **Example:**
 
@@ -273,7 +273,7 @@ Extract string value at position.
 
 | Output | Type | Description |
 |--------|------|-------------|
-| `value` | `str` | Extracted string |
+| `value` | `str` | Extracted string, empty if it has no closing quote |
 
 ---
 
@@ -290,7 +290,7 @@ Find end of JSON string (pos at opening quote).
 
 | Output | Type | Description |
 |--------|------|-------------|
-| `end_pos` | `i64` | Position after closing quote |
+| `end_pos` | `i64` | Position after closing quote, or the end of the document if there is none |
 
 ---
 
@@ -428,7 +428,7 @@ Get string value by key from object.
 | Output | Type | Description |
 |--------|------|-------------|
 | `value` | `str` | String value |
-| `found` | `i64` | 1 if found, 0 if missing or not a string |
+| `found` | `i64` | 1 if found, 0 if missing, not a string or not closed |
 
 **Example:**
 
@@ -1273,7 +1273,7 @@ arr 42 json::new_int json::push!  // arr
 
 #### `fn` put
 
-Set an object member. Replaces the member of that name if there is one, keeping its position.
+Set an object member. Replaces the member of that name if there is one, keeping its position. A value that is already a member of the object under another name is moved: it is a member under the new name only.
 
 **Signature:** `(v:Value) put(key:str child:Value -- v2:Value)!`
 

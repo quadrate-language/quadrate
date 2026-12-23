@@ -128,7 +128,7 @@
       "failable": false,
       "description": "Get array element as string by index.",
       "params": [{"name": "json", "type": "str", "description": "JSON array string"}, {"name": "index", "type": "i64", "description": "Element index (0-based)"}],
-      "returns": [{"name": "value", "type": "str", "description": "String value"}, {"name": "found", "type": "i64", "description": "1 if found, 0 if missing or not a string"}],
+      "returns": [{"name": "value", "type": "str", "description": "String value"}, {"name": "found", "type": "i64", "description": "1 if found, 0 if missing, not a string or not closed"}],
       "errors": [],
       "examples": ["\"[\\\"a\\\",\\\"b\\\"]\" 1 json::array_get_string  // \"b\" 1"]
     },
@@ -238,7 +238,7 @@
       "failable": false,
       "description": "Extract string value at position.",
       "params": [{"name": "json", "type": "str", "description": "JSON string"}, {"name": "pos", "type": "i64", "description": "Position of opening quote"}],
-      "returns": [{"name": "value", "type": "str", "description": "Extracted string"}],
+      "returns": [{"name": "value", "type": "str", "description": "Extracted string, empty if it has no closing quote"}],
       "errors": [],
       "examples": []
     },
@@ -248,7 +248,7 @@
       "failable": false,
       "description": "Find end of JSON string (pos at opening quote).",
       "params": [{"name": "json", "type": "str", "description": "JSON string"}, {"name": "pos", "type": "i64", "description": "Position of opening quote"}],
-      "returns": [{"name": "end_pos", "type": "i64", "description": "Position after closing quote"}],
+      "returns": [{"name": "end_pos", "type": "i64", "description": "Position after closing quote, or the end of the document if there is none"}],
       "errors": [],
       "examples": []
     },
@@ -318,7 +318,7 @@
       "failable": false,
       "description": "Get string value by key from object.",
       "params": [{"name": "json", "type": "str", "description": "JSON object string"}, {"name": "key", "type": "str", "description": "Key to look up"}],
-      "returns": [{"name": "value", "type": "str", "description": "String value"}, {"name": "found", "type": "i64", "description": "1 if found, 0 if missing or not a string"}],
+      "returns": [{"name": "value", "type": "str", "description": "String value"}, {"name": "found", "type": "i64", "description": "1 if found, 0 if missing, not a string or not closed"}],
       "errors": [],
       "examples": ["\"{\\\"name\\\":\\\"Bob\\\"}\" \"name\" json::get_string  // \"Bob\" 1"]
     },
@@ -626,7 +626,7 @@
       "name": "put",
       "signature": "(v:Value) put(key:str child:Value -- v2:Value)",
       "failable": true,
-      "description": "Set an object member. Replaces the member of that name if there is one, keeping its position.",
+      "description": "Set an object member. Replaces the member of that name if there is one, keeping its position. A value that is already a member of the object under another name is moved: it is a member under the new name only.",
       "params": [{"name": "v", "type": "Value", "description": "Object"}, {"name": "key", "type": "str", "description": "Member name"}, {"name": "child", "type": "Value", "description": "Member value"}],
       "returns": [{"name": "v2", "type": "Value", "description": "The same object"}],
       "errors": [],

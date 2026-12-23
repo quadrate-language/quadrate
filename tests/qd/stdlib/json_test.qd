@@ -53,6 +53,25 @@ test "json::get_string of a value that is not a string" {
 	val2 "y" testing::assert_eq
 }
 
+test "json::get_string and json::array_get_string of a string that is not closed" {
+	// The last two end in an escaped quote and in a lone backslash.
+	["\"bcd" "\"" "\"bc\\\"" "\"bc\\"] -> texts
+	0 texts len 1 for i {
+		texts i nth -> text
+		"{\"a\":" text strings::concat "a" json::get_string -> found -> val
+		found testing::assert_false
+		val "" testing::assert_eq
+		"[1," text strings::concat 1 json::array_get_string -> found2 -> val2
+		found2 testing::assert_false
+		val2 "" testing::assert_eq
+		text 0 json::extract_str "" testing::assert_eq
+		text 0 json::find_str_end text len testing::assert_eq
+	}
+	// A closed string in a document cut short after it is still found.
+	"{\"a\":\"bcd\"" "a" json::get_string testing::assert_true "bcd" testing::assert_eq
+	"{\"a\":\"\"" "a" json::get_string testing::assert_true "" testing::assert_eq
+}
+
 test "json::array_get_string of an element that is not a string" {
 	"[null,12,true,{\"k\":\"v\"},[\"v\"], \"y\"]" -> arr
 	0 5 1 for i {
@@ -689,6 +708,43 @@ test "json::parse reads an object of many members" {
 	20000 7 20011 numbered_object json::parse! -> doc
 	doc json::len 20000 testing::assert_eq
 	doc "k7" json::get! json::as_int! 1 testing::assert_eq
+}
+
+// The object after its member called from is put under the name to, written out
+// once as it is and once with a member added, which shows the end of the list.
+def moved(text:str from:str to:str -- after:str grown:str) {
+	text json::parse! -> o
+	o to o from json::get! json::put! -> o
+	o json::stringify
+	o "new" 0 json::new_int json::put! json::stringify
+}
+
+test "json::put of a member under another name moves it" {
+	"{\"a\":1,\"b\":2}" "b" "a" moved -> grown -> after
+	after "{\"a\":2}" testing::assert_eq
+	grown "{\"a\":2,\"new\":0}" testing::assert_eq
+	"{\"a\":1,\"b\":2}" "a" "b" moved -> grown -> after
+	after "{\"b\":1}" testing::assert_eq
+	grown "{\"b\":1,\"new\":0}" testing::assert_eq
+	"{\"a\":1,\"b\":2,\"c\":3}" "a" "b" moved -> grown -> after
+	after "{\"b\":1,\"c\":3}" testing::assert_eq
+	grown "{\"b\":1,\"c\":3,\"new\":0}" testing::assert_eq
+	"{\"a\":1,\"b\":2,\"c\":3}" "c" "a" moved -> grown -> after
+	after "{\"a\":3,\"b\":2}" testing::assert_eq
+	grown "{\"a\":3,\"b\":2,\"new\":0}" testing::assert_eq
+	"{\"a\":1,\"b\":2,\"c\":3}" "b" "c" moved -> grown -> after
+	after "{\"a\":1,\"c\":2}" testing::assert_eq
+	grown "{\"a\":1,\"c\":2,\"new\":0}" testing::assert_eq
+	// A name the object does not have yet: the member goes to the end.
+	"{\"a\":1,\"b\":2,\"c\":3}" "a" "d" moved -> grown -> after
+	after "{\"b\":2,\"c\":3,\"d\":1}" testing::assert_eq
+	grown "{\"b\":2,\"c\":3,\"d\":1,\"new\":0}" testing::assert_eq
+	"{\"a\":1,\"b\":2,\"c\":3}" "c" "d" moved -> grown -> after
+	after "{\"a\":1,\"b\":2,\"d\":3}" testing::assert_eq
+	grown "{\"a\":1,\"b\":2,\"d\":3,\"new\":0}" testing::assert_eq
+	"{\"a\":1}" "a" "b" moved -> grown -> after
+	after "{\"b\":1}" testing::assert_eq
+	grown "{\"b\":1,\"new\":0}" testing::assert_eq
 }
 
 test "json::push and json::put refuse the wrong container" {
