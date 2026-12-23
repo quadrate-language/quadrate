@@ -175,6 +175,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`quadpm lock` reported every git dependency with a version as not installed**, because it looked for `<repo>@HEAD` whatever version `qd.json` asked for. It now pins the installed commit of that tag or branch, or of the highest installed version a range allows. It also fails without touching `qd.lock` when a dependency is missing, where it used to rewrite the file without that pin and exit 0.
 - **`quadpm` wrote build outputs through symlinks a package shipped in `lib/`**, so installing one, even with `--no-scripts`, could overwrite a file outside the modules directory. The `.o`, `.so`, `.a` and `.deps` files now replace whatever is at their path, and only `-l<name>` lines and `.a` paths beside installed modules are taken from a dependency's `.deps`.
 - **Metacharacters inside a `regex` group were taken literally.** `(a.c)` did not match `abc`, nor `([0-9]+)` `42`. A group now holds any pattern, nested groups and alternation included, and an empty alternative, as in `a|` or `(a|)`, matches the empty string.
 - **A large `regex` pattern aborted the program.** Patterns needing more than 256 states stopped in `compile` with an index out of bounds, and ones with more than 32 character classes with a null pointer when matched. Both tables now grow with the pattern.

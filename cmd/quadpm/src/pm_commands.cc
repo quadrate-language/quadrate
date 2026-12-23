@@ -1445,6 +1445,37 @@ int installDependencies(bool frozen) {
 	return 0;
 }
 
+// Find the installed ref of a git dependency. A version range picks the highest installed tag that satisfies it
+static std::optional<std::string> findInstalledRef(const Dependency& dep, const std::string& modulesDir) {
+	std::string hostPath = extractHostPath(dep.url);
+
+	if (!dep.isSemVer) {
+		if (!fs::exists(modulesDir + "/" + getInstalledDirName(hostPath, dep.version))) {
+			return std::nullopt;
+		}
+		return dep.version;
+	}
+
+	VersionRange range = parseVersionRange(dep.version);
+	std::string wantedPath = fs::path(hostPath).lexically_normal().generic_string();
+	std::optional<std::string> bestRef;
+	SemVer bestVersion;
+	for (const auto& package : listInstalledPackages(modulesDir)) {
+		if (package.hostPath != wantedPath || !isSemVer(package.version)) {
+			continue;
+		}
+		SemVer version = parseSemVer(package.version);
+		if (!version.isValid() || !range.satisfies(version)) {
+			continue;
+		}
+		if (!bestRef || version > bestVersion) {
+			bestRef = package.version;
+			bestVersion = version;
+		}
+	}
+	return bestRef;
+}
+
 // Generate/update lockfile without installing
 int generateLockfile() {
 	std::string cwd = fs::current_path().string();
@@ -1492,49 +1523,46 @@ int generateLockfile() {
 			std::cout << COLOR_GREEN << "✓ " << COLOR_RESET << resolvedPath << "\n";
 		} else {
 			// Git URL dependency
-			GitRef gitRef = parseGitUrl(dep.url);
-			std::string installedDir = modulesDir + "/" + getInstalledDirName(gitRef.hostPath, gitRef.ref);
-
-			if (!fs::exists(installedDir)) {
+			std::optional<std::string> ref = findInstalledRef(dep, modulesDir);
+			if (!ref) {
 				std::cout << COLOR_YELLOW << "⚠ not installed" << COLOR_RESET << "\n";
 				missing++;
 				continue;
 			}
 
+			std::string installedDir = modulesDir + "/" + getInstalledDirName(extractHostPath(dep.url), *ref);
 			std::string commitHash = getModuleCommitHash(installedDir);
+			if (commitHash.empty()) {
+				std::cout << COLOR_YELLOW << "⚠ installed, but its commit could not be read" << COLOR_RESET << "\n";
+				missing++;
+				continue;
+			}
 
-			locked.url = gitRef.url;
-			locked.ref = gitRef.ref;
+			locked.url = dep.url;
+			locked.ref = *ref;
 			locked.resolvedRef = commitHash;
 			locked.integrity = commitHash;
 			lockedDeps.push_back(locked);
 
-			std::cout << COLOR_GREEN << "✓ " << COLOR_RESET;
-			if (!commitHash.empty()) {
-				std::cout << commitHash.substr(0, 8);
-			}
-			std::cout << "\n";
+			std::cout << COLOR_GREEN << "✓ " << COLOR_RESET << (ref->empty() ? "HEAD" : *ref) << " ("
+					  << commitHash.substr(0, 8) << ")\n";
 		}
 	}
 
 	std::cout << "\n";
 
+	// A partial lockfile would drop the pins of the dependencies that are missing
 	if (missing > 0) {
 		std::cout << COLOR_YELLOW << missing << " dependenc" << (missing == 1 ? "y" : "ies")
-				  << " not installed - run 'quadpm install' first" << COLOR_RESET << "\n";
+				  << " not installed - run 'quadpm install' first; qd.lock was not written" << COLOR_RESET << "\n";
+		return 1;
 	}
 
-	if (!lockedDeps.empty()) {
-		std::string lockfilePath = cwd + "/qd.lock";
-		if (writeLockfile(lockfilePath, lockedDeps)) {
-			std::cout << COLOR_GREEN << "✓ " << COLOR_RESET << "Wrote qd.lock (" << lockedDeps.size() << " packages)\n";
-			return 0;
-		} else {
-			return pmError("failed to write qd.lock");
-		}
+	if (!writeLockfile(cwd + "/qd.lock", lockedDeps)) {
+		return pmError("failed to write qd.lock");
 	}
-
-	return missing > 0 ? 1 : 0;
+	std::cout << COLOR_GREEN << "✓ " << COLOR_RESET << "Wrote qd.lock (" << lockedDeps.size() << " packages)\n";
+	return 0;
 }
 
 // Update installed modules

@@ -1846,6 +1846,59 @@ else
 fi
 unset QUADRATE_PATH NESTED_LOG
 
+echo ""
+echo "Test 59: lock pins the installed version of a git dependency"
+mkdir -p "$REG/lk" "$REG/lk_proj"
+echo "fn f() {}" > "$REG/lk/lk.qd"
+printf '{"name": "lk"}\n' > "$REG/lk/qd.json"
+make_repo "$REG/lk"; git -C "$REG/lk" tag v1.0.0
+echo "// 1.9" >> "$REG/lk/lk.qd"; commit_all "$REG/lk" 1.9; git -C "$REG/lk" tag v1.9.0
+echo "// 1.10" >> "$REG/lk/lk.qd"; commit_all "$REG/lk" 1.10; git -C "$REG/lk" tag v1.10.0
+echo "// 2.0" >> "$REG/lk/lk.qd"; commit_all "$REG/lk" 2.0; git -C "$REG/lk" tag v2.0.0
+echo "// main" >> "$REG/lk/lk.qd"; commit_all "$REG/lk" main
+export QUADRATE_PATH="$REG/lk_modules"
+cd "$REG/lk_proj"
+lk_manifest() { # lk_manifest <@version, or nothing>
+    printf '{"name": "lkp", "dependencies": {"lk": "file://%s%s"}}\n' "$REG/lk" "$1" > qd.json
+}
+for version in @v1.0.0 @v1.9.0 @v1.10.0 @v2.0.0 @main ""; do
+    lk_manifest "$version"
+    rm -f qd.lock
+    "$QUADPM" install > /dev/null 2>&1
+    mv qd.lock qd.lock.install
+    output=$("$QUADPM" lock 2>&1)
+    if [ $? -eq 0 ] && cmp -s qd.lock qd.lock.install; then
+        pass "lock writes what install wrote for '${version:-no version}'"
+    else
+        fail "lock and install disagree for '${version:-no version}'" "$output"
+    fi
+done
+lk_manifest "@^1.0.0"
+output=$("$QUADPM" lock 2>&1)
+if [ $? -eq 0 ] && grep -q '"ref": "v1.10.0"' qd.lock &&
+        grep -q "\"resolved\": \"$(git -C "$REG/lk" rev-parse 'v1.10.0^{commit}')\"" qd.lock; then
+    pass "a range locks the highest installed version that satisfies it"
+else
+    fail "a range did not lock v1.10.0" "$output"
+fi
+if output=$("$QUADPM" install --frozen 2>&1); then
+    pass "install --frozen accepts the lockfile written by lock"
+else
+    fail "install --frozen rejected the lockfile written by lock" "$output"
+fi
+cp qd.lock qd.lock.before
+for missing in "file://$REG/lk@^3.0.0" "file://$REG/lk@v3.0.0" "./nowhere"; do
+    printf '{"name": "lkp", "dependencies": {"lk": "file://%s@v1.0.0", "gone": "%s"}}\n' "$REG/lk" "$missing" > qd.json
+    output=$("$QUADPM" lock 2>&1)
+    if [ $? -ne 0 ] && cmp -s qd.lock qd.lock.before; then
+        pass "lock fails and keeps qd.lock when ${missing##*/} is missing"
+    else
+        fail "lock rewrote qd.lock without ${missing##*/}" "$output"
+    fi
+done
+unset QUADRATE_PATH
+cd - > /dev/null
+
 # Print summary
 echo ""
 echo "=========================================="

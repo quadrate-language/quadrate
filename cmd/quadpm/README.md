@@ -32,7 +32,9 @@ Options: `--frozen` (with `install`), `--no-scripts`, and the usual `-h`, `-v`,
 
 `qd.lock` pins exact commit hashes for reproducible builds. `install` creates and
 updates it, `install --frozen` uses it strictly (for CI), and `lock` regenerates
-it from what is installed.
+it from what is installed. For a version range, `lock` pins the highest installed
+version that satisfies it. If a dependency is not installed, `lock` fails and
+leaves `qd.lock` as it was.
 
 ## Manifest
 
