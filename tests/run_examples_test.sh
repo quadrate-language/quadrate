@@ -149,6 +149,30 @@ check "an unknown operator"         0 "dc: 'x' (0170) unimplemented" "2x" ./dc
 check "files"                       0 "5
 20"                                                "9p"          ./dc sum.dc product.dc
 check "a missing file"              1 "dc: could not open file: gone" "" ./dc gone
+check "- is stdin, among files"     0 "5
+9
+20"                                                "9p"          ./dc sum.dc - product.dc
+for option in "-e:2 3+p" "--expression:2 3+p" "--expression=2 3+p" -f:sum.dc --file:sum.dc --file=sum.dc; do
+    case "$option" in
+        *=*) check "$option"        0 "5"          "9p"          ./dc "$option" ;;
+        *)   check "${option%%:*} VALUE" 0 "5"     "9p"          ./dc "${option%%:*}" "${option#*:}" ;;
+    esac
+done
+check "an = in the value"           0 "dc: '=' (075) unimplemented" "" ./dc --expression==
+check "a comment ends with its line" 0 "2"         ""            ./dc -e "1 # one
+1+p"
+check "options run in order, then files" 0 "5
+7
+20
+5"                                                 "9p"          ./dc sum.dc -e "5p" --expression="2+p" -f product.dc
+check "a file after --"             1 "dc: could not open file: -e" "" ./dc -- -e
+TRY="Try 'dc --help' for more information."
+check "-e without a value"          1 "dc: option -e, --expression requires an expression
+$TRY"                                              "9p"          ./dc -e
+check "--file without a value"      1 "dc: option -f, --file requires a file
+$TRY"                                              "9p"          ./dc --file
+check "an unknown option"           1 "dc: unknown option: --expr=1p
+$TRY"                                              "9p"          ./dc --expr=1p
 
 echo "=== donut ==="
 # Ctrl+C must end it through the code that shows the cursor again. The wait for the first

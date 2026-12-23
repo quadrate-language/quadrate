@@ -6,7 +6,6 @@
 // dc is a reverse-polish desk calculator: numbers are pushed onto a stack,
 // and operations pop operands and push results. Numbers are f64, so they
 // hold 15 to 17 significant digits, unlike the original's unlimited precision.
-use flag
 use io
 use math
 use os
@@ -136,13 +135,7 @@ fn word(w:str -- ) { 1 swap loop { dup len 0 > while token 0 swap } drop2 }
 fn uncomment(input:str -- input:str) { dup "#" strings::index_of dup 0 >= if { 0 swap strings::substring! } else { drop } }
 fn line(input:str -- ) { uncomment strings::words! fn { word } each }
 
-fn run_file(path:str -- ) {
-	dup io::read_file switch {
-		Ok { nip strings::lines! fn { line } each }
-		io::ErrRead { drop "dc: could not read file: " print print nl 1 os::exit }
-		_ { drop "dc: could not open file: " print print nl 1 os::exit }
-	}
-}
+fn script(text:str -- ) { strings::lines! fn { line } each }
 
 fn repl() {
 	loop {
@@ -153,16 +146,79 @@ fn repl() {
 	}
 }
 
-fn files( -- names:[]str) { os::args fn { "-" strings::starts_with not } filter }
+fn run_file(path:str -- ) {
+	dup "-" strings::compare 0 == if { drop "/dev/stdin" }
+	dup io::read_file switch {
+		Ok { nip script }
+		io::ErrRead { drop "dc: could not read file: " print print nl 1 os::exit }
+		_ { drop "dc: could not open file: " print print nl 1 os::exit }
+	}
+}
+
+// Arguments, as a fold whose value says what the next one is: an option or a file (0), the
+// expression of an -e (1), the file of an -f (2), or a file whatever it looks like, after
+// `--` (3). Expressions and the files of -f run as they come, and the other files after them
+
+var files = []str
+var ran:i64 = 0
+
+fn operand(a:str -- ) { files swap append -> files }
+fn evaluate(expr:str -- ) { 1 -> ran script }
+fn evaluate_file(path:str -- ) { 1 -> ran run_file }
+
+// The VALUE of --name=VALUE
+fn value(a:str -- v:str) { dup "=" strings::index_of 1 + tail }
+
+fn usage_error(msg:str -- ) { print nl "Try 'dc --help' for more information." print nl 1 os::exit }
+
+fn long_option(a:str -- ) {
+	dup "--expression=" strings::starts_with if {
+		value evaluate
+	} else {
+		dup "--file=" strings::starts_with if {
+			value evaluate_file
+		} else {
+			"dc: unknown option: " swap strings::concat usage_error
+		}
+	}
+}
+
+fn option(a:str -- mode:i64) {
+	dup switch {
+		"-h" { drop help 0 os::exit 0 }
+		"--help" { drop help 0 os::exit 0 }
+		"-V" { drop version 0 os::exit 0 }
+		"--version" { drop version 0 os::exit 0 }
+		"-e" { drop 1 }
+		"--expression" { drop 1 }
+		"-f" { drop 2 }
+		"--file" { drop 2 }
+		"--" { drop 3 }
+		"-" { operand 0 }
+		_ { dup "-" strings::starts_with if { long_option } else { operand } 0 }
+	}
+}
+
+fn argument(mode:i64 a:str -- mode:i64) {
+	swap switch {
+		1 { evaluate 0 }
+		2 { evaluate_file 0 }
+		3 { operand 3 }
+		_ { option }
+	}
+}
+
+// Says so when the arguments ended where a value was due
+fn complete(mode:i64 -- ) {
+	switch {
+		1 { "dc: option -e, --expression requires an expression" usage_error }
+		2 { "dc: option -f, --file requires a file" usage_error }
+		_ { }
+	}
+}
 
 fn main() {
-	os::args flag::parse
-	dup "-h" "--help" flag::either if { help 0 os::exit }
-	dup "-V" "--version" flag::either if { version 0 os::exit }
-	dup "-e" flag::boolean if { dup "-e" flag::string! line 0 os::exit }
-	dup "--expression" flag::boolean if { dup "--expression" flag::string! line 0 os::exit }
-	dup "-f" flag::boolean if { dup "-f" flag::string! run_file 0 os::exit }
-	dup "--file" flag::boolean if { dup "--file" flag::string! run_file 0 os::exit }
-	flag::destroy
-	files dup len 0 == if { drop repl } else { fn { run_file } each }
+	os::args 0 fn { argument } fold complete
+	files fn { evaluate_file } each
+	ran not if { repl }
 }

@@ -201,8 +201,8 @@ fn line(input:str -- ) { uncomment strings::words! fn { word } each }
 ```
 
 `strings::words!` makes an array of the words, and `each` runs `word` on every one.
-A file is a list of lines: `run_file` reads it whole and runs `line` on each one of
-`strings::lines!`.
+A file or an `-e` expression is a list of lines: `script` runs `line` on each one of
+`strings::lines!`, and `run_file` reads a file whole and hands it to `script`.
 
 ## The REPL
 
@@ -225,30 +225,39 @@ top, so `if` tests it directly: while there is more, the line is run; at the
 end of input the empty line is dropped and the program exits cleanly. The `_`
 arm is a genuine read failure, and exits non-zero.
 
-## Main and flags
+## Main and options
+
+The arguments are a `fold`. Its value, the mode, says what the next argument is: an
+option or a file (0), the expression of an `-e` (1), the file of an `-f` (2), or a file
+whatever it looks like, after `--` (3):
 
 <!-- doccheck: skip excerpt of examples/dc/dc.qd; helpers live in the full file -->
 ```qd
+fn argument(mode:i64 a:str -- mode:i64) {
+	swap switch {
+		1 { evaluate 0 }
+		2 { evaluate_file 0 }
+		3 { operand 3 }
+		_ { option }
+	}
+}
+
 fn main() {
-	os::args flag::parse
-	dup "-h" "--help" flag::either if { help 0 os::exit }
-	dup "-V" "--version" flag::either if { version 0 os::exit }
-	dup "-e" flag::boolean if { dup "-e" flag::string! line 0 os::exit }
-	// ... --expression, -f and --file the same way
-	flag::destroy
-	files dup len 0 == if { drop repl } else { fn { run_file } each }
+	os::args 0 fn { argument } fold complete
+	files fn { evaluate_file } each
+	ran not if { repl }
 }
 ```
 
-The parsed flags stay on the stack while `main` asks about them, each question
-starting with a `dup` so the flags are still there for the next one.
+`option` leaves the next mode: `-e` is just `1`. A mode of 1 or 2 left at the end is an
+option without its value, which `complete` reports.
 
 - `-h` / `--help` → print help and exit
 - `-V` / `--version` → print version and exit
-- `-e EXPR` / `--expression EXPR` → evaluate EXPR and exit
-- `-f FILE` / `--file FILE` → evaluate FILE and exit
-- `FILE...` → evaluate each file and exit
-- Neither → start the REPL
+- `-e EXPR` / `--expression EXPR` / `--expression=EXPR` → evaluate EXPR
+- `-f FILE` / `--file FILE` / `--file=FILE` → evaluate FILE
+- `FILE...` → evaluate each file, after the options; `-` is stdin
+- None of these → start the REPL
 
 ## What this example teaches
 
@@ -261,8 +270,8 @@ starting with a `dup` so the flags are still there for the next one.
 - **A global holding an array**, typed and checked like a local
 - **Dispatch on character** using `switch` and `unicode::` constants
 - **Combinators over data**: `each` over the words of a line and the lines of
-  a file, `times` to print the stack
+  a file, `fold` over the arguments, `times` to print the stack
 - **Stack-based thinking** at its purest: the program IS a stack machine,
   and the implementation mirrors that directly
 
-This is a complete, working CLI tool in under 170 lines.
+This is a complete, working CLI tool in under 230 lines.
