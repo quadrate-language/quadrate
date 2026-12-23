@@ -355,3 +355,16 @@ test "regex empty match at an anchor is found once" {
 	re "abc" "> " regex::replace "> abc" testing::assert_eq
 	re regex::release
 }
+
+// The result buffer starts at 64 matches; 200 makes it grow twice
+test "regex find_all keeps every match when the results grow" {
+	"a" regex::compile -> re
+	re "ab" 200 strings::repeat -1 regex::find_all -> count -> results
+	count 200 testing::assert_eq
+	0 200 1 for i {
+		results i 16 * mem::get_i64 i 2 * testing::assert_eq
+		results i 16 * 8 + mem::get_i64 i 2 * 1 + testing::assert_eq
+	}
+	results mem::free
+	re regex::release
+}

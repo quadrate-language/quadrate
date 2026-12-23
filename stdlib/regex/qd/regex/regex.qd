@@ -732,7 +732,7 @@ pub def (self:Regex) find_all(s:str max:i64 -- results:ptr count:i64) {
 			cap 2 * -> cap
 			cap 2 * 8 * -> newsize
 			newsize mem::alloc! -> newbuf
-			results newbuf count 2 * 8 * mem::copy
+			newbuf results count 2 * 8 * mem::copy
 			results mem::free
 			newbuf -> results
 		}
