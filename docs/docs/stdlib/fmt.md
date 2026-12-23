@@ -60,7 +60,7 @@ Print formatted output to stdout.
 **Example:**
 
 ```qd
-"world" "Hello %s\n" fmt::printf  // Hello world
+"world" "Hello %s\n" fmt::printf  // prints: Hello world
 ```
 
 ---
@@ -78,7 +78,7 @@ Print a string to stdout followed by a newline.
 **Example:**
 
 ```qd
-"hello" fmt::println  // hello\n
+"hello" fmt::println  // prints: hello
 ```
 
 ---

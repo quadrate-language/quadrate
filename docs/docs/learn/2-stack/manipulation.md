@@ -8,7 +8,7 @@ Copy the top value:
 
 ```qd
 fn main() {
-	5 dup    // [5] -> [5, 5]
+	5 dup    // Stack: [5, 5]
 	print nl // 5
 	print nl // 5
 }
@@ -28,8 +28,8 @@ Remove the top value:
 
 ```qd
 fn main() {
-	1 2 3    // [1, 2, 3]
-	drop     // [1, 2]
+	1 2 3    // Stack: [1, 2, 3]
+	drop     // Stack: [1, 2]
 	print nl // 2
 	print nl // 1
 }
@@ -43,8 +43,8 @@ Swap the top two values:
 
 ```qd
 fn main() {
-	1 2      // [1, 2]
-	swap     // [2, 1]
+	1 2      // Stack: [1, 2]
+	swap     // Stack: [2, 1]
 	print nl // 1
 	print nl // 2
 }
@@ -55,7 +55,7 @@ Use `swap` when values are in the wrong order:
 ```qd
 fn main() {
 	3 10     // Want 10 - 3, but 3 is below 10
-	swap     // [10, 3]
+	swap     // Stack: [10, 3]
 	- print nl // 7
 }
 ```
@@ -66,8 +66,8 @@ Copy the second value to the top:
 
 ```qd
 fn main() {
-	1 2      // [1, 2]
-	over     // [1, 2, 1]
+	1 2      // Stack: [1, 2]
+	over     // Stack: [1, 2, 1]
 	print nl // 1
 	print nl // 2
 	print nl // 1
@@ -80,8 +80,8 @@ Rotate the top three values (third moves to top):
 
 ```qd
 fn main() {
-	1 2 3    // [1, 2, 3]
-	rot      // [2, 3, 1]
+	1 2 3    // Stack: [1, 2, 3]
+	rot      // Stack: [2, 3, 1]
 	print nl // 1
 	print nl // 3
 	print nl // 2
@@ -94,8 +94,8 @@ The other way round: the top value moves below the next two. `rrot` undoes `rot`
 
 ```qd
 fn main() {
-	1 2 3    // [1, 2, 3]
-	rrot     // [3, 1, 2]
+	1 2 3    // Stack: [1, 2, 3]
+	rrot     // Stack: [3, 1, 2]
 	print nl // 2
 	print nl // 1
 	print nl // 3
@@ -108,8 +108,8 @@ Remove the second value:
 
 ```qd
 fn main() {
-	1 2      // [1, 2]
-	nip      // [2]
+	1 2      // Stack: [1, 2]
+	nip      // Stack: [2]
 	print nl // 2
 }
 ```
@@ -122,8 +122,8 @@ Copy the top value to below the second:
 
 ```qd
 fn main() {
-	1 2      // [1, 2]
-	tuck     // [2, 1, 2]
+	1 2      // Stack: [1, 2]
+	tuck     // Stack: [2, 1, 2]
 	print nl // 2
 	print nl // 1
 	print nl // 2
@@ -139,9 +139,9 @@ A `2` in a name means the word works on the top **two** values. `dup2` duplicate
 
 ```qd
 fn main() {
-	1 2      // [1, 2]
-	dup2     // [1, 2, 1, 2]
-	drop2    // [1, 2]
+	1 2      // Stack: [1, 2]
+	dup2     // Stack: [1, 2, 1, 2]
+	drop2    // Stack: [1, 2]
 	print nl // 2
 	print nl // 1
 }
@@ -151,9 +151,9 @@ Use `dup2` when two values are both needed twice:
 
 ```qd
 fn main() {
-	7 3          // [7, 3]
-	dup2 +       // [7, 3, 10]
-	rrot -       // [10, 4]
+	7 3          // Stack: [7, 3]
+	dup2 +       // Stack: [7, 3, 10]
+	rrot -       // Stack: [10, 4]
 	* print nl   // 40, which is (7 + 3) * (7 - 3)
 }
 ```
@@ -166,8 +166,8 @@ fn main() {
 
 ```qd
 fn main() {
-	10 20 30   // [10, 20, 30]
-	pick       // [10, 20, 30, 10]
+	10 20 30   // Stack: [10, 20, 30]
+	pick       // Stack: [10, 20, 30, 10]
 	print nl   // 10
 	drop2 drop
 }
@@ -180,9 +180,9 @@ undoes `rot4`:
 
 ```qd
 fn main() {
-	1 2 3 4    // [1, 2, 3, 4]
-	rot4       // [2, 3, 4, 1]
-	rrot4      // [1, 2, 3, 4]
+	1 2 3 4    // Stack: [1, 2, 3, 4]
+	rot4       // Stack: [2, 3, 4, 1]
+	rrot4      // Stack: [1, 2, 3, 4]
 	print nl   // 4
 	drop2 drop
 }

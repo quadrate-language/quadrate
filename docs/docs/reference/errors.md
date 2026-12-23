@@ -58,8 +58,8 @@ fn main() {
 		io::close
 	} else {
 		drop
-		err "code: " print print nl     // 2
-		"message: " print print nl  // io::open: No such file or directory
+		err "code: " print print nl     // "code: 2"
+		"message: " print print nl  // "message: io::open: No such file or directory"
 	}
 }
 ```

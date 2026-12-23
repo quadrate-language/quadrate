@@ -107,7 +107,7 @@ fn main() {
 fn main() {
 	[10 20 30] fn { print " " print } each nl     // 10 20 30
 	[1.5 2.5] fn { 2.0 * print " " print } each nl  // 3 5
-	["apple" "banana"] fn { print " " print } each nl  // apple banana
+	["apple" "banana"] fn { print " " print } each nl  // "apple banana"
 }
 ```
 

@@ -569,6 +569,7 @@ from its parameters (§10.3), and a stack variable has no depth until the call.
 
 A value of type `any` carries its type with it, so a parameter of type `any` accepts every value. Passing an `any` on to a parameter of a definite type is checked when the call runs: the value MUST hold that type, or an `i64` where the parameter takes `f64` or `d128`, which widens as a plain `i64` argument does. Anything else MUST stop the program with a type mismatch naming the function and the parameter.
 
+<!-- doccheck: skip the second call stops the program on purpose -->
 ```quadrate
 fn next(x:i64 -- r:i64) { 1 + }
 fn relay(a:any -- r:i64) { next }
@@ -601,9 +602,9 @@ The `null` keyword pushes the integer value `0` with pointer semantics. It is us
 `null` MUST evaluate to `0` and MUST be comparable with standard integer operations:
 
 ```quadrate
-null 0 == if { "true" print nl }     // true — null equals 0
-42 null != if { "true" print nl }   // true — non-zero is not null
-null print nl                         // prints: null, as any null ptr does
+null 0 == if { "true" print nl }     // "true" — null equals 0
+42 null != if { "true" print nl }   // "true" — non-zero is not null
+null print nl                         // null, as any null ptr does
 ```
 
 #### 3.6.2 Pointer Fields
@@ -645,7 +646,7 @@ null switch {
     0 { "null/zero" print nl }
     _ { "other" print nl }
 }
-// prints: null/zero
+// Output: null/zero
 ```
 
 ### 3.7 Type Coercion
@@ -896,6 +897,7 @@ enum Result { Err = -1 Ok = 0 Warn }   // Err=-1, Ok=0, Warn=1
 
 Access variants with `EnumName::Variant`:
 
+<!-- doccheck: continues -->
 ```quadrate
 Color::Red print nl     // 0
 Color::Blue print nl    // 2
@@ -924,6 +926,7 @@ Enum values are `i64` and support all integer operations:
 ```quadrate
 use bits
 
+enum Color { Red Green Blue }
 enum Perm { None Read = 1 Write = 2 Execute = 4 All = 7 }
 
 // Arithmetic
@@ -1424,7 +1427,7 @@ def (x:i64 y:i64 -- r:i64) { x y + } -> add_fn
 0 fn (x:i64 -- r:i64)! { dup 0 == if { "divide by zero" 1 panic } 100 swap / } call ok if {
     print nl
 } else {
-    drop "caught" print nl       // Prints caught
+    drop "caught" print nl       // "caught"
 }
 ```
 
@@ -1637,6 +1640,8 @@ struct value >>field drop    // Write the field, discard the reference
 
 **Example:**
 ```quadrate
+struct Point { x:f64 y:f64 }
+
 // Chaining writes
 Point { x = 0.0 y = 0.0 } 5.0 >>x 10.0 >>y -> p
 

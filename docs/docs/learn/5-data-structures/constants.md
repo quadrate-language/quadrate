@@ -26,8 +26,8 @@ fn circle_circumference(r:f64 -- c:f64) {
 }
 
 fn main() {
-	5.0 circle_area print nl           // 78.5398...
-	5.0 circle_circumference print nl  // 31.4159...
+	5.0 circle_area print nl           // 78.5398
+	5.0 circle_circumference print nl  // 31.4159
 }
 ```
 
@@ -95,9 +95,9 @@ fn main() {
 	cells 1 2.5 set
 	seen 7 append -> seen
 	cells len print nl          // 4
-	seen 0 nth show call        // 7
+	seen 0 nth show call        // prints: 7
 	&loud -> show
-	seen 0 nth show call        // !7
+	seen 0 nth show call        // prints: !7
 }
 ```
 
@@ -305,8 +305,8 @@ fn describe(d:i64 -- ) {
 }
 
 fn main() {
-	Direction::Up describe        // up
-	Direction::Left describe      // left
+	Direction::Up describe        // prints: up
+	Direction::Left describe      // prints: left
 
 	// Enums are i64 — arithmetic and comparison work
 	Direction::Up Direction::Down == if {

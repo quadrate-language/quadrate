@@ -68,16 +68,16 @@ fn half_price(age:i64 -- yes:i64) {
 
 fn main() {
 	18 true can_enter if {
-		"Can enter" print nl      // Can enter
+		"Can enter" print nl      // "Can enter"
 	}
 
 	70 half_price if {
-		"Half price" print nl     // Half price
+		"Half price" print nl     // "Half price"
 	}
 
 	// NOT: invert condition
 	16 true can_enter not if {
-		"Cannot enter" print nl   // Cannot enter
+		"Cannot enter" print nl   // "Cannot enter"
 	}
 }
 ```

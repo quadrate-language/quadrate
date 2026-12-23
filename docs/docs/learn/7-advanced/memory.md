@@ -182,7 +182,7 @@ fn main() {
 
 	// Print length and contents
 	"len: " print sb <<len print nl
-	sb <<data sb <<len mem::to_string print nl  // Hello
+	sb <<data sb <<len mem::to_string print nl  // "Hello"
 }
 ```
 
@@ -235,9 +235,9 @@ fn main() {
 	pool 100 pool_alloc -> off1
 	pool 200 pool_alloc -> off2
 
-	"off1: " print off1 print nl          // 0
-	"off2: " print off2 print nl          // 100
-	"pool used: " print pool <<used print nl  // 300
+	"off1: " print off1 print nl          // "off1: 0"
+	"off2: " print off2 print nl          // "off2: 100"
+	"pool used: " print pool <<used print nl  // "pool used: 300"
 
 	// Write to allocated regions
 	42 pool <<memory off1 mem::set_i64
@@ -249,7 +249,7 @@ fn main() {
 
 	// Reset pool for reuse
 	pool pool_reset
-	"after reset: " print pool <<used print nl  // 0
+	"after reset: " print pool <<used print nl  // "after reset: 0"
 }
 ```
 

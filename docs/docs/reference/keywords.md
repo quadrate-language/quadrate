@@ -396,6 +396,7 @@ enum Token { Int Float Str = 10 Ident }
 
 Access variants with `EnumName::Variant`. Use `pub enum` to export from a module.
 
+<!-- doccheck: continues -->
 ```qd
 Color::Red print nl     // 0
 Color::Blue print nl    // 2
@@ -428,7 +429,7 @@ Pushes 0 with pointer semantics. Used to represent the absence of a value in poi
 ```qd
 struct Node { value:i64 next:*Node }
 Node { value = 10 next = null } -> n
-null 0 == if { "true" print nl }   // true
+null 0 == if { "true" print nl }   // "true"
 ```
 
 ### String interpolation

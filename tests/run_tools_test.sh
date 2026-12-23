@@ -919,6 +919,15 @@ expect_contains "by default 0.1 0.2 + is binary, and not 0.3" "sum 0" "$QUADC" -
 expect_rc "--default-float refuses another type" 1 "$QUADC" --default-float f32 "$WORK_DIR/floats/floats.qd"
 
 echo ""
+echo "=== tools/check_docs.py ==="
+
+if output=$(python3 "$PROJECT_ROOT/tests/check_docs_test.py" "$PROJECT_ROOT/dist/bin/quad" 2>&1); then
+    pass "documented results are read and compared"
+else
+    fail "check_docs_test.py" "$(echo "$output" | tail -20)"
+fi
+
+echo ""
 if [ "$TESTS_FAILED" -gt 0 ]; then
     echo -e "${RED}FAILED${NC}: $TESTS_FAILED of $TESTS_RUN checks failed"
     exit 1

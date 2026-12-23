@@ -255,7 +255,7 @@ Encode a string for JSON (add quotes and escape special chars).
 **Example:**
 
 ```qd
-"hello" json::encode print  // "hello"
+"hello" json::encode print  // "\"hello\""
 ```
 
 ---

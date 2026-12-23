@@ -18,9 +18,9 @@ The compiler automatically infers types based on the arguments:
 fn identity<T>(x:T -- y:T) { }
 
 fn main() {
-    42 identity print nl        // Works with i64
-    3.14 identity print nl      // Works with f64
-    "hello" identity print nl   // Works with str
+    42 identity print nl        // 42 (works with i64)
+    3.14 identity print nl      // 3.14 (works with f64)
+    "hello" identity print nl   // "hello" (works with str)
 }
 ```
 
@@ -33,7 +33,7 @@ fn pair<A, B>(a:A b:B -- a:A b:B) { }
 
 fn main() {
     1 "one" pair
-    swap print " " print print nl  // 1 one
+    swap print " " print print nl  // "1 one"
 }
 ```
 
@@ -86,9 +86,9 @@ The compiler infers types at the call site. Each call can use different types:
 fn identity<T>(x:T -- y:T) { }
 
 fn main() {
-    42 identity print nl     // T = i64
-    3.14 identity print nl   // T = f64
-    "hi" identity print nl   // T = str
+    42 identity print nl     // 42 (T = i64)
+    3.14 identity print nl   // 3.14 (T = f64)
+    "hi" identity print nl   // "hi" (T = str)
 }
 ```
 

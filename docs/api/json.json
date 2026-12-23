@@ -231,7 +231,7 @@
       "params": [{"name": "s", "type": "str", "description": "String to encode"}],
       "returns": [{"name": "encoded", "type": "str", "description": "JSON-encoded string with quotes"}],
       "errors": [],
-      "examples": ["\"hello\" json::encode print  // \"hello\""]
+      "examples": ["\"hello\" json::encode print  // \"\\\"hello\\\"\""]
     },
     {
       "name": "extract_str",

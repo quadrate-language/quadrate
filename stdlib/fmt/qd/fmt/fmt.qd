@@ -8,7 +8,7 @@
 import "libfmt.a" as "fmt" {
 	/// Print formatted output to stdout.
 	/// @param format str Format string with % specifiers
-	/// @example "world" "Hello %s\n" fmt::printf  // Hello world
+	/// @example "world" "Hello %s\n" fmt::printf  // prints: Hello world
 	pub fn printf(format:str -- )
 
 	/// Format a string with printf-style specifiers.
@@ -19,7 +19,7 @@ import "libfmt.a" as "fmt" {
 
 	/// Print a string to stdout followed by a newline.
 	/// @param s str String to print
-	/// @example "hello" fmt::println  // hello\n
+	/// @example "hello" fmt::println  // prints: hello
 	pub fn println(s:str -- )
 
 	/// Print a string to stderr followed by a newline.

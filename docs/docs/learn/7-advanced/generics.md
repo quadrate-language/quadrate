@@ -12,7 +12,7 @@ fn identity<T>(x:T -- y:T) { }
 fn main() {
 	42 identity print nl         // 42
 	3.14 identity print nl       // 3.14
-	"hello" identity print nl    // hello
+	"hello" identity print nl    // "hello"
 }
 ```
 
@@ -27,7 +27,7 @@ fn pair<A, B>(a:A b:B -- a:A b:B) { }
 
 fn main() {
 	1 "one" pair
-	print nl   // one
+	print nl   // "one"
 	print nl   // 1
 }
 ```

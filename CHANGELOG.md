@@ -40,6 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`fuzz_formatter` and `fuzz_lsp_text`**: the two fuzz targets `tests/fuzz/meson.build` had always named but which were never written; `tests/run_all.sh --suite fuzz` now runs all three.
 - **`error` — errors as values (R24)**: `error::last` packs the `err` channel into an `Error` struct, `wrap` composes context, `root` walks the cause chain. The channel is unchanged, so `error::last` has to run first in the failure arm.
 - **`docscheck` checks 1,010 of the documented examples, up from 219.**
+- **`docscheck` compares documented results**: a `// 42`, `// Stack: [2, 1]` or `// Output:` comment that states what an example does is checked against what it does, 910 of them, and a wrong one fails with the line, the expected and the actual value. `<!-- doccheck: no-compare <reason> -->` opts a block out. Blocks are checked in parallel. `docs/README.md` has the convention.
 - **Specification §11.2.2, "Ownership"**: who retains and who releases, which §11 never said.
 - **`memory` suite case `holders`**: an array of strings, an array of structs, a closure's captured block, a deferred block, a generic struct field and a plain string field, each built and dropped 20,000 times.
 - **`memory` suite case `global_var_store`**: a `str` global and a struct global reassigned 30,000 times, which is the only way to see a leak the pointer registry keeps reachable.

@@ -10,7 +10,7 @@ taking it:
 ```qd
 fn main() {
 	1 2 3
-	dup dump    // int:3
+	dup dump    // "int:3"
 	drop drop drop
 }
 ```

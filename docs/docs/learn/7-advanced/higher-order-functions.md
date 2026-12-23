@@ -204,7 +204,7 @@ fn main() {
 	[1 5 12 3] fn { 4 > } find
 	print nl print nl  // 1 then 5
 	["a" "bb" "ccc"] fn { len 5 > } find
-	print nl print nl  // 0 then the empty string
+	print nl print nl  // 0 then "" (the empty string)
 	[1 5 12 3] fn { 4 > } index print nl  // 1
 	[1 5 12 3] fn { 40 > } index print nl  // -1
 }
@@ -280,9 +280,9 @@ fn validate_age(age:i64 -- valid:i64) {
 }
 
 fn main() {
-	25 validate_age if { "Valid" } else { "Invalid" } print nl  // Valid
-	-5 validate_age if { "Valid" } else { "Invalid" } print nl  // Invalid
-	150 validate_age if { "Valid" } else { "Invalid" } print nl  // Invalid
+	25 validate_age if { "Valid" } else { "Invalid" } print nl  // "Valid"
+	-5 validate_age if { "Valid" } else { "Invalid" } print nl  // "Invalid"
+	150 validate_age if { "Valid" } else { "Invalid" } print nl  // "Invalid"
 }
 ```
 

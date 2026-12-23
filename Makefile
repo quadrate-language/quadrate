@@ -249,8 +249,9 @@ format: debug
 fmtcheck: release
 	$(BUILD_DIR_RELEASE)/cmd/quadfmt/quadfmt -c lib stdlib examples
 
-# Compile and run every complete program embedded in the docs. Fragments are skipped; see
-# tools/check_docs.py for the markers that opt a block out.
+# Compile and run the examples embedded in the docs, and compare the results their `// 42`
+# comments state with what they do. See tools/check_docs.py for how a result is written and the
+# markers that opt a block out.
 docscheck: debug
 	LD_LIBRARY_PATH=$(CURDIR)/dist/lib python3 tools/check_docs.py --run
 

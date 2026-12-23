@@ -156,7 +156,8 @@ bash tests/run_all.sh --suite args
 ### Tool tests (`tools`)
 
 Two scripts. `run_tools_test.sh` covers the behaviour of `quadfmt --uses`, `quaddoc`,
-`quadrepl`, `quadfmt`'s stdin mode and `quadc`'s output naming.
+`quadrepl`, `quadfmt`'s stdin mode and `quadc`'s output naming, and runs `check_docs_test.py`,
+the tests of `tools/check_docs.py` (`make docscheck`).
 `run_cli_surface_test.sh` covers what all eight tools share: the shape of `--help`
 (title line, `Usage:`, an `Options:` block opening with `-h`/`-v`/`--no-color`
 worded identically, `Examples:`), the one-line `--version` format, that an

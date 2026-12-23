@@ -769,7 +769,7 @@ pub def is_null_at(json:str pos:i64 -- is_null:i64) {
 /// Encode a string for JSON (add quotes and escape special chars).
 /// @param s str String to encode
 /// @return encoded str JSON-encoded string with quotes
-/// @example "hello" json::encode print  // "hello"
+/// @example "hello" json::encode print  // "\"hello\""
 pub def encode(s:str -- encoded:str) {
 	buf_new -> b
 	b s quoted

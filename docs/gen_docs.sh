@@ -1046,7 +1046,7 @@ use strings
 use math
 
 fn main() {
-	"hello" strings::upper print nl  // HELLO
+	"hello" strings::upper print nl  // "HELLO"
 	16.0 math::sqrt print nl  // 4
 }
 ```

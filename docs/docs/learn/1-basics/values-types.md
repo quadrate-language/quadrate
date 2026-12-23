@@ -22,9 +22,9 @@ Integers can be written in decimal, hexadecimal, or binary:
 
 ```qd
 fn main() {
-	255 print nl       // decimal
-	0xFF print nl      // hexadecimal (255)
-	0b11111111 print nl  // binary (255)
+	255 print nl       // 255 (decimal)
+	0xFF print nl      // 255 (hexadecimal)
+	0b11111111 print nl  // 255 (binary)
 }
 ```
 
@@ -103,10 +103,10 @@ Use `$"..."` to embed expressions in strings:
 fn main() {
 	"World" -> name
 	42 -> age
-	$"Hello, {name}!" print nl     // Hello, World!
-	$"Age: {age}" print nl         // Age: 42
+	$"Hello, {name}!" print nl     // "Hello, World!"
+	$"Age: {age}" print nl         // "Age: 42"
 	10 20 + -> sum
-	$"Sum: {sum}" print nl         // Sum: 30
+	$"Sum: {sum}" print nl         // "Sum: 30"
 }
 ```
 

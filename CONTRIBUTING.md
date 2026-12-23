@@ -186,6 +186,7 @@ Explain what changed and why, not how (the diff shows how).
 - [ ] Code is formatted (`make format`)
 - [ ] New features include tests
 - [ ] Public API changes are documented
+- [ ] Examples in the docs do what their comments say (`make docscheck`; [how to write a result](./docs/README.md#examples-are-checked))
 - [ ] If a wrap in `subprojects/` changed: `make wrapaudit` finds nothing
 
 ## Releasing

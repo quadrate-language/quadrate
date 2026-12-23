@@ -54,7 +54,7 @@ fn main() {
 	release
 
 	ct::Pair<i64, str> { first = 42 second = "hello" }
-	unpack swap print " " print print nl    // 42 hello
+	unpack swap print " " print print nl    // "42 hello"
 }
 ```
 

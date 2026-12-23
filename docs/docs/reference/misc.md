@@ -68,7 +68,8 @@ nothing captured. A `fn { }` literal is a function value too.
 Push the arguments, then the function value, then `call`:
 
 ```qd
-// For: fn addition(a:i64 b:i64 -- sum:i64)
+fn addition(a:i64 b:i64 -- sum:i64) { + }
+
 3 4 &addition call print nl  // 7
 ```
 
@@ -142,7 +143,8 @@ fn main() {
 	0 squared len 1 for i {
 		squared i nth print " " print
 	}
-	nl  // 1 4 9 16 25
+	nl
+	// Output: 1 4 9 16 25
 }
 ```
 

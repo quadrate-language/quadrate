@@ -325,13 +325,13 @@ BUILTIN(not, "( a -- flag )", "Returns 1 if the value is zero, 0 otherwise. `bit
 
 /// Get array length.
 /// @signature ( arr -- n )
-/// @example arr len // number of elements
+/// @example [1 2 3] len // 3
 /// @example "héllo" len // 5
 BUILTIN(len, "( arr -- n )", "Returns the number of elements in an array, or of characters in a string.")
 
 /// Get array element.
 /// @signature ( arr i -- elem )
-/// @example arr 0 nth // first element
+/// @example [10 20 30] 0 nth // 10
 /// @example "abc" 1 nth // 98
 BUILTIN(nth, "( arr i -- elem )", "Returns the element at index i; in a string, the character there, as its codepoint.")
 

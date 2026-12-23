@@ -21,8 +21,8 @@ Prints a value to stdout without a newline.
 **Signature:** `(val --)`
 
 ```qd
-42 print // prints: 42
-"hello" print // prints: hello
+42 print // 42
+"hello" print // "hello"
 ```
 
 ### dump
@@ -32,8 +32,8 @@ Prints a value with type information for debugging, followed by its own newline.
 **Signature:** `(val --)`
 
 ```qd
-42 dump      // prints: int:42 and a newline
-"hi" dump    // prints: string:hi and a newline
+42 dump      // "int:42\n" (its own newline)
+"hi" dump    // "string:hi\n"
 ```
 
 ### nl
@@ -43,7 +43,7 @@ Prints a newline character to stdout.
 **Signature:** `(--)`
 
 ```qd
-"Hello" print nl // prints: Hello\n
+"Hello" print nl // "Hello\n"
 ```
 
 ---

@@ -27,7 +27,7 @@ Returns the number of elements in an array, or of characters in a string.
 **Signature:** `(arr -- n)`
 
 ```qd
-arr len      // number of elements
+[1 2 3] len  // 3
 "héllo" len  // 5
 ```
 
@@ -38,8 +38,8 @@ Returns the element at index `i`; in a string, the character there, as its codep
 **Signature:** `(arr i -- elem)`
 
 ```qd
-arr 0 nth    // first element
-"abc" 1 nth  // 98
+[10 20 30] 0 nth  // 10
+"abc" 1 nth       // 98
 ```
 
 ### set

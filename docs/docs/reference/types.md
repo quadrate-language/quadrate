@@ -158,7 +158,7 @@ fn get_name(d:Dog -- name:str) {
 }
 
 fn main() {
-	Dog { name = "Rex" } get_name print nl   // Rex
+	Dog { name = "Rex" } get_name print nl   // "Rex"
 }
 ```
 

@@ -58,7 +58,7 @@ fn main() {
 		print nl
 	} else {
 		drop
-		"caught" print nl  // caught
+		"caught" print nl  // "caught"
 	}
 }
 ```
@@ -144,10 +144,10 @@ Functions that don't return values use an empty output signature:
 ```qd
 fn main() {
 	fn () { "Hello!" print nl } -> greet
-	greet call  // Hello!
+	greet call  // prints: Hello!
 
 	// Or inline
-	fn () { "Goodbye!" print nl } call  // Goodbye!
+	fn () { "Goodbye!" print nl } call  // prints: Goodbye!
 }
 ```
 

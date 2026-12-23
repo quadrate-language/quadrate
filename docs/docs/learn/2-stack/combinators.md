@@ -31,8 +31,8 @@ come last: first the values, then the quotation, then the combinator.
 
 ```qd
 fn main() {
-	10 20            // [10, 20]
-	fn { 1 + } dip   // [11, 20]
+	10 20            // Stack: [10, 20]
+	fn { 1 + } dip   // Stack: [11, 20]
 	print nl  // 20
 	print nl  // 11
 }
@@ -42,8 +42,8 @@ The quotation can take and leave any number of values. Here it adds the two unde
 
 ```qd
 fn main() {
-	1 2 30           // [1, 2, 30]
-	fn { + } dip     // [3, 30]
+	1 2 30           // Stack: [1, 2, 30]
+	fn { + } dip     // Stack: [3, 30]
 	* print nl       // 90
 }
 ```
@@ -57,8 +57,8 @@ does the same as the first example, but the two `swap`s say nothing about what y
 
 ```qd
 fn main() {
-	5                  // [5]
-	fn { dup * } keep  // [25, 5]
+	5                  // Stack: [5]
+	fn { dup * } keep  // Stack: [25, 5]
 	print nl  // 5
 	print nl  // 25
 }
@@ -72,8 +72,8 @@ Use `keep` when a calculation would consume a value you need again afterwards.
 
 ```qd
 fn main() {
-	5                         // [5]
-	fn { 2 * } fn { 3 + } bi  // [10, 8]
+	5                         // Stack: [5]
+	fn { 2 * } fn { 3 + } bi  // Stack: [10, 8]
 	print nl  // 8
 	print nl  // 10
 }
@@ -96,7 +96,7 @@ fn main() {
 
 ```qd
 fn main() {
-	3 fn { "hi " print } times nl  // hi hi hi
+	3 fn { "hi " print } times nl  // "hi hi hi"
 }
 ```
 
@@ -161,10 +161,10 @@ Three relatives are worth knowing already:
 fn main() {
 	3 4 fn { dup * } both + print nl  // 25 (3*3 + 4*4)
 
-	1 2 3 fn { 10 * } dip2            // [10, 2, 3]
+	1 2 3 fn { 10 * } dip2            // Stack: [10, 2, 3]
 	+ + print nl                      // 15
 
-	3 4 fn { * } keep2                // [12, 3, 4]
+	3 4 fn { * } keep2                // Stack: [12, 3, 4]
 	+ + print nl                      // 19
 }
 ```

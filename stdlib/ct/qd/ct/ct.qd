@@ -36,7 +36,7 @@
 ///   	release
 ///
 ///   	ct::Pair<i64, str> { first = 42 second = "hello" }
-///   	unpack swap print " " print print nl    // 42 hello
+///   	unpack swap print " " print print nl    // "42 hello"
 ///   }
 /// doccheck: page-context
 /// doccheck: page-setup ct::Vec<i64> { data = null len = 0 cap = 0 } -> v

@@ -99,7 +99,7 @@ fn handler(data:Config -- ) {
 }
 
 fn main() {
-	Config { debug = 1 } handler   // 1
+	Config { debug = 1 } handler   // prints: 1
 }
 ```
 
@@ -114,6 +114,9 @@ A struct is a reference, and `>>field` writes through it rather than producing a
 struct. Two names for one struct see each other's writes:
 
 ```qd
+struct Counter { value:i64 }
+
+Counter { value = 1 } -> c
 c -> same
 same 10 >>value drop
 c <<value print nl  // 10 — written through `same`, visible through `c`
@@ -122,6 +125,9 @@ c <<value print nl  // 10 — written through `same`, visible through `c`
 `clone` is how you ask for an independent one:
 
 ```qd
+struct Counter { value:i64 }
+
+Counter { value = 10 } -> c
 c clone -> copy
 copy 99 >>value drop
 c <<value print nl     // 10 — untouched

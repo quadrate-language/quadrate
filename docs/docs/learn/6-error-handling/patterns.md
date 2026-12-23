@@ -77,7 +77,7 @@ fn try_all( -- success_count:i64) {
 }
 
 fn main() {
-	try_all print " operations succeeded" print nl  // 2
+	try_all print " operations succeeded" print nl  // "2 operations succeeded"
 }
 ```
 
@@ -114,9 +114,9 @@ fn report(x:i64 -- ) {
 }
 
 fn main() {
-	20 report  // 50
-	-1 report  // negative input
-	60 report  // overflow
+	20 report  // prints: 50
+	-1 report  // prints: negative input
+	60 report  // prints: overflow
 }
 ```
 
@@ -296,8 +296,8 @@ fn main() {
 	[1 -2 3 -4 5] process_batch
 	// Failed: -2
 	// Failed: -4
-	"failed: " print print nl     // failed: 2
-	"processed: " print print nl  // processed: 3
+	"failed: " print print nl     // "failed: 2"
+	"processed: " print print nl  // "processed: 3"
 }
 ```
 

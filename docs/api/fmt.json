@@ -36,7 +36,7 @@
       "params": [{"name": "format", "type": "str", "description": "Format string with % specifiers"}],
       "returns": [],
       "errors": [],
-      "examples": ["\"world\" \"Hello %s\\n\" fmt::printf  // Hello world"]
+      "examples": ["\"world\" \"Hello %s\\n\" fmt::printf  // prints: Hello world"]
     },
     {
       "name": "println",
@@ -46,7 +46,7 @@
       "params": [{"name": "s", "type": "str", "description": "String to print"}],
       "returns": [],
       "errors": [],
-      "examples": ["\"hello\" fmt::println  // hello\\n"]
+      "examples": ["\"hello\" fmt::println  // prints: hello"]
     },
     {
       "name": "sprintf",

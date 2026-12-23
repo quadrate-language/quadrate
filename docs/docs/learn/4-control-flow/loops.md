@@ -16,7 +16,7 @@ Most repetition in Quadrate needs no loop statement: `times` and `each` from
 
 ```qd
 fn main() {
-	3 fn { "tick " print } times nl  // tick tick tick
+	3 fn { "tick " print } times nl  // "tick tick tick"
 }
 ```
 
