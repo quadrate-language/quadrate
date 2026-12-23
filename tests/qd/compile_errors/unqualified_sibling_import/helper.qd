@@ -1,0 +1,12 @@
+// A file beside the program that calls one of its imports without the namespace.
+import "libstrings.a" as "strs" {
+	pub fn upper(str:str -- result:str)
+}
+
+def shout(s:str -- r:str) {
+	s upper
+}
+
+fn shouter( -- f:fn(str -- str)) {
+	&upper
+}

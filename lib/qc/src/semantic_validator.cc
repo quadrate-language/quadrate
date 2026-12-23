@@ -442,6 +442,7 @@ namespace Qd {
 		mImportedModules.clear();
 		mImportedLibraries.clear();
 		mImportedLibraryFunctions.clear();
+		mImportedFunctionNames.clear();
 		mLoadedModuleFiles.clear();
 		mModuleFunctions.clear();
 		mModuleImportedFunctions.clear();
@@ -580,7 +581,7 @@ namespace Qd {
 
 				// What an imported module gets besides this is for its `import` blocks, and is left
 				// out on purpose: those functions are looked up by module name, and a sibling is
-				// not used through one.
+				// not used through one. Its own calls of them are checked by checkMergedFile.
 				registerModuleDefinitions(moduleName, moduleAstRoot, true);
 
 				// Cache the AST and source for pass 2 and type checking in pass 3c
@@ -659,6 +660,62 @@ namespace Qd {
 		}
 	}
 
+	// Reference validation runs here too, not just on the main file. Without it an undefined name
+	// - or a removed builtin - in a used sibling compiles silently and only shows up as a runtime
+	// abort.
+	//
+	// The import tables hold the main file's imports; a merged file's own `use` lines were loaded
+	// during the sibling pass, and its `import` blocks declared, but deliberately never added to
+	// them. Bring both into scope for the duration of this file's checks so its qualified calls are
+	// not misreported as missing imports, then take them back out again.
+	void SemanticValidator::checkMergedFile(IAstNode* root) {
+		const auto savedLibraries = mImportedLibraries;
+		const auto savedLibraryFunctions = mImportedLibraryFunctions;
+		std::vector<std::string> scopedImports;
+		// The signature each imported function's name had before, if any
+		std::unordered_map<std::string, std::optional<FunctionSignature>> savedSignatures;
+
+		for (auto* child : root->children()) {
+			if (!child) {
+				continue;
+			}
+			if (child->type() == IAstNode::Type::USE_STATEMENT) {
+				const std::string& used = static_cast<AstNodeUse*>(child)->module();
+				for (const std::string& n : {used, getPackageFromModuleName(used)}) {
+					if (mImportedModules.insert(n).second) {
+						scopedImports.push_back(n);
+					}
+				}
+			} else if (child->type() == IAstNode::Type::IMPORT_STATEMENT) {
+				auto* import = static_cast<AstNodeImport*>(child);
+				for (const auto& func : import->functions()) {
+					const std::string name = import->namespaceName() + "::" + func->name;
+					auto it = mFunctionSignatures.find(name);
+					savedSignatures.try_emplace(
+							name, it != mFunctionSignatures.end() ? std::optional(it->second) : std::nullopt);
+				}
+				collectImportStatement(import);
+			}
+		}
+
+		validateReferences(root);
+		for (const std::string& n : scopedImports) {
+			mImportedModules.erase(n);
+		}
+		// The `import` blocks stay in scope: a call of an imported function is typed from them
+		typeCheckFunction(root);
+
+		mImportedLibraries = savedLibraries;
+		mImportedLibraryFunctions = savedLibraryFunctions;
+		for (auto& [name, signature] : savedSignatures) {
+			if (signature) {
+				mFunctionSignatures[name] = std::move(*signature);
+			} else {
+				mFunctionSignatures.erase(name);
+			}
+		}
+	}
+
 	void SemanticValidator::typeCheckMergedModules() {
 		static bool debug = std::getenv("QUADC_DEBUG_MERGE") != nullptr;
 		const char* savedFilename = mFilename;
@@ -712,32 +769,7 @@ namespace Qd {
 					// Set filename/source context so errors point to the sibling file
 					mFilename = astIt->second.filePath.c_str();
 					mSource = astIt->second.source.c_str();
-					// Reference validation runs here too, not just on the main file.
-					// Without it an undefined name - or a removed builtin - in a used
-					// sibling compiles silently and only shows up as a runtime abort.
-					//
-					// mImportedModules holds the main file's imports; a sibling's own
-					// 'use' lines were loaded during the sibling pass but deliberately
-					// never added to it. Bring them into scope for the duration of this
-					// sibling's validation so its qualified calls are not misreported as
-					// missing imports, then take them back out again.
-					std::vector<std::string> scopedImports;
-					for (auto* child : astIt->second.root->children()) {
-						if (!child || child->type() != IAstNode::Type::USE_STATEMENT) {
-							continue;
-						}
-						const std::string& used = static_cast<AstNodeUse*>(child)->module();
-						for (const std::string& n : {used, getPackageFromModuleName(used)}) {
-							if (mImportedModules.insert(n).second) {
-								scopedImports.push_back(n);
-							}
-						}
-					}
-					validateReferences(astIt->second.root);
-					for (const std::string& n : scopedImports) {
-						mImportedModules.erase(n);
-					}
-					typeCheckFunction(astIt->second.root);
+					checkMergedFile(astIt->second.root);
 				}
 			}
 		}

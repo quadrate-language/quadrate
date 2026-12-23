@@ -343,9 +343,6 @@ namespace Qd {
 		auto& moduleFunctions = mModuleFunctions[moduleName];
 		for (const auto& [name, isPublic] : functions) {
 			moduleFunctions[name] = isPublic;
-			if (mergeIntoMain) {
-				mDefinedFunctions.insert(name);
-			}
 		}
 
 		std::unordered_map<std::string, bool> constants;
@@ -373,13 +370,21 @@ namespace Qd {
 		}
 		collectModuleStructFieldTypes(root, moduleName, mergeIntoMain);
 
-		// Merged enums and `var`s are used by their bare names, with no module:: prefix
+		// Merged functions, enums and `var`s are used by their bare names, with no module:: prefix.
+		// An `import` block's functions are not: they keep the namespace the block gives them.
 		if (mergeIntoMain) {
 			for (auto* child : root->children()) {
 				if (!child) {
 					continue;
 				}
-				if (child->type() == IAstNode::Type::ENUM_DECLARATION) {
+				if (child->type() == IAstNode::Type::FUNCTION_DECLARATION) {
+					mDefinedFunctions.insert(static_cast<AstNodeFunctionDeclaration*>(child)->name());
+				} else if (child->type() == IAstNode::Type::IMPORT_STATEMENT) {
+					auto* import = static_cast<AstNodeImport*>(child);
+					for (const auto& func : import->functions()) {
+						mImportedFunctionNames.try_emplace(func->name, import->namespaceName() + "::" + func->name);
+					}
+				} else if (child->type() == IAstNode::Type::ENUM_DECLARATION) {
 					mDefinedEnums.insert(static_cast<AstNodeEnumDeclaration*>(child)->name());
 				} else if (child->type() == IAstNode::Type::GLOBAL_VAR_DECLARATION) {
 					auto* varNode = static_cast<AstNodeGlobalVar*>(child);

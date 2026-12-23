@@ -1,0 +1,5 @@
+helper.qd:7:4: error: 'upper' is an imported library function and must be called as 'strs::upper'
+helper.qd:11:2: error: 'upper' is an imported library function and must be called as 'strs::upper'
+main.qd:9:7: error: 'lower' is an imported library function and must be called as 'text::lower'
+!not imported
+!output

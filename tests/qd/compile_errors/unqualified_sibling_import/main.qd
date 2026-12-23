@@ -1,0 +1,10 @@
+// An imported function is called by its namespace, in the program and in the files beside it. The
+// bare name compiled to no call at all, so `"hi" shout` was "hi".
+import "libstrings.a" as "text" {
+	pub fn lower(str:str -- result:str)
+}
+
+fn main() {
+	"hi" shout print nl
+	"HI" lower print nl
+}

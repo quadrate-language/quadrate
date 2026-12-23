@@ -1,0 +1,29 @@
+// Test: an alias of a generic struct's instance is the instance, wherever a type is compared
+struct Box<T> {
+	v: T
+	n: i64
+}
+
+type SBox = Box<str>
+type Label = SBox
+
+struct Holder {
+	p: SBox
+}
+
+def take(i:i64 -- b:SBox) { Box<str> { v = "one" n = i } -> x x }
+def chained(i:i64 -- b:Label) { i take }
+def held(h:Holder -- b:SBox) { h <<p }
+def plain(b:SBox -- r:Box<str>) { b }
+def make(q:fn(i64 -- SBox) -- b:Label) { 7 q call }
+def show(b:SBox -- ) { b <<v print " " print b <<n print nl }
+
+fn main() {
+	3 take show
+	4 chained show
+	Holder {
+		p = 5 take
+	} held plain show
+	Box<str> { v = "two" n = 6 } show
+	&take make show
+}

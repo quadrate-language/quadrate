@@ -424,8 +424,7 @@ namespace Qd {
 		for (const auto& func : import->functions()) {
 			std::string qualifiedName = import->namespaceName() + "::" + func->name;
 			mImportedLibraryFunctions.insert(qualifiedName);
-			// Also register unqualified name for use within the same module
-			mImportedLibraryFunctions.insert(func->name);
+			mImportedFunctionNames.try_emplace(func->name, qualifiedName);
 
 			// Also register function signature for type checking
 			FunctionSignature sig;
@@ -780,10 +779,8 @@ namespace Qd {
 			return true;
 		}
 
-		// An imported library function (unqualified, within same module), a defined function or
-		// a defined constant
-		if (mImportedLibraryFunctions.find(name) != mImportedLibraryFunctions.end() ||
-				mDefinedFunctions.find(name) != mDefinedFunctions.end() ||
+		// A defined function or a defined constant
+		if (mDefinedFunctions.find(name) != mDefinedFunctions.end() ||
 				mDefinedConstants.find(name) != mDefinedConstants.end()) {
 			return true;
 		}
@@ -819,6 +816,10 @@ namespace Qd {
 			if (structEntry.second.count(name)) {
 				return true;
 			}
+		}
+
+		if (reportUnqualifiedImport(ident, ident->name())) {
+			return true;
 		}
 
 		// Removed builtins report what happened rather than "undefined identifier",
@@ -867,10 +868,27 @@ namespace Qd {
 		return false;
 	}
 
+	// Code generation knows an imported function by its qualified name alone. A bare one used to be
+	// let through, and compiled to no call at all: `s upper` left `s` as it was.
+	bool SemanticValidator::reportUnqualifiedImport(IAstNode* node, const std::string& name) {
+		auto it = mImportedFunctionNames.find(name);
+		if (it == mImportedFunctionNames.end()) {
+			return false;
+		}
+		reportError(node,
+				("'" + name + "' is an imported library function and must be called as '" + it->second + "'").c_str());
+		mUndefinedNodes.insert(node);
+		return true;
+	}
+
 	// A function pointer reference has to name a defined function
 	void SemanticValidator::checkFunctionPointerRef(AstNodeFunctionPointerReference* funcPtr) {
 		const char* name = funcPtr->functionName().c_str();
 		if (mDefinedFunctions.find(name) != mDefinedFunctions.end()) {
+			return;
+		}
+
+		if (reportUnqualifiedImport(funcPtr, funcPtr->functionName())) {
 			return;
 		}
 
@@ -1002,8 +1020,10 @@ namespace Qd {
 			// namespace and a locally defined function or constant, which is exactly this
 			// case. Getting this wrong also cascades: an unresolved `time::Millisecond` left
 			// nothing on the stack, so the following `/` reported a spurious underflow.
+			// The function may also come from another file's `import` block of the namespace.
 			if (mDefinedFunctions.find(functionName) != mDefinedFunctions.end() ||
-					mDefinedConstants.find(functionName) != mDefinedConstants.end()) {
+					mDefinedConstants.find(functionName) != mDefinedConstants.end() ||
+					mImportedFunctionNames.find(functionName) != mImportedFunctionNames.end()) {
 				return;
 			}
 			// It's a library namespace, but function wasn't declared in import

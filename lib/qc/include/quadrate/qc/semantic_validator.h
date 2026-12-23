@@ -271,6 +271,8 @@ namespace Qd {
 		void inferSignatures(IAstNode* program);
 		// Pass 3c: Validates references in, and type checks, the modules merged into the main namespace.
 		void typeCheckMergedModules();
+		// Reference and type checks of one merged file, with its own `use` and `import` in scope
+		void checkMergedFile(IAstNode* root);
 
 		// Pass 1: Collect all function definitions
 		void collectDefinitions(IAstNode* node);
@@ -321,6 +323,8 @@ namespace Qd {
 				const std::string& typeName) const;
 		// Checks the element type of a `[n]T` literal: it has to be a type whose zero exists.
 		void validateSizedArrayLiteral(IAstNode* literal);
+		// Reports a bare reference to an imported function; false when `name` is not one.
+		bool reportUnqualifiedImport(IAstNode* node, const std::string& name);
 		void checkModuleUnqualifiedImportCalls(IAstNode* node, const std::string& moduleName,
 				const std::unordered_map<std::string, ImportedFunctionInfo>& imports);
 		void collectModuleImportedFunctions(IAstNode* node, const std::string& moduleName,
@@ -679,6 +683,11 @@ namespace Qd {
 
 		// Imported library functions: maps namespace::function -> true (e.g., "std::printf" -> true)
 		std::unordered_set<std::string> mImportedLibraryFunctions;
+
+		// Every function an `import` block of the program or of a merged file declares: its bare name
+		// -> the namespace::name it has to be called by. Only for telling the two apart; a bare name
+		// here resolves to nothing.
+		std::unordered_map<std::string, std::string> mImportedFunctionNames;
 
 		// Loaded module files: tracks which specific files have been loaded (to prevent duplicate loads)
 		std::unordered_set<std::string> mLoadedModuleFiles;

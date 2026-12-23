@@ -1,0 +1,8 @@
+// The namespace of an `import` block may also be the file's own name
+import "libstrings.a" as "strings" {
+	pub fn lower(str:str -- result:str)
+}
+
+def whisper(s:str -- r:str) {
+	s strings::lower
+}

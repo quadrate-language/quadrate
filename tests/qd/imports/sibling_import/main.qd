@@ -1,0 +1,13 @@
+// A file beside the program calls the functions of its own `import` blocks by their namespace.
+// That was refused with "Module 'strings' not imported".
+//
+// The program may have a function of its own by an imported one's bare name.
+def upper(n:i64 -- r:i64) {
+	n 1 +
+}
+
+fn main() {
+	"Hi" shout print nl
+	"Hi" whisper print nl
+	41 upper print nl
+}

@@ -706,6 +706,29 @@ inline bool unifyTypeName(const std::string& expected, const std::string& actual
 			  actual + "'";
 		return false;
 	}
+	// An alias of a type with parts of its own -- `type SBox = Box<str>` -- is compared by them.
+	// The array, function and generic cases below read the parts out of the name, so an alias
+	// matched none of them.
+	auto expandAlias = [&](const std::string& name) {
+		if (name.find_first_of("<[(") != std::string::npos) {
+			return name;
+		}
+		std::string target = canon(name);
+		return target.find_first_of("<[(") != std::string::npos ? target : name;
+	};
+	const std::string expandedExpected = expandAlias(expected), expandedActual = expandAlias(actual);
+	if (expandedExpected != expected || expandedActual != actual) {
+		if (expected == actual) {
+			return true;
+		}
+		if (!unifyTypeName(expandedExpected, expandedActual, typeParams, bindings, mergedModules, canon, why, strict)) {
+			if (why.compare(0, 14, "type parameter") != 0) {
+				why = "expects type '" + expected + "' but got '" + actual + "'";
+			}
+			return false;
+		}
+		return true;
+	}
 	bool expArr = isArrayTypeName(expected);
 	bool actArr = isArrayTypeName(actual);
 	if (expArr || actArr) {

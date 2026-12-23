@@ -1,0 +1,11 @@
+// Test: an alias of one instance of a generic struct is not another instance
+struct Box<T> {
+	v: T
+	n: i64
+}
+
+type SBox = Box<str>
+
+def take(i:i64 -- b:SBox) { Box<i64> { v = i n = i } }
+
+fn main() { 3 take drop }

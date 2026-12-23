@@ -1,0 +1,8 @@
+// The file beside main.qd: no `use` names it, it shares the program's directory.
+import "libstrings.a" as "strings" {
+	pub fn upper(str:str -- result:str)
+}
+
+def shout(s:str -- r:str) {
+	s strings::upper
+}
