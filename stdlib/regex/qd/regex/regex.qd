@@ -442,16 +442,33 @@ def visit_state(states:ptr visited:ptr idx:i64 listid:i64 -- ) {
 // Add state to set with epsilon closure (visited is separate array).
 // The set doubles as the work list, so a long chain of splits, as "a|b|c|..." compiles to,
 // takes no recursion.
-def addstate(re:Nfa states:ptr visited:ptr idx:i64 listid:i64 -- ) {
+// An anchor reads no character either: it is followed when 'pos', the position the set is for,
+// is the start (^) or the end ($) of a subject of 'slen' characters.
+def addstate(re:Nfa states:ptr visited:ptr idx:i64 listid:i64 pos:i64 slen:i64 -- ) {
 	states 0 mem::get_i64 -> i
 	states visited idx listid visit_state
 	loop {
 		i states 0 mem::get_i64 >= if { break }
 		i 1 + -> i
 		re states i 8 * mem::get_i64 state_at -> s
-		s <<kind StateType::Split == if {
-			states visited s <<out1 listid visit_state
-			states visited s <<out2 listid visit_state
+		s <<kind switch {
+			StateType::Split {
+				states visited s <<out1 listid visit_state
+				states visited s <<out2 listid visit_state
+			}
+			StateType::Bol {
+				pos 0 == if {
+					states visited s <<out1 listid visit_state
+				}
+			}
+			StateType::Eol {
+				pos slen == if {
+					states visited s <<out1 listid visit_state
+				}
+			}
+			_ {
+				// The others read a character, or are the end of the pattern
+			}
 		}
 	}
 }
@@ -505,7 +522,7 @@ pub def (self:Regex) matches(s:str -- result:i64) {
 
 	// Start with initial state
 	0 clist 0 mem::set_i64
-	re clist visited re <<start listid addstate
+	re clist visited re <<start listid 0 slen addstate
 
 	// Process each character
 	0 -> pos
@@ -528,7 +545,7 @@ pub def (self:Regex) matches(s:str -- result:i64) {
 			clist i 1 + 8 * mem::get_i64 -> sidx
 			re sidx c state_matches if {
 				re sidx state_at <<out1 -> out
-				re nlist visited out listid addstate
+				re nlist visited out listid pos 1 + slen addstate
 			}
 			i 1 + -> i
 		}
@@ -577,9 +594,9 @@ pub def is_match(pattern:str s:str -- result:i64) {
 
 // Add a state and its epsilon closure to a list, recording in 'starts' where the match
 // attempt that reached them began. States already in the list keep the start they have.
-def add_thread(re:Nfa states:ptr starts:ptr visited:ptr idx:i64 listid:i64 start:i64 -- ) {
+def add_thread(re:Nfa states:ptr starts:ptr visited:ptr idx:i64 listid:i64 start:i64 pos:i64 slen:i64 -- ) {
 	states 0 mem::get_i64 -> i
-	re states visited idx listid addstate
+	re states visited idx listid pos slen addstate
 	states 0 mem::get_i64 -> n
 	loop {
 		i n >= if { break }
@@ -618,7 +635,7 @@ def match_from(re:Nfa s:str from:i64 -- start:i64 end:i64) {
 
 		// Until something matches, a match can still start here
 		mstart -1 == if {
-			re clist cstarts visited re <<start listid pos add_thread
+			re clist cstarts visited re <<start listid pos pos slen add_thread
 		}
 
 		// Record a match ending here. The list holds the match state at most once, with its
@@ -651,7 +668,7 @@ def match_from(re:Nfa s:str from:i64 -- start:i64 end:i64) {
 			clist i 1 + 8 * mem::get_i64 -> sidx
 			re sidx c state_matches if {
 				re sidx state_at <<out1 -> out
-				re nlist nstarts visited out listid tstart add_thread
+				re nlist nstarts visited out listid tstart pos 1 + slen add_thread
 			}
 			i 1 + -> i
 		}
@@ -725,7 +742,7 @@ pub def (self:Regex) find_all(s:str max:i64 -- results:ptr count:i64) {
 		count 1 + -> count
 
 		// Advance past this match (at least 1 char to avoid infinite loop on zero-width)
-		fend pos == if {
+		fstart fend == if {
 			fend 1 + -> pos
 		} else {
 			fend -> pos
@@ -767,10 +784,10 @@ pub def (self:Regex) replace(s:str repl:str -- result:str) {
 		out repl sb::append -> out
 
 		// Advance past match
-		fend pos == if {
+		fstart fend == if {
 			// Zero-width match: copy one char and advance
-			pos slen < if {
-				s pos 1 strings::substring! -> ch
+			fend slen < if {
+				s fend 1 strings::substring! -> ch
 				out ch sb::append -> out
 			}
 			fend 1 + -> pos
@@ -798,7 +815,7 @@ pub def (self:Regex) match_count(s:str -- count:i64) {
 		re s pos match_from -> fend -> fstart
 		fstart -1 == if { break }
 		count 1 + -> count
-		fend pos == if {
+		fstart fend == if {
 			fend 1 + -> pos
 		} else {
 			fend -> pos

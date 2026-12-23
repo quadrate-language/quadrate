@@ -1,4 +1,5 @@
 // Unit tests for the regex module
+use mem
 use regex
 use strings
 use testing
@@ -296,5 +297,61 @@ test "regex find and replace outside ASCII" {
 	start 3 testing::assert_eq
 	end 7 testing::assert_eq
 	re "é, жукé!" "#" regex::replace "é, #!" testing::assert_eq
+	re regex::release
+}
+
+test "regex anchors" {
+	"^abc" "abc" regex::is_match testing::assert_true
+	"abc$" "abc" regex::is_match testing::assert_true
+	"^abc$" "abc" regex::is_match testing::assert_true
+	"^$" "" regex::is_match testing::assert_true
+	"^$" "a" regex::is_match testing::assert_false
+	"a^b" "ab" regex::is_match testing::assert_false
+	"a$b" "ab" regex::is_match testing::assert_false
+	"(^a|b$)+" "ab" regex::is_match testing::assert_true
+	"^*a$?" "a" regex::is_match testing::assert_true
+	"é$" "é" regex::is_match testing::assert_true
+	"\\^a\\$" "^a$" regex::is_match testing::assert_true
+}
+
+test "regex find with anchors" {
+	"^ab" regex::compile -> re
+	re "abab" regex::find -> end -> start
+	start 0 testing::assert_eq
+	end 2 testing::assert_eq
+	re "xab" regex::find -> end -> start
+	start -1 testing::assert_eq
+	end -1 testing::assert_eq
+	re "abab" regex::match_count 1 testing::assert_eq
+	re "abab" "#" regex::replace "#ab" testing::assert_eq
+	re regex::release
+
+	"ab$" regex::compile -> re
+	re "abab" regex::find -> end -> start
+	start 2 testing::assert_eq
+	end 4 testing::assert_eq
+	re "abx" regex::find -> end -> start
+	start -1 testing::assert_eq
+	end -1 testing::assert_eq
+	re "abab" "#" regex::replace "ab#" testing::assert_eq
+	re regex::release
+}
+
+// The empty match of $ is not where the search for it began
+test "regex empty match at an anchor is found once" {
+	"$" regex::compile -> re
+	re "abc" regex::match_count 1 testing::assert_eq
+	re "abc" -1 regex::find_all -> count -> results
+	count 1 testing::assert_eq
+	results 0 mem::get_i64 3 testing::assert_eq
+	results 8 mem::get_i64 3 testing::assert_eq
+	results mem::free
+	re "abc" "!" regex::replace "abc!" testing::assert_eq
+	re "" "!" regex::replace "!" testing::assert_eq
+	re regex::release
+
+	"^" regex::compile -> re
+	re "abc" regex::match_count 1 testing::assert_eq
+	re "abc" "> " regex::replace "> abc" testing::assert_eq
 	re regex::release
 }
