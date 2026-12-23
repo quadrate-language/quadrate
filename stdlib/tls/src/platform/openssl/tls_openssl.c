@@ -25,6 +25,8 @@ typedef struct {
 	SSL_CTX* ctx;
 	int socket_fd;
 	bool is_server;
+	tls_wait_fn wait; // for a non-blocking socket, else NULL
+	int64_t deadline_ms;
 } tls_connection_t;
 
 /** Global initialization flag */
@@ -108,8 +110,23 @@ static tls_error_t wrap(SSL* ssl, SSL_CTX* ctx, int socket_fd, bool is_server, t
 	conn->ctx = ctx;
 	conn->socket_fd = socket_fd;
 	conn->is_server = is_server;
+	conn->wait = NULL;
+	conn->deadline_ms = 0;
 	*out_conn = conn;
 	return TLS_OK;
+}
+
+// After an OpenSSL call that returned `ret`: 1 when it stopped only for the socket, which is
+// ready now, so the call is to be made again; 0 when it failed; -1 when the wait gave up
+static int wait_to_retry(SSL* ssl, int ret, int socket_fd, tls_wait_fn wait, int64_t deadline_ms) {
+	if (wait == NULL) {
+		return 0;
+	}
+	const int ssl_err = SSL_get_error(ssl, ret);
+	if (ssl_err != SSL_ERROR_WANT_READ && ssl_err != SSL_ERROR_WANT_WRITE) {
+		return 0;
+	}
+	return wait(socket_fd, ssl_err == SSL_ERROR_WANT_WRITE, deadline_ms) == 0 ? 1 : -1;
 }
 
 // Load a certificate and its key into `ctx`
@@ -127,8 +144,8 @@ static tls_error_t load_identity(SSL_CTX* ctx, const char* cert_path, const char
 }
 
 // The client side, with a client certificate when `cert_path` is not NULL
-static tls_error_t client_connect(
-		int socket_fd, const char* hostname, const char* cert_path, const char* key_path, tls_conn_t* out_conn) {
+tls_error_t tls_platform_connect_wait(int socket_fd, const char* hostname, const char* cert_path, const char* key_path,
+		tls_wait_fn wait, int64_t deadline_ms, tls_conn_t* out_conn) {
 	if (out_conn == NULL || hostname == NULL) {
 		return fail(TLS_ERR_INVALID_ARG, "invalid argument");
 	}
@@ -186,8 +203,18 @@ static tls_error_t client_connect(
 
 	sigpipe_guard_t guard;
 	sigpipe_block(&guard);
-	const int ret = SSL_connect(ssl);
+	int ret;
+	int retry;
+	do {
+		ret = SSL_connect(ssl);
+		retry = ret == 1 ? 0 : wait_to_retry(ssl, ret, socket_fd, wait, deadline_ms);
+	} while (retry > 0);
 	sigpipe_restore(&guard);
+	if (retry < 0) {
+		SSL_free(ssl);
+		SSL_CTX_free(ctx);
+		return fail(TLS_ERR_TIMEOUT, "the handshake timed out");
+	}
 	if (ret != 1) {
 		// A certificate that does not verify fails the handshake like anything else;
 		// the verify result is what tells them apart
@@ -201,11 +228,17 @@ static tls_error_t client_connect(
 		SSL_CTX_free(ctx);
 		return err;
 	}
-	return wrap(ssl, ctx, socket_fd, false, out_conn);
+	err = wrap(ssl, ctx, socket_fd, false, out_conn);
+	if (err == TLS_OK) {
+		tls_connection_t* conn = (tls_connection_t*)*out_conn;
+		conn->wait = wait;
+		conn->deadline_ms = deadline_ms;
+	}
+	return err;
 }
 
 tls_error_t tls_platform_connect(int socket_fd, const char* hostname, tls_conn_t* out_conn) {
-	return client_connect(socket_fd, hostname, NULL, NULL, out_conn);
+	return tls_platform_connect_wait(socket_fd, hostname, NULL, NULL, NULL, 0, out_conn);
 }
 
 tls_error_t tls_platform_connect_mtls(
@@ -213,7 +246,7 @@ tls_error_t tls_platform_connect_mtls(
 	if (cert_path == NULL || key_path == NULL) {
 		return fail(TLS_ERR_INVALID_ARG, "invalid argument");
 	}
-	return client_connect(socket_fd, hostname, cert_path, key_path, out_conn);
+	return tls_platform_connect_wait(socket_fd, hostname, cert_path, key_path, NULL, 0, out_conn);
 }
 
 tls_error_t tls_platform_accept(int socket_fd, const char* cert_path, const char* key_path, tls_conn_t* out_conn) {
@@ -269,8 +302,16 @@ tls_error_t tls_platform_send(tls_conn_t conn, const char* data, size_t len, int
 	const int chunk = len > INT_MAX ? INT_MAX : (int)len;
 	sigpipe_guard_t guard;
 	sigpipe_block(&guard);
-	const int sent = SSL_write(c->ssl, data, chunk);
+	int sent;
+	int retry;
+	do {
+		sent = SSL_write(c->ssl, data, chunk);
+		retry = sent > 0 ? 0 : wait_to_retry(c->ssl, sent, c->socket_fd, c->wait, c->deadline_ms);
+	} while (retry > 0);
 	sigpipe_restore(&guard);
+	if (retry < 0) {
+		return fail(TLS_ERR_TIMEOUT, "the write timed out");
+	}
 	if (sent <= 0) {
 		const int ssl_err = SSL_get_error(c->ssl, sent);
 		if (ssl_err == SSL_ERROR_ZERO_RETURN) {
@@ -287,7 +328,16 @@ tls_error_t tls_platform_receive(tls_conn_t conn, char* buffer, size_t max_len, 
 		return fail(TLS_ERR_INVALID_ARG, "invalid argument");
 	}
 	tls_connection_t* c = (tls_connection_t*)conn;
-	const int received = SSL_read(c->ssl, buffer, max_len > INT_MAX ? INT_MAX : (int)max_len);
+	int received;
+	int retry;
+	do {
+		received = SSL_read(c->ssl, buffer, max_len > INT_MAX ? INT_MAX : (int)max_len);
+		retry = received > 0 ? 0 : wait_to_retry(c->ssl, received, c->socket_fd, c->wait, c->deadline_ms);
+	} while (retry > 0);
+	if (retry < 0) {
+		*out_received = 0;
+		return fail(TLS_ERR_TIMEOUT, "the read timed out");
+	}
 	if (received <= 0) {
 		const int ssl_err = SSL_get_error(c->ssl, received);
 		*out_received = 0;
@@ -328,6 +378,7 @@ const char* tls_platform_error_string(tls_error_t err) {
 		case TLS_ERR_CLOSED:      return "Connection closed";
 		case TLS_ERR_MEMORY:      return "Memory allocation failed";
 		case TLS_ERR_INVALID_ARG: return "Invalid argument";
+		case TLS_ERR_TIMEOUT:     return "Timed out";
 		default:                  return "Unknown TLS error";
 	}
 }

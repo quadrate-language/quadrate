@@ -10,7 +10,7 @@
  * goes into a request or response head.
  *
  * usr_http_send is tested against a loopback server for where it stops
- * reading a response.  Other functions that inherently require networking
+ * reading a response, and for its timeout.  Other functions that inherently require networking
  * (usr_http_get, usr_http_run, usr_http_handle_one, usr_http_stop,
  * usr_http_close, and most context/response methods) are not covered
  * here; they need integration tests with a real or loopback server.
@@ -32,6 +32,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
+#include <sys/time.h>
+#include <time.h>
 #include <unistd.h>
 
 /* ------------------------------------------------------------------ */
@@ -1355,6 +1357,148 @@ TEST(HttpMaxResponseInvalidTest) {
 		raised = false;
 	}
 	ASSERT_TRUE(raised, "a maximum of 0 is refused");
+
+	qd_stack_push_ptr(ctx->st, elem.value.p);
+	usr_http_free_request(ctx);
+	destroy_test_context(ctx);
+}
+
+/* ------------------------------------------------------------------ */
+/* Test 32: The timeout of a request                                  */
+/* ------------------------------------------------------------------ */
+
+typedef enum {
+	STALL_ACCEPT,  /* never accept: the system completes the connection, and nothing reads */
+	STALL_REPLY,   /* read the request, and send nothing */
+	STALL_BODY,	   /* send part of the response, and no more */
+	STALL_TRICKLE, /* send a byte at a time, each well within the timeout */
+} stall_t;
+
+typedef struct {
+	int listener;
+	stall_t stall;
+} stalling_server_t;
+
+static void* stalling_server_run(void* arg) {
+	const stalling_server_t* server = arg;
+	const int fd = accept(server->listener, NULL, NULL);
+	if (fd < 0) {
+		return NULL;
+	}
+#ifdef SO_NOSIGPIPE
+	const int on = 1;
+	setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &on, sizeof(on));
+	const int flags = 0;
+#else
+	const int flags = MSG_NOSIGNAL;
+#endif
+	char buf[4096];
+	if (read(fd, buf, sizeof(buf)) > 0) {
+		if (server->stall != STALL_REPLY) {
+			const char* head = "HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\nhel";
+			(void)!send(fd, head, strlen(head), flags);
+		}
+		/* Bounded, so that a client without a timeout fails the test rather than hanging it */
+		for (int i = 0; server->stall == STALL_TRICKLE && i < 200; i++) {
+			usleep(20000);
+			if (send(fd, "x", 1, flags) < 0) {
+				break;
+			}
+		}
+		struct timeval limit = {5, 0};
+		setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &limit, sizeof(limit));
+		while (read(fd, buf, sizeof(buf)) > 0) {
+		}
+	}
+	close(fd);
+	return NULL;
+}
+
+/* The error of a request with a timeout of 200 ms to a server that stalls, or -1 when it
+ * did not fail between 150 ms and 3 s after it was sent */
+static int stalled_request(const char* scheme, stall_t stall, size_t body_len) {
+	struct sockaddr_in addr = {0};
+	addr.sin_family = AF_INET;
+	addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+	socklen_t addr_len = sizeof(addr);
+	stalling_server_t server = {socket(AF_INET, SOCK_STREAM, 0), stall};
+	pthread_t thread;
+	if (server.listener < 0 || bind(server.listener, (struct sockaddr*)&addr, sizeof(addr)) != 0 ||
+			listen(server.listener, 1) != 0 ||
+			getsockname(server.listener, (struct sockaddr*)&addr, &addr_len) != 0 ||
+			(stall != STALL_ACCEPT && pthread_create(&thread, NULL, stalling_server_run, &server) != 0)) {
+		return -1;
+	}
+
+	qd_context* ctx = create_test_context();
+	char url[64];
+	snprintf(url, sizeof(url), "%s://127.0.0.1:%d/", scheme, ntohs(addr.sin_port));
+	qd_push_s(ctx, url);
+	usr_http_new(ctx);
+	qd_stack_element_t elem;
+	qd_stack_pop(ctx->st, &elem);
+	void* req = elem.value.p;
+	qd_stack_push_ptr(ctx->st, req);
+	qd_push_i(ctx, 200);
+	usr_http_timeout(ctx);
+	if (body_len > 0) {
+		char* body = malloc(body_len + 1);
+		memset(body, 'a', body_len);
+		body[body_len] = '\0';
+		qd_stack_push_ptr(ctx->st, req);
+		qd_push_s(ctx, body);
+		usr_http_body(ctx);
+		free(body);
+	}
+
+	struct timespec from;
+	struct timespec to;
+	clock_gettime(CLOCK_MONOTONIC, &from);
+	qd_stack_push_ptr(ctx->st, req);
+	usr_http_send(ctx);
+	clock_gettime(CLOCK_MONOTONIC, &to);
+	const long ms = (long)(to.tv_sec - from.tv_sec) * 1000 + (to.tv_nsec - from.tv_nsec) / 1000000;
+
+	if (stall != STALL_ACCEPT) {
+		pthread_join(thread, NULL);
+	}
+	close(server.listener);
+	qd_stack_pop(ctx->st, &elem);
+	const int result = ms >= 150 && ms < 3000 ? (int)elem.value.i : -1;
+	if (elem.value.i == HTTP_OK) {
+		usr_http_close(ctx);
+	}
+	qd_stack_push_ptr(ctx->st, req);
+	usr_http_free_request(ctx);
+	destroy_test_context(ctx);
+	return result;
+}
+
+TEST(HttpTimeoutTest) {
+	ASSERT_EQ(HTTP_ERR_TIMEOUT, stalled_request("http", STALL_REPLY, 0), "no response");
+	ASSERT_EQ(HTTP_ERR_TIMEOUT, stalled_request("http", STALL_BODY, 0), "half a response");
+	ASSERT_EQ(HTTP_ERR_TIMEOUT, stalled_request("http", STALL_TRICKLE, 0), "a response that keeps trickling in");
+	ASSERT_EQ(HTTP_ERR_TIMEOUT, stalled_request("http", STALL_ACCEPT, 32 * 1024 * 1024), "a request nobody reads");
+	ASSERT_EQ(HTTP_ERR_TIMEOUT, stalled_request("https", STALL_REPLY, 0), "no answer to the TLS handshake");
+}
+
+TEST(HttpTimeoutInvalidTest) {
+	qd_context* ctx = create_test_context();
+	qd_push_s(ctx, "http://example.com");
+	usr_http_new(ctx);
+	qd_stack_element_t elem;
+	qd_stack_pop(ctx->st, &elem);
+
+	qd_stack_push_ptr(ctx->st, elem.value.p);
+	qd_push_i(ctx, 0);
+	volatile bool raised = true;
+	if (setjmp(*qd_recovery_buf(ctx)) == 0) {
+		qd_recovery_arm(ctx);
+		usr_http_timeout(ctx);
+		qd_recovery_disarm(ctx);
+		raised = false;
+	}
+	ASSERT_TRUE(raised, "a timeout of 0 is refused");
 
 	qd_stack_push_ptr(ctx->st, elem.value.p);
 	usr_http_free_request(ctx);

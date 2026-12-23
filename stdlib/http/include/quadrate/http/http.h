@@ -42,6 +42,9 @@ extern "C" {
 /** Most bytes of a response the client receives, unless http::max_response says otherwise */
 #define HTTP_DEFAULT_MAX_RESPONSE (64 * 1024 * 1024)
 
+/** Most milliseconds a client request takes, unless http::timeout says otherwise */
+#define HTTP_DEFAULT_TIMEOUT_MS 30000
+
 /** Maximum URL length */
 #define HTTP_MAX_URL 4096
 
@@ -89,6 +92,12 @@ int usr_http_cert(qd_context* ctx);
  * Stack: ( req:ptr bytes:i64 -- )
  */
 int usr_http_max_response(qd_context* ctx);
+
+/**
+ * @brief Set the most time the whole request may take, in milliseconds
+ * Stack: ( req:ptr ms:i64 -- )
+ */
+int usr_http_timeout(qd_context* ctx);
 
 /**
  * @brief Execute HTTP request

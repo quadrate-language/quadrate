@@ -190,6 +190,15 @@ import "libhttp.a" as "http" {
 	/// @example req 1048576 http::max_response
 	pub fn max_response(req:ptr bytes:i64 -- )
 
+	/// Set the most time the whole request may take: connecting, the TLS handshake, sending
+	/// it and receiving all of the response. After that it fails with `ErrTimeout`. The
+	/// default is 30 seconds, so raise it for a large download or a slow reply. Looking up
+	/// the host name counts, but is not cut short. A timeout below 1 is a runtime error.
+	/// @param req ptr Request object
+	/// @param ms i64 Timeout in milliseconds
+	/// @example req 5000 http::timeout
+	pub fn timeout(req:ptr ms:i64 -- )
+
 	/// Execute HTTP request. A chunked response body is decoded. The `Host` header
 	/// carries the port when it is not the scheme's default, and `Content-Length` is sent
 	/// whenever a body was set, even an empty one.
@@ -198,6 +207,7 @@ import "libhttp.a" as "http" {
 	/// @error ErrInvalidUrl The URL is not http:// or https://, or is malformed
 	/// @error ErrConnect Host not found, unreachable or refusing connections
 	/// @error ErrTls The TLS handshake failed, or the certificate is not trusted
+	/// @error ErrTimeout The request took longer than its timeout, see `timeout`
 	/// @error ErrSend The request could not be sent
 	/// @error ErrReceive The connection failed before the response was complete
 	/// @error ErrParse The reply is not an HTTP response
@@ -215,7 +225,8 @@ import "libhttp.a" as "http" {
 	/// @example resp http::close
 	pub fn close(resp:Response -- )
 
-	/// Simple GET request. Fails as `send` does, with the default maximum of 64 MiB.
+	/// Simple GET request. Fails as `send` does, with the default maximum of 64 MiB
+	/// and the default timeout of 30 seconds.
 	/// @param url str The request URL
 	/// @return resp Response Response struct
 	/// @example "https://example.com" http::get! -> resp

@@ -135,6 +135,7 @@ fn main() {
 - `http::body(req:ptr body:str -- )` - Set request body
 - `http::cert(req:ptr cert:str key:str -- )` - Set client certificate for mTLS
 - `http::max_response(req:ptr bytes:i64 -- )` - Set the largest response to accept, headers included (default 64 MiB)
+- `http::timeout(req:ptr ms:i64 -- )` - Set the most time the whole request may take, in milliseconds (default 30 seconds)
 - `http::send(req:ptr -- resp:Response)!` - Execute request
 - `http::get(url:str -- resp:Response)!` - Simple GET request
 - `http::free_request(req:ptr -- )` - Free request object

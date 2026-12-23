@@ -35,6 +35,26 @@ net_socket_t net_platform_accept(net_socket_t server_socket);
 // Returns socket descriptor on success, NET_SOCKET_INVALID on failure with errno set
 net_socket_t net_platform_connect(const char* host, int port);
 
+// A deadline is a time on the net_platform_now_ms clock, or NET_NO_DEADLINE
+#define NET_NO_DEADLINE 0
+
+// Milliseconds on a clock that only goes forward
+int64_t net_platform_now_ms(void);
+
+// Wait until the socket can be read, or written when for_write is set
+// Returns NET_SUCCESS, or NET_ERROR with errno set: ETIMEDOUT once the deadline has passed
+int net_platform_wait(net_socket_t socket, int for_write, int64_t deadline_ms);
+
+// net_platform_connect, failing with ETIMEDOUT at the deadline. The socket is left
+// non-blocking, for the _deadline functions below. Resolving the name is the system
+// resolver's work, which keeps to its own timeout.
+net_socket_t net_platform_connect_deadline(const char* host, int port, int64_t deadline_ms);
+
+// net_platform_send and net_platform_receive on a non-blocking socket
+// They fail with ETIMEDOUT at the deadline
+int net_platform_send_deadline(net_socket_t socket, const char* data, size_t len, int64_t deadline_ms);
+int net_platform_receive_deadline(net_socket_t socket, char* buffer, size_t max_bytes, int64_t deadline_ms);
+
 // Send all of the data, without raising SIGPIPE when the peer has gone
 // Returns NET_SUCCESS, or NET_ERROR with errno set
 int net_platform_send(net_socket_t socket, const char* data, size_t len);

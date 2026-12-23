@@ -34,6 +34,7 @@ typedef enum {
 	TLS_ERR_CLOSED = 8,		  // Connection closed by peer
 	TLS_ERR_MEMORY = 9,		  // Memory allocation failed
 	TLS_ERR_INVALID_ARG = 10, // Invalid argument
+	TLS_ERR_TIMEOUT = 11,	  // A tls_wait_fn gave up; only for tls_platform_connect_wait's connections
 } tls_error_t;
 
 /**
@@ -62,6 +63,25 @@ tls_error_t tls_platform_connect(int socket_fd, const char* hostname, tls_conn_t
  */
 tls_error_t tls_platform_connect_mtls(
 		int socket_fd, const char* hostname, const char* cert_path, const char* key_path, tls_conn_t* out_conn);
+
+/**
+ * @brief Wait until a socket can be read, or written when for_write is set
+ * @return 0 when it can, anything else to give up
+ */
+typedef int (*tls_wait_fn)(int socket_fd, int for_write, int64_t deadline_ms);
+
+/**
+ * @brief Create TLS client connection over a non-blocking socket
+ * @param cert_path Path to PEM client certificate file, or NULL for none
+ * @param key_path Path to PEM client private key file, or NULL for none
+ * @param wait Called whenever the handshake, a send or a receive has to wait for the socket
+ * @param deadline_ms Passed on to `wait`
+ *
+ * The other parameters are those of tls_platform_connect. When `wait` gives up, the call
+ * that was waiting fails with TLS_ERR_TIMEOUT.
+ */
+tls_error_t tls_platform_connect_wait(int socket_fd, const char* hostname, const char* cert_path, const char* key_path,
+		tls_wait_fn wait, int64_t deadline_ms, tls_conn_t* out_conn);
 
 /**
  * @brief Create TLS server connection

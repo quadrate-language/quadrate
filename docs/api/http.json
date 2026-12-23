@@ -518,7 +518,7 @@
       "name": "get",
       "signature": "(url:str -- resp:Response)",
       "failable": true,
-      "description": "Simple GET request. Fails as `send` does, with the default maximum of 64 MiB.",
+      "description": "Simple GET request. Fails as `send` does, with the default maximum of 64 MiB and the default timeout of 30 seconds.",
       "params": [{"name": "url", "type": "str", "description": "The request URL"}],
       "returns": [{"name": "resp", "type": "Response", "description": "Response struct"}],
       "errors": [],
@@ -731,7 +731,7 @@
       "description": "Execute HTTP request. A chunked response body is decoded. The `Host` header carries the port when it is not the scheme's default, and `Content-Length` is sent whenever a body was set, even an empty one.",
       "params": [{"name": "req", "type": "ptr", "description": "Request object"}],
       "returns": [{"name": "resp", "type": "Response", "description": "Response struct with status, headers, body"}],
-      "errors": [{"code": "ErrInvalidUrl", "description": "The URL is not http:// or https://, or is malformed"}, {"code": "ErrConnect", "description": "Host not found, unreachable or refusing connections"}, {"code": "ErrTls", "description": "The TLS handshake failed, or the certificate is not trusted"}, {"code": "ErrSend", "description": "The request could not be sent"}, {"code": "ErrReceive", "description": "The connection failed before the response was complete"}, {"code": "ErrParse", "description": "The reply is not an HTTP response"}, {"code": "ErrTooLarge", "description": "The response is larger than the maximum, see `max_response`"}],
+      "errors": [{"code": "ErrInvalidUrl", "description": "The URL is not http:// or https://, or is malformed"}, {"code": "ErrConnect", "description": "Host not found, unreachable or refusing connections"}, {"code": "ErrTls", "description": "The TLS handshake failed, or the certificate is not trusted"}, {"code": "ErrTimeout", "description": "The request took longer than its timeout, see `timeout`"}, {"code": "ErrSend", "description": "The request could not be sent"}, {"code": "ErrReceive", "description": "The connection failed before the response was complete"}, {"code": "ErrParse", "description": "The reply is not an HTTP response"}, {"code": "ErrTooLarge", "description": "The response is larger than the maximum, see `max_response`"}],
       "examples": ["req http::send! <<status print"]
     },
     {
@@ -823,6 +823,16 @@
       "returns": [],
       "errors": [],
       "examples": ["c 200 \"Hello, World!\" http::string"]
+    },
+    {
+      "name": "timeout",
+      "signature": "(req:ptr ms:i64 -- )",
+      "failable": false,
+      "description": "Set the most time the whole request may take: connecting, the TLS handshake, sending it and receiving all of the response. After that it fails with `ErrTimeout`. The default is 30 seconds, so raise it for a large download or a slow reply. Looking up the host name counts, but is not cut short. A timeout below 1 is a runtime error.",
+      "params": [{"name": "req", "type": "ptr", "description": "Request object"}, {"name": "ms", "type": "i64", "description": "Timeout in milliseconds"}],
+      "returns": [],
+      "errors": [],
+      "examples": ["req 5000 http::timeout"]
     },
     {
       "name": "use",

@@ -3,13 +3,17 @@
 #include "../net_platform.h"
 #include <arpa/inet.h>
 #include <errno.h>
+#include <fcntl.h>
+#include <limits.h>
 #include <netdb.h>
 #include <netinet/in.h>
+#include <poll.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
 #include <sys/time.h>
+#include <time.h>
 #include <unistd.h>
 
 // Initialize networking (no-op on POSIX)
@@ -81,9 +85,67 @@ net_socket_t net_platform_accept(net_socket_t server_socket) {
 	return client_fd;
 }
 
+int64_t net_platform_now_ms(void) {
+	struct timespec ts;
+	clock_gettime(CLOCK_MONOTONIC, &ts);
+	return (int64_t)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+}
+
+int net_platform_wait(net_socket_t socket, int for_write, int64_t deadline_ms) {
+	struct pollfd p = {.fd = socket, .events = for_write ? POLLOUT : POLLIN};
+	for (;;) {
+		int wait_ms = -1;
+		if (deadline_ms != NET_NO_DEADLINE) {
+			const int64_t left = deadline_ms - net_platform_now_ms();
+			if (left <= 0) {
+				errno = ETIMEDOUT;
+				return NET_ERROR;
+			}
+			wait_ms = left > INT_MAX ? INT_MAX : (int)left;
+		}
+		const int ready = poll(&p, 1, wait_ms);
+		if (ready > 0) {
+			// An error or a hang-up counts as ready: the read or write reports it
+			return NET_SUCCESS;
+		}
+		if (ready < 0 && errno != EINTR) {
+			return NET_ERROR;
+		}
+	}
+}
+
+// Connect a socket, by the deadline if there is one, which leaves it non-blocking.
+// 0, or what went wrong as an errno.
+static int connect_one(int fd, const struct addrinfo* a, int64_t deadline_ms) {
+	if (deadline_ms == NET_NO_DEADLINE) {
+		return connect(fd, a->ai_addr, a->ai_addrlen) == 0 ? 0 : errno;
+	}
+	const int flags = fcntl(fd, F_GETFL);
+	if (flags < 0 || fcntl(fd, F_SETFL, flags | O_NONBLOCK) < 0) {
+		return errno;
+	}
+	if (connect(fd, a->ai_addr, a->ai_addrlen) == 0) {
+		return 0;
+	}
+	// Interrupted, it goes on connecting in the background too
+	if (errno != EINPROGRESS && errno != EINTR) {
+		return errno;
+	}
+	if (net_platform_wait(fd, 1, deadline_ms) != NET_SUCCESS) {
+		return errno;
+	}
+	int err = 0;
+	socklen_t len = sizeof(err);
+	return getsockopt(fd, SOL_SOCKET, SO_ERROR, &err, &len) == 0 ? err : errno;
+}
+
 // Connect to a remote host and port, trying each address the name resolves to, IPv6 too.
 // On failure errno says why; a name that does not resolve is EHOSTUNREACH.
 net_socket_t net_platform_connect(const char* host, int port) {
+	return net_platform_connect_deadline(host, port, NET_NO_DEADLINE);
+}
+
+net_socket_t net_platform_connect_deadline(const char* host, int port, int64_t deadline_ms) {
 	char service[8];
 	snprintf(service, sizeof(service), "%d", port);
 	struct addrinfo hints = {0};
@@ -94,14 +156,28 @@ net_socket_t net_platform_connect(const char* host, int port) {
 		errno = EHOSTUNREACH;
 		return NET_SOCKET_INVALID;
 	}
+	int untried = 0;
+	for (struct addrinfo* a = found; a != NULL; a = a->ai_next) {
+		untried++;
+	}
 	int fd = -1;
 	int err = ECONNREFUSED;
 	for (struct addrinfo* a = found; a != NULL && fd < 0; a = a->ai_next) {
 		fd = socket(a->ai_family, a->ai_socktype, a->ai_protocol);
-		if (fd >= 0 && connect(fd, a->ai_addr, a->ai_addrlen) != 0) {
-			err = errno;
-			close(fd);
-			fd = -1;
+		int64_t until = deadline_ms;
+		if (deadline_ms != NET_NO_DEADLINE) {
+			// An equal share of what is left, so that one dead address leaves time for the next
+			const int64_t now = net_platform_now_ms();
+			until = now + (deadline_ms - now) / untried;
+		}
+		untried--;
+		const int failed = fd < 0 ? errno : connect_one(fd, a, until);
+		if (failed != 0) {
+			err = failed;
+			if (fd >= 0) {
+				close(fd);
+				fd = -1;
+			}
 		}
 	}
 	freeaddrinfo(found);
@@ -115,6 +191,16 @@ net_socket_t net_platform_connect(const char* host, int port) {
 
 // Send all of the data: one send may take only part of it
 int net_platform_send(net_socket_t socket, const char* data, size_t len) {
+	return net_platform_send_deadline(socket, data, len, NET_NO_DEADLINE);
+}
+
+// Whether a call failed only because a non-blocking socket was not ready. Without a deadline
+// the socket is a blocking one, and it is the timeout of net_platform_set_timeout.
+static int not_ready(int64_t deadline_ms) {
+	return deadline_ms != NET_NO_DEADLINE && (errno == EAGAIN || errno == EWOULDBLOCK);
+}
+
+int net_platform_send_deadline(net_socket_t socket, const char* data, size_t len, int64_t deadline_ms) {
 #ifdef MSG_NOSIGNAL
 	const int flags = MSG_NOSIGNAL;
 #else
@@ -122,8 +208,12 @@ int net_platform_send(net_socket_t socket, const char* data, size_t len) {
 #endif
 	size_t off = 0;
 	while (off < len) {
+		// Before every send, so that a peer that keeps taking a little cannot outlast the deadline
+		if (deadline_ms != NET_NO_DEADLINE && net_platform_wait(socket, 1, deadline_ms) != NET_SUCCESS) {
+			return NET_ERROR;
+		}
 		const ssize_t sent = send(socket, data + off, len - off, flags);
-		if (sent < 0 && errno == EINTR) {
+		if (sent < 0 && (errno == EINTR || not_ready(deadline_ms))) {
 			continue;
 		}
 		if (sent <= 0) {
@@ -136,10 +226,17 @@ int net_platform_send(net_socket_t socket, const char* data, size_t len) {
 
 // Receive data from a socket
 int net_platform_receive(net_socket_t socket, char* buffer, size_t max_bytes) {
+	return net_platform_receive_deadline(socket, buffer, max_bytes, NET_NO_DEADLINE);
+}
+
+int net_platform_receive_deadline(net_socket_t socket, char* buffer, size_t max_bytes, int64_t deadline_ms) {
 	ssize_t bytes_read;
 	do {
+		if (deadline_ms != NET_NO_DEADLINE && net_platform_wait(socket, 0, deadline_ms) != NET_SUCCESS) {
+			return NET_ERROR;
+		}
 		bytes_read = read(socket, buffer, max_bytes);
-	} while (bytes_read < 0 && errno == EINTR);
+	} while (bytes_read < 0 && (errno == EINTR || not_ready(deadline_ms)));
 	return (int)bytes_read;
 }
 

@@ -31,6 +31,7 @@ typedef struct {
 	char* client_cert;			 // Path to client certificate for mTLS
 	char* client_key;			 // Path to client private key for mTLS
 	size_t max_response;		 // Most bytes to receive: status line, headers and body
+	int64_t timeout_ms;			 // Most time http::send takes, from connecting to the end of the response
 } http_request_t;
 
 /** HTTP Response structure, laid out as the Quadrate struct `Response`: three 8-byte fields */
@@ -158,6 +159,7 @@ static http_request_t* request_new(qd_context* ctx, const char* op, const char* 
 	req->url = dup_or_raise(ctx, op, url);
 	req->method = dup_or_raise(ctx, op, "GET");
 	req->max_response = HTTP_DEFAULT_MAX_RESPONSE;
+	req->timeout_ms = HTTP_DEFAULT_TIMEOUT_MS;
 	return req;
 }
 
@@ -265,6 +267,18 @@ int usr_http_max_response(qd_context* ctx) {
 	return 0;
 }
 
+// Stack signature: ( req:ptr ms:i64 -- )
+int usr_http_timeout(qd_context* ctx) {
+	void* handle;
+	int64_t ms;
+	qd_args(ctx, "http::timeout", "pi", &handle, &ms);
+	if (ms <= 0) {
+		qd_fatal_raise(ctx, "http::timeout", "the timeout must be positive");
+	}
+	((http_request_t*)handle)->timeout_ms = ms;
+	return 0;
+}
+
 // Stack signature: ( req:ptr -- )
 int usr_http_free_request(qd_context* ctx) {
 	void* handle;
@@ -273,22 +287,28 @@ int usr_http_free_request(qd_context* ctx) {
 	return 0;
 }
 
-/** An open connection: a socket, and the TLS session over it for https */
+/** An open connection: a non-blocking socket, and the TLS session over it for https */
 typedef struct {
 	int fd;
 	tls_conn_t tls;
+	int64_t deadline_ms; // when to give up on the request, on the net_platform_now_ms clock
+	bool timed_out;		 // whether a read or write failed for the deadline
 } conn_t;
 
 // Plain http goes through the net platform layer, so a server that hangs up mid-request
 // fails the send rather than raising SIGPIPE and ending the process
 static bool conn_write_all(conn_t* c, const char* data, size_t len) {
 	if (c->tls == TLS_CONN_INVALID) {
-		return net_platform_send(c->fd, data, len) == NET_SUCCESS;
+		const bool ok = net_platform_send_deadline(c->fd, data, len, c->deadline_ms) == NET_SUCCESS;
+		c->timed_out = !ok && errno == ETIMEDOUT;
+		return ok;
 	}
 	size_t off = 0;
 	while (off < len) {
 		int sent = 0;
-		if (tls_platform_send(c->tls, data + off, len - off, &sent) != TLS_OK || sent <= 0) {
+		const tls_error_t err = tls_platform_send(c->tls, data + off, len - off, &sent);
+		if (err != TLS_OK || sent <= 0) {
+			c->timed_out = err == TLS_ERR_TIMEOUT;
 			return false;
 		}
 		off += (size_t)sent;
@@ -299,14 +319,22 @@ static bool conn_write_all(conn_t* c, const char* data, size_t len) {
 // Bytes read, 0 when the peer closed the connection, -1 on an error
 static ssize_t conn_read(conn_t* c, char* buf, size_t cap) {
 	if (c->tls != TLS_CONN_INVALID) {
+		// A read that need not wait does not look at the deadline
+		if (net_platform_now_ms() >= c->deadline_ms) {
+			c->timed_out = true;
+			return -1;
+		}
 		int got = 0;
 		const tls_error_t err = tls_platform_receive(c->tls, buf, cap, &got);
 		if (err == TLS_OK) {
 			return got;
 		}
+		c->timed_out = err == TLS_ERR_TIMEOUT;
 		return err == TLS_ERR_CLOSED ? 0 : -1;
 	}
-	return net_platform_receive(c->fd, buf, cap);
+	const int got = net_platform_receive_deadline(c->fd, buf, cap, c->deadline_ms);
+	c->timed_out = got < 0 && errno == ETIMEDOUT;
+	return got;
 }
 
 static void conn_close(conn_t* c) {
@@ -502,7 +530,7 @@ static int receive_response(conn_t* conn, size_t max, bool is_head, qd_string_bu
 		const size_t room = max - buf->length;
 		const ssize_t got = conn_read(conn, chunk, room < sizeof(chunk) ? room + 1 : sizeof(chunk));
 		if (got < 0) {
-			return HTTP_ERR_RECEIVE;
+			return conn->timed_out ? HTTP_ERR_TIMEOUT : HTTP_ERR_RECEIVE;
 		}
 		if (got == 0) {
 			// The server closed the connection. That ends a body without framing, and one
@@ -568,6 +596,11 @@ static http_response_t* make_response(qd_string_builder_t* buf, const response_h
 	return resp;
 }
 
+static int fail_timeout(qd_context* ctx, const char* op, const http_request_t* req, const url_parts_t* url) {
+	return qd_fail(ctx, HTTP_ERR_TIMEOUT, "%s: the request to %s:%d timed out, its timeout is %lld ms", op, url->host,
+			url->port, (long long)req->timeout_ms);
+}
+
 static int send_request(qd_context* ctx, const char* op, const http_request_t* req) {
 	url_parts_t url;
 	if (parse_url(req->url, &url) != HTTP_OK) {
@@ -580,21 +613,27 @@ static int send_request(qd_context* ctx, const char* op, const http_request_t* r
 		return qd_fail(ctx, HTTP_ERR_MEMORY, "%s: out of memory", op);
 	}
 
-	conn_t conn = {net_platform_connect(url.host, url.port), TLS_CONN_INVALID};
+	const int64_t now = net_platform_now_ms();
+	const int64_t deadline = req->timeout_ms > INT64_MAX - now ? INT64_MAX : now + req->timeout_ms;
+	conn_t conn = {net_platform_connect_deadline(url.host, url.port, deadline), TLS_CONN_INVALID, deadline, false};
 	if (conn.fd == NET_SOCKET_INVALID) {
 		const int err = errno;
 		free(request.data);
+		if (err == ETIMEDOUT) {
+			return fail_timeout(ctx, op, req, &url);
+		}
 		return qd_fail(
 				ctx, HTTP_ERR_CONNECT, "%s: could not connect to %s:%d: %s", op, url.host, url.port, strerror(err));
 	}
 	if (url.is_https) {
-		const tls_error_t err =
-				(req->client_cert && req->client_key)
-						? tls_platform_connect_mtls(conn.fd, url.host, req->client_cert, req->client_key, &conn.tls)
-						: tls_platform_connect(conn.fd, url.host, &conn.tls);
+		const tls_error_t err = tls_platform_connect_wait(
+				conn.fd, url.host, req->client_cert, req->client_key, net_platform_wait, deadline, &conn.tls);
 		if (err != TLS_OK) {
 			free(request.data);
 			net_platform_close(conn.fd);
+			if (err == TLS_ERR_TIMEOUT) {
+				return fail_timeout(ctx, op, req, &url);
+			}
 			return qd_fail(ctx, HTTP_ERR_TLS, "%s: TLS with %s failed: %s: %s", op, url.host,
 					tls_platform_error_string(err), tls_platform_error_detail());
 		}
@@ -604,6 +643,9 @@ static int send_request(qd_context* ctx, const char* op, const http_request_t* r
 	free(request.data);
 	if (!sent) {
 		conn_close(&conn);
+		if (conn.timed_out) {
+			return fail_timeout(ctx, op, req, &url);
+		}
 		return qd_fail(ctx, HTTP_ERR_SEND, "%s: could not send the request to %s", op, url.host);
 	}
 
@@ -624,6 +666,8 @@ static int send_request(qd_context* ctx, const char* op, const http_request_t* r
 		qd_push_p(ctx, resp);
 		qd_push_i(ctx, HTTP_OK);
 		return 0;
+	case HTTP_ERR_TIMEOUT:
+		return fail_timeout(ctx, op, req, &url);
 	case HTTP_ERR_RECEIVE:
 		return qd_fail(ctx, status, "%s: the connection to %s failed before the response was complete", op, url.host);
 	case HTTP_ERR_PARSE:

@@ -847,6 +847,25 @@ c 200 "Hello, World!" http::string
 
 ---
 
+### `fn` timeout
+
+Set the most time the whole request may take: connecting, the TLS handshake, sending it and receiving all of the response. After that it fails with `ErrTimeout`. The default is 30 seconds, so raise it for a large download or a slow reply. Looking up the host name counts, but is not cut short. A timeout below 1 is a runtime error.
+
+**Signature:** `(req:ptr ms:i64 -- )`
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `req` | `ptr` | Request object |
+| `ms` | `i64` | Timeout in milliseconds |
+
+**Example:**
+
+```qd
+req 5000 http::timeout
+```
+
+---
+
 ### `fn` use
 
 Add middleware to engine. Middleware runs before route handlers on every request.
@@ -896,7 +915,7 @@ HTTP Response structure (for client)
 
 #### `fn` get
 
-Simple GET request. Fails as `send` does, with the default maximum of 64 MiB.
+Simple GET request. Fails as `send` does, with the default maximum of 64 MiB and the default timeout of 30 seconds.
 
 **Signature:** `(url:str -- resp:Response)!`
 
@@ -935,6 +954,7 @@ Execute HTTP request. A chunked response body is decoded. The `Host` header carr
 | `http::ErrInvalidUrl` | The URL is not http:// or https://, or is malformed |
 | `http::ErrConnect` | Host not found, unreachable or refusing connections |
 | `http::ErrTls` | The TLS handshake failed, or the certificate is not trusted |
+| `http::ErrTimeout` | The request took longer than its timeout, see `timeout` |
 | `http::ErrSend` | The request could not be sent |
 | `http::ErrReceive` | The connection failed before the response was complete |
 | `http::ErrParse` | The reply is not an HTTP response |
