@@ -21,7 +21,7 @@ inline bool isQdFile(const std::string& name) {
 // with the -I paths and -l pins set above. Empty when there is no such module.
 struct ResolvedModule {
 	std::vector<std::string> files;
-	std::string namespaceName; // Its words' namespace: a full-path import's is the one its qd.json declares
+	std::string namespaceName;			// Its words' namespace: a full-path import's is the one its qd.json declares
 	std::vector<std::string> ambiguous; // The installed packages that claim the name, when several do
 };
 
