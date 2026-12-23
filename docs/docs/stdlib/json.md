@@ -148,7 +148,7 @@ Get array element as string by index.
 | Output | Type | Description |
 |--------|------|-------------|
 | `value` | `str` | String value |
-| `found` | `i64` | 1 if found, 0 otherwise |
+| `found` | `i64` | 1 if found, 0 if missing or not a string |
 
 **Example:**
 
@@ -428,7 +428,7 @@ Get string value by key from object.
 | Output | Type | Description |
 |--------|------|-------------|
 | `value` | `str` | String value |
-| `found` | `i64` | 1 if found, 0 otherwise |
+| `found` | `i64` | 1 if found, 0 if missing or not a string |
 
 **Example:**
 

@@ -128,7 +128,7 @@
       "failable": false,
       "description": "Get array element as string by index.",
       "params": [{"name": "json", "type": "str", "description": "JSON array string"}, {"name": "index", "type": "i64", "description": "Element index (0-based)"}],
-      "returns": [{"name": "value", "type": "str", "description": "String value"}, {"name": "found", "type": "i64", "description": "1 if found, 0 otherwise"}],
+      "returns": [{"name": "value", "type": "str", "description": "String value"}, {"name": "found", "type": "i64", "description": "1 if found, 0 if missing or not a string"}],
       "errors": [],
       "examples": ["\"[\\\"a\\\",\\\"b\\\"]\" 1 json::array_get_string  // \"b\" 1"]
     },
@@ -318,7 +318,7 @@
       "failable": false,
       "description": "Get string value by key from object.",
       "params": [{"name": "json", "type": "str", "description": "JSON object string"}, {"name": "key", "type": "str", "description": "Key to look up"}],
-      "returns": [{"name": "value", "type": "str", "description": "String value"}, {"name": "found", "type": "i64", "description": "1 if found, 0 otherwise"}],
+      "returns": [{"name": "value", "type": "str", "description": "String value"}, {"name": "found", "type": "i64", "description": "1 if found, 0 if missing or not a string"}],
       "errors": [],
       "examples": ["\"{\\\"name\\\":\\\"Bob\\\"}\" \"name\" json::get_string  // \"Bob\" 1"]
     },

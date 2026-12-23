@@ -36,6 +36,34 @@ test "json::get_string missing key" {
 	found testing::assert_false
 }
 
+test "json::get_string of a value that is not a string" {
+	"{\"z\":null,\"n\":12,\"t\":true,\"o\":{\"k\":\"v\"},\"l\":[\"v\"],\"e\":\"\",\"s\": \"y\"}" -> doc
+	["z" "n" "t" "o" "l"] -> keys
+	0 5 1 for i {
+		doc keys i nth json::get_string -> found -> val
+		found testing::assert_false
+		val "" testing::assert_eq
+	}
+	doc "e" json::get_string -> found -> val
+	found testing::assert_true
+	val "" testing::assert_eq
+	doc "s" json::get_string -> found2 -> val2
+	found2 testing::assert_true
+	val2 "y" testing::assert_eq
+}
+
+test "json::array_get_string of an element that is not a string" {
+	"[null,12,true,{\"k\":\"v\"},[\"v\"], \"y\"]" -> arr
+	0 5 1 for i {
+		arr i json::array_get_string -> found -> val
+		found testing::assert_false
+		val "" testing::assert_eq
+	}
+	arr 5 json::array_get_string -> found -> val
+	found testing::assert_true
+	val "y" testing::assert_eq
+}
+
 test "json::get_int" {
 	"count" 42 make_json_int "count" json::get_int -> found -> val
 	found testing::assert_true
@@ -574,6 +602,25 @@ test "json::put replaces a member in place" {
 	o "b" 8 json::new_int json::put! -> o
 	o "c" 7 json::new_int json::put! -> o
 	o json::stringify "{\"a\":9,\"b\":8,\"c\":7}" testing::assert_eq
+}
+
+test "json::put of a member already in place keeps the others" {
+	"{\"a\":[1],\"b\":2,\"c\":3}" json::parse! -> o
+
+	// First, middle and last member, each put back where it was.
+	o "a" json::get! -> a
+	a 9 json::new_int json::push! -> a
+	o "a" a json::put! -> o
+	o json::stringify "{\"a\":[1,9],\"b\":2,\"c\":3}" testing::assert_eq
+	o "b" o "b" json::get! json::put! -> o
+	o "c" o "c" json::get! json::put! -> o
+	o json::len 3 testing::assert_eq
+	o json::stringify "{\"a\":[1,9],\"b\":2,\"c\":3}" testing::assert_eq
+
+	// The end of the list is still the end.
+	o "d" 4 json::new_int json::put! -> o
+	o json::len 4 testing::assert_eq
+	o json::stringify "{\"a\":[1,9],\"b\":2,\"c\":3,\"d\":4}" testing::assert_eq
 }
 
 // The text of an object with n members. Member i has the value i and the name

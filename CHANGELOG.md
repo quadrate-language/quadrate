@@ -176,6 +176,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`json::get_string` and `json::array_get_string` returned garbage for a value that is not a string.** `{"name":null,"x":"y"}` gave `ull,` with `found = 1` for `name`; it is now an empty string with `found = 0`.
+- **`json::put` of a value already stored under that name dropped the members after it.** Getting a member, changing it and putting it back now leaves the object as it was apart from the change.
 - **A file beside the program could not call its own `import` block's functions.** With `import "libstrings.a" as "strings" { … }` in `helper.qd`, `s strings::upper` there was refused with "Module 'strings' not imported". The same went for a file merged with `use "helper.qd"`. A function of the program with the same bare name as one of them is no longer a duplicate either.
 - **An imported library function called by its bare name compiled to nothing.** `s upper` for `s strings::upper` was accepted, in the program and in the files beside it, and left `s` as it was. It is now an error that names the qualified form.
 - **An alias of a generic struct's instance was refused where the instance was given.** With `type SBox = Box<str>`, a function declared `-- b:SBox` could not return a `Box<str>`, nor could an `fn(i64 -- SBox)` parameter take a function that does.

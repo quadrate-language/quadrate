@@ -327,14 +327,18 @@ def parse_int(num_str:str -- value:i64) {
 /// @param json str JSON object string
 /// @param key str Key to look up
 /// @return value str String value
-/// @return found i64 1 if found, 0 otherwise
+/// @return found i64 1 if found, 0 if missing or not a string
 /// @example "{\"name\":\"Bob\"}" "name" json::get_string  // "Bob" 1
 pub def get_string(json:str key:str -- value:str found:i64) {
 	json 0 key find_key -> pos
 	pos 0 < if {
 		"" 0
 	} else {
-		json pos extract_str 1
+		json pos strings::char_at unicode::dquote != if {
+			"" 0
+		} else {
+			json pos extract_str 1
+		}
 	}
 }
 
@@ -546,14 +550,18 @@ def find_elem(json:str pos:i64 index:i64 -- elem_pos:i64) {
 /// @param json str JSON array string
 /// @param index i64 Element index (0-based)
 /// @return value str String value
-/// @return found i64 1 if found, 0 otherwise
+/// @return found i64 1 if found, 0 if missing or not a string
 /// @example "[\"a\",\"b\"]" 1 json::array_get_string  // "b" 1
 pub def array_get_string(json:str index:i64 -- value:str found:i64) {
 	json 0 index find_elem -> pos
 	pos 0 < if {
 		"" 0
 	} else {
-		json pos extract_str 1
+		json pos strings::char_at unicode::dquote != if {
+			"" 0
+		} else {
+			json pos extract_str 1
+		}
 	}
 }
 
@@ -1243,7 +1251,6 @@ pub def (v:Value) put(key:str child:Value -- v2:Value)! {
 		"json: put on a value that is not an object" ErrType panic
 	}
 	child key >>key drop
-	child null >>next drop
 	v <<head -> c
 	null -> prev
 	0 -> replaced
@@ -1252,6 +1259,12 @@ pub def (v:Value) put(key:str child:Value -- v2:Value)! {
 			break
 		}
 		c <<key key strings::compare 0 == if {
+			// A member put back under its own name is in place already. Its links
+			// are the list's own, so leave them alone.
+			c child == if {
+				1 -> replaced
+				break
+			}
 			child c <<next >>next drop
 			prev null == if {
 				v child >>head drop
@@ -1273,6 +1286,7 @@ pub def (v:Value) put(key:str child:Value -- v2:Value)! {
 	replaced if {
 		v
 	} else {
+		child null >>next drop
 		v child link
 	}
 }
