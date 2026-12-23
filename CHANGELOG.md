@@ -181,6 +181,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **`examples/links-api` ended when asked for `/links/abc`**: `parse_int!` aborted the server. An id that is not a number is a 404.
 - **`examples/sha256sum` did not read stdin**, with no file or with `-`, though its help says so; it printed "missing file operand" and exited 0. `-c` on a file with no checksum line in it now fails too.
+- **`examples/sha256sum` and `examples/wc` ignored unknown options.** `sha256sum --chekc SUMS` printed the hash of `SUMS` and exited 0. An argument starting with `-` that is no option is refused with exit status 1, combined short flags such as `-bz` included, and `wc` reads standard input for `-`.
 - **`examples/csvcut` read the columns `1-3` as column 13, and took `0`.** A spec that is not a list of numbers from 1 is refused, ranges included. A trailing empty field keeps its delimiter, and a missing `COLUMNS` or an unknown option exits 1.
 - **`examples/dc` aborted on `2 3+ p`.** Tokens need no spaces between them, `dc FILE` runs the file as its help says, and it no longer claims unlimited precision: its numbers are `f64`.
 - **`examples/donut` left the cursor hidden after Ctrl+C.** It traps SIGINT and shows the cursor again.

@@ -16,4 +16,5 @@ quad run sha256sum.qd -- -c SHA256SUMS
   input the same way from `/dev/stdin`
 - Checking a checksum file split with `strings::lines`, each kind of report a word of its own
 - Command-line flags with `flag::either`, read once into globals
+- An unknown option is refused with exit status 1; short flags are given one by one, `-b -z` and not `-bz`
 - Stack code throughout: no `def`, and no local but the flags' globals and a failure count

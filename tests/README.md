@@ -180,8 +180,8 @@ fish links.
 
 ### Example program tests (`examples`)
 
-`run_examples_test.sh` runs `sha256sum`, `csvcut`, `dc` and `donut` from `examples/` and
-checks their output and exit status. `links-api` is a server, and is checked by
+`run_examples_test.sh` runs `sha256sum`, `wc`, `csvcut`, `dc` and `donut` from `examples/`
+and checks their output and exit status. `links-api` is a server, and is checked by
 `run_http_test.sh` in the `http` suite.
 
 ```bash

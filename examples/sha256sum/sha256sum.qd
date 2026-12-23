@@ -113,6 +113,27 @@ fn check_file(path:str -- ) {
 
 // Running
 
+// Every option there is, and the two arguments that start with - and are none: - is standard
+// input, and -- is passed over
+fn known(arg:str -- yes:i64) {
+	0 [
+	"-b" "--binary" "-t" "--text" "--tag" "-z" "--zero" "-c" "--check"
+	"-q" "--quiet" "--status" "-w" "--warn" "--ignore-missing" "--strict"
+	"-h" "--help" "--version" "-" "--"
+	] fn { pick strings::compare 0 == or } each nip
+}
+
+fn unknown(arg:str -- yes:i64) { dup "-" strings::starts_with swap known not and }
+
+fn refuse(arg:str -- ) {
+	"sha256sum: unrecognized option '" print print "'" print nl
+	"Try 'sha256sum --help' for more information." print nl
+	1 os::exit
+}
+
+// Stop at the first argument that looks like an option and is none
+fn check_options() { os::args fn { unknown } find if { refuse } else { drop } }
+
 fn options(f:flag::Flag -- ) {
 	dup "-b" "--binary" flag::either -> binary_mode
 	dup "-t" "--text" flag::either if { 0 -> binary_mode }
@@ -139,6 +160,7 @@ fn run() {
 }
 
 fn main() {
+	check_options
 	os::args flag::parse
 	dup "-h" "--help" flag::either if {
 		help flag::destroy

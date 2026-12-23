@@ -57,7 +57,7 @@ check() {
     report "$name" "$status|$expected" "$rc|$out"
 }
 
-EXAMPLES="sha256sum csvcut dc donut"
+EXAMPLES="sha256sum wc csvcut dc donut"
 PIDS=""
 for example in $EXAMPLES; do
     "$QUADC" "$PROJECT_ROOT/examples/$example/$example.qd" -o "$WORK_DIR/$example" > "$WORK_DIR/$example.log" 2>&1 &
@@ -85,6 +85,36 @@ check "a missing file"              1 "sha256sum: gone: No such file or director
 check "-c, a file"                  0 "abc: OK"    ""     ./sha256sum -c sums
 check "-c, stdin"                   0 "abc: OK"    "$(cat sums)" ./sha256sum -c
 check "-c, no checksum in it"       1 ""           ""     ./sha256sum -c --status abc
+
+unrecognized() { echo "$1: unrecognized option '$2'
+Try '$1 --help' for more information."; }
+for option in --chekc -bz -x; do
+    check "refuses $option"         1 "$(unrecognized sha256sum "$option")" "" ./sha256sum "$option" sums
+done
+check "an unknown option after a file" 1 "$(unrecognized sha256sum --chekc)" "" ./sha256sum sums --chekc
+for option in -b --binary -t --text --tag -z --zero -c --check -q --quiet --status -w --warn \
+    --ignore-missing --strict -h --help --version --; do
+    status=0
+    ./sha256sum "$option" sums > /dev/null || status=$?
+    report "takes $option"          0 "$status"
+done
+
+echo "=== wc ==="
+printf 'one two\nthree\n' > words
+check "a file"                      0 "      2       3      14 words" "" ./wc words
+check "no file is stdin"            0 "      1       2       3 " "$(printf 'a\nx')" ./wc -l -w -c
+check "- is stdin"                  0 "      3 -"  "abc"  ./wc -c -
+check "- among files"               0 "     14 words
+      3 -
+     17 total"                                     "abc"  ./wc -c words -
+for option in --lnies -lw -x; do
+    check "refuses $option"         1 "$(unrecognized wc "$option")" "" ./wc "$option" words
+done
+for option in -l --lines -w --words -c --bytes -h --help --version --; do
+    status=0
+    ./wc "$option" words > /dev/null || status=$?
+    report "takes $option"          0 "$status"
+done
 
 echo "=== csvcut ==="
 printf 'id,name,city\n1,Alice,\n2,"Bob, Jr",Oslo\n' > data.csv

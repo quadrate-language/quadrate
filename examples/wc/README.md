@@ -14,10 +14,10 @@ quad run wc.qd < input.txt
 
 ```sh
 $ quad run wc.qd -- README.md
-      52     293    1705 README.md
+      54     325    1860 README.md
 
 $ quad run wc.qd -- -l wc.qd
-     128 wc.qd
+     158 wc.qd
 
 $ echo "hello world" | quad run wc.qd
        1       2      12
@@ -34,7 +34,9 @@ $ echo "hello world" | quad run wc.qd
 | `--version`    | print the version and exit         |
 
 With no count flag set, all three counts are printed (matching `wc`).
-Any argument starting with `-` is taken as a flag, never a file.
+A `-` alone is standard input. Any other argument starting with `-` is taken as a
+flag, never a file, and one that is not in the table is refused with exit status 1.
+Short flags are given one by one: `-l -w`, not `-lw`.
 
 ## Features demonstrated
 
