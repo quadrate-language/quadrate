@@ -826,6 +826,39 @@ static void* function_value(int (*func)(qd_context*)) {
 	return qd_closure_new(raw_fn, NULL, 0);
 }
 
+static atomic_int spawned_ran;
+
+static int spawned_func(qd_context* ctx) {
+	(void)ctx;
+	atomic_store(&spawned_ran, 1);
+	return 0;
+}
+
+TEST(SpawnReleasesTheFunctionWhenItCannotRun) {
+	qd_context* ctx = create_test_context();
+	atomic_store(&spawned_ran, 0);
+	void* func = function_value(spawned_func);
+	qd_struct_retain(func); // one for spawn, one to look at the count with afterwards
+	qd_push_struct(ctx, func);
+
+	// The thread's stack takes its capacity from this one: more than can be allocated, so the
+	// thread starts but gets no context
+	size_t capacity = ctx->st->capacity;
+	ctx->st->capacity = (size_t)1 << 56;
+	usr_thread_raw_spawn(ctx);
+	ctx->st->capacity = capacity;
+
+	ASSERT_EQ(THREAD_OK, (int)pop_int(ctx), "spawn should start the thread");
+	usr_thread_raw_join(ctx);
+	ASSERT_EQ(THREAD_OK, (int)pop_int(ctx), "join should succeed");
+	ASSERT_EQ(0, atomic_load(&spawned_ran), "the function should not have run");
+	ASSERT_EQ(1, (int)atomic_load(&qd_struct_get_header(func)->refcount),
+			"the reference spawn was handed should have been released");
+
+	qd_struct_release(func);
+	destroy_test_context(ctx);
+}
+
 static void* new_once(qd_context* ctx) {
 	usr_thread_raw_once_new(ctx);
 	pop_int(ctx); // discard THREAD_OK

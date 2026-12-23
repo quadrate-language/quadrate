@@ -188,6 +188,9 @@ pub def (m:Map<V>) insert<V>(key:str value:V -- m2:Map<V>)! {
 		keys values states cap new_cap rehash? -> states -> values -> keys
 		new_cap -> cap
 		len -> used
+		// The old arrays are freed, so the map has to hold the new ones before anything below
+		// can fail: the key copy is an allocation.
+		m keys >>keys values >>values states >>states cap >>cap used >>used drop
 	}
 
 	keys states cap key find_slot -> found -> slot
@@ -219,7 +222,7 @@ pub def (m:Map<V>) insert<V>(key:str value:V -- m2:Map<V>)! {
 	// Written through the receiver, and the receiver is what comes back: a container is a
 	// reference (3.2.1), and a fresh struct over the same buffer leaves every earlier copy
 	// live and pointing at a buffer the next grow reallocates and `release` frees.
-	m keys >>keys values >>values states >>states len >>len cap >>cap used >>used
+	m len >>len used >>used
 }
 
 /// Get the value for a key.

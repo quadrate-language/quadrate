@@ -35,6 +35,7 @@ static int thread_entry(void* arg) {
 
 	qd_context* thread_ctx = qd_create_context(data->stack_size);
 	if (!thread_ctx) {
+		qd_struct_release(data->func);
 		free(data);
 		thread_finish(thread);
 		return 1;
@@ -54,17 +55,19 @@ static int thread_entry(void* arg) {
 
 // spawn(func:fn(--) -- thread:ptr)!
 int usr_thread_raw_spawn(qd_context* ctx) {
-	void* func;
+	void* func; // comes with a reference, which the thread takes over once it is created
 	qd_args(ctx, "thread::spawn", "p", &func);
 
 	qd_thread* thread = malloc(sizeof(qd_thread));
 	if (!thread) {
+		qd_struct_release(func);
 		return qd_fail(ctx, THREAD_ERR_CREATE, "thread::spawn: failed to allocate thread");
 	}
 
 	qd_thread_spawn_data* data = malloc(sizeof(qd_thread_spawn_data));
 	if (!data) {
 		free(thread);
+		qd_struct_release(func);
 		return qd_fail(ctx, THREAD_ERR_CREATE, "thread::spawn: failed to allocate thread data");
 	}
 
@@ -83,6 +86,7 @@ int usr_thread_raw_spawn(qd_context* ctx) {
 	if (result != thrd_success) {
 		free(data);
 		free(thread);
+		qd_struct_release(func);
 		return qd_fail(ctx, THREAD_ERR_CREATE, "thread::spawn: failed to create thread");
 	}
 

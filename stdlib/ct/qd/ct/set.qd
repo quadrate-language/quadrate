@@ -158,6 +158,9 @@ pub def (s:Set) add(key:str -- s2:Set)! {
 		keys states cap new_cap set_rehash? -> states -> keys
 		new_cap -> cap
 		len -> used
+		// The old arrays are freed, so the set has to hold the new ones before anything below
+		// can fail: the key copy is an allocation.
+		s keys >>keys states >>states cap >>cap used >>used drop
 	}
 
 	keys states cap key set_find_slot -> found -> slot
@@ -184,7 +187,7 @@ pub def (s:Set) add(key:str -- s2:Set)! {
 	// Written through the receiver, and the receiver is what comes back: a container is a
 	// reference (3.2.1), and a fresh struct over the same buffer leaves every earlier copy
 	// live and pointing at a buffer the next grow reallocates and `release` frees.
-	s keys >>keys states >>states len >>len cap >>cap used >>used
+	s len >>len used >>used
 }
 
 /// Check if an element exists in the set.
