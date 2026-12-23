@@ -326,6 +326,29 @@ Convert C string pointer to Quadrate string.
 
 ---
 
+### `fn` index_of
+
+Find first occurrence of substring.
+
+**Signature:** `(haystack:str needle:str -- index:i64)`
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `haystack` | `str` | String to search in |
+| `needle` | `str` | Substring to find |
+
+| Output | Type | Description |
+|--------|------|-------------|
+| `index` | `i64` | Index of first match, -1 if not found |
+
+**Example:**
+
+```qd
+"hello" "ll" strings::index_of print  // 2
+```
+
+---
+
 ### `fn` index_of_from
 
 Find substring starting from position.
@@ -346,29 +369,6 @@ Find substring starting from position.
 
 ```qd
 "hello hello" "hello" 1 strings::index_of_from print  // 6
-```
-
----
-
-### `fn` index_of
-
-Find first occurrence of substring.
-
-**Signature:** `(haystack:str needle:str -- index:i64)`
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `haystack` | `str` | String to search in |
-| `needle` | `str` | Substring to find |
-
-| Output | Type | Description |
-|--------|------|-------------|
-| `index` | `i64` | Index of first match, -1 if not found |
-
-**Example:**
-
-```qd
-"hello" "ll" strings::index_of print  // 2
 ```
 
 ---
@@ -397,28 +397,6 @@ Insert string at position.
 
 ---
 
-### `fn` is_alphanumeric
-
-Check if string contains only letters and digits.
-
-**Signature:** `(s:str -- result:i64)`
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `s` | `str` | Input string |
-
-| Output | Type | Description |
-|--------|------|-------------|
-| `result` | `i64` | 1 if alphanumeric, 0 otherwise |
-
-**Example:**
-
-```qd
-"Hello123" strings::is_alphanumeric print  // 1
-```
-
----
-
 ### `fn` is_alpha
 
 Check if string contains only letters.
@@ -437,6 +415,28 @@ Check if string contains only letters.
 
 ```qd
 "Hello" strings::is_alpha print  // 1
+```
+
+---
+
+### `fn` is_alphanumeric
+
+Check if string contains only letters and digits.
+
+**Signature:** `(s:str -- result:i64)`
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `s` | `str` | Input string |
+
+| Output | Type | Description |
+|--------|------|-------------|
+| `result` | `i64` | 1 if alphanumeric, 0 otherwise |
+
+**Example:**
+
+```qd
+"Hello123" strings::is_alphanumeric print  // 1
 ```
 
 ---
@@ -766,30 +766,6 @@ Repeat string n times.
 
 ---
 
-### `fn` replace_first
-
-Replace first occurrence only.
-
-**Signature:** `(s:str old:str new:str -- result:str)`
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `s` | `str` | Source string |
-| `old` | `str` | Substring to replace |
-| `new` | `str` | Replacement string |
-
-| Output | Type | Description |
-|--------|------|-------------|
-| `result` | `str` | String with first occurrence replaced |
-
-**Example:**
-
-```qd
-"abab" "ab" "X" strings::replace_first print  // "Xab"
-```
-
----
-
 ### `fn` replace
 
 Replace all occurrences of substring.
@@ -814,6 +790,30 @@ Replace all occurrences of substring.
 
 ```qd
 "hello" "l" "L" strings::replace! print  // "heLLo"
+```
+
+---
+
+### `fn` replace_first
+
+Replace first occurrence only.
+
+**Signature:** `(s:str old:str new:str -- result:str)`
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `s` | `str` | Source string |
+| `old` | `str` | Substring to replace |
+| `new` | `str` | Replacement string |
+
+| Output | Type | Description |
+|--------|------|-------------|
+| `result` | `str` | String with first occurrence replaced |
+
+**Example:**
+
+```qd
+"abab" "ab" "X" strings::replace_first print  // "Xab"
 ```
 
 ---
@@ -900,6 +900,33 @@ Sort array of strings in descending alphabetical order.
 
 ---
 
+### `fn` split
+
+Split string by delimiter.
+
+**Signature:** `(str:str delim:str -- parts:[]str)!`
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `str` | `str` | String to split |
+| `delim` | `str` | Delimiter string |
+
+| Output | Type | Description |
+|--------|------|-------------|
+| `parts` | `[]str` | Array of string parts |
+
+| Error | Description |
+|-------|-------------|
+| `strings::ErrAlloc` | Memory allocation failed |
+
+**Example:**
+
+```qd
+"a,b,c" "," strings::split!  // ["a","b","c"]
+```
+
+---
+
 ### `fn` split_n
 
 Split into at most n parts.
@@ -924,33 +951,6 @@ Split into at most n parts.
 
 ```qd
 "a:b:c:d" ":" 2 strings::split_n!  // ["a", "b:c:d"]
-```
-
----
-
-### `fn` split
-
-Split string by delimiter.
-
-**Signature:** `(str:str delim:str -- parts:[]str)!`
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `str` | `str` | String to split |
-| `delim` | `str` | Delimiter string |
-
-| Output | Type | Description |
-|--------|------|-------------|
-| `parts` | `[]str` | Array of string parts |
-
-| Error | Description |
-|-------|-------------|
-| `strings::ErrAlloc` | Memory allocation failed |
-
-**Example:**
-
-```qd
-"a,b,c" "," strings::split!  // ["a","b","c"]
 ```
 
 ---
@@ -1028,6 +1028,28 @@ Title case - capitalize first letter of each word.
 
 ---
 
+### `fn` trim
+
+Remove leading and trailing whitespace.
+
+**Signature:** `(str:str -- result:str)`
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `str` | `str` | Input string |
+
+| Output | Type | Description |
+|--------|------|-------------|
+| `result` | `str` | Trimmed string |
+
+**Example:**
+
+```qd
+"  hello  " strings::trim print  // "hello"
+```
+
+---
+
 ### `fn` trim_left
 
 Remove leading whitespace.
@@ -1091,28 +1113,6 @@ Remove trailing whitespace.
 
 ```qd
 "hello  " strings::trim_right print  // "hello"
-```
-
----
-
-### `fn` trim
-
-Remove leading and trailing whitespace.
-
-**Signature:** `(str:str -- result:str)`
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `str` | `str` | Input string |
-
-| Output | Type | Description |
-|--------|------|-------------|
-| `result` | `str` | Trimmed string |
-
-**Example:**
-
-```qd
-"  hello  " strings::trim print  // "hello"
 ```
 
 ---

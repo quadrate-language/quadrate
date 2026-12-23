@@ -29,9 +29,27 @@ Check if a string is a valid UUID format.
 
 ---
 
+### `fn` v4
+
+Generate a new random UUIDv4 string. The 122 random bits come from the OS entropy pool (`rand::secure_i64`), so the result is unpredictable and fit for use as an unguessable token.
+
+**Signature:** `( -- uuid:str)`
+
+| Output | Type | Description |
+|--------|------|-------------|
+| `uuid` | `str` | UUID string (36 chars) |
+
+**Example:**
+
+```qd
+uuid::v4  // id
+```
+
+---
+
 ### `fn` v4_seeded
 
-Generate UUID with specific seed (for reproducibility).
+Generate UUID with specific seed (for reproducibility). NOT secure: the output is fully determined by the seed (xorshift64*). Use only for tests and fixtures, never for tokens or IDs that must be unguessable - use `v4` for those.
 
 **Signature:** `(seed:i64 -- uuid:str)`
 
@@ -47,22 +65,4 @@ Generate UUID with specific seed (for reproducibility).
 
 ```qd
 12345 uuid::v4_seeded  // id
-```
-
----
-
-### `fn` v4
-
-Generate a new random UUIDv4 string.
-
-**Signature:** `( -- uuid:str)`
-
-| Output | Type | Description |
-|--------|------|-------------|
-| `uuid` | `str` | UUID string (36 chars) |
-
-**Example:**
-
-```qd
-uuid::v4  // id
 ```

@@ -179,6 +179,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`docs/gen_docs.sh` stopped after the first module on macOS.** Its output order also followed the caller's locale, and a `;` in a parameter, return or error description split the row in two and could make the JSON invalid. The stdlib pages and `docs/api` are regenerated.
 - **`examples/links-api` ended when asked for `/links/abc`**: `parse_int!` aborted the server. An id that is not a number is a 404.
 - **`examples/sha256sum` did not read stdin**, with no file or with `-`, though its help says so; it printed "missing file operand" and exited 0. `-c` on a file with no checksum line in it now fails too.
 - **`examples/sha256sum` and `examples/wc` ignored unknown options.** `sha256sum --chekc SUMS` printed the hash of `SUMS` and exited 0. An argument starting with `-` that is no option is refused with exit status 1, combined short flags such as `-bz` included, and `wc` reads standard input for `-`.

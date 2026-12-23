@@ -53,8 +53,7 @@ Arc cosine, in radians.
 
 | Output | Type | Description |
 |--------|------|-------------|
-| `result` | `d128` | acos(x) in [0, pi] |
-| ` NaN outside [-1, 1]` | `` |  |
+| `result` | `d128` | acos(x) in [0, pi]; NaN outside [-1, 1] |
 
 **Example:**
 
@@ -76,13 +75,34 @@ Arc sine, in radians.
 
 | Output | Type | Description |
 |--------|------|-------------|
-| `result` | `d128` | asin(x) in [-pi/2, pi/2] |
-| ` NaN outside [-1, 1]` | `` |  |
+| `result` | `d128` | asin(x) in [-pi/2, pi/2]; NaN outside [-1, 1] |
 
 **Example:**
 
 ```qd
 1d decimal::asin print  // 1.570796326794896619231321691639751
+```
+
+---
+
+### `fn` atan
+
+Arc tangent, in radians.
+
+**Signature:** `(x:d128 -- result:d128)`
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `x` | `d128` | Any value |
+
+| Output | Type | Description |
+|--------|------|-------------|
+| `result` | `d128` | atan(x) in [-pi/2, pi/2] |
+
+**Example:**
+
+```qd
+1d decimal::atan print  // 0.7853981633974483096156608458198757
 ```
 
 ---
@@ -106,28 +126,6 @@ Angle of the point (x, y) from the positive x axis, in radians.
 
 ```qd
 1d -1d decimal::atan2 print  // 2.356194490192344928846982537459627
-```
-
----
-
-### `fn` atan
-
-Arc tangent, in radians.
-
-**Signature:** `(x:d128 -- result:d128)`
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `x` | `d128` | Any value |
-
-| Output | Type | Description |
-|--------|------|-------------|
-| `result` | `d128` | atan(x) in [-pi/2, pi/2] |
-
-**Example:**
-
-```qd
-1d decimal::atan print  // 0.7853981633974483096156608458198757
 ```
 
 ---
@@ -492,8 +490,7 @@ Natural logarithm, correctly rounded.
 
 | Output | Type | Description |
 |--------|------|-------------|
-| `result` | `d128` | ln(x) |
-| ` -inf for 0, NaN for a negative x` | `` |  |
+| `result` | `d128` | ln(x); -inf for 0, NaN for a negative x |
 
 **Example:**
 
@@ -537,8 +534,7 @@ Exponent of x's leading digit: floor(log10(|x|)) for a finite non-zero x.
 
 | Output | Type | Description |
 |--------|------|-------------|
-| `result` | `d128` | The exponent |
-| ` -inf for 0` | `` |  |
+| `result` | `d128` | The exponent; -inf for 0 |
 
 **Example:**
 
@@ -710,8 +706,7 @@ x rounded to the exponent of like: to the same number of decimal places.
 
 | Output | Type | Description |
 |--------|------|-------------|
-| `result` | `d128` | x with like's exponent |
-| ` NaN if it will not fit 34 digits` | `` |  |
+| `result` | `d128` | x with like's exponent; NaN if it will not fit 34 digits |
 
 **Example:**
 
@@ -766,29 +761,6 @@ IEEE remainder: x - n*y where n is x/y rounded to the nearest integer, ties to e
 
 ---
 
-### `fn` round_even
-
-Round to an integral value, ties to even.
-
-**Signature:** `(x:d128 -- result:d128)`
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `x` | `d128` | Value |
-
-| Output | Type | Description |
-|--------|------|-------------|
-| `result` | `d128` | Nearest integer |
-| ` 2.5 goes to 2` | `` |  |
-
-**Example:**
-
-```qd
-2.5d decimal::round_even print  // 2
-```
-
----
-
 ### `fn` round
 
 Round to an integral value, ties away from zero.
@@ -801,13 +773,34 @@ Round to an integral value, ties away from zero.
 
 | Output | Type | Description |
 |--------|------|-------------|
-| `result` | `d128` | Nearest integer |
-| ` 2.5 goes to 3` | `` |  |
+| `result` | `d128` | Nearest integer; 2.5 goes to 3 |
 
 **Example:**
 
 ```qd
 2.5d decimal::round print  // 3
+```
+
+---
+
+### `fn` round_even
+
+Round to an integral value, ties to even.
+
+**Signature:** `(x:d128 -- result:d128)`
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `x` | `d128` | Value |
+
+| Output | Type | Description |
+|--------|------|-------------|
+| `result` | `d128` | Nearest integer; 2.5 goes to 2 |
+
+**Example:**
+
+```qd
+2.5d decimal::round_even print  // 2
 ```
 
 ---
@@ -869,8 +862,7 @@ Square root, correctly rounded.
 
 | Output | Type | Description |
 |--------|------|-------------|
-| `result` | `d128` | Square root of x |
-| ` NaN for a negative x` | `` |  |
+| `result` | `d128` | Square root of x; NaN for a negative x |
 
 **Example:**
 

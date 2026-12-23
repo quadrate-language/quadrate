@@ -101,6 +101,28 @@ Get the file extension (including dot).
 
 ---
 
+### `fn` has_ext
+
+Check if path has an extension.
+
+**Signature:** `(path:str -- result:i64)`
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `path` | `str` | File path |
+
+| Output | Type | Description |
+|--------|------|-------------|
+| `result` | `i64` | 1 if has extension, 0 otherwise |
+
+**Example:**
+
+```qd
+"file.txt" path::has_ext  // 1
+```
+
+---
+
 ### `fn` has_extension
 
 Check if a path matches a simple extension filter.
@@ -120,28 +142,6 @@ Check if a path matches a simple extension filter.
 
 ```qd
 "file.txt" "txt" path::has_extension  // 1
-```
-
----
-
-### `fn` has_ext
-
-Check if path has an extension.
-
-**Signature:** `(path:str -- result:i64)`
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `path` | `str` | File path |
-
-| Output | Type | Description |
-|--------|------|-------------|
-| `result` | `i64` | 1 if has extension, 0 otherwise |
-
-**Example:**
-
-```qd
-"file.txt" path::has_ext  // 1
 ```
 
 ---

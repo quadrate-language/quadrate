@@ -153,6 +153,16 @@
   ],
   "functions": [
     {
+      "name": "add",
+      "signature": "(ts:i64 duration:i64 -- new_ts:i64)",
+      "failable": false,
+      "description": "Add duration to a timestamp. Both are in nanoseconds: ts as time::now returns it, the duration as the time constants (time::Second, time::Day, ...) express it.",
+      "params": [{"name": "ts", "type": "i64", "description": "Timestamp in nanoseconds since the epoch (as from time::now)"}, {"name": "duration", "type": "i64", "description": "Duration in nanoseconds (e.g. time::Day 4 *)"}],
+      "returns": [{"name": "new_ts", "type": "i64", "description": "New timestamp in nanoseconds"}],
+      "errors": [],
+      "examples": ["time::now time::Day 4 * time::add print"]
+    },
+    {
       "name": "add_days",
       "signature": "(ts:i64 days:i64 -- new_ts:i64)",
       "failable": false,
@@ -181,16 +191,6 @@
       "returns": [{"name": "new_ts", "type": "i64", "description": "New timestamp"}],
       "errors": [],
       "examples": ["time::unix 30 time::add_minutes print"]
-    },
-    {
-      "name": "add",
-      "signature": "(ts:i64 duration:i64 -- new_ts:i64)",
-      "failable": false,
-      "description": "Add duration to a timestamp. Both are in nanoseconds: ts as time::now returns it, the duration as the time constants (time::Second, time::Day, ...) express it.",
-      "params": [{"name": "ts", "type": "i64", "description": "Timestamp in nanoseconds since the epoch (as from time::now)"}, {"name": "duration", "type": "i64", "description": "Duration in nanoseconds (e.g. time::Day 4 *)"}],
-      "returns": [{"name": "new_ts", "type": "i64", "description": "New timestamp in nanoseconds"}],
-      "errors": [],
-      "examples": ["time::now time::Day 4 * time::add print"]
     },
     {
       "name": "after",
@@ -223,6 +223,16 @@
       "examples": ["2024 1 15 12 30 0 time::date print"]
     },
     {
+      "name": "day",
+      "signature": "(ts:i64 -- d:i64)",
+      "failable": false,
+      "description": "Extract day of month from Unix timestamp (1-31).",
+      "params": [{"name": "ts", "type": "i64", "description": "Unix timestamp in seconds"}],
+      "returns": [{"name": "d", "type": "i64", "description": "Day of month"}],
+      "errors": [],
+      "examples": ["time::unix time::day print"]
+    },
+    {
       "name": "days_between",
       "signature": "(ts1:i64 ts2:i64 -- days:i64)",
       "failable": false,
@@ -253,16 +263,6 @@
       "examples": ["2024 time::days_in_year print  // 366"]
     },
     {
-      "name": "day",
-      "signature": "(ts:i64 -- d:i64)",
-      "failable": false,
-      "description": "Extract day of month from Unix timestamp (1-31).",
-      "params": [{"name": "ts", "type": "i64", "description": "Unix timestamp in seconds"}],
-      "returns": [{"name": "d", "type": "i64", "description": "Day of month"}],
-      "errors": [],
-      "examples": ["time::unix time::day print"]
-    },
-    {
       "name": "end_of_day",
       "signature": "(ts:i64 -- end_ts:i64)",
       "failable": false,
@@ -283,16 +283,6 @@
       "examples": ["time::unix \"%Y-%m-%d %H:%M:%S\" time::format! print"]
     },
     {
-      "name": "hours_between",
-      "signature": "(ts1:i64 ts2:i64 -- hours:i64)",
-      "failable": false,
-      "description": "Get number of full hours between two timestamps.",
-      "params": [{"name": "ts1", "type": "i64", "description": "First timestamp in seconds"}, {"name": "ts2", "type": "i64", "description": "Second timestamp in seconds"}],
-      "returns": [{"name": "hours", "type": "i64", "description": "Number of full hours between timestamps (absolute)"}],
-      "errors": [],
-      "examples": ["end_ts start_ts time::hours_between print"]
-    },
-    {
       "name": "hour",
       "signature": "(ts:i64 -- h:i64)",
       "failable": false,
@@ -303,14 +293,14 @@
       "examples": ["time::unix time::hour print"]
     },
     {
-      "name": "is_leap_year",
-      "signature": "(yr:i64 -- is_leap:i64)",
+      "name": "hours_between",
+      "signature": "(ts1:i64 ts2:i64 -- hours:i64)",
       "failable": false,
-      "description": "Check if year is a leap year.",
-      "params": [{"name": "yr", "type": "i64", "description": "Year to check"}],
-      "returns": [{"name": "is_leap", "type": "i64", "description": "1 if leap year, 0 otherwise"}],
+      "description": "Get number of full hours between two timestamps.",
+      "params": [{"name": "ts1", "type": "i64", "description": "First timestamp in seconds"}, {"name": "ts2", "type": "i64", "description": "Second timestamp in seconds"}],
+      "returns": [{"name": "hours", "type": "i64", "description": "Number of full hours between timestamps (absolute)"}],
       "errors": [],
-      "examples": ["2024 time::is_leap_year print  // 1"]
+      "examples": ["end_ts start_ts time::hours_between print"]
     },
     {
       "name": "iso_week",
@@ -321,6 +311,16 @@
       "returns": [{"name": "week", "type": "i64", "description": "ISO week number"}],
       "errors": [],
       "examples": ["time::unix time::iso_week print"]
+    },
+    {
+      "name": "is_leap_year",
+      "signature": "(yr:i64 -- is_leap:i64)",
+      "failable": false,
+      "description": "Check if year is a leap year.",
+      "params": [{"name": "yr", "type": "i64", "description": "Year to check"}],
+      "returns": [{"name": "is_leap", "type": "i64", "description": "1 if leap year, 0 otherwise"}],
+      "errors": [],
+      "examples": ["2024 time::is_leap_year print  // 1"]
     },
     {
       "name": "is_weekday",
@@ -473,16 +473,6 @@
       "examples": ["time::unix time::weekday print"]
     },
     {
-      "name": "year_day",
-      "signature": "(ts:i64 -- yd:i64)",
-      "failable": false,
-      "description": "Get day of year from Unix timestamp (1-366).",
-      "params": [{"name": "ts", "type": "i64", "description": "Unix timestamp in seconds"}],
-      "returns": [{"name": "yd", "type": "i64", "description": "Day of year"}],
-      "errors": [],
-      "examples": ["time::unix time::year_day print"]
-    },
-    {
       "name": "year",
       "signature": "(ts:i64 -- yr:i64)",
       "failable": false,
@@ -491,6 +481,16 @@
       "returns": [{"name": "yr", "type": "i64", "description": "Year (e.g., 2024)"}],
       "errors": [],
       "examples": ["time::unix time::year print"]
+    },
+    {
+      "name": "year_day",
+      "signature": "(ts:i64 -- yd:i64)",
+      "failable": false,
+      "description": "Get day of year from Unix timestamp (1-366).",
+      "params": [{"name": "ts", "type": "i64", "description": "Unix timestamp in seconds"}],
+      "returns": [{"name": "yd", "type": "i64", "description": "Day of year"}],
+      "errors": [],
+      "examples": ["time::unix time::year_day print"]
     }
   ]
 }

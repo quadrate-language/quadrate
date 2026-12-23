@@ -126,16 +126,6 @@
       "examples": ["-5.0 math::abs print  // 5"]
     },
     {
-      "name": "acosh",
-      "signature": "(x:f64 -- result:f64)",
-      "failable": false,
-      "description": "Inverse hyperbolic cosine.",
-      "params": [{"name": "x", "type": "f64", "description": "Value >= 1"}],
-      "returns": [{"name": "result", "type": "f64", "description": "Inverse hyperbolic cosine of x"}],
-      "errors": [],
-      "examples": ["1.0 math::acosh print  // 0"]
-    },
-    {
       "name": "acos",
       "signature": "(x:f64 -- result:f64)",
       "failable": false,
@@ -144,6 +134,16 @@
       "returns": [{"name": "result", "type": "f64", "description": "Angle in radians [0, π]"}],
       "errors": [],
       "examples": ["1.0 math::acos print  // 0"]
+    },
+    {
+      "name": "acosh",
+      "signature": "(x:f64 -- result:f64)",
+      "failable": false,
+      "description": "Inverse hyperbolic cosine.",
+      "params": [{"name": "x", "type": "f64", "description": "Value >= 1"}],
+      "returns": [{"name": "result", "type": "f64", "description": "Inverse hyperbolic cosine of x"}],
+      "errors": [],
+      "examples": ["1.0 math::acosh print  // 0"]
     },
     {
       "name": "add",
@@ -176,6 +176,16 @@
       "examples": ["v4 other4 add -> sum"]
     },
     {
+      "name": "angle",
+      "signature": "(v:Vec2) angle( -- result:f64)",
+      "failable": false,
+      "description": "Angle of this vector from positive X axis.",
+      "params": [],
+      "returns": [{"name": "result", "type": "f64", "description": "Angle in radians [-π, π]"}],
+      "errors": [],
+      "examples": ["v2 angle -> a"]
+    },
+    {
       "name": "angle_between",
       "signature": "(v:Vec3) angle_between(other:Vec3 -- result:f64)",
       "failable": false,
@@ -186,14 +196,14 @@
       "examples": ["v3 other3 angle_between -> a"]
     },
     {
-      "name": "angle",
-      "signature": "(v:Vec2) angle( -- result:f64)",
+      "name": "asin",
+      "signature": "(x:f64 -- result:f64)",
       "failable": false,
-      "description": "Angle of this vector from positive X axis.",
-      "params": [],
-      "returns": [{"name": "result", "type": "f64", "description": "Angle in radians [-π, π]"}],
+      "description": "Arc sine (inverse sine).",
+      "params": [{"name": "x", "type": "f64", "description": "Value in range [-1, 1]"}],
+      "returns": [{"name": "result", "type": "f64", "description": "Angle in radians [-π/2, π/2]"}],
       "errors": [],
-      "examples": ["v2 angle -> a"]
+      "examples": ["0.0 math::asin print  // 0"]
     },
     {
       "name": "asinh",
@@ -206,14 +216,14 @@
       "examples": ["0.0 math::asinh print  // 0"]
     },
     {
-      "name": "asin",
+      "name": "atan",
       "signature": "(x:f64 -- result:f64)",
       "failable": false,
-      "description": "Arc sine (inverse sine).",
-      "params": [{"name": "x", "type": "f64", "description": "Value in range [-1, 1]"}],
+      "description": "Arc tangent (inverse tangent).",
+      "params": [{"name": "x", "type": "f64", "description": "Any value"}],
       "returns": [{"name": "result", "type": "f64", "description": "Angle in radians [-π/2, π/2]"}],
       "errors": [],
-      "examples": ["0.0 math::asin print  // 0"]
+      "examples": ["0.0 math::atan print  // 0"]
     },
     {
       "name": "atan2",
@@ -234,16 +244,6 @@
       "returns": [{"name": "result", "type": "f64", "description": "Inverse hyperbolic tangent of x"}],
       "errors": [],
       "examples": ["0.0 math::atanh print  // 0"]
-    },
-    {
-      "name": "atan",
-      "signature": "(x:f64 -- result:f64)",
-      "failable": false,
-      "description": "Arc tangent (inverse tangent).",
-      "params": [{"name": "x", "type": "f64", "description": "Any value"}],
-      "returns": [{"name": "result", "type": "f64", "description": "Angle in radians [-π/2, π/2]"}],
-      "errors": [],
-      "examples": ["0.0 math::atan print  // 0"]
     },
     {
       "name": "bezier2",
@@ -296,16 +296,6 @@
       "examples": []
     },
     {
-      "name": "cbrt",
-      "signature": "(x:f64 -- result:f64)",
-      "failable": false,
-      "description": "Cube root.",
-      "params": [{"name": "x", "type": "f64", "description": "Any value"}],
-      "returns": [{"name": "result", "type": "f64", "description": "Cube root of x"}],
-      "errors": [],
-      "examples": ["8.0 math::cbrt print  // 2"]
-    },
-    {
       "name": "cb",
       "signature": "(x:f64 -- f64)",
       "failable": false,
@@ -314,6 +304,16 @@
       "returns": [{"name": "result", "type": "f64", "description": "x * x * x"}],
       "errors": [],
       "examples": ["2.0 math::cb print  // 8"]
+    },
+    {
+      "name": "cbrt",
+      "signature": "(x:f64 -- result:f64)",
+      "failable": false,
+      "description": "Cube root.",
+      "params": [{"name": "x", "type": "f64", "description": "Any value"}],
+      "returns": [{"name": "result", "type": "f64", "description": "Cube root of x"}],
+      "errors": [],
+      "examples": ["8.0 math::cbrt print  // 2"]
     },
     {
       "name": "ceil",
@@ -346,16 +346,6 @@
       "examples": ["q conjugate -> q_conj"]
     },
     {
-      "name": "cosh",
-      "signature": "(x:f64 -- result:f64)",
-      "failable": false,
-      "description": "Hyperbolic cosine.",
-      "params": [{"name": "x", "type": "f64", "description": "Any value"}],
-      "returns": [{"name": "result", "type": "f64", "description": "Hyperbolic cosine of x"}],
-      "errors": [],
-      "examples": ["0.0 math::cosh print  // 1"]
-    },
-    {
       "name": "cos",
       "signature": "(x:f64 -- result:f64)",
       "failable": false,
@@ -364,6 +354,16 @@
       "returns": [{"name": "result", "type": "f64", "description": "Cosine value [-1, 1]"}],
       "errors": [],
       "examples": ["0.0 math::cos print  // 1"]
+    },
+    {
+      "name": "cosh",
+      "signature": "(x:f64 -- result:f64)",
+      "failable": false,
+      "description": "Hyperbolic cosine.",
+      "params": [{"name": "x", "type": "f64", "description": "Any value"}],
+      "returns": [{"name": "result", "type": "f64", "description": "Hyperbolic cosine of x"}],
+      "errors": [],
+      "examples": ["0.0 math::cosh print  // 1"]
     },
     {
       "name": "cross",
@@ -466,16 +466,6 @@
       "examples": ["v4 other4 dot -> d"]
     },
     {
-      "name": "exp2",
-      "signature": "(x:f64 -- result:f64)",
-      "failable": false,
-      "description": "Exponential base 2 (2^x).",
-      "params": [{"name": "x", "type": "f64", "description": "Exponent"}],
-      "returns": [{"name": "result", "type": "f64", "description": "2 raised to x"}],
-      "errors": [],
-      "examples": ["3.0 math::exp2 print  // 8"]
-    },
-    {
       "name": "exp",
       "signature": "(x:f64 -- result:f64)",
       "failable": false,
@@ -484,6 +474,16 @@
       "returns": [{"name": "result", "type": "f64", "description": "e raised to x"}],
       "errors": [],
       "examples": ["1.0 math::exp print  // 2.71828 (e)"]
+    },
+    {
+      "name": "exp2",
+      "signature": "(x:f64 -- result:f64)",
+      "failable": false,
+      "description": "Exponential base 2 (2^x).",
+      "params": [{"name": "x", "type": "f64", "description": "Exponent"}],
+      "returns": [{"name": "result", "type": "f64", "description": "2 raised to x"}],
+      "errors": [],
+      "examples": ["3.0 math::exp2 print  // 8"]
     },
     {
       "name": "fac",
@@ -536,14 +536,14 @@
       "examples": ["math::inf print  // inf"]
     },
     {
-      "name": "inverse_lerp",
-      "signature": "(a:f64 b:f64 v:f64 -- result:f64)",
+      "name": "inv",
+      "signature": "(x:f64 -- f64)",
       "failable": false,
-      "description": "Inverse lerp - find t given a value between a and b.",
-      "params": [{"name": "a", "type": "f64", "description": "Start value"}, {"name": "b", "type": "f64", "description": "End value"}, {"name": "v", "type": "f64", "description": "Value to find t for"}],
-      "returns": [{"name": "result", "type": "f64", "description": "Interpolation factor t where lerp(a, b, t) = v"}],
+      "description": "Reciprocal (1/x).",
+      "params": [{"name": "x", "type": "f64", "description": "Non-zero value"}],
+      "returns": [{"name": "result", "type": "f64", "description": "1/x"}],
       "errors": [],
-      "examples": ["0.0 10.0 5.0 math::inverse_lerp print  // 0.5"]
+      "examples": ["4.0 math::inv print  // 0.25"]
     },
     {
       "name": "inverse",
@@ -566,14 +566,14 @@
       "examples": ["q inverse -> q_inv"]
     },
     {
-      "name": "inv",
-      "signature": "(x:f64 -- f64)",
+      "name": "inverse_lerp",
+      "signature": "(a:f64 b:f64 v:f64 -- result:f64)",
       "failable": false,
-      "description": "Reciprocal (1/x).",
-      "params": [{"name": "x", "type": "f64", "description": "Non-zero value"}],
-      "returns": [{"name": "result", "type": "f64", "description": "1/x"}],
+      "description": "Inverse lerp - find t given a value between a and b.",
+      "params": [{"name": "a", "type": "f64", "description": "Start value"}, {"name": "b", "type": "f64", "description": "End value"}, {"name": "v", "type": "f64", "description": "Value to find t for"}],
+      "returns": [{"name": "result", "type": "f64", "description": "Interpolation factor t where lerp(a, b, t) = v"}],
       "errors": [],
-      "examples": ["4.0 math::inv print  // 0.25"]
+      "examples": ["0.0 10.0 5.0 math::inverse_lerp print  // 0.5"]
     },
     {
       "name": "is_finite",
@@ -616,6 +616,36 @@
       "examples": ["q length -> len"]
     },
     {
+      "name": "length",
+      "signature": "(v:Vec2) length( -- result:f64)",
+      "failable": false,
+      "description": "Length (magnitude) of this vector.",
+      "params": [],
+      "returns": [{"name": "result", "type": "f64", "description": "Length of vector"}],
+      "errors": [],
+      "examples": ["v2 length -> len"]
+    },
+    {
+      "name": "length",
+      "signature": "(v:Vec3) length( -- result:f64)",
+      "failable": false,
+      "description": "Length (magnitude) of this vector.",
+      "params": [],
+      "returns": [{"name": "result", "type": "f64", "description": "Length of vector"}],
+      "errors": [],
+      "examples": ["v3 length -> len"]
+    },
+    {
+      "name": "length",
+      "signature": "(v:Vec4) length( -- result:f64)",
+      "failable": false,
+      "description": "Length (magnitude) of this vector.",
+      "params": [],
+      "returns": [{"name": "result", "type": "f64", "description": "Length of vector"}],
+      "errors": [],
+      "examples": ["v4 length -> len"]
+    },
+    {
       "name": "length_sq",
       "signature": "(q:Quat) length_sq( -- result:f64)",
       "failable": false,
@@ -654,36 +684,6 @@
       "returns": [{"name": "result", "type": "f64", "description": "Squared length of vector"}],
       "errors": [],
       "examples": ["v4 length_sq -> len_sq"]
-    },
-    {
-      "name": "length",
-      "signature": "(v:Vec2) length( -- result:f64)",
-      "failable": false,
-      "description": "Length (magnitude) of this vector.",
-      "params": [],
-      "returns": [{"name": "result", "type": "f64", "description": "Length of vector"}],
-      "errors": [],
-      "examples": ["v2 length -> len"]
-    },
-    {
-      "name": "length",
-      "signature": "(v:Vec3) length( -- result:f64)",
-      "failable": false,
-      "description": "Length (magnitude) of this vector.",
-      "params": [],
-      "returns": [{"name": "result", "type": "f64", "description": "Length of vector"}],
-      "errors": [],
-      "examples": ["v3 length -> len"]
-    },
-    {
-      "name": "length",
-      "signature": "(v:Vec4) length( -- result:f64)",
-      "failable": false,
-      "description": "Length (magnitude) of this vector.",
-      "params": [],
-      "returns": [{"name": "result", "type": "f64", "description": "Length of vector"}],
-      "errors": [],
-      "examples": ["v4 length -> len"]
     },
     {
       "name": "lerp",
@@ -736,6 +736,16 @@
       "examples": ["2.718281828 math::ln print  // 1"]
     },
     {
+      "name": "log",
+      "signature": "(x:f64 base:f64 -- result:f64)",
+      "failable": false,
+      "description": "Logarithm with arbitrary base.",
+      "params": [{"name": "x", "type": "f64", "description": "Positive value"}, {"name": "base", "type": "f64", "description": "Logarithm base"}],
+      "returns": [{"name": "result", "type": "f64", "description": "log_base(x)"}],
+      "errors": [],
+      "examples": ["8.0 2.0 math::log print  // 3"]
+    },
+    {
       "name": "log10",
       "signature": "(x:f64 -- result:f64)",
       "failable": false,
@@ -754,16 +764,6 @@
       "returns": [{"name": "result", "type": "f64", "description": "Log base 2 of x"}],
       "errors": [],
       "examples": ["8.0 math::log2 print  // 3"]
-    },
-    {
-      "name": "log",
-      "signature": "(x:f64 base:f64 -- result:f64)",
-      "failable": false,
-      "description": "Logarithm with arbitrary base.",
-      "params": [{"name": "x", "type": "f64", "description": "Positive value"}, {"name": "base", "type": "f64", "description": "Logarithm base"}],
-      "returns": [{"name": "result", "type": "f64", "description": "log_base(x)"}],
-      "errors": [],
-      "examples": ["8.0 2.0 math::log print  // 3"]
     },
     {
       "name": "mat4_from_quat",
@@ -1076,16 +1076,6 @@
       "examples": ["0.0 10.0 0.0 100.0 5.0 math::remap print  // 50"]
     },
     {
-      "name": "rotate_vec3",
-      "signature": "(q:Quat) rotate_vec3(v:Vec3 -- result:Vec3)",
-      "failable": false,
-      "description": "Rotate a Vec3 by this quaternion.",
-      "params": [{"name": "v", "type": "Vec3", "description": "Vector to rotate"}],
-      "returns": [{"name": "result", "type": "Vec3", "description": "Rotated vector"}],
-      "errors": [],
-      "examples": ["q point rotate_vec3 -> rotated"]
-    },
-    {
       "name": "rotate",
       "signature": "(v:Vec2) rotate(angle:f64 -- result:Vec2)",
       "failable": false,
@@ -1094,6 +1084,16 @@
       "returns": [{"name": "result", "type": "Vec2", "description": "Rotated vector"}],
       "errors": [],
       "examples": ["v2 1.57 rotate -> rotated"]
+    },
+    {
+      "name": "rotate_vec3",
+      "signature": "(q:Quat) rotate_vec3(v:Vec3 -- result:Vec3)",
+      "failable": false,
+      "description": "Rotate a Vec3 by this quaternion.",
+      "params": [{"name": "v", "type": "Vec3", "description": "Vector to rotate"}],
+      "returns": [{"name": "result", "type": "Vec3", "description": "Rotated vector"}],
+      "errors": [],
+      "examples": ["q point rotate_vec3 -> rotated"]
     },
     {
       "name": "round",
@@ -1146,16 +1146,6 @@
       "examples": ["-5.0 math::sign print  // -1"]
     },
     {
-      "name": "sinh",
-      "signature": "(x:f64 -- result:f64)",
-      "failable": false,
-      "description": "Hyperbolic sine.",
-      "params": [{"name": "x", "type": "f64", "description": "Any value"}],
-      "returns": [{"name": "result", "type": "f64", "description": "Hyperbolic sine of x"}],
-      "errors": [],
-      "examples": ["1.0 math::sinh print  // 1.1752"]
-    },
-    {
       "name": "sin",
       "signature": "(x:f64 -- result:f64)",
       "failable": false,
@@ -1164,6 +1154,16 @@
       "returns": [{"name": "result", "type": "f64", "description": "Sine value [-1, 1]"}],
       "errors": [],
       "examples": ["0.0 math::sin print  // 0"]
+    },
+    {
+      "name": "sinh",
+      "signature": "(x:f64 -- result:f64)",
+      "failable": false,
+      "description": "Hyperbolic sine.",
+      "params": [{"name": "x", "type": "f64", "description": "Any value"}],
+      "returns": [{"name": "result", "type": "f64", "description": "Hyperbolic sine of x"}],
+      "errors": [],
+      "examples": ["1.0 math::sinh print  // 1.1752"]
     },
     {
       "name": "slerp",
@@ -1196,16 +1196,6 @@
       "examples": ["0.0 1.0 0.5 math::smoothstep print  // 0.5"]
     },
     {
-      "name": "sqrt",
-      "signature": "(x:f64 -- result:f64)",
-      "failable": false,
-      "description": "Square root.",
-      "params": [{"name": "x", "type": "f64", "description": "Non-negative value"}],
-      "returns": [{"name": "result", "type": "f64", "description": "Square root of x"}],
-      "errors": [],
-      "examples": ["4.0 math::sqrt print  // 2"]
-    },
-    {
       "name": "sq",
       "signature": "(x:f64 -- f64)",
       "failable": false,
@@ -1214,6 +1204,16 @@
       "returns": [{"name": "result", "type": "f64", "description": "x * x"}],
       "errors": [],
       "examples": ["3.0 math::sq print  // 9"]
+    },
+    {
+      "name": "sqrt",
+      "signature": "(x:f64 -- result:f64)",
+      "failable": false,
+      "description": "Square root.",
+      "params": [{"name": "x", "type": "f64", "description": "Non-negative value"}],
+      "returns": [{"name": "result", "type": "f64", "description": "Square root of x"}],
+      "errors": [],
+      "examples": ["4.0 math::sqrt print  // 2"]
     },
     {
       "name": "subtract",
@@ -1246,16 +1246,6 @@
       "examples": ["v4 other4 subtract -> diff"]
     },
     {
-      "name": "tanh",
-      "signature": "(x:f64 -- result:f64)",
-      "failable": false,
-      "description": "Hyperbolic tangent.",
-      "params": [{"name": "x", "type": "f64", "description": "Any value"}],
-      "returns": [{"name": "result", "type": "f64", "description": "Hyperbolic tangent of x [-1, 1]"}],
-      "errors": [],
-      "examples": ["0.0 math::tanh print  // 0"]
-    },
-    {
       "name": "tan",
       "signature": "(x:f64 -- result:f64)",
       "failable": false,
@@ -1264,6 +1254,16 @@
       "returns": [{"name": "result", "type": "f64", "description": "Tangent value"}],
       "errors": [],
       "examples": ["0.0 math::tan print  // 0"]
+    },
+    {
+      "name": "tanh",
+      "signature": "(x:f64 -- result:f64)",
+      "failable": false,
+      "description": "Hyperbolic tangent.",
+      "params": [{"name": "x", "type": "f64", "description": "Any value"}],
+      "returns": [{"name": "result", "type": "f64", "description": "Hyperbolic tangent of x [-1, 1]"}],
+      "errors": [],
+      "examples": ["0.0 math::tanh print  // 0"]
     },
     {
       "name": "transform_point",
@@ -1336,16 +1336,6 @@
       "examples": ["1.0 2.0 3.0 4.0 5.0 6.0 math::v3_dot  // 32.0"]
     },
     {
-      "name": "v3_length_sq",
-      "signature": "(x:f64 y:f64 z:f64 -- l:f64)",
-      "failable": false,
-      "description": "Squared length of a vector on the stack.",
-      "params": [],
-      "returns": [],
-      "errors": [],
-      "examples": ["1.0 2.0 2.0 math::v3_length_sq  // 9.0"]
-    },
-    {
       "name": "v3_length",
       "signature": "(x:f64 y:f64 z:f64 -- l:f64)",
       "failable": false,
@@ -1354,6 +1344,16 @@
       "returns": [],
       "errors": [],
       "examples": ["1.0 2.0 2.0 math::v3_length  // 3.0"]
+    },
+    {
+      "name": "v3_length_sq",
+      "signature": "(x:f64 y:f64 z:f64 -- l:f64)",
+      "failable": false,
+      "description": "Squared length of a vector on the stack.",
+      "params": [],
+      "returns": [],
+      "errors": [],
+      "examples": ["1.0 2.0 2.0 math::v3_length_sq  // 9.0"]
     },
     {
       "name": "v3_normalize",

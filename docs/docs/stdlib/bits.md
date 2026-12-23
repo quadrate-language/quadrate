@@ -424,6 +424,29 @@ Rotate bits right within a width. A count of `w` or more is reduced modulo `w`.
 
 ---
 
+### `fn` set_bit
+
+Set a bit to 1.
+
+**Signature:** `(value:i64 bit_pos:i64 -- result:i64)`
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `value` | `i64` | Input value |
+| `bit_pos` | `i64` | Bit position to set |
+
+| Output | Type | Description |
+|--------|------|-------------|
+| `result` | `i64` | Value with bit set |
+
+**Example:**
+
+```qd
+0b1000 1 bits::set_bit print  // 10 (0b1010)
+```
+
+---
+
 ### `fn` set_bits
 
 Set a bit field in a value.
@@ -445,29 +468,6 @@ Set a bit field in a value.
 
 ```qd
 0 0b101 2 3 bits::set_bits print  // 20 (0b10100)
-```
-
----
-
-### `fn` set_bit
-
-Set a bit to 1.
-
-**Signature:** `(value:i64 bit_pos:i64 -- result:i64)`
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `value` | `i64` | Input value |
-| `bit_pos` | `i64` | Bit position to set |
-
-| Output | Type | Description |
-|--------|------|-------------|
-| `result` | `i64` | Value with bit set |
-
-**Example:**
-
-```qd
-0b1000 1 bits::set_bit print  // 10 (0b1010)
 ```
 
 ---

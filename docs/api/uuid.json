@@ -19,24 +19,24 @@
       "examples": ["\"550e8400-e29b-41d4-a716-446655440000\" uuid::is_valid -> result"]
     },
     {
-      "name": "v4_seeded",
-      "signature": "(seed:i64 -- uuid:str)",
-      "failable": false,
-      "description": "Generate UUID with specific seed (for reproducibility).",
-      "params": [{"name": "seed", "type": "i64", "description": "Seed value"}],
-      "returns": [{"name": "uuid", "type": "str", "description": "UUID string (36 chars)"}],
-      "errors": [],
-      "examples": ["12345 uuid::v4_seeded -> id"]
-    },
-    {
       "name": "v4",
       "signature": "( -- uuid:str)",
       "failable": false,
-      "description": "Generate a new random UUIDv4 string.",
+      "description": "Generate a new random UUIDv4 string. The 122 random bits come from the OS entropy pool (`rand::secure_i64`), so the result is unpredictable and fit for use as an unguessable token.",
       "params": [],
       "returns": [{"name": "uuid", "type": "str", "description": "UUID string (36 chars)"}],
       "errors": [],
       "examples": ["uuid::v4 -> id"]
+    },
+    {
+      "name": "v4_seeded",
+      "signature": "(seed:i64 -- uuid:str)",
+      "failable": false,
+      "description": "Generate UUID with specific seed (for reproducibility). NOT secure: the output is fully determined by the seed (xorshift64*). Use only for tests and fixtures, never for tokens or IDs that must be unguessable - use `v4` for those.",
+      "params": [{"name": "seed", "type": "i64", "description": "Seed value"}],
+      "returns": [{"name": "uuid", "type": "str", "description": "UUID string (36 chars)"}],
+      "errors": [],
+      "examples": ["12345 uuid::v4_seeded -> id"]
     }
   ]
 }

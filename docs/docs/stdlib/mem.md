@@ -38,6 +38,33 @@ every one of its callers fallible for a condition none of them can act on.
 
 ## Functions
 
+### `fn` alloc
+
+Allocate memory.
+
+**Signature:** `(bytes:i64 -- address:ptr)!`
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `bytes` | `i64` | Number of bytes to allocate |
+
+| Output | Type | Description |
+|--------|------|-------------|
+| `address` | `ptr` | Allocated memory address |
+
+| Error | Description |
+|-------|-------------|
+| `mem::ErrAlloc` | Allocation failed |
+| `mem::ErrInvalidArg` | Invalid size (negative) |
+
+**Example:**
+
+```qd
+1024 mem::alloc!  // buf
+```
+
+---
+
 ### `fn` alloc_aligned
 
 Allocate aligned memory. The returned pointer is aligned to the specified boundary. Use standard mem::free to deallocate.
@@ -62,33 +89,6 @@ Allocate aligned memory. The returned pointer is aligned to the specified bounda
 
 ```qd
 64 1024 mem::alloc_aligned!  // 64-byte aligned buf
-```
-
----
-
-### `fn` alloc
-
-Allocate memory.
-
-**Signature:** `(bytes:i64 -- address:ptr)!`
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `bytes` | `i64` | Number of bytes to allocate |
-
-| Output | Type | Description |
-|--------|------|-------------|
-| `address` | `ptr` | Allocated memory address |
-
-| Error | Description |
-|-------|-------------|
-| `mem::ErrAlloc` | Allocation failed |
-| `mem::ErrInvalidArg` | Invalid size (negative) |
-
-**Example:**
-
-```qd
-1024 mem::alloc!  // buf
 ```
 
 ---

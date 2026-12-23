@@ -168,16 +168,6 @@
       "examples": ["2 mem::alloc! -> p  65 p 0 mem::set_byte  0 p 1 mem::set_byte  p strings::from_ptr -> s"]
     },
     {
-      "name": "index_of_from",
-      "signature": "(haystack:str needle:str start:i64 -- index:i64)",
-      "failable": false,
-      "description": "Find substring starting from position.",
-      "params": [{"name": "haystack", "type": "str", "description": "String to search in"}, {"name": "needle", "type": "str", "description": "Substring to find"}, {"name": "start", "type": "i64", "description": "Starting position"}],
-      "returns": [{"name": "index", "type": "i64", "description": "Index of match, -1 if not found"}],
-      "errors": [],
-      "examples": ["\"hello hello\" \"hello\" 1 strings::index_of_from print  // 6"]
-    },
-    {
       "name": "index_of",
       "signature": "(haystack:str needle:str -- index:i64)",
       "failable": false,
@@ -186,6 +176,16 @@
       "returns": [{"name": "index", "type": "i64", "description": "Index of first match, -1 if not found"}],
       "errors": [],
       "examples": ["\"hello\" \"ll\" strings::index_of print  // 2"]
+    },
+    {
+      "name": "index_of_from",
+      "signature": "(haystack:str needle:str start:i64 -- index:i64)",
+      "failable": false,
+      "description": "Find substring starting from position.",
+      "params": [{"name": "haystack", "type": "str", "description": "String to search in"}, {"name": "needle", "type": "str", "description": "Substring to find"}, {"name": "start", "type": "i64", "description": "Starting position"}],
+      "returns": [{"name": "index", "type": "i64", "description": "Index of match, -1 if not found"}],
+      "errors": [],
+      "examples": ["\"hello hello\" \"hello\" 1 strings::index_of_from print  // 6"]
     },
     {
       "name": "insert",
@@ -198,16 +198,6 @@
       "examples": ["\"hello\" 2 \"XX\" strings::insert print  // \"heXXllo\""]
     },
     {
-      "name": "is_alphanumeric",
-      "signature": "(s:str -- result:i64)",
-      "failable": false,
-      "description": "Check if string contains only letters and digits.",
-      "params": [{"name": "s", "type": "str", "description": "Input string"}],
-      "returns": [{"name": "result", "type": "i64", "description": "1 if alphanumeric, 0 otherwise"}],
-      "errors": [],
-      "examples": ["\"Hello123\" strings::is_alphanumeric print  // 1"]
-    },
-    {
       "name": "is_alpha",
       "signature": "(s:str -- result:i64)",
       "failable": false,
@@ -216,6 +206,16 @@
       "returns": [{"name": "result", "type": "i64", "description": "1 if alphabetic, 0 otherwise"}],
       "errors": [],
       "examples": ["\"Hello\" strings::is_alpha print  // 1"]
+    },
+    {
+      "name": "is_alphanumeric",
+      "signature": "(s:str -- result:i64)",
+      "failable": false,
+      "description": "Check if string contains only letters and digits.",
+      "params": [{"name": "s", "type": "str", "description": "Input string"}],
+      "returns": [{"name": "result", "type": "i64", "description": "1 if alphanumeric, 0 otherwise"}],
+      "errors": [],
+      "examples": ["\"Hello123\" strings::is_alphanumeric print  // 1"]
     },
     {
       "name": "is_ascii",
@@ -358,16 +358,6 @@
       "examples": ["\"ab\" 3 strings::repeat print  // \"ababab\""]
     },
     {
-      "name": "replace_first",
-      "signature": "(s:str old:str new:str -- result:str)",
-      "failable": false,
-      "description": "Replace first occurrence only.",
-      "params": [{"name": "s", "type": "str", "description": "Source string"}, {"name": "old", "type": "str", "description": "Substring to replace"}, {"name": "new", "type": "str", "description": "Replacement string"}],
-      "returns": [{"name": "result", "type": "str", "description": "String with first occurrence replaced"}],
-      "errors": [],
-      "examples": ["\"abab\" \"ab\" \"X\" strings::replace_first print  // \"Xab\""]
-    },
-    {
       "name": "replace",
       "signature": "(str:str old:str new:str -- result:str)",
       "failable": true,
@@ -376,6 +366,16 @@
       "returns": [{"name": "result", "type": "str", "description": "String with replacements"}],
       "errors": [{"code": "ErrAlloc", "description": "Memory allocation failed"}],
       "examples": ["\"hello\" \"l\" \"L\" strings::replace! print  // \"heLLo\""]
+    },
+    {
+      "name": "replace_first",
+      "signature": "(s:str old:str new:str -- result:str)",
+      "failable": false,
+      "description": "Replace first occurrence only.",
+      "params": [{"name": "s", "type": "str", "description": "Source string"}, {"name": "old", "type": "str", "description": "Substring to replace"}, {"name": "new", "type": "str", "description": "Replacement string"}],
+      "returns": [{"name": "result", "type": "str", "description": "String with first occurrence replaced"}],
+      "errors": [],
+      "examples": ["\"abab\" \"ab\" \"X\" strings::replace_first print  // \"Xab\""]
     },
     {
       "name": "reverse",
@@ -418,16 +418,6 @@
       "examples": ["\"b,a,c\" \",\" strings::split! strings::sort_desc"]
     },
     {
-      "name": "split_n",
-      "signature": "(s:str delim:str n:i64 -- parts:[]str)",
-      "failable": true,
-      "description": "Split into at most n parts.",
-      "params": [{"name": "s", "type": "str", "description": "String to split"}, {"name": "delim", "type": "str", "description": "Delimiter"}, {"name": "n", "type": "i64", "description": "Maximum number of parts"}],
-      "returns": [{"name": "parts", "type": "[]str", "description": "Array of string parts"}],
-      "errors": [{"code": "ErrAlloc", "description": "Memory allocation failed"}],
-      "examples": ["\"a:b:c:d\" \":\" 2 strings::split_n!  // [\"a\", \"b:c:d\"]"]
-    },
-    {
       "name": "split",
       "signature": "(str:str delim:str -- parts:[]str)",
       "failable": true,
@@ -436,6 +426,16 @@
       "returns": [{"name": "parts", "type": "[]str", "description": "Array of string parts"}],
       "errors": [{"code": "ErrAlloc", "description": "Memory allocation failed"}],
       "examples": ["\"a,b,c\" \",\" strings::split!  // [\"a\",\"b\",\"c\"]"]
+    },
+    {
+      "name": "split_n",
+      "signature": "(s:str delim:str n:i64 -- parts:[]str)",
+      "failable": true,
+      "description": "Split into at most n parts.",
+      "params": [{"name": "s", "type": "str", "description": "String to split"}, {"name": "delim", "type": "str", "description": "Delimiter"}, {"name": "n", "type": "i64", "description": "Maximum number of parts"}],
+      "returns": [{"name": "parts", "type": "[]str", "description": "Array of string parts"}],
+      "errors": [{"code": "ErrAlloc", "description": "Memory allocation failed"}],
+      "examples": ["\"a:b:c:d\" \":\" 2 strings::split_n!  // [\"a\", \"b:c:d\"]"]
     },
     {
       "name": "starts_with",
@@ -468,6 +468,16 @@
       "examples": ["\"hello world\" strings::title print  // \"Hello World\""]
     },
     {
+      "name": "trim",
+      "signature": "(str:str -- result:str)",
+      "failable": false,
+      "description": "Remove leading and trailing whitespace.",
+      "params": [{"name": "str", "type": "str", "description": "Input string"}],
+      "returns": [{"name": "result", "type": "str", "description": "Trimmed string"}],
+      "errors": [],
+      "examples": ["\"  hello  \" strings::trim print  // \"hello\""]
+    },
+    {
       "name": "trim_left",
       "signature": "(str:str -- result:str)",
       "failable": false,
@@ -496,16 +506,6 @@
       "returns": [{"name": "result", "type": "str", "description": "String with trailing whitespace removed"}],
       "errors": [],
       "examples": ["\"hello  \" strings::trim_right print  // \"hello\""]
-    },
-    {
-      "name": "trim",
-      "signature": "(str:str -- result:str)",
-      "failable": false,
-      "description": "Remove leading and trailing whitespace.",
-      "params": [{"name": "str", "type": "str", "description": "Input string"}],
-      "returns": [{"name": "result", "type": "str", "description": "Trimmed string"}],
-      "errors": [],
-      "examples": ["\"  hello  \" strings::trim print  // \"hello\""]
     },
     {
       "name": "trim_suffix",

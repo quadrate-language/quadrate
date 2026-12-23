@@ -18,7 +18,8 @@ set -euo pipefail
 # character -- math::abs documents its return as `|x|` -- so the separator must be one that
 # cannot: ASCII unit separator.
 SEP=$'\x1f'
-# Between a reference entry's examples, which may contain ';' themselves: record separator.
+# Between the entries of a list packed in one field (parameters, returns, errors, examples),
+# whose text may contain ';' itself: record separator.
 EXSEP=$'\x1e'
 
 # A type as a doc tag writes it. This used to be `[a-zA-Z0-9_]+`, which matched a bare `i64`
@@ -34,6 +35,12 @@ DOC_TYPE_RE='((\[\])*\*?(fn\([^)]*\)|[a-zA-Z_][a-zA-Z0-9_]*(<[^>]*>)?))'
 # documents its return as `|x|` -- has to be escaped where it lands in a table.
 md_cell() {
     printf '%s' "${1//|/\\|}"
+}
+
+# Sort records by name, ignoring case. Plain `sort` follows the caller's locale, so the same
+# source gave pages in a different order on every machine.
+sort_names() {
+    LC_ALL=C sort -f
 }
 
 # Find project root (parent of docs directory)
@@ -212,20 +219,20 @@ parse_module() {
                         local p_name="${BASH_REMATCH[1]}"
                         local p_type="${BASH_REMATCH[2]}"
                         local p_desc="${BASH_REMATCH[6]}"
-                        params+="${p_name}:${p_type}:${p_desc};"
+                        params+="${p_name}:${p_type}:${p_desc}$EXSEP"
                     elif [[ "$doc_line" =~ ^@return[[:space:]]+([a-zA-Z_][a-zA-Z0-9_]*)[[:space:]]+${DOC_TYPE_RE}[[:space:]]*(.*) ]]; then
                         local r_name="${BASH_REMATCH[1]}"
                         local r_type="${BASH_REMATCH[2]}"
                         local r_desc="${BASH_REMATCH[6]}"
-                        returns+="${r_name}:${r_type}:${r_desc};"
+                        returns+="${r_name}:${r_type}:${r_desc}$EXSEP"
                     elif [[ "$doc_line" =~ ^@example[[:space:]]+(.*) ]]; then
-                        examples+="${BASH_REMATCH[1]};"
+                        examples+="${BASH_REMATCH[1]}$EXSEP"
                     elif [[ "$doc_line" =~ ^@error[[:space:]]+(Err[a-zA-Z0-9_]+)[[:space:]]+(.*) ]]; then
                         local e_code="${BASH_REMATCH[1]}"
                         local e_desc="${BASH_REMATCH[2]}"
-                        errors+="${e_code}:${e_desc};"
+                        errors+="${e_code}:${e_desc}$EXSEP"
                     elif [[ "$doc_line" =~ ^@error[[:space:]]+(.*) ]]; then
-                        errors+=":${BASH_REMATCH[1]};"
+                        errors+=":${BASH_REMATCH[1]}$EXSEP"
                     elif [[ ! "$doc_line" =~ ^@ ]]; then
                         if [[ -n "$desc" ]]; then
                             desc+=" "
@@ -372,7 +379,7 @@ output_function() {
     if [[ -n "$f_params" ]]; then
         output+="| Parameter | Type | Description |"$'\n'
         output+="|-----------|------|-------------|"$'\n'
-        IFS=';' read -ra param_arr <<< "$f_params"
+        IFS="$EXSEP" read -ra param_arr <<< "$f_params"
         for param in "${param_arr[@]}"; do
             [[ -z "$param" ]] && continue
             IFS=':' read -r p_name p_type p_desc <<< "$param"
@@ -385,7 +392,7 @@ output_function() {
     if [[ -n "$f_returns" ]]; then
         output+="| Output | Type | Description |"$'\n'
         output+="|--------|------|-------------|"$'\n'
-        IFS=';' read -ra return_arr <<< "$f_returns"
+        IFS="$EXSEP" read -ra return_arr <<< "$f_returns"
         for ret in "${return_arr[@]}"; do
             [[ -z "$ret" ]] && continue
             IFS=':' read -r r_name r_type r_desc <<< "$ret"
@@ -398,7 +405,7 @@ output_function() {
     if [[ -n "$f_errors" ]]; then
         output+="| Error | Description |"$'\n'
         output+="|-------|-------------|"$'\n'
-        IFS=';' read -ra error_arr <<< "$f_errors"
+        IFS="$EXSEP" read -ra error_arr <<< "$f_errors"
         for err in "${error_arr[@]}"; do
             [[ -z "$err" ]] && continue
             IFS=':' read -r e_code e_desc <<< "$err"
@@ -415,7 +422,7 @@ output_function() {
     if [[ -n "$f_examples" ]]; then
         output+="**Example:**"$'\n\n'
         output+="\`\`\`qd"$'\n'
-        IFS=';' read -ra example_arr <<< "$f_examples"
+        IFS="$EXSEP" read -ra example_arr <<< "$f_examples"
         for ex in "${example_arr[@]}"; do
             [[ -z "$ex" ]] && continue
             # Transform "code -> output" format. The trailing `-> name` (or `-> name name`,
@@ -526,7 +533,7 @@ generate_markdown() {
     fi
 
     # Sort constants by name
-    IFS=$'\n' sorted_constants=($(sort <<<"${_constants[*]}")); unset IFS
+    IFS=$'\n' sorted_constants=($(sort_names <<<"${_constants[*]}")); unset IFS
 
     # Constants table
     if [[ ${#sorted_constants[@]} -gt 0 && -n "${sorted_constants[0]}" ]]; then
@@ -542,8 +549,8 @@ generate_markdown() {
     fi
 
     # Sort functions and structs
-    IFS=$'\n' sorted_functions=($(sort <<<"${_functions[*]}")); unset IFS
-    IFS=$'\n' sorted_structs=($(sort <<<"${_structs[*]}")); unset IFS
+    IFS=$'\n' sorted_functions=($(sort_names <<<"${_functions[*]}")); unset IFS
+    IFS=$'\n' sorted_structs=($(sort_names <<<"${_structs[*]}")); unset IFS
 
     # Collect struct names for grouping
     declare -A struct_names
@@ -696,7 +703,7 @@ generate_json() {
     # Constants
     output+="  \"constants\": ["$'\n'
     local first=1
-    IFS=$'\n' sorted_constants=($(sort <<<"${__constants[*]}")); unset IFS
+    IFS=$'\n' sorted_constants=($(sort_names <<<"${__constants[*]}")); unset IFS
     for const in "${sorted_constants[@]}"; do
         [[ -z "$const" ]] && continue
         IFS=$'\x1f' read -r c_name c_value c_desc <<< "$const"
@@ -715,7 +722,7 @@ generate_json() {
     # Structs
     output+="  \"structs\": ["$'\n'
     first=1
-    IFS=$'\n' sorted_structs=($(sort <<<"${__structs[*]}")); unset IFS
+    IFS=$'\n' sorted_structs=($(sort_names <<<"${__structs[*]}")); unset IFS
     for struct in "${sorted_structs[@]}"; do
         [[ -z "$struct" ]] && continue
         IFS=$'\x1f' read -r s_name s_desc s_fields <<< "$struct"
@@ -746,7 +753,7 @@ generate_json() {
     # Functions
     output+="  \"functions\": ["$'\n'
     first=1
-    IFS=$'\n' sorted_functions=($(sort <<<"${__functions[*]}")); unset IFS
+    IFS=$'\n' sorted_functions=($(sort_names <<<"${__functions[*]}")); unset IFS
     for func in "${sorted_functions[@]}"; do
         [[ -z "$func" ]] && continue
         IFS=$'\x1f' read -r f_name f_sig f_failable f_desc f_params f_returns f_errors f_examples <<< "$func"
@@ -767,7 +774,7 @@ generate_json() {
         # Params
         output+="      \"params\": ["
         local first_p=1
-        IFS=';' read -ra param_arr <<< "$f_params"
+        IFS="$EXSEP" read -ra param_arr <<< "$f_params"
         for param in "${param_arr[@]}"; do
             [[ -z "$param" ]] && continue
             IFS=':' read -r p_name p_type p_desc <<< "$param"
@@ -782,7 +789,7 @@ generate_json() {
         # Returns
         output+="      \"returns\": ["
         local first_r=1
-        IFS=';' read -ra return_arr <<< "$f_returns"
+        IFS="$EXSEP" read -ra return_arr <<< "$f_returns"
         for ret in "${return_arr[@]}"; do
             [[ -z "$ret" ]] && continue
             IFS=':' read -r r_name r_type r_desc <<< "$ret"
@@ -797,7 +804,7 @@ generate_json() {
         # Errors
         output+="      \"errors\": ["
         local first_e=1
-        IFS=';' read -ra error_arr <<< "$f_errors"
+        IFS="$EXSEP" read -ra error_arr <<< "$f_errors"
         for err in "${error_arr[@]}"; do
             [[ -z "$err" ]] && continue
             IFS=':' read -r e_code e_desc <<< "$err"
@@ -812,7 +819,7 @@ generate_json() {
         # Examples
         output+="      \"examples\": ["
         local first_ex=1
-        IFS=';' read -ra example_arr <<< "$f_examples"
+        IFS="$EXSEP" read -ra example_arr <<< "$f_examples"
         for ex in "${example_arr[@]}"; do
             [[ -z "$ex" ]] && continue
             if [[ $first_ex -eq 0 ]]; then
@@ -1070,7 +1077,7 @@ EOF
     echo "| Module | Description |" >> "$index_path"
     echo "|--------|-------------|" >> "$index_path"
 
-    for name in $(echo "${!STDLIB_MODULES[@]}" | tr ' ' '\n' | sort); do
+    for name in $(echo "${!STDLIB_MODULES[@]}" | tr ' ' '\n' | sort_names); do
         local path="${STDLIB_MODULES[$name]}"
         local filepath="$PROJECT_ROOT/$path"
         if [[ -f "$filepath" ]]; then
@@ -1113,7 +1120,7 @@ main() {
         local fn_total=0
         local const_total=0
 
-        for name in $(echo "${!STDLIB_MODULES[@]}" | tr ' ' '\n' | sort); do
+        for name in $(echo "${!STDLIB_MODULES[@]}" | tr ' ' '\n' | sort_names); do
             local path="${STDLIB_MODULES[$name]}"
             local filepath="$PROJECT_ROOT/$path"
 
@@ -1129,7 +1136,7 @@ main() {
             fn_count=$(grep -c "^### \`fn\`" "$DOCS_DIR/$name.md" 2>/dev/null) || fn_count=0
             # Count constants - lines between "## Constants" and next "##" that start with "| `"
             local const_count
-            const_count=$(sed -n '/^## Constants$/,/^## /{/^\| `[A-Z]/p}' "$DOCS_DIR/$name.md" 2>/dev/null | wc -l)
+            const_count=$(sed -n '/^## Constants$/,/^## /{ /^| `[A-Z]/p; }' "$DOCS_DIR/$name.md" 2>/dev/null | wc -l)
             const_count=${const_count// /}
 
             echo "  $name: $fn_count functions, $const_count constants"

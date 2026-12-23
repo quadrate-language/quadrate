@@ -68,24 +68,24 @@
       "description": "Error: Write operation failed."
     },
     {
-      "name": "ReadBinary",
-      "value": "\"rb\"",
-      "description": "Open mode: read binary."
-    },
-    {
       "name": "Read",
       "value": "\"r\"",
       "description": "Open mode: read only."
     },
     {
-      "name": "ReadWriteBinary",
-      "value": "\"rb+\"",
-      "description": "Open mode: read and write binary."
+      "name": "ReadBinary",
+      "value": "\"rb\"",
+      "description": "Open mode: read binary."
     },
     {
       "name": "ReadWrite",
       "value": "\"r+\"",
       "description": "Open mode: read and write."
+    },
+    {
+      "name": "ReadWriteBinary",
+      "value": "\"rb+\"",
+      "description": "Open mode: read and write binary."
     },
     {
       "name": "SeekCur",
@@ -103,14 +103,14 @@
       "description": "Seek from beginning of file."
     },
     {
+      "name": "Write",
+      "value": "\"w\"",
+      "description": "Open mode: write (truncate)."
+    },
+    {
       "name": "WriteBinary",
       "value": "\"wb\"",
       "description": "Open mode: write binary."
-    },
-    {
-      "name": "WriteReadBinary",
-      "value": "\"wb+\"",
-      "description": "Open mode: write and read binary."
     },
     {
       "name": "WriteRead",
@@ -118,9 +118,9 @@
       "description": "Open mode: write and read (truncate)."
     },
     {
-      "name": "Write",
-      "value": "\"w\"",
-      "description": "Open mode: write (truncate)."
+      "name": "WriteReadBinary",
+      "value": "\"wb+\"",
+      "description": "Open mode: write and read binary."
     }
   ],
   "structs": [
@@ -178,16 +178,6 @@
       "examples": ["\"data.txt\" io::Read io::open! -> f"]
     },
     {
-      "name": "read_file",
-      "signature": "(path:str -- contents:str)",
-      "failable": true,
-      "description": "Read entire file contents, to the end of the file: a pipe, or a file under /proc whose size reads as 0, comes back whole.",
-      "params": [{"name": "path", "type": "str", "description": "File path"}],
-      "returns": [{"name": "contents", "type": "str", "description": "File contents as string"}],
-      "errors": [{"code": "ErrNotFound", "description": "The file or a directory on its path does not exist"}, {"code": "ErrPermission", "description": "Permission denied"}, {"code": "ErrRead", "description": "Read operation failed"}],
-      "examples": ["\"/etc/hostname\" io::read_file! -> contents"]
-    },
-    {
       "name": "read",
       "signature": "(handle:ptr buffer:ptr count:i64 -- bytes_read:i64)",
       "failable": true,
@@ -203,9 +193,19 @@
       "failable": true,
       "description": "Read a line from stdin.  Running out of input is not an error -- it is how a read loop ends -- so it comes back as more=0 with the error state untouched. Only a genuine read failure is reported through the fallible status.",
       "params": [],
-      "returns": [{"name": "line", "type": "str", "description": "The line read, without its trailing newline"}, {"name": " "" at end of input", "type": "", "description": ""}, {"name": "more", "type": "i64", "description": "1 if a line was read, 0 at end of input"}],
+      "returns": [{"name": "line", "type": "str", "description": "The line read, without its trailing newline; \"\" at end of input"}, {"name": "more", "type": "i64", "description": "1 if a line was read, 0 at end of input"}],
       "errors": [{"code": "ErrRead", "description": "The underlying read failed"}],
       "examples": ["io::readline switch { Ok { drop print nl } _ { drop drop } }"]
+    },
+    {
+      "name": "read_file",
+      "signature": "(path:str -- contents:str)",
+      "failable": true,
+      "description": "Read entire file contents, to the end of the file: a pipe, or a file under /proc whose size reads as 0, comes back whole.",
+      "params": [{"name": "path", "type": "str", "description": "File path"}],
+      "returns": [{"name": "contents", "type": "str", "description": "File contents as string"}],
+      "errors": [{"code": "ErrNotFound", "description": "The file or a directory on its path does not exist"}, {"code": "ErrPermission", "description": "Permission denied"}, {"code": "ErrRead", "description": "Read operation failed"}],
+      "examples": ["\"/etc/hostname\" io::read_file! -> contents"]
     },
     {
       "name": "seek",
@@ -268,16 +268,6 @@
       "examples": ["f io::tell! -> pos"]
     },
     {
-      "name": "write_file",
-      "signature": "(path:str contents:str -- )",
-      "failable": true,
-      "description": "Write string contents to file. Creates or truncates the file at the given path.",
-      "params": [{"name": "path", "type": "str", "description": "File path"}, {"name": "contents", "type": "str", "description": "String to write"}],
-      "returns": [],
-      "errors": [{"code": "ErrNotFound", "description": "A directory on the path does not exist"}, {"code": "ErrPermission", "description": "Permission denied"}, {"code": "ErrWrite", "description": "The write failed, including when the disk fills as the file is closed"}],
-      "examples": ["\"/tmp/test.txt\" \"Hello, world!\\n\" io::write_file!"]
-    },
-    {
       "name": "write",
       "signature": "(handle:ptr buffer:ptr count:i64 -- bytes_written:i64)",
       "failable": true,
@@ -286,6 +276,16 @@
       "returns": [{"name": "bytes_written", "type": "i64", "description": "Actual bytes written"}],
       "errors": [{"code": "ErrInvalidHandle", "description": "Invalid or closed file handle"}, {"code": "ErrInvalidArg", "description": "Null buffer or negative count"}, {"code": "ErrWrite", "description": "Write operation failed"}],
       "examples": ["f buf len io::write! drop"]
+    },
+    {
+      "name": "write_file",
+      "signature": "(path:str contents:str -- )",
+      "failable": true,
+      "description": "Write string contents to file. Creates or truncates the file at the given path.",
+      "params": [{"name": "path", "type": "str", "description": "File path"}, {"name": "contents", "type": "str", "description": "String to write"}],
+      "returns": [],
+      "errors": [{"code": "ErrNotFound", "description": "A directory on the path does not exist"}, {"code": "ErrPermission", "description": "Permission denied"}, {"code": "ErrWrite", "description": "The write failed, including when the disk fills as the file is closed"}],
+      "examples": ["\"/tmp/test.txt\" \"Hello, world!\\n\" io::write_file!"]
     }
   ]
 }

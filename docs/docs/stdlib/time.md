@@ -52,6 +52,29 @@ Time operations and duration constants.
 
 ## Functions
 
+### `fn` add
+
+Add duration to a timestamp. Both are in nanoseconds: ts as time::now returns it, the duration as the time constants (time::Second, time::Day, ...) express it.
+
+**Signature:** `(ts:i64 duration:i64 -- new_ts:i64)`
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `ts` | `i64` | Timestamp in nanoseconds since the epoch (as from time::now) |
+| `duration` | `i64` | Duration in nanoseconds (e.g. time::Day 4 *) |
+
+| Output | Type | Description |
+|--------|------|-------------|
+| `new_ts` | `i64` | New timestamp in nanoseconds |
+
+**Example:**
+
+```qd
+time::now time::Day 4 * time::add print
+```
+
+---
+
 ### `fn` add_days
 
 Add days to a timestamp.
@@ -117,29 +140,6 @@ Add minutes to a timestamp.
 
 ```qd
 time::unix 30 time::add_minutes print
-```
-
----
-
-### `fn` add
-
-Add duration to a timestamp. Both are in nanoseconds: ts as time::now returns it, the duration as the time constants (time::Second, time::Day, ...) express it.
-
-**Signature:** `(ts:i64 duration:i64 -- new_ts:i64)`
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `ts` | `i64` | Timestamp in nanoseconds since the epoch (as from time::now) |
-| `duration` | `i64` | Duration in nanoseconds (e.g. time::Day 4 *) |
-
-| Output | Type | Description |
-|--------|------|-------------|
-| `new_ts` | `i64` | New timestamp in nanoseconds |
-
-**Example:**
-
-```qd
-time::now time::Day 4 * time::add print
 ```
 
 ---
@@ -217,6 +217,28 @@ Create Unix timestamp from date components.
 
 ---
 
+### `fn` day
+
+Extract day of month from Unix timestamp (1-31).
+
+**Signature:** `(ts:i64 -- d:i64)`
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `ts` | `i64` | Unix timestamp in seconds |
+
+| Output | Type | Description |
+|--------|------|-------------|
+| `d` | `i64` | Day of month |
+
+**Example:**
+
+```qd
+time::unix time::day print
+```
+
+---
+
 ### `fn` days_between
 
 Get number of full days between two timestamps.
@@ -285,28 +307,6 @@ Get number of days in a year.
 
 ---
 
-### `fn` day
-
-Extract day of month from Unix timestamp (1-31).
-
-**Signature:** `(ts:i64 -- d:i64)`
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `ts` | `i64` | Unix timestamp in seconds |
-
-| Output | Type | Description |
-|--------|------|-------------|
-| `d` | `i64` | Day of month |
-
-**Example:**
-
-```qd
-time::unix time::day print
-```
-
----
-
 ### `fn` end_of_day
 
 Get end of day (23:59:59) for a timestamp.
@@ -356,6 +356,28 @@ time::unix "%Y-%m-%d %H:%M:%S" time::format! print
 
 ---
 
+### `fn` hour
+
+Extract hour from Unix timestamp (0-23).
+
+**Signature:** `(ts:i64 -- h:i64)`
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `ts` | `i64` | Unix timestamp in seconds |
+
+| Output | Type | Description |
+|--------|------|-------------|
+| `h` | `i64` | Hour |
+
+**Example:**
+
+```qd
+time::unix time::hour print
+```
+
+---
+
 ### `fn` hours_between
 
 Get number of full hours between two timestamps.
@@ -379,11 +401,11 @@ end_ts start_ts time::hours_between print
 
 ---
 
-### `fn` hour
+### `fn` iso_week
 
-Extract hour from Unix timestamp (0-23).
+Get ISO week number (1-53). Weeks start on Monday, and week 1 is the one holding the year's first Thursday, so the first days of January can belong to the last week of the previous year (52 or 53), and the last days of December to week 1 of the next.
 
-**Signature:** `(ts:i64 -- h:i64)`
+**Signature:** `(ts:i64 -- week:i64)`
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
@@ -391,12 +413,12 @@ Extract hour from Unix timestamp (0-23).
 
 | Output | Type | Description |
 |--------|------|-------------|
-| `h` | `i64` | Hour |
+| `week` | `i64` | ISO week number |
 
 **Example:**
 
 ```qd
-time::unix time::hour print
+time::unix time::iso_week print
 ```
 
 ---
@@ -419,28 +441,6 @@ Check if year is a leap year.
 
 ```qd
 2024 time::is_leap_year print  // 1
-```
-
----
-
-### `fn` iso_week
-
-Get ISO week number (1-53). Weeks start on Monday, and week 1 is the one holding the year's first Thursday, so the first days of January can belong to the last week of the previous year (52 or 53), and the last days of December to week 1 of the next.
-
-**Signature:** `(ts:i64 -- week:i64)`
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `ts` | `i64` | Unix timestamp in seconds |
-
-| Output | Type | Description |
-|--------|------|-------------|
-| `week` | `i64` | ISO week number |
-
-**Example:**
-
-```qd
-time::unix time::iso_week print
 ```
 
 ---
@@ -762,28 +762,6 @@ time::unix time::weekday print
 
 ---
 
-### `fn` year_day
-
-Get day of year from Unix timestamp (1-366).
-
-**Signature:** `(ts:i64 -- yd:i64)`
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `ts` | `i64` | Unix timestamp in seconds |
-
-| Output | Type | Description |
-|--------|------|-------------|
-| `yd` | `i64` | Day of year |
-
-**Example:**
-
-```qd
-time::unix time::year_day print
-```
-
----
-
 ### `fn` year
 
 Extract year from Unix timestamp.
@@ -802,4 +780,26 @@ Extract year from Unix timestamp.
 
 ```qd
 time::unix time::year print
+```
+
+---
+
+### `fn` year_day
+
+Get day of year from Unix timestamp (1-366).
+
+**Signature:** `(ts:i64 -- yd:i64)`
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `ts` | `i64` | Unix timestamp in seconds |
+
+| Output | Type | Description |
+|--------|------|-------------|
+| `yd` | `i64` | Day of year |
+
+**Example:**
+
+```qd
+time::unix time::year_day print
 ```

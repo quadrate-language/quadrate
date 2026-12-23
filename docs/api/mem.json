@@ -23,16 +23,6 @@
   ],
   "functions": [
     {
-      "name": "alloc_aligned",
-      "signature": "(alignment:i64 bytes:i64 -- address:ptr)",
-      "failable": true,
-      "description": "Allocate aligned memory. The returned pointer is aligned to the specified boundary. Use standard mem::free to deallocate.",
-      "params": [{"name": "alignment", "type": "i64", "description": "Alignment boundary (must be power of 2, e.g., 16, 32, 64)"}, {"name": "bytes", "type": "i64", "description": "Number of bytes to allocate"}],
-      "returns": [{"name": "address", "type": "ptr", "description": "Aligned memory address"}],
-      "errors": [{"code": "ErrAlloc", "description": "Allocation failed"}, {"code": "ErrInvalidArg", "description": "Invalid alignment or size"}],
-      "examples": ["64 1024 mem::alloc_aligned!  // 64-byte aligned buf"]
-    },
-    {
       "name": "alloc",
       "signature": "(bytes:i64 -- address:ptr)",
       "failable": true,
@@ -41,6 +31,16 @@
       "returns": [{"name": "address", "type": "ptr", "description": "Allocated memory address"}],
       "errors": [{"code": "ErrAlloc", "description": "Allocation failed"}, {"code": "ErrInvalidArg", "description": "Invalid size (negative)"}],
       "examples": ["1024 mem::alloc! -> buf"]
+    },
+    {
+      "name": "alloc_aligned",
+      "signature": "(alignment:i64 bytes:i64 -- address:ptr)",
+      "failable": true,
+      "description": "Allocate aligned memory. The returned pointer is aligned to the specified boundary. Use standard mem::free to deallocate.",
+      "params": [{"name": "alignment", "type": "i64", "description": "Alignment boundary (must be power of 2, e.g., 16, 32, 64)"}, {"name": "bytes", "type": "i64", "description": "Number of bytes to allocate"}],
+      "returns": [{"name": "address", "type": "ptr", "description": "Aligned memory address"}],
+      "errors": [{"code": "ErrAlloc", "description": "Allocation failed"}, {"code": "ErrInvalidArg", "description": "Invalid alignment or size"}],
+      "examples": ["64 1024 mem::alloc_aligned!  // 64-byte aligned buf"]
     },
     {
       "name": "clear_any",

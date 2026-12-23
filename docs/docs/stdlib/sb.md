@@ -61,6 +61,28 @@ Create a StringBuilder with specific initial capacity.
 
 ### Methods
 
+#### `fn` append
+
+Append a string to the builder.
+
+**Signature:** `(sb:StringBuilder) append(s:str -- sb2:StringBuilder)`
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `s` | `str` | String to append |
+
+| Output | Type | Description |
+|--------|------|-------------|
+| `sb2` | `StringBuilder` | Updated builder |
+
+**Example:**
+
+```qd
+builder "hello" sb::append  // builder
+```
+
+---
+
 #### `fn` append_char
 
 Append a single character (by code point).
@@ -101,28 +123,6 @@ Append an integer as string.
 
 ```qd
 builder 42 sb::append_int  // builder
-```
-
----
-
-#### `fn` append
-
-Append a string to the builder.
-
-**Signature:** `(sb:StringBuilder) append(s:str -- sb2:StringBuilder)`
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `s` | `str` | String to append |
-
-| Output | Type | Description |
-|--------|------|-------------|
-| `sb2` | `StringBuilder` | Updated builder |
-
-**Example:**
-
-```qd
-builder "hello" sb::append  // builder
 ```
 
 ---

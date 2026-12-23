@@ -17,6 +17,16 @@
   ],
   "functions": [
     {
+      "name": "append",
+      "signature": "(sb:StringBuilder) append(s:str -- sb2:StringBuilder)",
+      "failable": false,
+      "description": "Append a string to the builder.",
+      "params": [{"name": "s", "type": "str", "description": "String to append"}],
+      "returns": [{"name": "sb2", "type": "StringBuilder", "description": "Updated builder"}],
+      "errors": [],
+      "examples": ["builder \"hello\" sb::append -> builder"]
+    },
+    {
       "name": "append_char",
       "signature": "(sb:StringBuilder) append_char(c:i64 -- sb2:StringBuilder)",
       "failable": false,
@@ -35,16 +45,6 @@
       "returns": [{"name": "sb2", "type": "StringBuilder", "description": "Updated builder"}],
       "errors": [],
       "examples": ["builder 42 sb::append_int -> builder"]
-    },
-    {
-      "name": "append",
-      "signature": "(sb:StringBuilder) append(s:str -- sb2:StringBuilder)",
-      "failable": false,
-      "description": "Append a string to the builder.",
-      "params": [{"name": "s", "type": "str", "description": "String to append"}],
-      "returns": [{"name": "sb2", "type": "StringBuilder", "description": "Updated builder"}],
-      "errors": [],
-      "examples": ["builder \"hello\" sb::append -> builder"]
     },
     {
       "name": "append_value",
@@ -117,16 +117,6 @@
       "examples": ["builder sb::len -> sblen"]
     },
     {
-      "name": "newline",
-      "signature": "(sb:StringBuilder) newline( -- sb2:StringBuilder)",
-      "failable": false,
-      "description": "Append a newline character.",
-      "params": [],
-      "returns": [{"name": "sb2", "type": "StringBuilder", "description": "Updated builder"}],
-      "errors": [],
-      "examples": ["builder sb::newline -> builder"]
-    },
-    {
       "name": "new",
       "signature": "( -- sb:StringBuilder)",
       "failable": false,
@@ -135,6 +125,16 @@
       "returns": [{"name": "sb", "type": "StringBuilder", "description": "New empty builder"}],
       "errors": [],
       "examples": ["sb::new -> builder"]
+    },
+    {
+      "name": "newline",
+      "signature": "(sb:StringBuilder) newline( -- sb2:StringBuilder)",
+      "failable": false,
+      "description": "Append a newline character.",
+      "params": [],
+      "returns": [{"name": "sb2", "type": "StringBuilder", "description": "Updated builder"}],
+      "errors": [],
+      "examples": ["builder sb::newline -> builder"]
     },
     {
       "name": "space",

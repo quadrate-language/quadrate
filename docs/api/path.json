@@ -53,16 +53,6 @@
       "examples": ["\"file.txt\" path::ext -> \".txt\""]
     },
     {
-      "name": "has_extension",
-      "signature": "(path:str extension:str -- result:i64)",
-      "failable": false,
-      "description": "Check if a path matches a simple extension filter.",
-      "params": [{"name": "path", "type": "str", "description": "File path"}, {"name": "extension", "type": "str", "description": "Extension to match (with or without dot)"}],
-      "returns": [{"name": "result", "type": "i64", "description": "1 if matches, 0 otherwise"}],
-      "errors": [],
-      "examples": ["\"file.txt\" \"txt\" path::has_extension -> 1"]
-    },
-    {
       "name": "has_ext",
       "signature": "(path:str -- result:i64)",
       "failable": false,
@@ -71,6 +61,16 @@
       "returns": [{"name": "result", "type": "i64", "description": "1 if has extension, 0 otherwise"}],
       "errors": [],
       "examples": ["\"file.txt\" path::has_ext -> 1"]
+    },
+    {
+      "name": "has_extension",
+      "signature": "(path:str extension:str -- result:i64)",
+      "failable": false,
+      "description": "Check if a path matches a simple extension filter.",
+      "params": [{"name": "path", "type": "str", "description": "File path"}, {"name": "extension", "type": "str", "description": "Extension to match (with or without dot)"}],
+      "returns": [{"name": "result", "type": "i64", "description": "1 if matches, 0 otherwise"}],
+      "errors": [],
+      "examples": ["\"file.txt\" \"txt\" path::has_extension -> 1"]
     },
     {
       "name": "is_absolute",

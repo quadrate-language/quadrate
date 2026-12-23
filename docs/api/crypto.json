@@ -55,16 +55,6 @@
   ],
   "functions": [
     {
-      "name": "crc32_hex",
-      "signature": "(s:str -- hex:str)",
-      "failable": false,
-      "description": "One-shot CRC32 as hex string.",
-      "params": [{"name": "s", "type": "str", "description": "Input string"}],
-      "returns": [{"name": "hex", "type": "str", "description": "CRC32 as 8-character hex string"}],
-      "errors": [],
-      "examples": []
-    },
-    {
       "name": "crc32",
       "signature": "(s:str -- crc:i64)",
       "failable": false,
@@ -73,6 +63,16 @@
       "returns": [{"name": "crc", "type": "i64", "description": "CRC32 checksum"}],
       "errors": [],
       "examples": ["\"Hello\" crypto::crc32 -> crc"]
+    },
+    {
+      "name": "crc32_hex",
+      "signature": "(s:str -- hex:str)",
+      "failable": false,
+      "description": "One-shot CRC32 as hex string.",
+      "params": [{"name": "s", "type": "str", "description": "Input string"}],
+      "returns": [{"name": "hex", "type": "str", "description": "CRC32 as 8-character hex string"}],
+      "errors": [],
+      "examples": []
     },
     {
       "name": "crc32_verify",
@@ -195,16 +195,6 @@
       "examples": []
     },
     {
-      "name": "sha256_bytes",
-      "signature": "(buf:ptr length:i64 -- hash:str)",
-      "failable": true,
-      "description": "Calculate SHA-256 hash of raw bytes.",
-      "params": [{"name": "buf", "type": "ptr", "description": "Input buffer"}, {"name": "length", "type": "i64", "description": "Length of buffer in bytes"}],
-      "returns": [{"name": "hash", "type": "str", "description": "64-character hex string (lowercase)"}],
-      "errors": [],
-      "examples": []
-    },
-    {
       "name": "sha256",
       "signature": "(s:str -- hash:str)",
       "failable": true,
@@ -215,12 +205,12 @@
       "examples": ["\"Hello\" crypto::sha256! -> hash"]
     },
     {
-      "name": "sha512_bytes",
+      "name": "sha256_bytes",
       "signature": "(buf:ptr length:i64 -- hash:str)",
       "failable": true,
-      "description": "Calculate SHA-512 hash of raw bytes.",
+      "description": "Calculate SHA-256 hash of raw bytes.",
       "params": [{"name": "buf", "type": "ptr", "description": "Input buffer"}, {"name": "length", "type": "i64", "description": "Length of buffer in bytes"}],
-      "returns": [{"name": "hash", "type": "str", "description": "128-character hex string"}],
+      "returns": [{"name": "hash", "type": "str", "description": "64-character hex string (lowercase)"}],
       "errors": [],
       "examples": []
     },
@@ -230,6 +220,16 @@
       "failable": true,
       "description": "One-shot SHA-512 of a string.",
       "params": [{"name": "s", "type": "str", "description": "Input string"}],
+      "returns": [{"name": "hash", "type": "str", "description": "128-character hex string"}],
+      "errors": [],
+      "examples": []
+    },
+    {
+      "name": "sha512_bytes",
+      "signature": "(buf:ptr length:i64 -- hash:str)",
+      "failable": true,
+      "description": "Calculate SHA-512 hash of raw bytes.",
+      "params": [{"name": "buf", "type": "ptr", "description": "Input buffer"}, {"name": "length", "type": "i64", "description": "Length of buffer in bytes"}],
       "returns": [{"name": "hash", "type": "str", "description": "128-character hex string"}],
       "errors": [],
       "examples": []

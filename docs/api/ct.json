@@ -270,6 +270,16 @@
       "examples": ["v length -> n"]
     },
     {
+      "name": "peek",
+      "signature": "(q:Queue<T>) peek<T>( -- val:T)",
+      "failable": true,
+      "description": "View the front element without removing it. Returns error if queue is empty.",
+      "params": [],
+      "returns": [],
+      "errors": [],
+      "examples": ["q peek! -> val"]
+    },
+    {
       "name": "peek_back",
       "signature": "(d:Deque<T>) peek_back<T>( -- val:T)",
       "failable": true,
@@ -290,14 +300,14 @@
       "examples": ["d peek_front! -> val"]
     },
     {
-      "name": "peek",
-      "signature": "(q:Queue<T>) peek<T>( -- val:T)",
+      "name": "pop",
+      "signature": "(v:Vec<T>) pop<T>( -- elem:T v2:Vec<T>)",
       "failable": true,
-      "description": "View the front element without removing it. Returns error if queue is empty.",
+      "description": "Pop and return the last element. Panics if the vector is empty. Returns both the element and the updated vector.",
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["q peek! -> val"]
+      "examples": ["v pop! -> elem v2"]
     },
     {
       "name": "pop_back",
@@ -320,14 +330,14 @@
       "examples": ["d pop_front! -> val d2"]
     },
     {
-      "name": "pop",
-      "signature": "(v:Vec<T>) pop<T>( -- elem:T v2:Vec<T>)",
+      "name": "push",
+      "signature": "(v:Vec<T>) push<T>(elem:T -- v2:Vec<T>)",
       "failable": true,
-      "description": "Pop and return the last element. Panics if the vector is empty. Returns both the element and the updated vector.",
+      "description": "Push an element to the end of the vector. Automatically grows capacity when full (doubles size, starting at 8). Returns the updated vector which must be captured.",
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["v pop! -> elem v2"]
+      "examples": ["v 42 push! -> v  // re-bind the returned vector"]
     },
     {
       "name": "push_back",
@@ -348,16 +358,6 @@
       "returns": [],
       "errors": [],
       "examples": ["d 42 push_front! -> d  // re-bind the returned deque"]
-    },
-    {
-      "name": "push",
-      "signature": "(v:Vec<T>) push<T>(elem:T -- v2:Vec<T>)",
-      "failable": true,
-      "description": "Push an element to the end of the vector. Automatically grows capacity when full (doubles size, starting at 8). Returns the updated vector which must be captured.",
-      "params": [],
-      "returns": [],
-      "errors": [],
-      "examples": ["v 42 push! -> v  // re-bind the returned vector"]
     },
     {
       "name": "release",

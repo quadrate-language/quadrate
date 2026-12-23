@@ -72,31 +72,6 @@ conn tls::close  sock net::close
 
 ---
 
-### `fn` connect_mtls
-
-Wrap a TCP socket with TLS encryption using client certificate (mTLS). Performs TLS handshake with client certificate authentication.
-
-**Signature:** `(socket:i64 hostname:str cert_path:str key_path:str -- conn:ptr)!`
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `socket` | `i64` | TCP socket from net::connect |
-| `hostname` | `str` | Server hostname for SNI and certificate verification |
-| `cert_path` | `str` | Path to PEM client certificate file |
-| `key_path` | `str` | Path to PEM client private key file |
-
-| Output | Type | Description |
-|--------|------|-------------|
-| `conn` | `ptr` | TLS connection handle |
-
-**Example:**
-
-```qd
-sock "api.example.com" "/path/client.crt" "/path/client.key" tls::connect_mtls!  // conn
-```
-
----
-
 ### `fn` connect
 
 Wrap a TCP socket with TLS encryption (client mode). Performs TLS handshake and certificate verification, against the system's CA certificates or those the SSL_CERT_FILE and SSL_CERT_DIR environment variables name.
@@ -121,6 +96,31 @@ Wrap a TCP socket with TLS encryption (client mode). Performs TLS handshake and 
 
 ```qd
 "example.com" 443 net::connect! "example.com" tls::connect!  // conn
+```
+
+---
+
+### `fn` connect_mtls
+
+Wrap a TCP socket with TLS encryption using client certificate (mTLS). Performs TLS handshake with client certificate authentication.
+
+**Signature:** `(socket:i64 hostname:str cert_path:str key_path:str -- conn:ptr)!`
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `socket` | `i64` | TCP socket from net::connect |
+| `hostname` | `str` | Server hostname for SNI and certificate verification |
+| `cert_path` | `str` | Path to PEM client certificate file |
+| `key_path` | `str` | Path to PEM client private key file |
+
+| Output | Type | Description |
+|--------|------|-------------|
+| `conn` | `ptr` | TLS connection handle |
+
+**Example:**
+
+```qd
+sock "api.example.com" "/path/client.crt" "/path/client.key" tls::connect_mtls!  // conn
 ```
 
 ---

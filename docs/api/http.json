@@ -505,16 +505,6 @@
       "examples": ["e \"/\" fn (c:http::Ctx -- ) { 200 \"Hello\" http::string } http::GET"]
     },
     {
-      "name": "get_header",
-      "signature": "(c:Ctx name:str -- value:str)",
-      "failable": false,
-      "description": "Get header value by name.",
-      "params": [{"name": "c", "type": "Ctx", "description": "Context"}, {"name": "name", "type": "str", "description": "Header name (case-insensitive)"}],
-      "returns": [{"name": "value", "type": "str", "description": "Header value (empty if not found)"}],
-      "errors": [],
-      "examples": ["c \"Content-Type\" http::get_header -> ct"]
-    },
-    {
       "name": "get",
       "signature": "(url:str -- resp:Response)",
       "failable": true,
@@ -525,14 +515,14 @@
       "examples": ["\"https://example.com\" http::get! -> resp"]
     },
     {
-      "name": "group_DELETE",
-      "signature": "(group:ptr path:str handler:fn(Ctx --) -- )",
+      "name": "get_header",
+      "signature": "(c:Ctx name:str -- value:str)",
       "failable": false,
-      "description": "Register DELETE on group.",
-      "params": [],
-      "returns": [],
+      "description": "Get header value by name.",
+      "params": [{"name": "c", "type": "Ctx", "description": "Context"}, {"name": "name", "type": "str", "description": "Header name (case-insensitive)"}],
+      "returns": [{"name": "value", "type": "str", "description": "Header value (empty if not found)"}],
       "errors": [],
-      "examples": []
+      "examples": ["c \"Content-Type\" http::get_header -> ct"]
     },
     {
       "name": "group",
@@ -543,6 +533,16 @@
       "returns": [{"name": "group", "type": "ptr", "description": "Group handle"}],
       "errors": [],
       "examples": ["e \"/api\" http::group -> api"]
+    },
+    {
+      "name": "group_DELETE",
+      "signature": "(group:ptr path:str handler:fn(Ctx --) -- )",
+      "failable": false,
+      "description": "Register DELETE on group.",
+      "params": [],
+      "returns": [],
+      "errors": [],
+      "examples": []
     },
     {
       "name": "group_GET",

@@ -30,17 +30,17 @@ Error codes: Ok=0 (success); error codes start at 2
 | `ErrSeek` | `7` | Error: Seek operation failed. |
 | `ErrStat` | `10` | Error: Stat operation failed. |
 | `ErrWrite` | `6` | Error: Write operation failed. |
-| `ReadBinary` | `"rb"` | Open mode: read binary. |
 | `Read` | `"r"` | Open mode: read only. |
-| `ReadWriteBinary` | `"rb+"` | Open mode: read and write binary. |
+| `ReadBinary` | `"rb"` | Open mode: read binary. |
 | `ReadWrite` | `"r+"` | Open mode: read and write. |
+| `ReadWriteBinary` | `"rb+"` | Open mode: read and write binary. |
 | `SeekCur` | `1` | Seek from current position. |
 | `SeekEnd` | `2` | Seek from end of file. |
 | `SeekSet` | `0` | Seek from beginning of file. |
-| `WriteBinary` | `"wb"` | Open mode: write binary. |
-| `WriteReadBinary` | `"wb+"` | Open mode: write and read binary. |
-| `WriteRead` | `"w+"` | Open mode: write and read (truncate). |
 | `Write` | `"w"` | Open mode: write (truncate). |
+| `WriteBinary` | `"wb"` | Open mode: write binary. |
+| `WriteRead` | `"w+"` | Open mode: write and read (truncate). |
+| `WriteReadBinary` | `"wb+"` | Open mode: write and read binary. |
 
 ## Functions
 
@@ -153,34 +153,6 @@ Open a file.
 
 ---
 
-### `fn` read_file
-
-Read entire file contents, to the end of the file: a pipe, or a file under /proc whose size reads as 0, comes back whole.
-
-**Signature:** `(path:str -- contents:str)!`
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `path` | `str` | File path |
-
-| Output | Type | Description |
-|--------|------|-------------|
-| `contents` | `str` | File contents as string |
-
-| Error | Description |
-|-------|-------------|
-| `io::ErrNotFound` | The file or a directory on its path does not exist |
-| `io::ErrPermission` | Permission denied |
-| `io::ErrRead` | Read operation failed |
-
-**Example:**
-
-```qd
-"/etc/hostname" io::read_file!  // contents
-```
-
----
-
 ### `fn` read
 
 Read bytes into buffer.
@@ -219,8 +191,7 @@ Read a line from stdin.  Running out of input is not an error -- it is how a rea
 
 | Output | Type | Description |
 |--------|------|-------------|
-| `line` | `str` | The line read, without its trailing newline |
-| ` "" at end of input` | `` |  |
+| `line` | `str` | The line read, without its trailing newline; "" at end of input |
 | `more` | `i64` | 1 if a line was read, 0 at end of input |
 
 | Error | Description |
@@ -231,6 +202,34 @@ Read a line from stdin.  Running out of input is not an error -- it is how a rea
 
 ```qd
 io::readline switch { Ok { drop print nl } _ { drop drop } }
+```
+
+---
+
+### `fn` read_file
+
+Read entire file contents, to the end of the file: a pipe, or a file under /proc whose size reads as 0, comes back whole.
+
+**Signature:** `(path:str -- contents:str)!`
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `path` | `str` | File path |
+
+| Output | Type | Description |
+|--------|------|-------------|
+| `contents` | `str` | File contents as string |
+
+| Error | Description |
+|-------|-------------|
+| `io::ErrNotFound` | The file or a directory on its path does not exist |
+| `io::ErrPermission` | Permission denied |
+| `io::ErrRead` | Read operation failed |
+
+**Example:**
+
+```qd
+"/etc/hostname" io::read_file!  // contents
 ```
 
 ---
@@ -404,31 +403,6 @@ f io::tell!  // pos
 
 ---
 
-### `fn` write_file
-
-Write string contents to file. Creates or truncates the file at the given path.
-
-**Signature:** `(path:str contents:str -- )!`
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `path` | `str` | File path |
-| `contents` | `str` | String to write |
-
-| Error | Description |
-|-------|-------------|
-| `io::ErrNotFound` | A directory on the path does not exist |
-| `io::ErrPermission` | Permission denied |
-| `io::ErrWrite` | The write failed, including when the disk fills as the file is closed |
-
-**Example:**
-
-```qd
-"/tmp/test.txt" "Hello, world!\n" io::write_file!
-```
-
----
-
 ### `fn` write
 
 Write bytes from buffer.
@@ -455,4 +429,29 @@ Write bytes from buffer.
 
 ```qd
 f buf len io::write! drop
+```
+
+---
+
+### `fn` write_file
+
+Write string contents to file. Creates or truncates the file at the given path.
+
+**Signature:** `(path:str contents:str -- )!`
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `path` | `str` | File path |
+| `contents` | `str` | String to write |
+
+| Error | Description |
+|-------|-------------|
+| `io::ErrNotFound` | A directory on the path does not exist |
+| `io::ErrPermission` | Permission denied |
+| `io::ErrWrite` | The write failed, including when the disk fills as the file is closed |
+
+**Example:**
+
+```qd
+"/tmp/test.txt" "Hello, world!\n" io::write_file!
 ```

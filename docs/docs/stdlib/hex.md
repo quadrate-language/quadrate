@@ -7,24 +7,24 @@ Converts between binary data and hexadecimal string representation.
 
 ## Functions
 
-### `fn` decode_byte
+### `fn` decode
 
-Decode a 2-character hex string to a byte value. Returns -1 if the input is invalid.
+Decode a hexadecimal string to bytes. Accepts both uppercase and lowercase hex digits. Invalid characters are skipped.
 
-**Signature:** `(hex:str -- b:i64)`
+**Signature:** `(hex:str -- s:str)`
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `hex` | `str` | Two-character hex string |
+| `hex` | `str` | Hexadecimal string |
 
 | Output | Type | Description |
 |--------|------|-------------|
-| `b` | `i64` | Byte value (0-255) or -1 if invalid |
+| `s` | `str` | Decoded string |
 
 **Example:**
 
 ```qd
-"41" hex::decode_byte  // 65
+"48656C6C6F" hex::decode  // "Hello"
 ```
 
 ---
@@ -51,46 +51,47 @@ Get the length of data that would result from decoding a hex string. Returns -1 
 
 ---
 
-### `fn` decode
+### `fn` decode_byte
 
-Decode a hexadecimal string to bytes. Accepts both uppercase and lowercase hex digits. Invalid characters are skipped.
+Decode a 2-character hex string to a byte value. Returns -1 if the input is invalid.
 
-**Signature:** `(hex:str -- s:str)`
+**Signature:** `(hex:str -- b:i64)`
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `hex` | `str` | Hexadecimal string |
+| `hex` | `str` | Two-character hex string |
 
 | Output | Type | Description |
 |--------|------|-------------|
-| `s` | `str` | Decoded string |
+| `b` | `i64` | Byte value (0-255) or -1 if invalid |
 
 **Example:**
 
 ```qd
-"48656C6C6F" hex::decode  // "Hello"
+"41" hex::decode_byte  // 65
 ```
 
 ---
 
-### `fn` encode_byte
+### `fn` encode
 
-Encode a single byte (0-255) to a 2-character hex string.
+Encode a string to uppercase hexadecimal. Each byte becomes two hex characters (00-FF).
 
-**Signature:** `(b:i64 -- hex:str)`
+**Signature:** `(s:str -- hex:str)`
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `b` | `i64` | Byte value (0-255) |
+| `s` | `str` | String to encode |
 
 | Output | Type | Description |
 |--------|------|-------------|
-| `hex` | `str` | Two-character hex string (uppercase) |
+| `hex` | `str` | Hexadecimal string (uppercase) |
 
 **Example:**
 
 ```qd
-65 hex::encode_byte  // "41"
+"Hello" hex::encode  // "48656C6C6F"
+"é" hex::encode  // "C3A9"
 ```
 
 ---
@@ -117,6 +118,28 @@ Get the length of hex string that would result from encoding data: two for each 
 
 ---
 
+### `fn` encode_byte
+
+Encode a single byte (0-255) to a 2-character hex string.
+
+**Signature:** `(b:i64 -- hex:str)`
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `b` | `i64` | Byte value (0-255) |
+
+| Output | Type | Description |
+|--------|------|-------------|
+| `hex` | `str` | Two-character hex string (uppercase) |
+
+**Example:**
+
+```qd
+65 hex::encode_byte  // "41"
+```
+
+---
+
 ### `fn` encode_lower
 
 Encode a string to lowercase hexadecimal. Each byte becomes two hex characters (00-ff).
@@ -135,29 +158,6 @@ Encode a string to lowercase hexadecimal. Each byte becomes two hex characters (
 
 ```qd
 "Hello" hex::encode_lower  // "48656c6c6f"
-```
-
----
-
-### `fn` encode
-
-Encode a string to uppercase hexadecimal. Each byte becomes two hex characters (00-FF).
-
-**Signature:** `(s:str -- hex:str)`
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `s` | `str` | String to encode |
-
-| Output | Type | Description |
-|--------|------|-------------|
-| `hex` | `str` | Hexadecimal string (uppercase) |
-
-**Example:**
-
-```qd
-"Hello" hex::encode  // "48656C6C6F"
-"é" hex::encode  // "C3A9"
 ```
 
 ---

@@ -76,6 +76,29 @@ Compile a regex pattern.
 
 ### Methods
 
+#### `fn` find
+
+Find first match in string. Returns start and end (exclusive) indices. Returns -1 -1 if no match found.
+
+**Signature:** `(self:Regex) find(s:str -- start:i64 end:i64)`
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `s` | `str` | String to search |
+
+| Output | Type | Description |
+|--------|------|-------------|
+| `start` | `i64` | Start index of match (-1 if none) |
+| `end` | `i64` | End index of match, exclusive (-1 if none) |
+
+**Example:**
+
+```qd
+"[0-9]+" regex::compile! "abc123def" regex::find  // start end
+```
+
+---
+
 #### `fn` find_all
 
 Find all non-overlapping matches. Returns array of start/end pairs and count. Caller must free the returned array with mem::free.
@@ -100,26 +123,19 @@ Find all non-overlapping matches. Returns array of start/end pairs and count. Ca
 
 ---
 
-#### `fn` find
+#### `fn` matches
 
-Find first match in string. Returns start and end (exclusive) indices. Returns -1 -1 if no match found.
+Test if a string matches a compiled regex (full match).
 
-**Signature:** `(self:Regex) find(s:str -- start:i64 end:i64)`
+**Signature:** `(self:Regex) matches(s:str -- result:i64)`
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `s` | `str` | String to search |
+| `s` | `str` | String to match |
 
 | Output | Type | Description |
 |--------|------|-------------|
-| `start` | `i64` | Start index of match (-1 if none) |
-| `end` | `i64` | End index of match, exclusive (-1 if none) |
-
-**Example:**
-
-```qd
-"[0-9]+" regex::compile! "abc123def" regex::find  // start end
-```
+| `result` | `i64` | 1 if matches, 0 otherwise |
 
 ---
 
@@ -142,22 +158,6 @@ Count non-overlapping matches in string.
 ```qd
 "[0-9]+" regex::compile! "a1b22c333" regex::match_count  // n
 ```
-
----
-
-#### `fn` matches
-
-Test if a string matches a compiled regex (full match).
-
-**Signature:** `(self:Regex) matches(s:str -- result:i64)`
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `s` | `str` | String to match |
-
-| Output | Type | Description |
-|--------|------|-------------|
-| `result` | `i64` | 1 if matches, 0 otherwise |
 
 ---
 

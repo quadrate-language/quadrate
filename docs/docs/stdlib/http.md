@@ -300,14 +300,6 @@ c "Content-Type" http::get_header  // ct
 
 ---
 
-### `fn` group_DELETE
-
-Register DELETE on group.
-
-**Signature:** `(group:ptr path:str handler:fn(Ctx --) -- )`
-
----
-
 ### `fn` group
 
 Create route group with prefix.
@@ -328,6 +320,14 @@ Create route group with prefix.
 ```qd
 e "/api" http::group  // api
 ```
+
+---
+
+### `fn` group_DELETE
+
+Register DELETE on group.
+
+**Signature:** `(group:ptr path:str handler:fn(Ctx --) -- )`
 
 ---
 

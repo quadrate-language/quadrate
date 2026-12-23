@@ -30,12 +30,12 @@ Use these constants to colorize terminal output.
 | `BrightRed` | `"\x1b[91m"` | Bright red foreground. |
 | `BrightWhite` | `"\x1b[97m"` | Bright white foreground. |
 | `BrightYellow` | `"\x1b[93m"` | Bright yellow foreground. |
+| `Clear` | `"\x1b[2J"` | Clear entire screen. |
+| `ClearLine` | `"\x1b[2K"` | Clear entire line. |
 | `ClearLineToBegin` | `"\x1b[1K"` | Clear from cursor to beginning of line. |
 | `ClearLineToEnd` | `"\x1b[0K"` | Clear from cursor to end of line. |
-| `ClearLine` | `"\x1b[2K"` | Clear entire line. |
 | `ClearToBegin` | `"\x1b[1J"` | Clear from cursor to beginning of screen. |
 | `ClearToEnd` | `"\x1b[0J"` | Clear from cursor to end of screen. |
-| `Clear` | `"\x1b[2J"` | Clear entire screen. |
 | `CursorDown` | `"\x1b[1B"` | Move cursor down one line. |
 | `CursorLeft` | `"\x1b[1D"` | Move cursor left one column. |
 | `CursorRight` | `"\x1b[1C"` | Move cursor right one column. |

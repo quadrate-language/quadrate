@@ -9,14 +9,14 @@
   ],
   "functions": [
     {
-      "name": "decode_byte",
-      "signature": "(hex:str -- b:i64)",
+      "name": "decode",
+      "signature": "(hex:str -- s:str)",
       "failable": false,
-      "description": "Decode a 2-character hex string to a byte value. Returns -1 if the input is invalid.",
-      "params": [{"name": "hex", "type": "str", "description": "Two-character hex string"}],
-      "returns": [{"name": "b", "type": "i64", "description": "Byte value (0-255) or -1 if invalid"}],
+      "description": "Decode a hexadecimal string to bytes. Accepts both uppercase and lowercase hex digits. Invalid characters are skipped.",
+      "params": [{"name": "hex", "type": "str", "description": "Hexadecimal string"}],
+      "returns": [{"name": "s", "type": "str", "description": "Decoded string"}],
       "errors": [],
-      "examples": ["\"41\" hex::decode_byte -> 65"]
+      "examples": ["\"48656C6C6F\" hex::decode -> \"Hello\""]
     },
     {
       "name": "decoded_len",
@@ -29,24 +29,24 @@
       "examples": ["\"48656C6C6F\" hex::decoded_len -> 5"]
     },
     {
-      "name": "decode",
-      "signature": "(hex:str -- s:str)",
+      "name": "decode_byte",
+      "signature": "(hex:str -- b:i64)",
       "failable": false,
-      "description": "Decode a hexadecimal string to bytes. Accepts both uppercase and lowercase hex digits. Invalid characters are skipped.",
-      "params": [{"name": "hex", "type": "str", "description": "Hexadecimal string"}],
-      "returns": [{"name": "s", "type": "str", "description": "Decoded string"}],
+      "description": "Decode a 2-character hex string to a byte value. Returns -1 if the input is invalid.",
+      "params": [{"name": "hex", "type": "str", "description": "Two-character hex string"}],
+      "returns": [{"name": "b", "type": "i64", "description": "Byte value (0-255) or -1 if invalid"}],
       "errors": [],
-      "examples": ["\"48656C6C6F\" hex::decode -> \"Hello\""]
+      "examples": ["\"41\" hex::decode_byte -> 65"]
     },
     {
-      "name": "encode_byte",
-      "signature": "(b:i64 -- hex:str)",
+      "name": "encode",
+      "signature": "(s:str -- hex:str)",
       "failable": false,
-      "description": "Encode a single byte (0-255) to a 2-character hex string.",
-      "params": [{"name": "b", "type": "i64", "description": "Byte value (0-255)"}],
-      "returns": [{"name": "hex", "type": "str", "description": "Two-character hex string (uppercase)"}],
+      "description": "Encode a string to uppercase hexadecimal. Each byte becomes two hex characters (00-FF).",
+      "params": [{"name": "s", "type": "str", "description": "String to encode"}],
+      "returns": [{"name": "hex", "type": "str", "description": "Hexadecimal string (uppercase)"}],
       "errors": [],
-      "examples": ["65 hex::encode_byte -> \"41\""]
+      "examples": ["\"Hello\" hex::encode -> \"48656C6C6F\"", "\"é\" hex::encode -> \"C3A9\""]
     },
     {
       "name": "encoded_len",
@@ -59,6 +59,16 @@
       "examples": ["\"Hello\" hex::encoded_len -> 10"]
     },
     {
+      "name": "encode_byte",
+      "signature": "(b:i64 -- hex:str)",
+      "failable": false,
+      "description": "Encode a single byte (0-255) to a 2-character hex string.",
+      "params": [{"name": "b", "type": "i64", "description": "Byte value (0-255)"}],
+      "returns": [{"name": "hex", "type": "str", "description": "Two-character hex string (uppercase)"}],
+      "errors": [],
+      "examples": ["65 hex::encode_byte -> \"41\""]
+    },
+    {
       "name": "encode_lower",
       "signature": "(s:str -- hex:str)",
       "failable": false,
@@ -67,16 +77,6 @@
       "returns": [{"name": "hex", "type": "str", "description": "Hexadecimal string (lowercase)"}],
       "errors": [],
       "examples": ["\"Hello\" hex::encode_lower -> \"48656c6c6f\""]
-    },
-    {
-      "name": "encode",
-      "signature": "(s:str -- hex:str)",
-      "failable": false,
-      "description": "Encode a string to uppercase hexadecimal. Each byte becomes two hex characters (00-FF).",
-      "params": [{"name": "s", "type": "str", "description": "String to encode"}],
-      "returns": [{"name": "hex", "type": "str", "description": "Hexadecimal string (uppercase)"}],
-      "errors": [],
-      "examples": ["\"Hello\" hex::encode -> \"48656C6C6F\"", "\"é\" hex::encode -> \"C3A9\""]
     },
     {
       "name": "is_valid",

@@ -171,16 +171,6 @@
       "examples": ["t detach!"]
     },
     {
-      "name": "done",
-      "signature": "(wg:WaitGroup) done()",
-      "failable": false,
-      "description": "Mark one unit of work as done. ",
-      "params": [],
-      "returns": [],
-      "errors": [],
-      "examples": ["wg done"]
-    },
-    {
       "name": "do",
       "signature": "(o:Once) do(func:fn(--) -- )",
       "failable": false,
@@ -189,6 +179,16 @@
       "returns": [],
       "errors": [],
       "examples": ["o &init_stuff do"]
+    },
+    {
+      "name": "done",
+      "signature": "(wg:WaitGroup) done()",
+      "failable": false,
+      "description": "Mark one unit of work as done. ",
+      "params": [],
+      "returns": [],
+      "errors": [],
+      "examples": ["wg done"]
     },
     {
       "name": "free",

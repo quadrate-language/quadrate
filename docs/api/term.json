@@ -103,6 +103,16 @@
       "description": "Bright yellow foreground."
     },
     {
+      "name": "Clear",
+      "value": "\"\\x1b[2J\"",
+      "description": "Clear entire screen."
+    },
+    {
+      "name": "ClearLine",
+      "value": "\"\\x1b[2K\"",
+      "description": "Clear entire line."
+    },
+    {
       "name": "ClearLineToBegin",
       "value": "\"\\x1b[1K\"",
       "description": "Clear from cursor to beginning of line."
@@ -113,11 +123,6 @@
       "description": "Clear from cursor to end of line."
     },
     {
-      "name": "ClearLine",
-      "value": "\"\\x1b[2K\"",
-      "description": "Clear entire line."
-    },
-    {
       "name": "ClearToBegin",
       "value": "\"\\x1b[1J\"",
       "description": "Clear from cursor to beginning of screen."
@@ -126,11 +131,6 @@
       "name": "ClearToEnd",
       "value": "\"\\x1b[0J\"",
       "description": "Clear from cursor to end of screen."
-    },
-    {
-      "name": "Clear",
-      "value": "\"\\x1b[2J\"",
-      "description": "Clear entire screen."
     },
     {
       "name": "CursorDown",

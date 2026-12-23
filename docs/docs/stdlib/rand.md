@@ -96,8 +96,7 @@ Create a new RNG with specific seed.
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `seed` | `i64` | Initial seed value |
-| ` 0, which the generator cannot use, is taken as 1` | `` |  |
+| `seed` | `i64` | Initial seed value; 0, which the generator cannot use, is taken as 1 |
 
 | Output | Type | Description |
 |--------|------|-------------|
@@ -177,6 +176,25 @@ rng 1.0 rand::exponential  // rng n
 
 ---
 
+#### `fn` float
+
+Generate random f64 in range [0.0, 1.0).
+
+**Signature:** `(rng:Rng) float( -- rng2:Rng f:f64)`
+
+| Output | Type | Description |
+|--------|------|-------------|
+| `rng2` | `Rng` | Updated RNG state |
+| `f` | `f64` | Random float in [0.0, 1.0) |
+
+**Example:**
+
+```qd
+rng rand::float  // rng f
+```
+
+---
+
 #### `fn` float_range
 
 Generate random f64 in range [min, max).
@@ -197,25 +215,6 @@ Generate random f64 in range [min, max).
 
 ```qd
 rng 0.0 10.0 rand::float_range  // rng f
-```
-
----
-
-#### `fn` float
-
-Generate random f64 in range [0.0, 1.0).
-
-**Signature:** `(rng:Rng) float( -- rng2:Rng f:f64)`
-
-| Output | Type | Description |
-|--------|------|-------------|
-| `rng2` | `Rng` | Updated RNG state |
-| `f` | `f64` | Random float in [0.0, 1.0) |
-
-**Example:**
-
-```qd
-rng rand::float  // rng f
 ```
 
 ---
@@ -262,6 +261,25 @@ rng rand::next  // rng n
 
 ---
 
+#### `fn` normal
+
+Generate random f64 from standard normal distribution (mean=0, stddev=1). Uses Box-Muller transform.
+
+**Signature:** `(rng:Rng) normal( -- rng2:Rng n:f64)`
+
+| Output | Type | Description |
+|--------|------|-------------|
+| `rng2` | `Rng` | Updated RNG state |
+| `n` | `f64` | Random value from N(0,1) |
+
+**Example:**
+
+```qd
+rng rand::normal  // rng n
+```
+
+---
+
 #### `fn` normal_params
 
 Generate random f64 from normal distribution with given mean and stddev.
@@ -282,25 +300,6 @@ Generate random f64 from normal distribution with given mean and stddev.
 
 ```qd
 rng 100.0 15.0 rand::normal_params  // rng n
-```
-
----
-
-#### `fn` normal
-
-Generate random f64 from standard normal distribution (mean=0, stddev=1). Uses Box-Muller transform.
-
-**Signature:** `(rng:Rng) normal( -- rng2:Rng n:f64)`
-
-| Output | Type | Description |
-|--------|------|-------------|
-| `rng2` | `Rng` | Updated RNG state |
-| `n` | `f64` | Random value from N(0,1) |
-
-**Example:**
-
-```qd
-rng rand::normal  // rng n
 ```
 
 ---

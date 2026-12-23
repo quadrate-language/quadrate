@@ -38,6 +38,28 @@ that -- one lookup, one document.
 
 ## Functions
 
+### `fn` arr
+
+Build a JSON array from comma-separated elements.
+
+**Signature:** `(content:str -- arr:str)`
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `content` | `str` | Comma-separated elements |
+
+| Output | Type | Description |
+|--------|------|-------------|
+| `arr` | `str` | JSON array |
+
+**Example:**
+
+```qd
+"1,2,3" json::arr print  // [1,2,3]
+```
+
+---
+
 ### `fn` array_get_array
 
 Get array element as nested array by index.
@@ -176,28 +198,6 @@ Get length of JSON array.
 
 ```qd
 "[1,2,3]" json::array_len print  // 3
-```
-
----
-
-### `fn` arr
-
-Build a JSON array from comma-separated elements.
-
-**Signature:** `(content:str -- arr:str)`
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `content` | `str` | Comma-separated elements |
-
-| Output | Type | Description |
-|--------|------|-------------|
-| `arr` | `str` | JSON array |
-
-**Example:**
-
-```qd
-"1,2,3" json::arr print  // [1,2,3]
 ```
 
 ---
@@ -507,6 +507,29 @@ Join multiple JSON fragments with commas.
 
 ---
 
+### `fn` kv
+
+Build a key-value pair with string value.
+
+**Signature:** `(key:str value:str -- kv:str)`
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `key` | `str` | Key name |
+| `value` | `str` | String value |
+
+| Output | Type | Description |
+|--------|------|-------------|
+| `kv` | `str` | JSON key-value pair |
+
+**Example:**
+
+```qd
+"name" "Bob" json::kv print  // "name":"Bob"
+```
+
+---
+
 ### `fn` kv_bool
 
 Build a key-value pair with boolean value.
@@ -549,29 +572,6 @@ Build a key-value pair with integer value.
 
 ```qd
 "age" 42 json::kv_int print  // "age":42
-```
-
----
-
-### `fn` kv
-
-Build a key-value pair with string value.
-
-**Signature:** `(key:str value:str -- kv:str)`
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `key` | `str` | Key name |
-| `value` | `str` | String value |
-
-| Output | Type | Description |
-|--------|------|-------------|
-| `kv` | `str` | JSON key-value pair |
-
-**Example:**
-
-```qd
-"name" "Bob" json::kv print  // "name":"Bob"
 ```
 
 ---
@@ -983,28 +983,6 @@ doc "name" json::get!  // name_value
 
 ---
 
-#### `fn` has_next
-
-Report whether this value has a sibling after it.
-
-**Signature:** `(v:Value) has_next( -- b:i64)`
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `v` | `Value` | Child value |
-
-| Output | Type | Description |
-|--------|------|-------------|
-| `b` | `i64` | 1 when a sibling follows |
-
-**Example:**
-
-```qd
-c json::has_next  // b
-```
-
----
-
 #### `fn` has
 
 Report whether an object has a member with this name.
@@ -1024,6 +1002,28 @@ Report whether an object has a member with this name.
 
 ```qd
 doc "name" json::has  // exists
+```
+
+---
+
+#### `fn` has_next
+
+Report whether this value has a sibling after it.
+
+**Signature:** `(v:Value) has_next( -- b:i64)`
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `v` | `Value` | Child value |
+
+| Output | Type | Description |
+|--------|------|-------------|
+| `b` | `i64` | 1 when a sibling follows |
+
+**Example:**
+
+```qd
+c json::has_next  // b
 ```
 
 ---

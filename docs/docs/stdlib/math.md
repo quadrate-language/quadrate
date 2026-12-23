@@ -75,6 +75,28 @@ Absolute value.
 
 ---
 
+### `fn` acos
+
+Arc cosine (inverse cosine).
+
+**Signature:** `(x:f64 -- result:f64)`
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `x` | `f64` | Value in range [-1, 1] |
+
+| Output | Type | Description |
+|--------|------|-------------|
+| `result` | `f64` | Angle in radians [0, π] |
+
+**Example:**
+
+```qd
+1.0 math::acos print  // 0
+```
+
+---
+
 ### `fn` acosh
 
 Inverse hyperbolic cosine.
@@ -97,9 +119,9 @@ Inverse hyperbolic cosine.
 
 ---
 
-### `fn` acos
+### `fn` asin
 
-Arc cosine (inverse cosine).
+Arc sine (inverse sine).
 
 **Signature:** `(x:f64 -- result:f64)`
 
@@ -109,12 +131,12 @@ Arc cosine (inverse cosine).
 
 | Output | Type | Description |
 |--------|------|-------------|
-| `result` | `f64` | Angle in radians [0, π] |
+| `result` | `f64` | Angle in radians [-π/2, π/2] |
 
 **Example:**
 
 ```qd
-1.0 math::acos print  // 0
+0.0 math::asin print  // 0
 ```
 
 ---
@@ -141,15 +163,15 @@ Inverse hyperbolic sine.
 
 ---
 
-### `fn` asin
+### `fn` atan
 
-Arc sine (inverse sine).
+Arc tangent (inverse tangent).
 
 **Signature:** `(x:f64 -- result:f64)`
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `x` | `f64` | Value in range [-1, 1] |
+| `x` | `f64` | Any value |
 
 | Output | Type | Description |
 |--------|------|-------------|
@@ -158,7 +180,7 @@ Arc sine (inverse sine).
 **Example:**
 
 ```qd
-0.0 math::asin print  // 0
+0.0 math::atan print  // 0
 ```
 
 ---
@@ -204,28 +226,6 @@ Inverse hyperbolic tangent.
 
 ```qd
 0.0 math::atanh print  // 0
-```
-
----
-
-### `fn` atan
-
-Arc tangent (inverse tangent).
-
-**Signature:** `(x:f64 -- result:f64)`
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `x` | `f64` | Any value |
-
-| Output | Type | Description |
-|--------|------|-------------|
-| `result` | `f64` | Angle in radians [-π/2, π/2] |
-
-**Example:**
-
-```qd
-0.0 math::atan print  // 0
 ```
 
 ---
@@ -281,28 +281,6 @@ Evaluate cubic Bezier curve.
 
 ---
 
-### `fn` cbrt
-
-Cube root.
-
-**Signature:** `(x:f64 -- result:f64)`
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `x` | `f64` | Any value |
-
-| Output | Type | Description |
-|--------|------|-------------|
-| `result` | `f64` | Cube root of x |
-
-**Example:**
-
-```qd
-8.0 math::cbrt print  // 2
-```
-
----
-
 ### `fn` cb
 
 Cube a number.
@@ -321,6 +299,28 @@ Cube a number.
 
 ```qd
 2.0 math::cb print  // 8
+```
+
+---
+
+### `fn` cbrt
+
+Cube root.
+
+**Signature:** `(x:f64 -- result:f64)`
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `x` | `f64` | Any value |
+
+| Output | Type | Description |
+|--------|------|-------------|
+| `result` | `f64` | Cube root of x |
+
+**Example:**
+
+```qd
+8.0 math::cbrt print  // 2
 ```
 
 ---
@@ -371,28 +371,6 @@ Clamp value to range.
 
 ---
 
-### `fn` cosh
-
-Hyperbolic cosine.
-
-**Signature:** `(x:f64 -- result:f64)`
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `x` | `f64` | Any value |
-
-| Output | Type | Description |
-|--------|------|-------------|
-| `result` | `f64` | Hyperbolic cosine of x |
-
-**Example:**
-
-```qd
-0.0 math::cosh print  // 1
-```
-
----
-
 ### `fn` cos
 
 Cosine of angle in radians.
@@ -411,6 +389,28 @@ Cosine of angle in radians.
 
 ```qd
 0.0 math::cos print  // 1
+```
+
+---
+
+### `fn` cosh
+
+Hyperbolic cosine.
+
+**Signature:** `(x:f64 -- result:f64)`
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `x` | `f64` | Any value |
+
+| Output | Type | Description |
+|--------|------|-------------|
+| `result` | `f64` | Hyperbolic cosine of x |
+
+**Example:**
+
+```qd
+0.0 math::cosh print  // 1
 ```
 
 ---
@@ -463,28 +463,6 @@ Convert degrees to radians.
 
 ---
 
-### `fn` exp2
-
-Exponential base 2 (2^x).
-
-**Signature:** `(x:f64 -- result:f64)`
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `x` | `f64` | Exponent |
-
-| Output | Type | Description |
-|--------|------|-------------|
-| `result` | `f64` | 2 raised to x |
-
-**Example:**
-
-```qd
-3.0 math::exp2 print  // 8
-```
-
----
-
 ### `fn` exp
 
 Exponential function (e^x).
@@ -503,6 +481,28 @@ Exponential function (e^x).
 
 ```qd
 1.0 math::exp print  // 2.71828 (e)
+```
+
+---
+
+### `fn` exp2
+
+Exponential base 2 (2^x).
+
+**Signature:** `(x:f64 -- result:f64)`
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `x` | `f64` | Exponent |
+
+| Output | Type | Description |
+|--------|------|-------------|
+| `result` | `f64` | 2 raised to x |
+
+**Example:**
+
+```qd
+3.0 math::exp2 print  // 8
 ```
 
 ---
@@ -615,6 +615,28 @@ math::inf print  // inf
 
 ---
 
+### `fn` inv
+
+Reciprocal (1/x).
+
+**Signature:** `(x:f64 -- f64)`
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `x` | `f64` | Non-zero value |
+
+| Output | Type | Description |
+|--------|------|-------------|
+| `result` | `f64` | 1/x |
+
+**Example:**
+
+```qd
+4.0 math::inv print  // 0.25
+```
+
+---
+
 ### `fn` inverse_lerp
 
 Inverse lerp - find t given a value between a and b.
@@ -635,28 +657,6 @@ Inverse lerp - find t given a value between a and b.
 
 ```qd
 0.0 10.0 5.0 math::inverse_lerp print  // 0.5
-```
-
----
-
-### `fn` inv
-
-Reciprocal (1/x).
-
-**Signature:** `(x:f64 -- f64)`
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `x` | `f64` | Non-zero value |
-
-| Output | Type | Description |
-|--------|------|-------------|
-| `result` | `f64` | 1/x |
-
-**Example:**
-
-```qd
-4.0 math::inv print  // 0.25
 ```
 
 ---
@@ -773,6 +773,29 @@ Natural logarithm (base e).
 
 ---
 
+### `fn` log
+
+Logarithm with arbitrary base.
+
+**Signature:** `(x:f64 base:f64 -- result:f64)`
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `x` | `f64` | Positive value |
+| `base` | `f64` | Logarithm base |
+
+| Output | Type | Description |
+|--------|------|-------------|
+| `result` | `f64` | log_base(x) |
+
+**Example:**
+
+```qd
+8.0 2.0 math::log print  // 3
+```
+
+---
+
 ### `fn` log10
 
 Base-10 logarithm.
@@ -813,29 +836,6 @@ Base-2 logarithm.
 
 ```qd
 8.0 math::log2 print  // 3
-```
-
----
-
-### `fn` log
-
-Logarithm with arbitrary base.
-
-**Signature:** `(x:f64 base:f64 -- result:f64)`
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `x` | `f64` | Positive value |
-| `base` | `f64` | Logarithm base |
-
-| Output | Type | Description |
-|--------|------|-------------|
-| `result` | `f64` | log_base(x) |
-
-**Example:**
-
-```qd
-8.0 2.0 math::log print  // 3
 ```
 
 ---
@@ -1019,28 +1019,6 @@ Sign function.
 
 ---
 
-### `fn` sinh
-
-Hyperbolic sine.
-
-**Signature:** `(x:f64 -- result:f64)`
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `x` | `f64` | Any value |
-
-| Output | Type | Description |
-|--------|------|-------------|
-| `result` | `f64` | Hyperbolic sine of x |
-
-**Example:**
-
-```qd
-1.0 math::sinh print  // 1.1752
-```
-
----
-
 ### `fn` sin
 
 Sine of angle in radians.
@@ -1059,6 +1037,28 @@ Sine of angle in radians.
 
 ```qd
 0.0 math::sin print  // 0
+```
+
+---
+
+### `fn` sinh
+
+Hyperbolic sine.
+
+**Signature:** `(x:f64 -- result:f64)`
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `x` | `f64` | Any value |
+
+| Output | Type | Description |
+|--------|------|-------------|
+| `result` | `f64` | Hyperbolic sine of x |
+
+**Example:**
+
+```qd
+1.0 math::sinh print  // 1.1752
 ```
 
 ---
@@ -1111,28 +1111,6 @@ Smooth step interpolation (cubic Hermite, zero derivatives at edges).
 
 ---
 
-### `fn` sqrt
-
-Square root.
-
-**Signature:** `(x:f64 -- result:f64)`
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `x` | `f64` | Non-negative value |
-
-| Output | Type | Description |
-|--------|------|-------------|
-| `result` | `f64` | Square root of x |
-
-**Example:**
-
-```qd
-4.0 math::sqrt print  // 2
-```
-
----
-
 ### `fn` sq
 
 Square a number.
@@ -1155,24 +1133,24 @@ Square a number.
 
 ---
 
-### `fn` tanh
+### `fn` sqrt
 
-Hyperbolic tangent.
+Square root.
 
 **Signature:** `(x:f64 -- result:f64)`
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `x` | `f64` | Any value |
+| `x` | `f64` | Non-negative value |
 
 | Output | Type | Description |
 |--------|------|-------------|
-| `result` | `f64` | Hyperbolic tangent of x [-1, 1] |
+| `result` | `f64` | Square root of x |
 
 **Example:**
 
 ```qd
-0.0 math::tanh print  // 0
+4.0 math::sqrt print  // 2
 ```
 
 ---
@@ -1195,6 +1173,28 @@ Tangent of angle in radians.
 
 ```qd
 0.0 math::tan print  // 0
+```
+
+---
+
+### `fn` tanh
+
+Hyperbolic tangent.
+
+**Signature:** `(x:f64 -- result:f64)`
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `x` | `f64` | Any value |
+
+| Output | Type | Description |
+|--------|------|-------------|
+| `result` | `f64` | Hyperbolic tangent of x [-1, 1] |
+
+**Example:**
+
+```qd
+0.0 math::tanh print  // 0
 ```
 
 ---
@@ -1263,20 +1263,6 @@ Dot product of two vectors on the stack.
 
 ---
 
-### `fn` v3_length_sq
-
-Squared length of a vector on the stack.
-
-**Signature:** `(x:f64 y:f64 z:f64 -- l:f64)`
-
-**Example:**
-
-```qd
-1.0 2.0 2.0 math::v3_length_sq  // 9.0
-```
-
----
-
 ### `fn` v3_length
 
 Length of a vector on the stack.
@@ -1287,6 +1273,20 @@ Length of a vector on the stack.
 
 ```qd
 1.0 2.0 2.0 math::v3_length  // 3.0
+```
+
+---
+
+### `fn` v3_length_sq
+
+Squared length of a vector on the stack.
+
+**Signature:** `(x:f64 y:f64 z:f64 -- l:f64)`
+
+**Example:**
+
+```qd
+1.0 2.0 2.0 math::v3_length_sq  // 9.0
 ```
 
 ---
@@ -2146,24 +2146,6 @@ v2 other2 dot  // d
 
 ---
 
-#### `fn` length_sq
-
-Squared length of this vector (avoids sqrt).
-
-**Signature:** `(v:Vec2) length_sq( -- result:f64)`
-
-| Output | Type | Description |
-|--------|------|-------------|
-| `result` | `f64` | Squared length of vector |
-
-**Example:**
-
-```qd
-v2 length_sq  // len_sq
-```
-
----
-
 #### `fn` length
 
 Length (magnitude) of this vector.
@@ -2178,6 +2160,24 @@ Length (magnitude) of this vector.
 
 ```qd
 v2 length  // len
+```
+
+---
+
+#### `fn` length_sq
+
+Squared length of this vector (avoids sqrt).
+
+**Signature:** `(v:Vec2) length_sq( -- result:f64)`
+
+| Output | Type | Description |
+|--------|------|-------------|
+| `result` | `f64` | Squared length of vector |
+
+**Example:**
+
+```qd
+v2 length_sq  // len_sq
 ```
 
 ---
@@ -2557,24 +2557,6 @@ v3 other3 dot  // d
 
 ---
 
-#### `fn` length_sq
-
-Squared length of this vector (avoids sqrt).
-
-**Signature:** `(v:Vec3) length_sq( -- result:f64)`
-
-| Output | Type | Description |
-|--------|------|-------------|
-| `result` | `f64` | Squared length of vector |
-
-**Example:**
-
-```qd
-v3 length_sq  // len_sq
-```
-
----
-
 #### `fn` length
 
 Length (magnitude) of this vector.
@@ -2589,6 +2571,24 @@ Length (magnitude) of this vector.
 
 ```qd
 v3 length  // len
+```
+
+---
+
+#### `fn` length_sq
+
+Squared length of this vector (avoids sqrt).
+
+**Signature:** `(v:Vec3) length_sq( -- result:f64)`
+
+| Output | Type | Description |
+|--------|------|-------------|
+| `result` | `f64` | Squared length of vector |
+
+**Example:**
+
+```qd
+v3 length_sq  // len_sq
 ```
 
 ---
@@ -2811,24 +2811,6 @@ v4 other4 dot  // d
 
 ---
 
-#### `fn` length_sq
-
-Squared length of this vector (avoids sqrt).
-
-**Signature:** `(v:Vec4) length_sq( -- result:f64)`
-
-| Output | Type | Description |
-|--------|------|-------------|
-| `result` | `f64` | Squared length of vector |
-
-**Example:**
-
-```qd
-v4 length_sq  // len_sq
-```
-
----
-
 #### `fn` length
 
 Length (magnitude) of this vector.
@@ -2843,6 +2825,24 @@ Length (magnitude) of this vector.
 
 ```qd
 v4 length  // len
+```
+
+---
+
+#### `fn` length_sq
+
+Squared length of this vector (avoids sqrt).
+
+**Signature:** `(v:Vec4) length_sq( -- result:f64)`
+
+| Output | Type | Description |
+|--------|------|-------------|
+| `result` | `f64` | Squared length of vector |
+
+**Example:**
+
+```qd
+v4 length_sq  // len_sq
 ```
 
 ---

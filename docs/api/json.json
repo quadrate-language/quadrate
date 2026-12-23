@@ -84,6 +84,16 @@
   ],
   "functions": [
     {
+      "name": "arr",
+      "signature": "(content:str -- arr:str)",
+      "failable": false,
+      "description": "Build a JSON array from comma-separated elements.",
+      "params": [{"name": "content", "type": "str", "description": "Comma-separated elements"}],
+      "returns": [{"name": "arr", "type": "str", "description": "JSON array"}],
+      "errors": [],
+      "examples": ["\"1,2,3\" json::arr print  // [1,2,3]"]
+    },
+    {
       "name": "array_get_array",
       "signature": "(json:str index:i64 -- value:str found:i64)",
       "failable": false,
@@ -142,16 +152,6 @@
       "returns": [{"name": "length", "type": "i64", "description": "Number of elements"}],
       "errors": [],
       "examples": ["\"[1,2,3]\" json::array_len print  // 3"]
-    },
-    {
-      "name": "arr",
-      "signature": "(content:str -- arr:str)",
-      "failable": false,
-      "description": "Build a JSON array from comma-separated elements.",
-      "params": [{"name": "content", "type": "str", "description": "Comma-separated elements"}],
-      "returns": [{"name": "arr", "type": "str", "description": "JSON array"}],
-      "errors": [],
-      "examples": ["\"1,2,3\" json::arr print  // [1,2,3]"]
     },
     {
       "name": "as_bool",
@@ -264,6 +264,16 @@
       "examples": ["doc json::first! -> c"]
     },
     {
+      "name": "get",
+      "signature": "(v:Value) get(key:str -- child:Value)",
+      "failable": true,
+      "description": "Read an object member by name.",
+      "params": [{"name": "v", "type": "Value", "description": "Object"}, {"name": "key", "type": "str", "description": "Member name"}],
+      "returns": [{"name": "child", "type": "Value", "description": "Member value"}],
+      "errors": [],
+      "examples": ["doc \"name\" json::get! -> name_value"]
+    },
+    {
       "name": "get_array",
       "signature": "(json:str key:str -- value:str found:i64)",
       "failable": false,
@@ -324,14 +334,14 @@
       "examples": ["\"{\\\"name\\\":\\\"Bob\\\"}\" \"name\" json::get_string  // \"Bob\" 1"]
     },
     {
-      "name": "get",
-      "signature": "(v:Value) get(key:str -- child:Value)",
-      "failable": true,
-      "description": "Read an object member by name.",
+      "name": "has",
+      "signature": "(v:Value) has(key:str -- exists:i64)",
+      "failable": false,
+      "description": "Report whether an object has a member with this name.",
       "params": [{"name": "v", "type": "Value", "description": "Object"}, {"name": "key", "type": "str", "description": "Member name"}],
-      "returns": [{"name": "child", "type": "Value", "description": "Member value"}],
+      "returns": [{"name": "exists", "type": "i64", "description": "1 when the member is present"}],
       "errors": [],
-      "examples": ["doc \"name\" json::get! -> name_value"]
+      "examples": ["doc \"name\" json::has -> exists"]
     },
     {
       "name": "has_key",
@@ -354,16 +364,6 @@
       "examples": ["c json::has_next -> b"]
     },
     {
-      "name": "has",
-      "signature": "(v:Value) has(key:str -- exists:i64)",
-      "failable": false,
-      "description": "Report whether an object has a member with this name.",
-      "params": [{"name": "v", "type": "Value", "description": "Object"}, {"name": "key", "type": "str", "description": "Member name"}],
-      "returns": [{"name": "exists", "type": "i64", "description": "1 when the member is present"}],
-      "errors": [],
-      "examples": ["doc \"name\" json::has -> exists"]
-    },
-    {
       "name": "is_array",
       "signature": "(v:Value) is_array( -- b:i64)",
       "failable": false,
@@ -384,16 +384,6 @@
       "examples": ["v json::is_bool -> b"]
     },
     {
-      "name": "is_null_at",
-      "signature": "(json:str pos:i64 -- is_null:i64)",
-      "failable": false,
-      "description": "Check if value at position is null.",
-      "params": [{"name": "json", "type": "str", "description": "JSON string"}, {"name": "pos", "type": "i64", "description": "Position to check"}],
-      "returns": [{"name": "is_null", "type": "i64", "description": "1 if null, 0 otherwise"}],
-      "errors": [],
-      "examples": ["\"null\" 0 json::is_null_at print  // 1"]
-    },
-    {
       "name": "is_null",
       "signature": "(v:Value) is_null( -- b:i64)",
       "failable": false,
@@ -402,6 +392,16 @@
       "returns": [{"name": "b", "type": "i64", "description": "1 when the value is null"}],
       "errors": [],
       "examples": ["v json::is_null -> b"]
+    },
+    {
+      "name": "is_null_at",
+      "signature": "(json:str pos:i64 -- is_null:i64)",
+      "failable": false,
+      "description": "Check if value at position is null.",
+      "params": [{"name": "json", "type": "str", "description": "JSON string"}, {"name": "pos", "type": "i64", "description": "Position to check"}],
+      "returns": [{"name": "is_null", "type": "i64", "description": "1 if null, 0 otherwise"}],
+      "errors": [],
+      "examples": ["\"null\" 0 json::is_null_at print  // 1"]
     },
     {
       "name": "is_number",
@@ -444,6 +444,16 @@
       "examples": ["\"\\\"a\\\":1\" \"\\\"b\\\":2\" json::join print  // \"a\":1,\"b\":2"]
     },
     {
+      "name": "kv",
+      "signature": "(key:str value:str -- kv:str)",
+      "failable": false,
+      "description": "Build a key-value pair with string value.",
+      "params": [{"name": "key", "type": "str", "description": "Key name"}, {"name": "value", "type": "str", "description": "String value"}],
+      "returns": [{"name": "kv", "type": "str", "description": "JSON key-value pair"}],
+      "errors": [],
+      "examples": ["\"name\" \"Bob\" json::kv print  // \"name\":\"Bob\""]
+    },
+    {
       "name": "kv_bool",
       "signature": "(key:str value:i64 -- kv:str)",
       "failable": false,
@@ -462,16 +472,6 @@
       "returns": [{"name": "kv", "type": "str", "description": "JSON key-value pair"}],
       "errors": [],
       "examples": ["\"age\" 42 json::kv_int print  // \"age\":42"]
-    },
-    {
-      "name": "kv",
-      "signature": "(key:str value:str -- kv:str)",
-      "failable": false,
-      "description": "Build a key-value pair with string value.",
-      "params": [{"name": "key", "type": "str", "description": "Key name"}, {"name": "value", "type": "str", "description": "String value"}],
-      "returns": [{"name": "kv", "type": "str", "description": "JSON key-value pair"}],
-      "errors": [],
-      "examples": ["\"name\" \"Bob\" json::kv print  // \"name\":\"Bob\""]
     },
     {
       "name": "kv_raw",
