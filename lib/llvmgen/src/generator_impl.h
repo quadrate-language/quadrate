@@ -677,9 +677,9 @@ namespace Qd {
 		llvm::Value* generateD128CaseMatch(const std::string& text, const SwitchScrutinee& scrutinee);
 		llvm::Value* generateStringCaseMatch(const std::string& literal, const SwitchScrutinee& scrutinee);
 		// Reconciles the arms reaching a merge block: values every arm agrees on pass through,
-		// the rest become PHI nodes. With no arm reaching it the stack becomes `unreachable`.
-		void mergeArmStacks(const std::vector<ArmExit>& arms, const std::vector<llvm::Value*>& unreachable,
-				const char* construct, size_t line);
+		// the rest become PHI nodes. With no arm reaching it the block is
+		// closed with an `unreachable`, so nothing after the construct is generated.
+		void mergeArmStacks(const std::vector<ArmExit>& arms, const char* construct, size_t line);
 		// The merge itself, for the bottom `depth` slots, each of which some exit must have. PHIs
 		// are called `name`. Unlike mergeArmStacks this takes exits of different depths.
 		void mergeExitStacks(const std::vector<ArmExit>& exits, size_t depth, const char* name);

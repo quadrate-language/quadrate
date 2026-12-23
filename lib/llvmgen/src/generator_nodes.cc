@@ -1257,7 +1257,7 @@ namespace Qd {
 
 		builder->SetInsertPoint(mergeBB);
 		if (scrutinee.native) {
-			mergeArmStacks(armExits, savedStack, "switch", switchStmt->line());
+			mergeArmStacks(armExits, "switch", switchStmt->line());
 		}
 	}
 

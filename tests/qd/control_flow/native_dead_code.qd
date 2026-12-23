@@ -1,0 +1,88 @@
+// Test: code after an `if`, `switch` or `loop` that nothing falls out of, inside functions
+// generated on the compile-time stack. It is dead, so it adds no edge to the loop around it:
+// the stack it would carry need not have the types, or the depth, of the loop head's.
+
+// Both arms return with an i64 where the loop head has an f64
+def if_in_loop(a:i64 -- r:i64) {
+	1.0
+	loop { a 9 == if { break } a 3 == if { drop 5 return } else { drop 6 return } }
+	drop a
+}
+
+def switch_in_loop(a:i64 -- r:i64) {
+	1.0
+	loop {
+		a 9 == if { break }
+		a switch {
+			3 { drop 5 return }
+			_ { drop 6 return }
+		}
+	}
+	drop a
+}
+
+// A `break` that nothing reaches, below arms that leave the stack deeper than the loop head
+def dead_break(a:i64 -- r:i64) {
+	0 9 1 for i { a 3 == if { 5 return } else { 6 return } break }
+	a
+}
+
+def dead_continue(a:i64 -- r:i64) {
+	1.0
+	0 a 1 for i { a 3 == if { drop 5 return } else { drop 6 return } continue }
+	drop a
+}
+
+// The body never reaches the increment
+def return_in_for(a:i64 -- r:i64) {
+	1.0
+	0 a 1 for i { drop 7 return }
+	drop a
+}
+
+// The inner loop is only left by returning
+def endless_in_loop(a:i64 -- r:i64) {
+	1.0
+	loop {
+		a 9 == if { break }
+		loop { a 3 == if { drop 5 return } drop 6 return }
+	}
+	drop a
+}
+
+def nested_if(a:i64 -- r:i64) {
+	1.0
+	loop {
+		a 9 == if { break }
+		a 3 > if {
+			a 5 > if { drop 1 return } else { drop 2 return }
+		} else {
+			a 3 == if { drop 3 return } else { drop 4 return }
+		}
+	}
+	drop a
+}
+
+fn main() {
+	1 if_in_loop print nl
+	3 if_in_loop print nl
+	9 if_in_loop print nl
+	1 switch_in_loop print nl
+	3 switch_in_loop print nl
+	9 switch_in_loop print nl
+	1 dead_break print nl
+	3 dead_break print nl
+	1 dead_continue print nl
+	3 dead_continue print nl
+	0 dead_continue print nl
+	1 return_in_for print nl
+	0 return_in_for print nl
+	1 endless_in_loop print nl
+	3 endless_in_loop print nl
+	9 endless_in_loop print nl
+	1 nested_if print nl
+	3 nested_if print nl
+	4 nested_if print nl
+	6 nested_if print nl
+	9 nested_if print nl
+}

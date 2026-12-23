@@ -7,10 +7,11 @@ namespace Qd {
 	// here with them means the two models disagree, which is worth failing on: truncating
 	// to the shallower arm used to phi the bottom of one arm's group against the top of the
 	// other's.
-	void LlvmGenerator::Impl::mergeArmStacks(const std::vector<ArmExit>& arms,
-			const std::vector<llvm::Value*>& unreachable, const char* construct, size_t line) {
+	void LlvmGenerator::Impl::mergeArmStacks(const std::vector<ArmExit>& arms, const char* construct, size_t line) {
 		if (arms.empty()) {
-			compileTimeStack = unreachable;
+			// Closing the block stops generateNode there: dead code has no stack to generate from,
+			// and its `break`s and loop ends would wire whatever it had into live PHIs.
+			builder->CreateUnreachable();
 			return;
 		}
 
@@ -36,8 +37,8 @@ namespace Qd {
 		mergeExitStacks(arms, mergeSize, "merge");
 	}
 
-	// A slot can be missing where a jump sits in dead code, whose depth nothing checks (a `break`
-	// after an `if` whose arms both return): its edge never runs, but the PHI still needs a value.
+	// An exit may be shallower than `depth`; the PHI needs a value for every edge, so a missing
+	// slot is zero there.
 	void LlvmGenerator::Impl::mergeExitStacks(const std::vector<ArmExit>& exits, size_t depth, const char* name) {
 		std::vector<llvm::Value*> merged;
 		for (size_t slot = 0; slot < depth; slot++) {
@@ -152,7 +153,7 @@ namespace Qd {
 			if (!elseTerminated) {
 				arms.emplace_back(elseExitBlock, elseStack);
 			}
-			mergeArmStacks(arms, thenStack, "if/else", ifStmt->line());
+			mergeArmStacks(arms, "if/else", ifStmt->line());
 
 			return;
 		}
@@ -410,7 +411,10 @@ namespace Qd {
 			iteratorVars.erase(iterName);
 		}
 
-		if (compileTimeStack.size() > headerStack.size()) {
+		llvm::BasicBlock* bodyEndBlock = builder->GetInsertBlock();
+		const bool bodyFallsThrough = bodyEndBlock != nullptr && !isTerminated(bodyEndBlock);
+
+		if (bodyFallsThrough && compileTimeStack.size() > headerStack.size()) {
 			for (size_t i = headerStack.size(); i < compileTimeStack.size(); i++) {
 				llvm::Value* val = compileTimeStack[i];
 				if (val->getType()->isDoubleTy()) {
@@ -424,10 +428,10 @@ namespace Qd {
 		}
 
 		// The edges into the increment: the end of the body, unless it diverges, then each
-		// `continue`. With none of them the block is dead, and the body's stack serves for it.
-		llvm::BasicBlock* bodyEndBlock = builder->GetInsertBlock();
-		const bool bodyFallsThrough = bodyEndBlock != nullptr && !isTerminated(bodyEndBlock);
+		// `continue`. With none of them the block is dead, and the header's stack, which has the
+		// types its PHIs need, serves for it.
 		if (bodyFallsThrough) {
+			bodyEndBlock = builder->GetInsertBlock(); // The spill may have opened new blocks
 			builder->CreateBr(loopIncBB);
 		}
 
@@ -435,8 +439,10 @@ namespace Qd {
 		loopStack.pop_back();
 
 		std::vector<ArmExit> incEdges;
-		if (bodyFallsThrough || loop.continues.empty()) {
+		if (bodyFallsThrough) {
 			incEdges.emplace_back(bodyEndBlock, compileTimeStack);
+		} else if (loop.continues.empty()) {
+			incEdges.emplace_back(loopHeaderBB, headerStack);
 		}
 		incEdges.insert(incEdges.end(), loop.continues.begin(), loop.continues.end());
 
@@ -624,7 +630,6 @@ namespace Qd {
 			// Loop body with stack PHIs
 			builder->SetInsertPoint(loopBodyBB);
 			const auto stackPHIs = beginStackPhis(preBB, "loop.stk");
-			const std::vector<llvm::Value*> headerStack = compileTimeStack;
 
 			loopStack.push_back({loopExitBB, loopBodyBB, {}, {}});
 
@@ -649,7 +654,7 @@ namespace Qd {
 
 			if (loop.breaks.empty()) {
 				// The loop never exits, so nothing after it runs
-				compileTimeStack = headerStack;
+				builder->CreateUnreachable();
 			} else {
 				size_t depth = 0;
 				for (const auto& [block, stack] : loop.breaks) {
