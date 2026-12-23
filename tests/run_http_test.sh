@@ -144,6 +144,42 @@ check "POST, body after 100"  "payload"        -H "Expect: 100-continue" --data-
 # A response head over 4 KB overran the buffer it was formatted into
 check "6000-byte header"      "$(head -c 6000 /dev/zero | tr '\0' x)" -o /dev/null -w '%header{x-big}' "$BASE/big-header"
 
+# raw_check <name> <expected-status> <request>: send bytes curl would not, and check the
+# status of the answer. The request is a printf format, so \r\n is written as such. The
+# connection stays open after it: a server that waits for more instead of refusing fails
+# the check when the read times out.
+raw_check() {
+    local name="$1" expected="$2" request="$3"
+    local actual
+    TESTS_RUN=$((TESTS_RUN + 1))
+    # shellcheck disable=SC2059
+    actual=$(
+        exec 3<> "/dev/tcp/127.0.0.1/$PORT" || exit 0
+        printf "$request" >&3
+        read -r -t 8 _ status _ <&3 || true
+        echo "${status:-no answer}"
+    ) || true
+    if [ "$actual" = "$expected" ]; then
+        echo -e "  ${GREEN}✓${NC} $name"
+    else
+        echo -e "  ${RED}✗${NC} $name"
+        echo "      expected: $(printf '%q' "$expected")"
+        echo "      actual:   $(printf '%q' "$actual")"
+        TESTS_FAILED=$((TESTS_FAILED + 1))
+    fi
+}
+
+# Requests the server must refuse: HTTP_MAX_HEADERS is 8192 and HTTP_MAX_BODY 1048576
+BIG=$(head -c 9000 /dev/zero | tr '\0' x)
+check "431, head too large"             "431"  -o /dev/null -w '%{http_code}' -H "X-Big: $BIG" "$BASE/"
+# No blank line ever ends this head, so only the limit stops the server buffering it
+raw_check "431, head never ends"        "431"  "GET / HTTP/1.1\r\nX-Big: $BIG"
+raw_check "413, body too large"         "413"  "POST /body HTTP/1.1\r\nContent-Length: 1048577\r\n\r\n"
+raw_check "400, bad Content-Length"     "400"  "POST /body HTTP/1.1\r\nContent-Length: 12abc\r\n\r\n"
+raw_check "400, bad request line"       "400"  "GARBAGE\r\n\r\n"
+check "404, no such route"              "404"  -o /dev/null -w '%{http_code}' "$BASE/no-such-route"
+check "GET / after the refusals"        "Hello, World!"  "$BASE/"
+
 echo ""
 echo "=== HTTP client integration ==="
 "$QUADC" "$PROJECT_ROOT/tests/qd/http/client_integration.qd" -o "$WORK_DIR/client" > "$WORK_DIR/build.log" 2>&1 || {
