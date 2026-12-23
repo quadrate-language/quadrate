@@ -241,6 +241,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A `switch` on a string leaked the string when the matching arm returned or broke out.** The value was released after the switch, which such an arm never reaches; it is now released as the arm is entered.
 - **A string `switch` label matched a string holding a NUL byte by its part before the NUL.** The label is now compared with the whole string, so `0 strings::from_char` no longer matches `""`.
 - **The language server offered no fields after `p <<`.** It looked for the variable only directly before `<<`, as `p<<`, and gave up when the document did not parse, which it never does while the field name is still to be typed.
+- **The language server's call hierarchy gave wrong ranges for any function not declared with a plain `fn`.** It took the name to start at column 3, so `pub fn foo` got a selection range that ended before it started.
 - **The language server dropped all of the document's own functions and structs while the document had a parse error.** Completion, semantic tokens, inlay hints, code lens, linked editing and the call and type hierarchies saw none of them; what did parse is now used.
 - **`qd_build` compiled a script with syntax errors.** It never checked for parse errors, so a function that did not parse was dropped without a word and the rest built. The errors are now printed and the build fails.
 - **`qd_build` reported errors two lines below where they were.** It put a `package` line, which is not Quadrate, ahead of the script; it no longer does.

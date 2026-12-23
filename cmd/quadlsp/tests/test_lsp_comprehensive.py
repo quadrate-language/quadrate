@@ -417,6 +417,64 @@ fn main() {
                     calls = resp3['result']
                     self.assert_test(len(calls) >= 1, "Found outgoing calls")
 
+    def test_call_hierarchy_ranges(self):
+        """Call hierarchy items cover the function name, wherever it starts on the line"""
+        print("\n  [Call Hierarchy Ranges]")
+
+        uri = "file:///tmp/callhier_ranges_test.qd"
+        content = '''pub fn callee( -- ) {
+}
+
+pub fn middle( -- ) {
+    callee
+}
+
+pub fn caller( -- ) {
+    middle
+}
+
+fn plain( -- ) {
+    middle
+}
+'''
+        self.session.open_document(uri, content)
+
+        def check(item, name, line, column):
+            end = {"line": line, "character": column + len(name)}
+            self.assert_test(item.get("name") == name, f"Item is {name}")
+            self.assert_test(
+                item.get("range") == {"start": {"line": line, "character": 0}, "end": end},
+                f"{name}: range ends after the name"
+            )
+            self.assert_test(
+                item.get("selectionRange") == {"start": {"line": line, "character": column}, "end": end},
+                f"{name}: selectionRange is the name"
+            )
+
+        resp = self.session.send_request("textDocument/prepareCallHierarchy", {
+            "textDocument": {"uri": uri},
+            "position": {"line": 3, "character": 8}
+        })
+        items = (resp or {}).get("result") or []
+        self.assert_test(len(items) == 1, "Prepare finds the function")
+        if not items:
+            return
+        check(items[0], "middle", 3, 7)
+        self.assert_test(items[0].get("detail") == "()", "Prepared item has a detail")
+
+        resp = self.session.send_request("callHierarchy/incomingCalls", {"item": items[0]})
+        calls = (resp or {}).get("result") or []
+        self.assert_test(len(calls) == 2, "Two incoming calls")
+        if len(calls) == 2:
+            check(calls[0]["from"], "caller", 7, 7)
+            check(calls[1]["from"], "plain", 11, 3)
+
+        resp = self.session.send_request("callHierarchy/outgoingCalls", {"item": items[0]})
+        calls = (resp or {}).get("result") or []
+        self.assert_test(len(calls) == 1, "One outgoing call")
+        if calls:
+            check(calls[0]["to"], "callee", 0, 7)
+
     # ==========================================================================
     # Selection Range Tests
     # ==========================================================================
@@ -980,6 +1038,7 @@ fn main() {
 
             # Navigation features
             self.test_call_hierarchy()
+            self.test_call_hierarchy_ranges()
             self.test_selection_range()
             self.test_type_hierarchy()
 

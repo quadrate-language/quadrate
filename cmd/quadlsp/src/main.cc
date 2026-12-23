@@ -2248,6 +2248,22 @@ void QuadrateLSP::handleDocumentLinks(const std::string& id, const std::string& 
 	json_decref(response);
 }
 
+// A CallHierarchyItem for a function declared in the document at `uri`
+static json_t* lspMakeCallHierarchyItem(const FunctionInfo& func, const std::string& uri) {
+	const size_t nameEnd = func.nameColumn + func.name.size();
+	json_t* item = json_object();
+	json_object_set_new(item, "name", json_string(func.name.c_str()));
+	json_object_set_new(item, "kind", json_integer(12)); // Function
+	json_object_set_new(item, "uri", json_string(uri.c_str()));
+	json_object_set_new(item, "range", lspMakeRange(func.line, 0, func.line, nameEnd));
+	json_object_set_new(item, "selectionRange", lspMakeRange(func.line, func.nameColumn, func.line, nameEnd));
+
+	// Sent back by the client when it asks for incoming/outgoing calls: "uri|funcname|line"
+	std::string data = uri + "|" + func.name + "|" + std::to_string(func.line);
+	json_object_set_new(item, "data", json_string(data.c_str()));
+	return item;
+}
+
 void QuadrateLSP::handlePrepareCallHierarchy(
 		const std::string& id, const std::string& uri, size_t line, size_t character) {
 	json_t* response = json_object();
@@ -2275,9 +2291,7 @@ void QuadrateLSP::handlePrepareCallHierarchy(
 			for (const auto& func : functions) {
 				if (func.name == word) {
 					// Create a CallHierarchyItem
-					json_t* item = json_object();
-					json_object_set_new(item, "name", json_string(func.name.c_str()));
-					json_object_set_new(item, "kind", json_integer(12)); // Function
+					json_t* item = lspMakeCallHierarchyItem(func, uri);
 
 					// Build detail string from signature
 					std::string detail = "(";
@@ -2298,39 +2312,6 @@ void QuadrateLSP::handlePrepareCallHierarchy(
 					}
 					detail += ")";
 					json_object_set_new(item, "detail", json_string(detail.c_str()));
-
-					json_object_set_new(item, "uri", json_string(uri.c_str()));
-
-					// Range is the function definition
-					json_t* range = json_object();
-					json_t* start = json_object();
-					json_object_set_new(start, "line", json_integer(static_cast<json_int_t>(func.line)));
-					json_object_set_new(start, "character", json_integer(0));
-					json_t* end = json_object();
-					json_object_set_new(end, "line", json_integer(static_cast<json_int_t>(func.line)));
-					json_object_set_new(end, "character",
-							json_integer(static_cast<json_int_t>(func.nameColumn + func.name.size())));
-					json_object_set_new(range, "start", start);
-					json_object_set_new(range, "end", end);
-					json_object_set_new(item, "range", range);
-
-					// Selection range is just the function name
-					json_t* selRange = json_object();
-					json_t* selStart = json_object();
-					json_object_set_new(selStart, "line", json_integer(static_cast<json_int_t>(func.line)));
-					json_object_set_new(selStart, "character", json_integer(static_cast<json_int_t>(func.nameColumn)));
-					json_t* selEnd = json_object();
-					json_object_set_new(selEnd, "line", json_integer(static_cast<json_int_t>(func.line)));
-					json_object_set_new(
-							selEnd, "character", json_integer(static_cast<json_int_t>(3 + func.name.size())));
-					json_object_set_new(selRange, "start", selStart);
-					json_object_set_new(selRange, "end", selEnd);
-					json_object_set_new(item, "selectionRange", selRange);
-
-					// Store data for incoming/outgoing calls
-					// Format: "uri|funcname|line"
-					std::string data = uri + "|" + func.name + "|" + std::to_string(func.line);
-					json_object_set_new(item, "data", json_string(data.c_str()));
 
 					json_array_append_new(items, item);
 					break;
@@ -2404,40 +2385,7 @@ void QuadrateLSP::handleIncomingCalls(const std::string& id, const std::string& 
 								// Found a call! Create incoming call item
 								json_t* call = json_object();
 
-								// Create the "from" CallHierarchyItem
-								json_t* from = json_object();
-								json_object_set_new(from, "name", json_string(func.name.c_str()));
-								json_object_set_new(from, "kind", json_integer(12)); // Function
-								json_object_set_new(from, "uri", json_string(docUri.c_str()));
-
-								json_t* range = json_object();
-								json_t* start = json_object();
-								json_object_set_new(start, "line", json_integer(static_cast<json_int_t>(func.line)));
-								json_object_set_new(start, "character", json_integer(0));
-								json_t* end = json_object();
-								json_object_set_new(end, "line", json_integer(static_cast<json_int_t>(func.line)));
-								json_object_set_new(end, "character",
-										json_integer(static_cast<json_int_t>(func.nameColumn + func.name.size())));
-								json_object_set_new(range, "start", start);
-								json_object_set_new(range, "end", end);
-								json_object_set_new(from, "range", range);
-
-								json_t* selRange = json_object();
-								json_t* selStart = json_object();
-								json_object_set_new(selStart, "line", json_integer(static_cast<json_int_t>(func.line)));
-								json_object_set_new(selStart, "character", json_integer(3));
-								json_t* selEnd = json_object();
-								json_object_set_new(selEnd, "line", json_integer(static_cast<json_int_t>(func.line)));
-								json_object_set_new(selEnd, "character",
-										json_integer(static_cast<json_int_t>(3 + func.name.size())));
-								json_object_set_new(selRange, "start", selStart);
-								json_object_set_new(selRange, "end", selEnd);
-								json_object_set_new(from, "selectionRange", selRange);
-
-								std::string data = docUri + "|" + func.name + "|" + std::to_string(func.line);
-								json_object_set_new(from, "data", json_string(data.c_str()));
-
-								json_object_set_new(call, "from", from);
+								json_object_set_new(call, "from", lspMakeCallHierarchyItem(func, docUri));
 
 								// fromRanges - where the call appears
 								json_t* fromRanges = json_array();
@@ -2575,41 +2523,7 @@ void QuadrateLSP::handleOutgoingCalls(const std::string& id, const std::string& 
 
 				if (targetInfo) {
 					json_t* call = json_object();
-
-					// "to" CallHierarchyItem
-					json_t* to = json_object();
-					json_object_set_new(to, "name", json_string(targetInfo->name.c_str()));
-					json_object_set_new(to, "kind", json_integer(12)); // Function
-					json_object_set_new(to, "uri", json_string(sourceUri.c_str()));
-
-					json_t* range = json_object();
-					json_t* start = json_object();
-					json_object_set_new(start, "line", json_integer(static_cast<json_int_t>(targetInfo->line)));
-					json_object_set_new(start, "character", json_integer(0));
-					json_t* end = json_object();
-					json_object_set_new(end, "line", json_integer(static_cast<json_int_t>(targetInfo->line)));
-					json_object_set_new(
-							end, "character", json_integer(static_cast<json_int_t>(targetInfo->name.size() + 3)));
-					json_object_set_new(range, "start", start);
-					json_object_set_new(range, "end", end);
-					json_object_set_new(to, "range", range);
-
-					json_t* selRange = json_object();
-					json_t* selStart = json_object();
-					json_object_set_new(selStart, "line", json_integer(static_cast<json_int_t>(targetInfo->line)));
-					json_object_set_new(selStart, "character", json_integer(3));
-					json_t* selEnd = json_object();
-					json_object_set_new(selEnd, "line", json_integer(static_cast<json_int_t>(targetInfo->line)));
-					json_object_set_new(
-							selEnd, "character", json_integer(static_cast<json_int_t>(3 + targetInfo->name.size())));
-					json_object_set_new(selRange, "start", selStart);
-					json_object_set_new(selRange, "end", selEnd);
-					json_object_set_new(to, "selectionRange", selRange);
-
-					std::string data = sourceUri + "|" + targetInfo->name + "|" + std::to_string(targetInfo->line);
-					json_object_set_new(to, "data", json_string(data.c_str()));
-
-					json_object_set_new(call, "to", to);
+					json_object_set_new(call, "to", lspMakeCallHierarchyItem(*targetInfo, sourceUri));
 
 					// fromRanges
 					json_t* fromRanges = json_array();
