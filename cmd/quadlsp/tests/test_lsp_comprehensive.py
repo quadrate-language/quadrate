@@ -523,6 +523,53 @@ fn test_add() {
             test_lenses = [l for l in lenses if l.get('command', {}).get('title') == 'Run test']
             self.assert_test(len(test_lenses) >= 1, "Found Run test lens for test function")
 
+    def reference_titles(self, uri):
+        """The reference-count titles of a document's code lenses, in order"""
+        resp = self.session.send_request("textDocument/codeLens", {
+            "textDocument": {"uri": uri}
+        })
+        titles = [l['command']['title'] for l in (resp or {}).get('result', [])]
+        return [t for t in titles if 'reference' in t]
+
+    def test_code_lens_counts(self):
+        """Test that code lens counts follow edits to every open document"""
+        print("\n  [Code Lens Counts]")
+
+        uri = "file:///tmp/codelens_counts.qd"
+        other = "file:///tmp/codelens_counts_other.qd"
+        self.session.open_document(uri, '''import "libcl.so" as "cl_ns" {
+    fn cl_ext(x:i64 -- y:i64)
+}
+
+fn cl_one() {
+    cl_two cl_two_more
+    1 cl_ns::cl_ext drop
+    1 xcl_ns::cl_ext drop
+}
+
+fn cl_two() {
+}
+''')
+        # An import's own declaration is unqualified, so its one call is what the
+        # definition is subtracted from
+        self.assert_test(self.reference_titles(uri) == ["0 references", "0 references", "1 reference"],
+                         "Counts whole words only")
+
+        self.session.open_document(other, "fn cl_other() {\n    cl_one cl_two 1 cl_ns::cl_ext drop\n}\n")
+        self.assert_test(self.reference_titles(uri) == ["1 reference", "1 reference", "2 references"],
+                         "Counts references in other open documents")
+
+        self.session.send_notification("textDocument/didChange", {
+            "textDocument": {"uri": other, "version": 2},
+            "contentChanges": [{"text": "fn cl_other() {\n    cl_two cl_two\n}\n"}]
+        })
+        self.assert_test(self.reference_titles(uri) == ["0 references", "0 references", "3 references"],
+                         "Counts follow an edit")
+
+        self.session.send_notification("textDocument/didClose", {"textDocument": {"uri": other}})
+        self.assert_test(self.reference_titles(uri) == ["0 references", "0 references", "1 reference"],
+                         "Counts drop a closed document")
+
     # ==========================================================================
     # Type Hierarchy Tests
     # ==========================================================================
@@ -938,6 +985,7 @@ fn main() {
 
             # Editor features
             self.test_code_lens()
+            self.test_code_lens_counts()
             self.test_on_type_formatting()
             self.test_linked_editing_range()
 

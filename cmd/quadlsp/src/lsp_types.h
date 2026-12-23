@@ -2,8 +2,14 @@
 #define QUADLSP_TYPES_H
 
 #include <string>
+#include <string_view>
+#include <unordered_map>
 #include <utility>
 #include <vector>
+
+// Byte offsets of every word (run of ASCII letters, digits and '_') in a text.
+// The keys view that text, so an index must not outlive it.
+using WordIndex = std::unordered_map<std::string_view, std::vector<size_t>>;
 
 // Structure to hold constant information for completions
 struct ConstantInfo {

@@ -910,6 +910,7 @@ void QuadrateLSP::handleInitialize(const std::string& id, json_t* initOptions) {
 }
 
 void QuadrateLSP::handleDidOpen(const std::string& uri, const std::string& text) {
+	wordIndexes_.erase(uri); // Its keys view the text being replaced
 	documents_[uri] = text;
 	publishDiagnostics(uri, text);
 }
@@ -919,6 +920,7 @@ void QuadrateLSP::handleDidClose(const std::string& uri) {
 	// both grow documents_ for the life of the session and keep answering
 	// workspace-wide queries with content that is no longer open. Clearing the
 	// diagnostics is what retires the squiggles the client is still showing.
+	wordIndexes_.erase(uri);
 	documents_.erase(uri);
 	publishEmptyDiagnostics(uri);
 }
@@ -2797,6 +2799,14 @@ void QuadrateLSP::handleRangeFormatting(const std::string& id, const std::string
 	json_decref(response);
 }
 
+const WordIndex& QuadrateLSP::wordIndexFor(const std::string& uri, const std::string& text) {
+	auto it = wordIndexes_.find(uri);
+	if (it == wordIndexes_.end()) {
+		it = wordIndexes_.emplace(uri, lspIndexWords(text)).first;
+	}
+	return it->second;
+}
+
 void QuadrateLSP::handleCodeLens(const std::string& id, const std::string& uri) {
 	json_t* response = json_object();
 	json_object_set_new(response, "jsonrpc", json_string("2.0"));
@@ -2820,21 +2830,7 @@ void QuadrateLSP::handleCodeLens(const std::string& id, const std::string& uri) 
 			// Count references to this function in all open documents
 			size_t refCount = 0;
 			for (const auto& [docUri, docText] : documents_) {
-				// Search for function name as a whole word
-				size_t pos = 0;
-				while ((pos = docText.find(func.name, pos)) != std::string::npos) {
-					// Check it's a whole word match
-					bool validStart = (pos == 0 || (!std::isalnum(static_cast<unsigned char>(docText[pos - 1])) &&
-														   docText[pos - 1] != '_'));
-					bool validEnd = (pos + func.name.size() >= docText.size() ||
-									 (!std::isalnum(static_cast<unsigned char>(docText[pos + func.name.size()])) &&
-											 docText[pos + func.name.size()] != '_'));
-
-					if (validStart && validEnd) {
-						refCount++;
-					}
-					pos++;
-				}
+				refCount += lspCountWholeWord(docText, wordIndexFor(docUri, docText), func.name);
 			}
 
 			// Subtract 1 for the definition itself

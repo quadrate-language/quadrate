@@ -4,11 +4,13 @@
 // Extracted into their own translation unit so the fuzz target can link
 // against just this file (without jansson, qc, etc.).
 
+#include "lsp_types.h"
 #include <cctype>
 #include <cstddef>
 #include <optional>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -156,6 +158,56 @@ size_t lspUtf16ToByteColumn(const std::string& lineText, size_t utf16Column) {
 		i += utf16Column - units;
 	}
 	return i;
+}
+
+static bool isWordChar(char c) {
+	return std::isalnum(static_cast<unsigned char>(c)) || c == '_';
+}
+
+WordIndex lspIndexWords(const std::string& text) {
+	WordIndex index;
+	const std::string_view view(text);
+	size_t pos = 0;
+	while (pos < view.size()) {
+		if (!isWordChar(view[pos])) {
+			pos++;
+			continue;
+		}
+		const size_t start = pos;
+		while (pos < view.size() && isWordChar(view[pos])) {
+			pos++;
+		}
+		index[view.substr(start, pos - start)].push_back(start);
+	}
+	return index;
+}
+
+size_t lspCountWholeWord(const std::string& text, const WordIndex& index, const std::string& name) {
+	// Look up the last word of the name, then check what precedes each occurrence
+	size_t prefixLength = name.size();
+	while (prefixLength > 0 && isWordChar(name[prefixLength - 1])) {
+		prefixLength--;
+	}
+	const auto it = index.find(std::string_view(name).substr(prefixLength));
+	if (it == index.end()) {
+		return 0;
+	}
+	if (prefixLength == 0) {
+		return it->second.size();
+	}
+
+	size_t count = 0;
+	for (const size_t wordStart : it->second) {
+		if (wordStart < prefixLength) {
+			continue;
+		}
+		const size_t start = wordStart - prefixLength;
+		if (text.compare(start, prefixLength, name, 0, prefixLength) == 0 &&
+				(start == 0 || !isWordChar(text[start - 1]))) {
+			count++;
+		}
+	}
+	return count;
 }
 
 static int hexDigitValue(char c) {

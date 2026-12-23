@@ -42,6 +42,13 @@ std::string lspGetWordAtPosition(const std::string& text, size_t line, size_t ch
 size_t lspByteToUtf16Column(const std::string& lineText, size_t byteColumn);
 size_t lspUtf16ToByteColumn(const std::string& lineText, size_t utf16Column);
 
+// Index the words of a text in one pass.
+WordIndex lspIndexWords(const std::string& text);
+
+// Count the whole-word occurrences of `name` in `text`, given the text's index.
+// `name` ends in a word but may be qualified, as in `namespace::function`.
+size_t lspCountWholeWord(const std::string& text, const WordIndex& index, const std::string& name);
+
 // Convert a file:// URI to a filesystem path, percent-decoding it. Returns ""
 // for anything that is not a file URI.
 std::string lspUriToPath(const std::string& uri);
@@ -196,6 +203,7 @@ private:
 			size_t endLine, size_t endChar);
 
 	// Code lens (inline info above functions)
+	const WordIndex& wordIndexFor(const std::string& uri, const std::string& text);
 	void handleCodeLens(const std::string& id, const std::string& uri);
 
 	// Type hierarchy (struct relationships)
@@ -251,6 +259,9 @@ private:
 	static constexpr size_t MAX_CONTENT_LENGTH = 16u * 1024u * 1024u;
 
 	std::map<std::string, std::string> documents_;
+	// Word indexes of open documents, built on demand and dropped whenever the
+	// document changes or closes
+	std::map<std::string, WordIndex> wordIndexes_;
 	bool currentIdIsString_ = false;
 	bool responded_ = false;
 	bool shutdownRequested_ = false;
