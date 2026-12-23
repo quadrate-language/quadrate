@@ -697,6 +697,7 @@ namespace Qd {
 		llvm::Function* findStructCloner(const std::string& structName) const;
 		void generateStructConstruction(const std::string& structName, llvm::Value* ctx);
 		const StructLayout* findStructDefinition(const std::string& structName) const;
+		const FieldInfo* resolveField(const std::string& structTypeName, const std::string& fieldName, const char* op);
 		void generateFieldAccess(AstNodeFieldAccess* fieldAccess, llvm::Value* ctx);
 		void generateFieldSet(AstNodeFieldSet* fieldSet, llvm::Value* ctx);
 		void storeFieldValue(const FieldInfo& field, llvm::Value* slot, llvm::Value* fieldPtr, bool releaseOld);

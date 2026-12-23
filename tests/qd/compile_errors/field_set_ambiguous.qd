@@ -1,0 +1,21 @@
+// Test: a field write the backend cannot resolve fails the build, as a read does.
+//
+// With no type to go on, `>>x` took the first struct in the module declaring a field of that
+// name and stored at that struct's offset, which is the wrong one when the value is another
+// struct's. See field_access_ambiguous.qd for the read.
+use mem
+
+struct Aaa {
+	pad: f64
+	x: f64
+}
+
+struct Bbb {
+	x: f64
+	y: f64
+}
+
+fn main() {
+	16 mem::alloc! -> raw
+	raw 1.5 >>x drop
+}

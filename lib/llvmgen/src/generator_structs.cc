@@ -628,6 +628,70 @@ namespace Qd {
 		lastStructConstructed = structName;
 	}
 
+	// The field `fieldName` of `structTypeName`, or of the only struct that declares it when the
+	// type is not known. `op` is the operator being compiled, `<<` or `>>`, for the message. A
+	// field that is unknown or ambiguous is reported, fails the compilation and gives nullptr.
+	const LlvmGenerator::Impl::FieldInfo* LlvmGenerator::Impl::resolveField(
+			const std::string& structTypeName, const std::string& fieldName, const char* op) {
+		// Look up field in the specific struct type (use findStructDefinition for proper module handling)
+		if (!structTypeName.empty()) {
+			const StructLayout* layoutPtr = findStructDefinition(structTypeName);
+			if (layoutPtr != nullptr) {
+				for (const auto& field : layoutPtr->fields) {
+					if (field.name == fieldName) {
+						return &field;
+					}
+				}
+			}
+		}
+
+		// Fallback: search all struct types if we don't know the type
+		const FieldInfo* matchingField = nullptr;
+		int matchCount = 0;
+		std::string selectedStruct;
+		for (const auto& pair : structDefinitions) {
+			for (const auto& field : pair.second.fields) {
+				if (field.name == fieldName) {
+					if (!matchingField) {
+						matchingField = &field;
+						selectedStruct = pair.first;
+					}
+					matchCount++;
+					break;
+				}
+			}
+		}
+
+		// Both errors give up without emitting the access, so the build has to fail: printing to
+		// stderr and carrying on produced a binary with a field access missing from it and an
+		// exit status that said everything was fine.
+		if (!matchingField) {
+			std::cerr << "Error: Unknown field '" << op << fieldName << "'" << std::endl;
+			compilationFailed = true;
+			return nullptr;
+		}
+
+		// The fallback picks whichever struct comes first in the map, so it is only
+		// answerable when exactly one declares the field. With more than one it is a coin
+		// toss decided by map order, and it computes the offset from the wrong layout
+		// without saying so -- `b <<x` in a method on `Bbb` read `Aaa`'s `x` and returned
+		// the value of `Bbb`'s `y`. Say so instead, whether or not a type was known: a
+		// known one that reached here is a type that resolved to nothing, which is no more
+		// information than none.
+		if (matchCount > 1) {
+			std::cerr << "Error: ambiguous field '" << op << fieldName << "' found in " << matchCount << " structs";
+			if (!structTypeName.empty()) {
+				std::cerr << " and '" << structTypeName << "' names no struct that is known here";
+			}
+			std::cerr << ". Declare the value with its struct type, e.g. a parameter 'v:" << selectedStruct << "'"
+					  << std::endl;
+			compilationFailed = true;
+			return nullptr;
+		}
+
+		return matchingField;
+	}
+
 	void LlvmGenerator::Impl::generateFieldAccess(AstNodeFieldAccess* fieldAccess, llvm::Value* ctx) {
 		const std::string& fieldName = fieldAccess->fieldName();
 
@@ -657,63 +721,8 @@ namespace Qd {
 		// The struct pointer was retained when pushed to stack, needs release after access
 		bool needsReleaseAfterAccess = true;
 
-		// Find the field in the specific struct type if known
-		const FieldInfo* matchingField = nullptr;
-
-		if (!structTypeName.empty()) {
-			// Look up field in the specific struct type (use findStructDefinition for proper module handling)
-			const StructLayout* layoutPtr = findStructDefinition(structTypeName);
-			if (layoutPtr != nullptr) {
-				for (const auto& field : layoutPtr->fields) {
-					if (field.name == fieldName) {
-						matchingField = &field;
-						break;
-					}
-				}
-			}
-		}
-
-		// Fallback: search all struct types if we don't know the type
-		if (!matchingField) {
-			int matchCount = 0;
-			std::string selectedStruct;
-			for (const auto& pair : structDefinitions) {
-				for (const auto& field : pair.second.fields) {
-					if (field.name == fieldName) {
-						if (!matchingField) {
-							matchingField = &field;
-							selectedStruct = pair.first;
-						}
-						matchCount++;
-						break;
-					}
-				}
-			}
-			// The fallback picks whichever struct comes first in the map, so it is only
-			// answerable when exactly one declares the field. With more than one it is a coin
-			// toss decided by map order, and it computes the offset from the wrong layout
-			// without saying so -- `b <<x` in a method on `Bbb` read `Aaa`'s `x` and returned
-			// the value of `Bbb`'s `y`. Say so instead, whether or not a type was known: a
-			// known one that reached here is a type that resolved to nothing, which is no more
-			// information than none.
-			if (matchCount > 1) {
-				std::cerr << "Error: ambiguous field '<<" << fieldName << "' found in " << matchCount << " structs";
-				if (!structTypeName.empty()) {
-					std::cerr << " and '" << structTypeName << "' names no struct that is known here";
-				}
-				std::cerr << ". Declare the value with its struct type, e.g. a parameter 'v:" << selectedStruct << "'"
-						  << std::endl;
-				// Both of these give up without emitting the read, so the build has to fail:
-				// printing to stderr and carrying on produced a binary with a field access
-				// missing from it and an exit status that said everything was fine.
-				compilationFailed = true;
-				return;
-			}
-		}
-
-		if (!matchingField) {
-			std::cerr << "Error: Unknown field: " << fieldName << std::endl;
-			compilationFailed = true;
+		const FieldInfo* matchingField = resolveField(structTypeName, fieldName, "<<");
+		if (matchingField == nullptr) {
 			return;
 		}
 
@@ -867,35 +876,8 @@ namespace Qd {
 		llvm::Value* structValuePtr = builder->CreateStructGEP(stackElementTy, structTempElem, 0, "struct_value_ptr");
 		structPtr = builder->CreateLoad(ptrTy, structValuePtr, "struct_ptr");
 
-		// Find the field
-		const FieldInfo* matchingField = nullptr;
-		if (!structTypeName.empty()) {
-			const StructLayout* layoutPtr = findStructDefinition(structTypeName);
-			if (layoutPtr != nullptr) {
-				for (const auto& field : layoutPtr->fields) {
-					if (field.name == fieldName) {
-						matchingField = &field;
-						break;
-					}
-				}
-			}
-		}
-		if (!matchingField) {
-			for (const auto& pair : structDefinitions) {
-				for (const auto& field : pair.second.fields) {
-					if (field.name == fieldName) {
-						matchingField = &field;
-						break;
-					}
-				}
-				if (matchingField) {
-					break;
-				}
-			}
-		}
-
-		if (!matchingField) {
-			std::cerr << "Error: Unknown field in field set: " << fieldName << std::endl;
+		const FieldInfo* matchingField = resolveField(structTypeName, fieldName, ">>");
+		if (matchingField == nullptr) {
 			return;
 		}
 
