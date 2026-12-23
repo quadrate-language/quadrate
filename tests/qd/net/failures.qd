@@ -1,6 +1,7 @@
 // Test: net failures reach `!` and `switch`, and writing to a peer that has gone fails the
 // send instead of killing the program with SIGPIPE
 use net
+use time
 
 fn main() {
 	// set_timeout pushed a failure status without setting the error, so `!` let it pass
@@ -18,13 +19,15 @@ fn main() {
 	server net::accept! -> peer
 	peer net::close
 
-	// The first send after the peer closed can still succeed; a later one fails
+	// Sends succeed until the closed peer's reset arrives, so keep trying for up to about 5 s
 	0 -> failed
-	0 20 1 for i {
+	0 500 1 for i {
 		client "ping" net::send switch {
 			Ok { drop }
 			_ { drop err -> code -> msg 1 -> failed }
 		}
+		failed 1 == if { break }
+		10 time::Millisecond * time::sleep
 	}
 	"send to a closed peer failed: " print failed print nl
 
