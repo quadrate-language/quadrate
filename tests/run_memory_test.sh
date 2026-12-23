@@ -446,6 +446,23 @@ fn main(--) {
 	acc print nl
 }' 200000 4096
 
+# A lambda that returns before the end of its body. The locals were released where the body
+# ended, which the `return` skipped.
+check_flat "lambda_early_return" 'fn main(--) {
+	0 -> acc
+	def (n:i64 -- r:i64) {
+		[n n n n] -> xs
+		n 0 >= if {
+			xs len return
+		}
+		0
+	} -> f
+	0 @N@ 1 for i {
+		i f call acc + -> acc
+	}
+	acc print nl
+}' 400000 4096
+
 echo ""
 echo "Memory tests: $PASSED passed, $FAILED failed"
 [[ $FAILED -eq 0 ]]

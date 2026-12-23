@@ -487,6 +487,7 @@ namespace Qd {
 		llvm::Function* declareNativeVersion(AstNodeFunctionDeclaration* funcNode, const std::string& fnName,
 				llvm::GlobalValue::LinkageTypes linkage, NativeFuncInfo& info);
 		void declareImport(AstNodeImport* importNode, const std::string& moduleName);
+		bool moduleDeclaresFunction(const std::string& moduleName, const std::string& name) const;
 
 		// generateProgram's phases, in the order it runs them
 		void applyTargetLayout();
@@ -581,6 +582,7 @@ namespace Qd {
 			std::set<std::string> closureVariables;
 			std::string lastStructConstructed;
 			std::string lastFieldAccessResultType;
+			llvm::Value* testErrorAlloca = nullptr;
 			llvm::BasicBlock* returnBlock = nullptr;
 			bool isFallible = false;
 			llvm::BasicBlock* insertBlock = nullptr;

@@ -315,6 +315,11 @@ namespace Qd {
 		std::unordered_map<std::string, ImportedFunctionInfo> moduleImports;
 		collectModuleImportedFunctions(moduleAstRoot, moduleName, moduleImports);
 
+		// A bare name the module declares itself is its own function, and so is module::name
+		for (const std::string& name : mModuleOwnFunctions[moduleName]) {
+			moduleImports.erase(name);
+		}
+
 		// ... and reject the module's own bodies calling them without the module name.
 		checkModuleUnqualifiedImportCalls(moduleAstRoot, moduleName, moduleImports);
 
@@ -338,8 +343,17 @@ namespace Qd {
 			const std::string& moduleName, IAstNode* root, bool mergeIntoMain) {
 		// A module can be several files, each adding to the same entries. The entry is created even
 		// when the file defines nothing: its absence means the module failed to load.
+		auto& ownFunctions = mModuleOwnFunctions[moduleName];
+		for (auto* child : root->children()) {
+			if (child && child->type() == IAstNode::Type::FUNCTION_DECLARATION) {
+				auto* func = static_cast<AstNodeFunctionDeclaration*>(child);
+				if (!func->hasReceiver()) {
+					ownFunctions.insert(func->name());
+				}
+			}
+		}
 		std::unordered_map<std::string, bool> functions;
-		collectModuleFunctions(root, functions);
+		collectModuleFunctions(root, ownFunctions, functions);
 		auto& moduleFunctions = mModuleFunctions[moduleName];
 		for (const auto& [name, isPublic] : functions) {
 			moduleFunctions[name] = isPublic;
@@ -397,7 +411,8 @@ namespace Qd {
 		collectModuleMethods(root, moduleName);
 	}
 
-	void SemanticValidator::collectModuleFunctions(IAstNode* node, std::unordered_map<std::string, bool>& functions) {
+	void SemanticValidator::collectModuleFunctions(IAstNode* node, const std::unordered_set<std::string>& ownFunctions,
+			std::unordered_map<std::string, bool>& functions) {
 		if (!node) {
 			return;
 		}
@@ -407,18 +422,21 @@ namespace Qd {
 			AstNodeFunctionDeclaration* func = static_cast<AstNodeFunctionDeclaration*>(node);
 			functions[func->name()] = func->isPublic();
 		}
-		// If this is an import statement, add imported functions (always public for imported libs)
+		// If this is an import statement, add imported functions, except where the module's own
+		// function has the name
 		else if (node->type() == IAstNode::Type::IMPORT_STATEMENT) {
 			AstNodeImport* import = static_cast<AstNodeImport*>(node);
 			const auto& importedFuncs = import->functions();
 			for (const auto& func : importedFuncs) {
-				functions[func->name] = func->isPublic;
+				if (ownFunctions.count(func->name) == 0) {
+					functions[func->name] = func->isPublic;
+				}
 			}
 		}
 
 		// Recursively process children
 		for (auto* child : node->children()) {
-			collectModuleFunctions(child, functions);
+			collectModuleFunctions(child, ownFunctions, functions);
 		}
 	}
 
@@ -898,10 +916,12 @@ namespace Qd {
 				}
 
 				// Store the signature with qualified name: moduleName::functionName
-				// This allows imported functions to be called with the module's namespace
+				// This allows imported functions to be called with the module's namespace,
+				// unless the module's own function has the name.
 				sig.throws = func->throws;
-				std::string qualifiedName = moduleName + "::" + func->name;
-				mFunctionSignatures[qualifiedName] = sig;
+				if (mModuleOwnFunctions[moduleName].count(func->name) == 0) {
+					mFunctionSignatures[moduleName + "::" + func->name] = sig;
+				}
 			}
 		}
 

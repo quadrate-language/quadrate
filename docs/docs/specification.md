@@ -1038,7 +1038,7 @@ import "library.a" as "namespace" {
 }
 ```
 
-Import blocks declare bindings to native C functions. Only function declarations are allowed inside the block. Constants associated with the library (such as error codes) should be declared at module top-level using `pub const`. The functions are called by the namespace, `namespace::name`, in the declaring file too; the bare name is an error.
+Import blocks declare bindings to native C functions. Only function declarations are allowed inside the block. Constants associated with the library (such as error codes) should be declared at module top-level using `pub const`. The functions are called by the namespace, `namespace::name`, in the declaring file too; the bare name is an error. A file or module MAY declare a function of its own with an imported function's name: the bare name, and `module::name` from outside, are then its own function.
 
 ### 5.9 Test Declarations
 

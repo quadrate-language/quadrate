@@ -852,6 +852,9 @@ namespace Qd {
 		scope.closureVariables = std::exchange(closureVariables, {});
 		scope.lastStructConstructed = std::exchange(lastStructConstructed, {});
 		scope.lastFieldAccessResultType = std::exchange(lastFieldAccessResultType, {});
+		// The test's own alloca, out of a lambda's reach. The runtime records on the context an
+		// assertion that fails in one, as it does for any helper the test calls.
+		scope.testErrorAlloca = std::exchange(testErrorAlloca, nullptr);
 		scope.returnBlock = currentFunctionReturnBlock;
 		scope.isFallible = currentFunctionIsFallible;
 		scope.insertBlock = builder->GetInsertBlock();
@@ -868,6 +871,7 @@ namespace Qd {
 		closureVariables = std::move(scope.closureVariables);
 		lastStructConstructed = std::move(scope.lastStructConstructed);
 		lastFieldAccessResultType = std::move(scope.lastFieldAccessResultType);
+		testErrorAlloca = scope.testErrorAlloca;
 		currentFunctionReturnBlock = scope.returnBlock;
 		currentFunctionIsFallible = scope.isFallible;
 		builder->SetInsertPoint(scope.insertBlock, scope.insertPoint);
@@ -926,13 +930,14 @@ namespace Qd {
 		if (anonFunc->body()) {
 			generateNode(anonFunc->body(), anonCtx);
 		}
-		generateLocalCleanup();
 
 		llvm::BasicBlock* currentBlock = builder->GetInsertBlock();
 		if (currentBlock && !isTerminated(currentBlock)) {
 			builder->CreateBr(returnBB);
 		}
+		// Every way out of the body, a `return` in it included, releases the locals here
 		builder->SetInsertPoint(returnBB);
+		generateLocalCleanup();
 		if (failTarget) {
 			std::vector<std::string> outputTypes;
 			for (const auto& output : anonFunc->outputParameters()) {

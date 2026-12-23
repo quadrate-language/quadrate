@@ -1,0 +1,11 @@
+// A module's own function takes module::name before a public import of the same name. The
+// import keeps its namespace, and is still reached as module::name where nothing else has it.
+use own_name
+
+fn main() {
+	"hi" own_name::upper print nl
+	"hi" own_name::both print nl print nl
+	5 own_name::sqrt print nl
+	5 16.0 own_name::roots print nl print nl
+	27.0 own_name::cbrt print nl
+}

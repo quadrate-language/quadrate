@@ -1,0 +1,28 @@
+// Functions with the names of imported ones, declared before the `import` blocks and after
+pub fn sqrt(n:i64 -- r:i64) {
+	100 +
+}
+
+import "libmath.a" as "math" {
+	pub fn sqrt(x:f64 -- result:f64)
+	pub fn cbrt(x:f64 -- result:f64)
+}
+
+import "libstrings.a" as "strings" {
+	pub fn upper(str:str -- result:str)
+}
+
+pub def upper(s:str -- r:str) {
+	$"own {s}"
+}
+
+// A bare name is the module's own function, and the namespace reaches the library's
+pub def both(s:str -- own:str library:str) {
+	s upper
+	s strings::upper
+}
+
+pub def roots(n:i64 x:f64 -- own:i64 library:f64) {
+	n sqrt
+	x math::sqrt
+}

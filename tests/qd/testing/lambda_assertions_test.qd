@@ -1,0 +1,37 @@
+// Assertions in a lambda in a test block used the test function's own error variable, which
+// is another function's: the module was refused by LLVM.
+use testing
+
+test "passed to each" {
+	[1 2] fn (k:i64 -- ) {
+		-> k
+		k 0 testing::assert_ne
+		k testing::assert_true
+	} each
+}
+
+test "called through a local" {
+	def (k:i64 -- ) {
+		k 1 testing::assert_eq
+	} -> check
+	1 check call
+	2 2 testing::assert_eq
+}
+
+test "in a closure" {
+	3 -> expected
+	def (k:i64 -- ) {
+		k expected testing::assert_eq
+	} -> check
+	3 check call
+}
+
+test "in a lambda within a lambda" {
+	def (k:i64 -- ) {
+		k def (j:i64 -- ) {
+			j 4 testing::assert_eq
+		} call
+		k 4 testing::assert_eq
+	} -> check
+	4 check call
+}

@@ -1,0 +1,39 @@
+// A `return` in a lambda. One that ended the body was refused: the locals were released after
+// it, in a block it had already closed. An earlier one skipped releasing them.
+fn main() {
+	4 def (x:i64 -- r:i64) { x 2 * return } call print nl
+
+	def (n:i64 -- r:str) {
+		$"v{n}" -> s
+		n 0 > if {
+			s return
+		}
+		"not positive" -> t
+		t
+	} -> name
+	3 name call print nl
+	-3 name call print nl
+
+	10 -> k
+	def (n:i64 -- r:i64) {
+		n 0 < if {
+			0 return
+		}
+		n k + return
+	} -> add
+	5 add call print nl
+	-5 add call print nl
+
+	// The failure exit runs after the locals are released
+	def (n:i64 -- r:i64)! {
+		$"n is {n}" -> message
+		n 0 == if {
+			message 7 panic
+		}
+		n return
+	} -> check
+	3 check call! print nl
+	0 check call -> status
+	print nl
+	status print nl
+}

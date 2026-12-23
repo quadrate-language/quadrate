@@ -1,0 +1,11 @@
+import "libstrings.a" as "strings" {
+	pub fn upper(str:str -- result:str)
+}
+
+fn upper(s:str -- r:str) {
+	drop "own"
+}
+
+def shout(s:str -- r:str) {
+	s strings::upper
+}

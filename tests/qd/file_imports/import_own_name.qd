@@ -1,0 +1,8 @@
+// A file's own function was replaced by the function of the same bare name in its `import`
+// block: `"hi" upper` printed HI.
+use "own_name/shout.qd"
+
+fn main() {
+	"hi" upper print nl
+	"hi" shout print nl
+}

@@ -445,6 +445,7 @@ namespace Qd {
 		mImportedFunctionNames.clear();
 		mLoadedModuleFiles.clear();
 		mModuleFunctions.clear();
+		mModuleOwnFunctions.clear();
 		mModuleImportedFunctions.clear();
 		mReportedErrors.clear();
 		// Keyed by AST node, and this validator outlives the AST it was last given: a freed node's

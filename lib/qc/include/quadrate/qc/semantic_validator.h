@@ -306,7 +306,8 @@ namespace Qd {
 		// globals and methods. With mergeIntoMain (a `use "file.qd"` or a directory sibling) the
 		// names are also in scope unqualified.
 		void registerModuleDefinitions(const std::string& moduleName, IAstNode* root, bool mergeIntoMain);
-		void collectModuleFunctions(IAstNode* node, std::unordered_map<std::string, bool>& functions);
+		void collectModuleFunctions(IAstNode* node, const std::unordered_set<std::string>& ownFunctions,
+				std::unordered_map<std::string, bool>& functions);
 		void collectModuleConstants(IAstNode* node, std::unordered_map<std::string, bool>& constants);
 		void collectModuleConstantValues(IAstNode* node, const std::string& moduleName, bool mergeIntoMain = false);
 		void collectModuleStructs(IAstNode* node, std::unordered_map<std::string, bool>& structs);
@@ -699,6 +700,10 @@ namespace Qd {
 		// Module functions: maps module name -> set of function names in that module
 		// Maps module name -> (function name -> isPublic flag)
 		std::unordered_map<std::string, std::unordered_map<std::string, bool>> mModuleFunctions;
+
+		// The functions each module declares itself. One of these takes module::name before a
+		// function of the same name from the module's `import` blocks.
+		std::unordered_map<std::string, std::unordered_set<std::string>> mModuleOwnFunctions;
 
 		// Module constants: maps module name -> (constant name -> isPublic flag)
 		std::unordered_map<std::string, std::unordered_map<std::string, bool>> mModuleConstants;

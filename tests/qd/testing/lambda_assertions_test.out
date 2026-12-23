@@ -1,0 +1,7 @@
+Running 4 tests...
+  ✓ lambda_assertions_test.qd::passed to each
+  ✓ lambda_assertions_test.qd::called through a local
+  ✓ lambda_assertions_test.qd::in a closure
+  ✓ lambda_assertions_test.qd::in a lambda within a lambda
+
+4 passed, 0 failed

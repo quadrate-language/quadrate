@@ -2255,9 +2255,26 @@ namespace Qd {
 		return true;
 	}
 
+	// Whether any file of the module has a function of its own (not a method) by this name
+	bool LlvmGenerator::Impl::moduleDeclaresFunction(const std::string& moduleName, const std::string& name) const {
+		for (const auto& [astModule, moduleRoot] : moduleASTs) {
+			if (astModule != moduleName || !moduleRoot) {
+				continue;
+			}
+			for (auto* child : moduleRoot->children()) {
+				auto* funcNode = dynamic_cast<AstNodeFunctionDeclaration*>(child);
+				if (funcNode && !funcNode->hasReceiver() && funcNode->name() == name) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
 	// Declares an `import` block's C functions under every name a call can use: the library's
 	// own symbol, namespace::name, and for a module's public import module::name too, with a
 	// native bridge where the signature allows one. `moduleName` is empty for the program's own.
+	// A function the module itself declares keeps module::name; the import has its namespace.
 	void LlvmGenerator::Impl::declareImport(AstNodeImport* importNode, const std::string& moduleName) {
 		// Process import: create external function declarations
 		const std::string& namespaceName = importNode->namespaceName();
@@ -2308,7 +2325,9 @@ namespace Qd {
 			}
 
 			// If this is a public imported function, make it available for cross-module access
-			if (func->isPublic && !moduleName.empty()) {
+			const bool crossModule =
+					func->isPublic && !moduleName.empty() && !moduleDeclaresFunction(moduleName, func->name);
+			if (crossModule) {
 				// Register for cross-module access as module::funcname
 				std::string crossModuleName = moduleName + "::" + func->name;
 
@@ -2405,7 +2424,7 @@ namespace Qd {
 							bridgeInputCount, bridgeOutputCount, bridgeInputTypes, bridgeOutputTypes};
 
 					// Also register under moduleName::name for cross-module access
-					if (func->isPublic && !moduleName.empty() && moduleName != namespaceName) {
+					if (crossModule && moduleName != namespaceName) {
 						std::string crossName = moduleName + "::" + func->name;
 						nativeFunctions[crossName] = nativeFn;
 						nativeFuncInfo[crossName] = {
