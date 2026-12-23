@@ -296,7 +296,7 @@ import "libstrings.a" as "strings" {
 	/// Truncate to max length with optional suffix.
 	/// @param s str Input string
 	/// @param max i64 Maximum length
-	/// @param suffix str Suffix to append when truncated (e.g. "...")
+	/// @param suffix str Suffix to append when truncated (e.g. "..."); left out unless shorter than max
 	/// @return result str Truncated string
 	/// @example "hello world" 8 "..." strings::truncate print  // "hello..."
 	pub fn truncate(s:str max:i64 suffix:str -- result:str)

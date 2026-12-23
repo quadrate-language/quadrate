@@ -446,7 +446,7 @@ int usr_strings_split_n(qd_context* ctx);
 int usr_strings_replace_first(qd_context* ctx);
 int usr_strings_insert(qd_context* ctx);
 int usr_strings_remove_range(qd_context* ctx);
-int usr_strings_is_numeric(qd_context* ctx);
+int usr_strings_truncate(qd_context* ctx);int usr_strings_is_numeric(qd_context* ctx);
 int usr_strings_is_alpha(qd_context* ctx);
 int usr_strings_is_alphanumeric(qd_context* ctx);
 int usr_strings_is_ascii(qd_context* ctx);
@@ -620,6 +620,38 @@ TEST(StrLastIndexOfNotFoundTest) {
 	qd_stack_pop(ctx->st, &elem);
 	ASSERT_EQ(-1, (int)elem.value.i, "last_index_of not found");
 
+	destroy_test_context(ctx);
+}
+
+TEST(StrLastIndexOfOverlappingTest) {
+	qd_context* ctx = create_test_context();
+
+	qd_push_s(ctx, "aaa");
+	qd_push_s(ctx, "aa");
+	usr_strings_last_index_of(ctx);
+
+	qd_stack_element_t elem;
+	qd_stack_pop(ctx->st, &elem);
+	ASSERT_EQ(1, (int)elem.value.i, "last_index_of 'aa' in 'aaa'");
+
+	destroy_test_context(ctx);
+}
+
+/* ---------- truncate ---------- */
+
+TEST(StrTruncateSuffixDoesNotFitTest) {
+	qd_context* ctx = create_test_context();
+
+	qd_push_s(ctx, "hello");
+	qd_push_i(ctx, 3);
+	qd_push_s(ctx, "...");
+	usr_strings_truncate(ctx);
+
+	qd_stack_element_t elem;
+	qd_stack_pop(ctx->st, &elem);
+	ASSERT_STR_EQ("hel", qd_string_data(elem.value.s), "truncate leaves out a suffix that does not fit");
+
+	qd_string_release(elem.value.s);
 	destroy_test_context(ctx);
 }
 

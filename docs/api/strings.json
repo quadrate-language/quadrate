@@ -522,7 +522,7 @@
       "signature": "(s:str max:i64 suffix:str -- result:str)",
       "failable": false,
       "description": "Truncate to max length with optional suffix.",
-      "params": [{"name": "s", "type": "str", "description": "Input string"}, {"name": "max", "type": "i64", "description": "Maximum length"}, {"name": "suffix", "type": "str", "description": "Suffix to append when truncated (e.g. \"...\")"}],
+      "params": [{"name": "s", "type": "str", "description": "Input string"}, {"name": "max", "type": "i64", "description": "Maximum length"}, {"name": "suffix", "type": "str", "description": "Suffix to append when truncated (e.g. \"...\"); left out unless shorter than max"}],
       "returns": [{"name": "result", "type": "str", "description": "Truncated string"}],
       "errors": [],
       "examples": ["\"hello world\" 8 \"...\" strings::truncate print  // \"hello...\""]

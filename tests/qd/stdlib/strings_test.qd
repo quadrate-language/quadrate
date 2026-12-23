@@ -160,6 +160,9 @@ test "strings::last_index_of" {
 	"abcabc" "abc" strings::last_index_of 3 testing::assert_eq
 	"hello" "x" strings::last_index_of -1 testing::assert_eq
 	"hello" "hello" strings::last_index_of 0 testing::assert_eq
+	"aaa" "aa" strings::last_index_of 1 testing::assert_eq
+	"xababa" "aba" strings::last_index_of 3 testing::assert_eq
+	"ééé" "éé" strings::last_index_of 1 testing::assert_eq
 }
 
 test "strings::is_empty" {
@@ -266,6 +269,12 @@ test "strings::truncate" {
 	"hi" 10 "..." strings::truncate "hi" testing::assert_eq
 	"hello" 5 "..." strings::truncate "hello" testing::assert_eq
 	"hello world" 5 "" strings::truncate "hello" testing::assert_eq
+	"hello" 4 "..." strings::truncate "h..." testing::assert_eq
+	"hello" 3 "..." strings::truncate "hel" testing::assert_eq
+	"hello" 2 "..." strings::truncate "he" testing::assert_eq
+	"hello" 0 "..." strings::truncate "" testing::assert_eq
+	"hello" 0 "" strings::truncate "" testing::assert_eq
+	"ééééé" 2 "..." strings::truncate "éé" testing::assert_eq
 }
 
 test "strings::is_numeric" {

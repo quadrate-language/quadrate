@@ -800,7 +800,8 @@ int usr_strings_last_index_of(qd_context* ctx) {
 		const char* found = NULL;
 		while ((pos = strstr(pos, needle)) != NULL) {
 			found = pos;
-			pos += needle_len;
+			// One byte at a time, so a later match overlapping this one is still seen
+			pos++;
 		}
 		if (found != NULL) {
 			result = (int64_t)qd_string_char_index(haystack_s, (size_t)(found - haystack));
@@ -1358,8 +1359,12 @@ int usr_strings_truncate(qd_context* ctx) {
 		qd_push_s_ref(ctx, s);
 	} else {
 		int64_t keep_chars = max_len;
-		if (suffix_chars > 0 && keep_chars > suffix_chars) {
+		if (suffix_chars < max_len) {
 			keep_chars -= suffix_chars;
+		} else {
+			// No room for the suffix next to any text: keep the text and leave the suffix out,
+			// so the result never exceeds the budget.
+			suffix_len = 0;
 		}
 		const size_t keep_bytes = qd_string_char_offset(s, (size_t)keep_chars);
 		char* result = malloc(keep_bytes + suffix_len + 1);

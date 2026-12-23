@@ -1150,7 +1150,7 @@ Truncate to max length with optional suffix.
 |-----------|------|-------------|
 | `s` | `str` | Input string |
 | `max` | `i64` | Maximum length |
-| `suffix` | `str` | Suffix to append when truncated (e.g. "...") |
+| `suffix` | `str` | Suffix to append when truncated (e.g. "..."); left out unless shorter than max |
 
 | Output | Type | Description |
 |--------|------|-------------|
