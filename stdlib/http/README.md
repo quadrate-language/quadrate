@@ -151,6 +151,11 @@ fn main() {
 - `http::stop(engine:ptr -- )` - Stop server
 - `http::free_engine(engine:ptr -- )` - Free engine
 
+`http::run` handles up to 1024 connections at a time, or half the process's file descriptor limit
+(`ulimit -n`) if that is lower, and answers a further one with `503 Service Unavailable`. An open SSE stream
+counts as one. A client has 10 seconds to send a request's head and 60 more for its body, and is
+disconnected about a minute after it stops taking its response.
+
 ### Context Methods
 
 - `http::param(c:Ctx name:str -- value:str)` - Get path parameter

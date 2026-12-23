@@ -283,6 +283,8 @@ import "libhttp.a" as "http" {
 	pub fn use(engine:ptr middleware:fn(Ctx --) -- )
 
 	/// Start server (blocking).
+	/// Each connection is handled in its own thread, up to 1024 at a time, or half the process's file descriptor limit if that is lower; a further one is answered 503.
+	/// A client has 10 seconds to send a request's head and 60 more for its body, and is dropped about a minute after it stops taking its response.
 	/// @param engine ptr Engine
 	/// @param addr str Address like ":8080" or "127.0.0.1:3000"
 	/// @error ErrBind Failed to bind to address

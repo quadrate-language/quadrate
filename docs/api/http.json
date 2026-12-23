@@ -718,7 +718,7 @@
       "name": "run",
       "signature": "(engine:ptr addr:str -- )",
       "failable": true,
-      "description": "Start server (blocking).",
+      "description": "Start server (blocking). Each connection is handled in its own thread, up to 1024 at a time, or half the process's file descriptor limit if that is lower; a further one is answered 503. A client has 10 seconds to send a request's head and 60 more for its body, and is dropped about a minute after it stops taking its response.",
       "params": [{"name": "engine", "type": "ptr", "description": "Engine"}, {"name": "addr", "type": "str", "description": "Address like \":8080\" or \"127.0.0.1:3000\""}],
       "returns": [],
       "errors": [{"code": "ErrBind", "description": "Failed to bind to address"}],

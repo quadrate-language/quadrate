@@ -22,6 +22,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <sys/resource.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <threads.h>
@@ -35,6 +36,9 @@
 // A file is read and sent this much at a time. The buffer is on the request thread's
 // stack, which some platforms keep small.
 #define HTTP_FILE_CHUNK 16384
+
+// How long http::run waits after an accept that failed, e.g. for want of descriptors
+#define HTTP_ACCEPT_RETRY_MS 10
 
 /** HTTP Method enum */
 typedef enum {
@@ -103,6 +107,10 @@ typedef struct {
 typedef struct {
 	http_engine_t* engine;
 	int client_fd;
+	// One more than the connections being handled: the extra one is http::run's. Apart
+	// from the engine, which may be freed while the last threads are still finishing;
+	// whoever brings it to 0 frees it.
+	atomic_int* users;
 } http_thread_args_t;
 
 // Forward declaration
@@ -137,6 +145,8 @@ static const char* http_status_text(int status) {
 		return "Not Found";
 	case 405:
 		return "Method Not Allowed";
+	case 408:
+		return "Request Timeout";
 	case 413:
 		return "Content Too Large";
 	case 431:
@@ -477,36 +487,49 @@ int usr_http_use(qd_context* ctx) {
 	return 0;
 }
 
+static void release_users(atomic_int* users) {
+	if (atomic_fetch_sub(users, 1) == 1) {
+		free(users);
+	}
+}
+
 /** Thread function for handling a request */
 static int request_thread_func(void* arg) {
 	http_thread_args_t* args = (http_thread_args_t*)arg;
 	qd_context* thread_ctx = qd_create_context(1024);
 	handle_request(args->engine, args->client_fd, thread_ctx);
 	qd_free_context(thread_ctx);
+	release_users(args->users);
 	free(args);
 	return 0;
+}
+
+// Append what the client sends next to `req`. 0, or as read_request.
+static int receive_more(int fd, qd_string_builder_t* req, int64_t deadline_ms) {
+	char chunk[8192];
+	const int got = net_platform_receive_deadline(fd, chunk, sizeof(chunk), deadline_ms);
+	if (got <= 0) {
+		// A connection opened but never used, as browsers do, is closed without an answer
+		return got < 0 && errno == ETIMEDOUT && req->length > 0 ? 408 : -1;
+	}
+	return qd_sb_append(req, chunk, (size_t)got) ? 0 : 500;
 }
 
 // Read one request into `req`: its head, up to the blank line, then as many body bytes as
 // its Content-Length gives. The body may arrive after the head, and a client that sent
 // `Expect: 100-continue` sends it only once told to go on. 0 when the request is all
-// there, -1 when the client went away, otherwise the status to refuse it with.
+// there, -1 when the client went away, otherwise the status to refuse it with. The head and
+// the body each have a deadline, which a client that sends a byte now and then cannot put off.
 static int read_request(int fd, qd_string_builder_t* req, size_t* head_len) {
-	char chunk[8192];
+	int64_t deadline_ms = net_platform_now_ms() + HTTP_HEAD_TIMEOUT_MS;
 	const char* end;
 	while (!(end = req->length ? memmem(req->data, req->length, "\r\n\r\n", 4) : NULL)) {
 		if (req->length > HTTP_MAX_HEADERS) {
 			return 431;
 		}
-		const ssize_t got = recv(fd, chunk, sizeof(chunk), 0);
-		if (got < 0 && errno == EINTR) {
-			continue;
-		}
-		if (got <= 0) {
-			return -1;
-		}
-		if (!qd_sb_append(req, chunk, (size_t)got)) {
-			return 500;
+		const int failed = receive_more(fd, req, deadline_ms);
+		if (failed) {
+			return failed;
 		}
 	}
 	*head_len = (size_t)(end - req->data) + 4;
@@ -536,16 +559,11 @@ static int read_request(int fd, qd_string_builder_t* req, size_t* head_len) {
 			return -1;
 		}
 	}
+	deadline_ms = net_platform_now_ms() + HTTP_BODY_TIMEOUT_MS;
 	while (req->length - *head_len < body_len) {
-		const ssize_t got = recv(fd, chunk, sizeof(chunk), 0);
-		if (got < 0 && errno == EINTR) {
-			continue;
-		}
-		if (got <= 0) {
-			return -1;
-		}
-		if (!qd_sb_append(req, chunk, (size_t)got)) {
-			return 500;
+		const int failed = receive_more(fd, req, deadline_ms);
+		if (failed) {
+			return failed;
 		}
 	}
 	req->length = *head_len + body_len;
@@ -589,6 +607,8 @@ static void run_callback(qd_context* ctx, http_ctx_t* c, void* fn) {
 
 /** Internal: Handle a single client request */
 static void handle_request(http_engine_t* engine, int client_fd, qd_context* ctx) {
+	// For the sends: a client that stops reading its response fails the next one
+	net_platform_set_timeout(client_fd, HTTP_SEND_TIMEOUT_MS);
 	qd_string_builder_t req = {0};
 	size_t head_len = 0;
 	const int refused = read_request(client_fd, &req, &head_len);
@@ -652,6 +672,57 @@ static void handle_request(http_engine_t* engine, int client_fd, qd_context* ctx
 	close(client_fd);
 }
 
+// The most connections to handle at a time: at most half the descriptors the process may
+// open, as handlers and the rest of the program need some too
+static int connection_limit(void) {
+	struct rlimit files;
+	if (getrlimit(RLIMIT_NOFILE, &files) == 0 && files.rlim_cur != RLIM_INFINITY &&
+			files.rlim_cur / 2 < HTTP_MAX_CONNECTIONS) {
+		return files.rlim_cur < 2 ? 1 : (int)(files.rlim_cur / 2);
+	}
+	return HTTP_MAX_CONNECTIONS;
+}
+
+// Answer 503 without waiting for the client, as this runs on the thread that accepts. The
+// answer fits the empty send buffer of a new connection.
+static void refuse_connection(int client_fd) {
+	const int flags = fcntl(client_fd, F_GETFL);
+	if (flags >= 0 && fcntl(client_fd, F_SETFL, flags | O_NONBLOCK) == 0) {
+		send_text(client_fd, 503, NULL, http_status_text(503));
+		// Closing with the request unread would reset the connection, and may cost the
+		// client the answer. This takes what has arrived, up to a full head.
+		shutdown(client_fd, SHUT_WR);
+		char unread[HTTP_MAX_HEADERS];
+		(void)!recv(client_fd, unread, sizeof(unread), 0);
+	}
+	close(client_fd);
+}
+
+// Handle a connection in a thread of its own, with its own context. False when there is no
+// room for it.
+static bool start_request(http_engine_t* engine, int client_fd, atomic_int* users, int limit) {
+	// Only this thread adds to the count, so it cannot pass the limit after this check
+	if (atomic_load(users) > limit) {
+		return false;
+	}
+	http_thread_args_t* args = malloc(sizeof(http_thread_args_t));
+	if (!args) {
+		return false;
+	}
+	args->engine = engine;
+	args->client_fd = client_fd;
+	args->users = users;
+	atomic_fetch_add(users, 1);
+	thrd_t thread;
+	if (thrd_create(&thread, request_thread_func, args) != thrd_success) {
+		atomic_fetch_sub(users, 1);
+		free(args);
+		return false;
+	}
+	thrd_detach(thread);
+	return true;
+}
+
 // Stack signature: ( engine:ptr addr:str -- )!
 int usr_http_run(qd_context* ctx) {
 	void* handle;
@@ -688,30 +759,33 @@ int usr_http_run(qd_context* ctx) {
 		return qd_fail(ctx, HTTP_ERR_BIND, "http::run: could not listen on %s:%d: %s", host, port, strerror(err));
 	}
 
+	atomic_int* users = malloc(sizeof(atomic_int));
+	if (!users) {
+		close(server_fd);
+		qd_fatal_raise(ctx, "http::run", "Out of memory");
+	}
+	atomic_init(users, 1);
+	const int limit = connection_limit();
+
 	engine->server_fd = server_fd;
 	atomic_store(&engine->running, true);
 
 	while (atomic_load(&engine->running)) {
 		const int client_fd = net_platform_accept(server_fd);
 		if (client_fd == NET_SOCKET_INVALID) {
+			// Out of descriptors, it would fail again at once, for as long as that lasts.
+			// ECONNABORTED is only a client that left before its turn.
+			if (errno != ECONNABORTED && atomic_load(&engine->running)) {
+				thrd_sleep(&(struct timespec){.tv_nsec = HTTP_ACCEPT_RETRY_MS * 1000000L}, NULL);
+			}
 			continue;
 		}
-
-		// Each request runs in its own thread, with its own context
-		http_thread_args_t* args = malloc(sizeof(http_thread_args_t));
-		thrd_t thread;
-		if (args) {
-			args->engine = engine;
-			args->client_fd = client_fd;
-		}
-		if (args && thrd_create(&thread, request_thread_func, args) == thrd_success) {
-			thrd_detach(thread);
-		} else {
-			free(args);
-			handle_request(engine, client_fd, ctx);
+		if (!start_request(engine, client_fd, users, limit)) {
+			refuse_connection(client_fd);
 		}
 	}
 
+	release_users(users);
 	close(server_fd);
 	engine->server_fd = -1;
 	return qd_push_i(ctx, HTTP_OK);

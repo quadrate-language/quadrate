@@ -45,6 +45,21 @@ extern "C" {
 /** Most milliseconds a client request takes, unless http::timeout says otherwise */
 #define HTTP_DEFAULT_TIMEOUT_MS 30000
 
+/** Most milliseconds a client of the server has to send a request's head */
+#define HTTP_HEAD_TIMEOUT_MS 10000
+
+/** Most milliseconds it then has to send the body */
+#define HTTP_BODY_TIMEOUT_MS 60000
+
+/**
+ * Most milliseconds one send to a client of the server blocks. A send that got part of its
+ * data out is followed by another, so a client that stops reading is dropped after about two.
+ */
+#define HTTP_SEND_TIMEOUT_MS 30000
+
+/** Most connections http::run handles at a time; a further one gets 503 */
+#define HTTP_MAX_CONNECTIONS 1024
+
 /** Maximum URL length */
 #define HTTP_MAX_URL 4096
 

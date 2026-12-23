@@ -121,6 +121,19 @@ check() {
     fi
 }
 
+# report <name> <expected> <actual>
+report() {
+    TESTS_RUN=$((TESTS_RUN + 1))
+    if [ "$3" = "$2" ]; then
+        echo -e "  ${GREEN}✓${NC} $1"
+    else
+        echo -e "  ${RED}✗${NC} $1"
+        echo "      expected: $(printf '%q' "$2")"
+        echo "      actual:   $(printf '%q' "$3")"
+        TESTS_FAILED=$((TESTS_FAILED + 1))
+    fi
+}
+
 echo "=== HTTP server integration ==="
 "$QUADC" "$PROJECT_ROOT/tests/qd/http/server_integration.qd" -o "$WORK_DIR/server" > "$WORK_DIR/build.log" 2>&1 || {
     echo -e "${RED}FAIL${NC}: could not compile server_integration.qd"
@@ -158,6 +171,33 @@ check "GET /users/:id"       "42"              "$BASE/users/42"
 check "GET /search?q="       "hi"              "$BASE/search?q=hi"
 check "GET /echo (header)"   "hdr"             -H "X-Test: hdr" "$BASE/echo"
 check "GET, two parameters"  "7/9"             "$BASE/posts/7/comments/9"
+
+# Clients that hold a connection without completing a request. The server gives them 10
+# seconds (HTTP_HEAD_TIMEOUT_MS), so they run beside the checks below, which show that they
+# hold up nobody else, and are checked after those.
+(
+    exec 3<> "/dev/tcp/127.0.0.1/$PORT"
+    status=0
+    read -r -t 20 _ <&3 || status=$?
+    # Over 128 is read's own timeout
+    if [ "$status" = 1 ]; then echo closed; else echo "read status $status"; fi
+) > "$WORK_DIR/silent.out" 2>&1 &
+SILENT_PID=$!
+(
+    trap '' PIPE
+    exec 3<> "/dev/tcp/127.0.0.1/$PORT"
+    printf 'GET / HTTP/1.1\r\nX-Slow: ' >&3
+    # Each byte comes well within the deadline, which must not start again with it
+    for _ in $(seq 1 40); do
+        if read -r -t 1 _ status _ <&3; then
+            echo "$status"
+            exit 0
+        fi
+        printf 'x' >&3 || break
+    done
+    echo "no answer"
+) > "$WORK_DIR/trickle.out" 2>/dev/null &
+TRICKLE_PID=$!
 
 # Each method reaches its own handler, and a method without a route gets none
 STATUS=(-o /dev/null -w '%{http_code}')
@@ -286,6 +326,11 @@ raw_check "400, bad request line"       "400"  "GARBAGE\r\n\r\n"
 check "404, no such route"              "404"  -o /dev/null -w '%{http_code}' "$BASE/no-such-route"
 check "GET / after the refusals"        "Hello, World!"  "$BASE/"
 
+# The slow clients started above. A silent one is just disconnected.
+wait "$SILENT_PID" "$TRICKLE_PID" || true
+report "silent client is dropped"       "closed"  "$(cat "$WORK_DIR/silent.out")"
+report "408, head sent byte by byte"    "408"     "$(cat "$WORK_DIR/trickle.out")"
+
 echo ""
 echo "=== HTTP client integration ==="
 "$QUADC" "$PROJECT_ROOT/tests/qd/http/client_integration.qd" -o "$WORK_DIR/client" > "$WORK_DIR/build.log" 2>&1 || {
@@ -363,6 +408,26 @@ trace_check "order of middleware and handler"   "token"        "global auth grou
 trace_check "nothing runs after 401, no token"  "no-token"     "global auth"
 trace_check "nothing runs after 401, wrong token"  "wrong-token"  "global auth"
 trace_check "nothing runs after a global abort"  "blocked"     ""
+
+# The server handles as many connections as half its descriptor limit, here 32
+PORT=$(free_port)
+# shellcheck disable=SC2016
+start_server "http://127.0.0.1:$PORT/" \
+    bash -c 'ulimit -n 64 && exec "$@"' _ "$WORK_DIR/server" ":$PORT" "$STATIC/root"
+(
+    for fd in $(seq 20 51); do
+        eval "exec $fd<> /dev/tcp/127.0.0.1/$PORT"
+    done
+    # The next one sends nothing: its answer must not wait for a request
+    exec 3<> "/dev/tcp/127.0.0.1/$PORT"
+    read -r -t 5 _ status _ <&3 || true
+    echo "${status:-no answer}"
+) > "$WORK_DIR/full.out" 2>&1 || true
+report "503, too many connections"  "503"  "$(cat "$WORK_DIR/full.out")"
+# Those clients are gone, and their threads are about to find out
+sleep 0.5
+check "GET / after the 503"  "Hello, World!"  "http://127.0.0.1:$PORT/"
+stop_server
 
 # A chunked response, which the client must decode
 if command -v python3 > /dev/null 2>&1; then

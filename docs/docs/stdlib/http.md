@@ -654,7 +654,7 @@ c http::request_body  // json_payload
 
 ### `fn` run
 
-Start server (blocking).
+Start server (blocking). Each connection is handled in its own thread, up to 1024 at a time, or half the process's file descriptor limit if that is lower; a further one is answered 503. A client has 10 seconds to send a request's head and 60 more for its body, and is dropped about a minute after it stops taking its response.
 
 **Signature:** `(engine:ptr addr:str -- )!`
 
