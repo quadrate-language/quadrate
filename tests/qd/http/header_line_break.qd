@@ -1,0 +1,10 @@
+// Test: a line break in a request header's value is a runtime error, so the value cannot
+// add further headers
+use http
+
+fn main() {
+	"http://127.0.0.1/" http::new -> req
+	req "X-Name" "a\r\nX-Evil: 1" http::header
+	"unexpected success" print nl
+	req http::free_request
+}

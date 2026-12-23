@@ -5,11 +5,12 @@
  * Tests cover creation/destruction of requests and engines, request
  * manipulation (method, headers, body, cert), and route/group
  * registration -- everything that can be exercised without a live
- * network connection.
+ * network connection -- and the guards against line breaks in what
+ * goes into a request or response head.
  *
  * Functions that inherently require networking (usr_http_send,
  * usr_http_get, usr_http_run, usr_http_handle_one, usr_http_stop,
- * usr_http_close, and the context/response methods) are not covered
+ * usr_http_close, and most context/response methods) are not covered
  * here; they need integration tests with a real or loopback server.
  */
 
@@ -18,8 +19,14 @@
 #include <quadrate/rt/runtime.h>
 #include <quadrate/rt/stack.h>
 #include <unit-check/uc.h>
+#include <setjmp.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/socket.h>
+#include <unistd.h>
 
 /* ------------------------------------------------------------------ */
 /* Helpers                                                             */
@@ -1082,6 +1089,108 @@ TEST(HttpEmptyUrlRequestTest) {
 
 	ASSERT_EQ(0, (int)qd_stack_size(ctx->st),
 		"stack should be empty after freeing empty-url request");
+
+	destroy_test_context(ctx);
+}
+
+/* ------------------------------------------------------------------ */
+/* Test 30: Line breaks cannot inject headers, methods or events      */
+/* ------------------------------------------------------------------ */
+
+/*
+ * The start of the server's context, laid out as http.qd's pub struct Ctx.
+ * What follows it is internal to http_server.c and starts out zeroed;
+ * `internal` leaves ample room for it.
+ */
+typedef struct {
+	void* strings[6]; /* method, path, query, headers, body, params */
+	int64_t socket;
+	int64_t responded;
+	max_align_t internal[16];
+} test_server_ctx_t;
+
+/* Call `fn` with ( handle a b -- ), or ( handle a -- ) when b is NULL, and
+ * return whether it raised a fatal error whose message contains `message`. */
+static bool raises(qd_context* ctx, int (*fn)(qd_context*), void* handle, const char* a, const char* b,
+		const char* message) {
+	qd_stack_push_ptr(ctx->st, handle);
+	qd_push_s(ctx, a);
+	if (b) {
+		qd_push_s(ctx, b);
+	}
+	if (setjmp(*qd_recovery_buf(ctx)) == 0) {
+		qd_recovery_arm(ctx);
+		fn(ctx);
+		qd_recovery_disarm(ctx);
+		return false;
+	}
+	const char* raised = qd_error_message(ctx);
+	return raised && strstr(raised, message) != NULL;
+}
+
+TEST(HttpRequestLineBreakTest) {
+	qd_context* ctx = create_test_context();
+
+	qd_push_s(ctx, "http://example.com");
+	usr_http_new(ctx);
+	qd_stack_element_t req_elem;
+	qd_stack_pop(ctx->st, &req_elem);
+	void* req = req_elem.value.p;
+
+	const char* in_header = "a header name or value contains a line break";
+	ASSERT_TRUE(raises(ctx, usr_http_header, req, "X-A", "a\r\nX-Evil: 1", in_header), "CRLF in a header value");
+	ASSERT_TRUE(raises(ctx, usr_http_header, req, "X-A", "a\nX-Evil: 1", in_header), "LF in a header value");
+	ASSERT_TRUE(raises(ctx, usr_http_header, req, "X-A", "a\rX-Evil: 1", in_header), "CR in a header value");
+	ASSERT_TRUE(raises(ctx, usr_http_header, req, "X-Evil: 1\r\nX-A", "a", in_header), "CRLF in a header name");
+	ASSERT_TRUE(raises(ctx, usr_http_header, req, "X-Evil: 1", "a", in_header), "a colon in a header name");
+
+	const char* in_method = "the method contains a line break";
+	ASSERT_TRUE(raises(ctx, usr_http_method, req, "GET / HTTP/1.1\r\nX: y", NULL, in_method), "CRLF in a method");
+	ASSERT_TRUE(raises(ctx, usr_http_method, req, "GET\nX: y", NULL, in_method), "LF in a method");
+	ASSERT_TRUE(raises(ctx, usr_http_method, req, "GET\rX: y", NULL, in_method), "CR in a method");
+
+	qd_stack_push_ptr(ctx->st, req);
+	usr_http_free_request(ctx);
+	destroy_test_context(ctx);
+}
+
+TEST(HttpResponseLineBreakTest) {
+	qd_context* ctx = create_test_context();
+	int fds[2];
+	ASSERT_EQ(0, socketpair(AF_UNIX, SOCK_STREAM, 0, fds), "socketpair should succeed");
+	test_server_ctx_t c = {0};
+	c.socket = fds[0];
+
+	const char* in_header = "a header name or value contains a line break";
+	ASSERT_TRUE(raises(ctx, usr_http_set_header, &c, "X-A", "a\r\nX-Evil: 1", in_header), "CRLF in a header value");
+	ASSERT_TRUE(raises(ctx, usr_http_set_header, &c, "X-A", "a\nX-Evil: 1", in_header), "LF in a header value");
+	ASSERT_TRUE(raises(ctx, usr_http_set_header, &c, "X-A", "a\rX-Evil: 1", in_header), "CR in a header value");
+	ASSERT_TRUE(raises(ctx, usr_http_set_header, &c, "X-Evil: 1\r\nX-A", "a", in_header), "CRLF in a header name");
+	ASSERT_TRUE(raises(ctx, usr_http_set_header, &c, "X-Evil: 1", "a", in_header), "a colon in a header name");
+
+	ASSERT_TRUE(raises(ctx, usr_http_sse_event, &c, "tick\ndata: evil", "1", "the event name contains a line break"),
+		"LF in an event name");
+	ASSERT_TRUE(raises(ctx, usr_http_sse_event, &c, "tick\rdata: evil", "1", "the event name contains a line break"),
+		"CR in an event name");
+
+	/* None of the refused headers was kept: the response has only its own. */
+	qd_stack_push_ptr(ctx->st, &c);
+	qd_push_i(ctx, 200);
+	qd_push_s(ctx, "ok");
+	usr_http_string(ctx);
+	close(fds[0]);
+
+	char response[1024];
+	size_t len = 0;
+	ssize_t got;
+	while (len < sizeof(response) - 1 && (got = read(fds[1], response + len, sizeof(response) - 1 - len)) > 0) {
+		len += (size_t)got;
+	}
+	response[len] = '\0';
+	close(fds[1]);
+	ASSERT_STR_EQ("HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\n"
+				  "Content-Length: 2\r\nConnection: close\r\n\r\nok",
+		response, "no refused header is sent");
 
 	destroy_test_context(ctx);
 }
