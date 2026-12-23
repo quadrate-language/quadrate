@@ -1,5 +1,6 @@
 // Unit tests for the crypto module
 use crypto
+use strings
 use testing
 
 test "sha256 basic" {
@@ -126,4 +127,78 @@ test "a string is hashed as its UTF-8 bytes" {
 	"0f388788670e046a62adebf5137828845700a38f0cbf959298af82ed02e84523f55bb0928370cf86b77652c61241d2416bd174ee26523d66bd5fab9063140e23"
 	testing::assert_eq
 	s crypto::crc32 1930577422 testing::assert_eq
+}
+
+test "hmac_sha256 known vectors" {
+	// RFC 4231 test case 2
+	"Jefe" "what do ya want for nothing?" crypto::hmac_sha256!
+	"5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843"
+	testing::assert_eq
+	// Empty key and message; expected value from Python's hmac module
+	"" "" crypto::hmac_sha256!
+	"b613679a0814d9ec772f95d778c35fc5ff1697c493715653c6c712144292c5ad"
+	testing::assert_eq
+}
+
+test "hmac_sha256 hashes keys longer than the block" {
+	// A 64-byte key is used as is, a 65-byte key is hashed first. Expected values are
+	// from Python's hmac module.
+	"k" 64 strings::repeat "message" crypto::hmac_sha256!
+	"890f3a16e0ca0aaa3bf180f70fa8e3970b3fd6505e98fde157988dcc19d1685c"
+	testing::assert_eq
+	"k" 65 strings::repeat "message" crypto::hmac_sha256!
+	"0c256505306af48015530c139bb7add5ad7a6a9291cd511278a067e765816fbd"
+	testing::assert_eq
+}
+
+test "hmac_sha256 preserves NUL and non-ASCII bytes" {
+	// The inner digest contains a NUL byte
+	"key" "message 1" crypto::hmac_sha256!
+	"db8cc4bfa16640986f43e8efa5f58b6ff687d7504e4bef2fc7a565ca59f1a0c6"
+	testing::assert_eq
+	// The hashed key contains a NUL byte
+	"k" 71 strings::repeat "message" crypto::hmac_sha256!
+	"e01168f3730d2ade7e73aaf08bcb15b4b7d62298014b16294a852c0d6516f1cf"
+	testing::assert_eq
+	// Key and message are taken as their UTF-8 bytes
+	"nyckel-é☃" "héllo wörld ☃" crypto::hmac_sha256!
+	"d69bd92cef8d1227d10386cfc7cf2c3ee193aca2fe7d4a3bf7f3e6592de68020"
+	testing::assert_eq
+}
+
+test "hmac_sha512 known vectors" {
+	// RFC 4231 test case 2
+	"Jefe" "what do ya want for nothing?" crypto::hmac_sha512!
+	"164b7a7bfcf819e2e395fbe73b56e0a387bd64222e831fd610270cd7ea2505549758bf75c05a994a6d034f65f8f0e6fdcaeab1a34d4a6b4b636e070a38bce737"
+	testing::assert_eq
+	// Empty key and message; expected value from Python's hmac module
+	"" "" crypto::hmac_sha512!
+	"b936cee86c9f87aa5d3c6f2e84cb5a4239a5fe50480a6ec66b70ab5b1f4ac6730c6c515421b327ec1d69402e53dfb49ad7381eb067b338fd7b0cb22247225d47"
+	testing::assert_eq
+}
+
+test "hmac_sha512 hashes keys longer than the block" {
+	// A 128-byte key is used as is, a 129-byte key is hashed first. Expected values are
+	// from Python's hmac module.
+	"k" 128 strings::repeat "message" crypto::hmac_sha512!
+	"805f06d4d6d9c923f1a7efd79ca62a1478d7c4e894197141c86ff559583f500e6c2c704f9dd8c308a9e28e35537b5a8991d8ae7decbd1d3da1807a1c7c45ea55"
+	testing::assert_eq
+	"k" 129 strings::repeat "message" crypto::hmac_sha512!
+	"45fbc89230c41637233ee17b490378762bbbf97f33ca184570a79d3bd33ec952313f97605c20aa4b2ca01760fe03f3f454cd03db86acb45ec652fb97c66a4878"
+	testing::assert_eq
+}
+
+test "hmac_sha512 preserves NUL and non-ASCII bytes" {
+	// The inner digest contains a NUL byte
+	"key" "message 3" crypto::hmac_sha512!
+	"47b6aa052da3807009b0299180bfbac46e75a6d2187d3c4bbe9537b977726c8f65e73325c3a0755da8292c4f03056e167192c7c853f467f9870aae86c9dc33c4"
+	testing::assert_eq
+	// The hashed key contains a NUL byte
+	"k" 131 strings::repeat "message" crypto::hmac_sha512!
+	"c1b61ead078dab3edb219c26a51929e8355a9e6d728fb96f42bc4e01f3e97eec319a81d11916534cea167c223c9f96e95136de96d48ba85a299aec8f4a130c2a"
+	testing::assert_eq
+	// Key and message are taken as their UTF-8 bytes
+	"nyckel-é☃" "héllo wörld ☃" crypto::hmac_sha512!
+	"d124ba1eb4429405f2ce7dbf256b29f56266932d92b464fa308383864d97b55ed0e31fd0371fae6f1b9b54bf08e45d13341902838ed5e878d499bb59b3eb486a"
+	testing::assert_eq
 }
