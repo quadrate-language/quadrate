@@ -173,6 +173,10 @@ fn main() {
 - `http::static_file(c:Ctx filepath:str -- )` - Serve single file
 - `http::static(c:Ctx prefix:str fs_path:str -- )` - Serve directory
 
+Both send `ETag`, `Last-Modified` and `Cache-Control: no-cache`, and answer `304 Not Modified` when the
+client's copy is current. A handler that sets one of these with `http::set_header` first replaces it, e.g.
+`c "Cache-Control" "max-age=3600" http::set_header`.
+
 ## Error Codes
 
 - `http::ErrConnect (2)` - Connection failed

@@ -23,12 +23,18 @@
 #include <string.h>
 #include <strings.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <threads.h>
+#include <time.h>
 #include <unistd.h>
 
 // ============================================================
 // Internal Structures
 // ============================================================
+
+// A file is read and sent this much at a time. The buffer is on the request thread's
+// stack, which some platforms keep small.
+#define HTTP_FILE_CHUNK 16384
 
 /** HTTP Method enum */
 typedef enum {
@@ -1063,27 +1069,147 @@ static const char* get_mime_type(const char* path) {
 	return "application/octet-stream";
 }
 
-/** Send a file as the response; false when it cannot be read */
-static bool send_file_response(int socket, const char* filepath, const qd_string_builder_t* headers) {
-	FILE* f = fopen(filepath, "rb");
-	if (!f) {
+// "Sun, 06 Nov 1994 08:49:37 GMT". strftime would use the locale's names. Empty for a
+// time that has no such form.
+static void format_http_date(time_t t, char* out, size_t out_size) {
+	static const char* const days[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+	static const char* const months[] = {
+			"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+	struct tm tm;
+	out[0] = '\0';
+	if (gmtime_r(&t, &tm) && tm.tm_year >= 0 && tm.tm_year <= 9999 - 1900) {
+		snprintf(out, out_size, "%s, %02d %s %04d %02d:%02d:%02d GMT", days[tm.tm_wday], tm.tm_mday,
+				months[tm.tm_mon], tm.tm_year + 1900, tm.tm_hour, tm.tm_min, tm.tm_sec);
+	}
+}
+
+// Whether an If-None-Match value, "*" or a list of quoted tags, names `etag`. The
+// comparison is the weak one: a W/ prefix on either side does not count.
+static bool etag_listed(const char* list, size_t list_len, const char* etag, size_t etag_len) {
+	if (list_len == 1 && *list == '*') {
+		return true;
+	}
+	if (etag_len > 2 && memcmp(etag, "W/", 2) == 0) {
+		etag += 2;
+		etag_len -= 2;
+	}
+	const char* end = list + list_len;
+	for (const char* p = list; p < end;) {
+		if (*p == ' ' || *p == '\t' || *p == ',') {
+			p++;
+			continue;
+		}
+		if (end - p > 2 && memcmp(p, "W/", 2) == 0) {
+			p += 2;
+		}
+		const char* close = *p == '"' ? memchr(p + 1, '"', (size_t)(end - p - 1)) : NULL;
+		if (!close) {
+			return false;
+		}
+		const size_t len = (size_t)(close + 1 - p);
+		if (len == etag_len && memcmp(p, etag, len) == 0) {
+			return true;
+		}
+		p = close + 1;
+	}
+	return false;
+}
+
+// Whether the client's copy is still good. If-Modified-Since counts only without an
+// If-None-Match, and must repeat the Last-Modified it was sent, as browsers do: a file
+// replaced by an older one has changed too.
+static bool not_modified(
+		const http_ctx_t* c, const char* etag, size_t etag_len, const char* modified, size_t modified_len) {
+	const char* method = qd_string_data(c->method);
+	if (strcmp(method, "GET") != 0 && strcmp(method, "HEAD") != 0) {
 		return false;
 	}
-	qd_string_builder_t data = {0};
-	char chunk[8192];
-	size_t got;
-	bool ok = true;
-	while (ok && (got = fread(chunk, 1, sizeof(chunk), f)) > 0) {
-		ok = qd_sb_append(&data, chunk, got);
+	const char* headers = qd_string_data(c->headers);
+	const size_t headers_len = qd_string_length(c->headers);
+	size_t len = 0;
+	const char* value = http_find_header(headers, headers_len, "If-None-Match", &len);
+	if (value) {
+		return etag_listed(value, len, etag, etag_len);
 	}
-	ok = ok && !ferror(f);
-	fclose(f);
-	if (ok) {
-		// The file was read; a failure from here on is the client's connection
-		send_response(socket, 200, headers, get_mime_type(filepath), data.data ? data.data : "", data.length);
+	value = http_find_header(headers, headers_len, "If-Modified-Since", &len);
+	return value && len > 0 && len == modified_len && memcmp(value, modified, len) == 0;
+}
+
+// The value the handler gave header `name` with http::set_header, or NULL
+static const char* handler_header(const http_ctx_t* c, const char* name, size_t* len) {
+	const qd_string_builder_t* set = &c->response_headers;
+	return set->length > 0 ? http_find_header(set->data, set->length, name, len) : NULL;
+}
+
+/** Send a file as the response, or 304 when the client has it; false when it cannot be read */
+static bool send_file_response(const http_ctx_t* c, const char* filepath) {
+	// O_NONBLOCK: opening a FIFO would wait for a writer. It means nothing to a regular file.
+	const int fd = open(filepath, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+	if (fd < 0) {
+		return false;
 	}
-	free(data.data);
-	return ok;
+	struct stat st;
+	if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode)) {
+		close(fd);
+		return false;
+	}
+
+	// The headers a client revalidates its copy with. One the handler set itself is sent,
+	// and compared with, instead. no-cache lets a client keep the file but has it ask
+	// each time; with only a Last-Modified it would guess how long the file stays good.
+	char own_etag[64];
+	char own_modified[64];
+	snprintf(own_etag, sizeof(own_etag), "\"%llx-%lx-%llx\"", (unsigned long long)st.st_mtime,
+			(unsigned long)st.st_mtim.tv_nsec, (unsigned long long)st.st_size);
+	format_http_date(st.st_mtime, own_modified, sizeof(own_modified));
+	char extra[256] = "";
+	size_t used = 0;
+	size_t etag_len = 0;
+	const char* etag = handler_header(c, "ETag", &etag_len);
+	if (!etag) {
+		etag = own_etag;
+		etag_len = strlen(own_etag);
+		used += (size_t)snprintf(extra + used, sizeof(extra) - used, "ETag: %s\r\n", own_etag);
+	}
+	size_t modified_len = 0;
+	const char* modified = handler_header(c, "Last-Modified", &modified_len);
+	if (!modified) {
+		modified = own_modified;
+		modified_len = strlen(own_modified);
+		if (modified_len > 0) {
+			used += (size_t)snprintf(extra + used, sizeof(extra) - used, "Last-Modified: %s\r\n", own_modified);
+		}
+	}
+	size_t cache_len;
+	if (!handler_header(c, "Cache-Control", &cache_len)) {
+		used += (size_t)snprintf(extra + used, sizeof(extra) - used, "Cache-Control: no-cache\r\n");
+	}
+
+	const int socket = (int)c->socket;
+	const char* type = get_mime_type(filepath);
+	if (not_modified(c, etag, etag_len, modified, modified_len)) {
+		snprintf(extra + used, sizeof(extra) - used, "Connection: close\r\n");
+		send_head(socket, 304, type, -1, extra, &c->response_headers);
+		close(fd);
+		return true;
+	}
+
+	// From here on the response has begun, so a failure can only end it short of its
+	// Content-Length. A file that grows meanwhile is sent up to the length announced.
+	off_t left = st.st_size;
+	bool ok = send_head(socket, 200, type, (long long)left, extra, &c->response_headers);
+	char chunk[HTTP_FILE_CHUNK];
+	while (ok && left > 0) {
+		const size_t want = left < (off_t)sizeof(chunk) ? (size_t)left : sizeof(chunk);
+		const ssize_t got = read(fd, chunk, want);
+		if (got < 0 && errno == EINTR) {
+			continue;
+		}
+		ok = got > 0 && send_all(socket, chunk, (size_t)got);
+		left -= got;
+	}
+	close(fd);
+	return true;
 }
 
 // Stack signature: ( c:Ctx filepath:str -- )
@@ -1096,7 +1222,7 @@ int usr_http_static_file(qd_context* ctx) {
 	if (!c->responded) {
 		if (strstr(filepath, "..") != NULL) {
 			send_text((int)c->socket, 403, &c->response_headers, "Forbidden");
-		} else if (!send_file_response((int)c->socket, filepath, &c->response_headers)) {
+		} else if (!send_file_response(c, filepath)) {
 			send_text((int)c->socket, 404, &c->response_headers, "Not Found");
 		}
 		c->responded = 1;
@@ -1172,7 +1298,7 @@ int usr_http_static(qd_context* ctx) {
 	if (!c->responded) {
 		char resolved[PATH_MAX];
 		int status = static_target(qd_string_data(fs_path), qd_string_data(prefix), qd_string_data(c->path), resolved);
-		if (status == 0 && !send_file_response((int)c->socket, resolved, &c->response_headers)) {
+		if (status == 0 && !send_file_response(c, resolved)) {
 			status = 404;
 		}
 		if (status != 0) {

@@ -424,6 +424,7 @@ import "libhttp.a" as "http" {
 	/// Serve a single file from the filesystem.
 	/// Automatically detects MIME type from file extension.
 	/// Returns 404 if file not found, 403 for path traversal attempts.
+	/// Answers a conditional request for an unchanged file with 304.
 	/// @param c Ctx Context
 	/// @param filepath str Path to file on filesystem
 	/// @example c "/var/www/index.html" http::static_file
@@ -433,6 +434,7 @@ import "libhttp.a" as "http" {
 	/// Maps URL paths to filesystem paths. Use with a wildcard route (/*).
 	/// Automatically serves index.html for directory requests.
 	/// Returns 404 if file not found, 403 for path traversal attempts.
+	/// Answers a conditional request for an unchanged file with 304.
 	/// @param c Ctx Context
 	/// @param prefix str URL prefix to strip (e.g., "/static")
 	/// @param fs_path str Filesystem directory path (e.g., "./public")

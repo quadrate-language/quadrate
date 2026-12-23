@@ -138,6 +138,11 @@ printf 'index page' > "$STATIC/root/index.html"
 printf 'sub index' > "$STATIC/root/sub/index.html"
 printf 'secret' > "$STATIC/root-secret/s.txt"
 printf 'secret' > "$STATIC/evil/s.txt"
+touch -t 200102030405.06 "$STATIC/root/a.txt"
+: > "$STATIC/root/empty.txt"
+mkfifo "$STATIC/root/fifo"
+# Many times the size of the buffer it is sent through, and not a multiple of it
+head -c 3000001 /dev/urandom > "$STATIC/root/big.zip"
 ln -s ../root-secret/s.txt "$STATIC/root/link.txt"
 ln -s ../root-secret "$STATIC/root/linkdir"
 ln -s a.txt "$STATIC/root/inside.txt"
@@ -213,6 +218,37 @@ check "404, static, encoded .."       "$NOT_FOUND"  "${TYPED[@]}" "$BASE/files/%
 check "static_file"               "file a|200|text/plain; charset=utf-8"     "${TYPED[@]}" "$BASE/file"
 check "404, static_file, missing"     "$NOT_FOUND"  "${TYPED[@]}" "$BASE/file-missing"
 check "403, static_file, .."          "$FORBIDDEN"  "${TYPED[@]}" "$BASE/file-dotdot"
+
+check "404, static, a directory"      "$NOT_FOUND"  "${TYPED[@]}" "$BASE/files/sub"
+check "404, static, a FIFO"           "$NOT_FOUND"  "${TYPED[@]}" "$BASE/files/fifo"
+check "static, empty file"            "|200|0"      -w '|%{http_code}|%header{content-length}' "$BASE/files/empty.txt"
+check "static, large file, length"    "200|3000001|3000001"  -o "$WORK_DIR/big.out" \
+    -w '%{http_code}|%header{content-length}|%{size_download}' "$BASE/files/big.zip"
+check "static, large file, content"   "same"        -o /dev/null -w "$(cmp -s "$STATIC/root/big.zip" "$WORK_DIR/big.out" && echo same || echo differs)" "$BASE/"
+
+# A client that has the file, by its ETag or else its Last-Modified, gets 304 and no body
+ETAG=$(curl -s --max-time 8 -o /dev/null -w '%header{etag}' "$BASE/files/a.txt")
+MODIFIED=$(curl -s --max-time 8 -o /dev/null -w '%header{last-modified}' "$BASE/files/a.txt")
+CACHED=(-w '|%{http_code}|%header{etag}|%header{cache-control}')
+UNCHANGED="|304|$ETAG|no-cache"
+FRESH="file a|200|$ETAG|no-cache"
+check "static, Last-Modified"         "$(TZ=UTC0 LC_ALL=C date -u -r "$STATIC/root/a.txt" '+%a, %d %b %Y %H:%M:%S GMT')" \
+    -o /dev/null -w '%header{last-modified}' "$BASE/files/a.txt"
+check "static, ETag, cache headers"   "$FRESH"      "${CACHED[@]}" "$BASE/files/a.txt"
+check "304, If-None-Match"            "$UNCHANGED"  "${CACHED[@]}" -H "If-None-Match: $ETAG" "$BASE/files/a.txt"
+check "304, If-None-Match, a list"    "$UNCHANGED"  "${CACHED[@]}" -H "If-None-Match: \"x,y\", W/$ETAG" "$BASE/files/a.txt"
+check "304, If-None-Match *"          "$UNCHANGED"  "${CACHED[@]}" -H "If-None-Match: *" "$BASE/files/a.txt"
+check "200, another ETag"             "$FRESH"      "${CACHED[@]}" -H 'If-None-Match: "other"' "$BASE/files/a.txt"
+check "200, malformed If-None-Match"  "$FRESH"      "${CACHED[@]}" -H 'If-None-Match: "open' "$BASE/files/a.txt"
+check "304, If-Modified-Since"        "$UNCHANGED"  "${CACHED[@]}" -H "If-Modified-Since: $MODIFIED" "$BASE/files/a.txt"
+check "200, modified since"           "$FRESH"      "${CACHED[@]}" -H "If-Modified-Since: Thu, 01 Jan 1998 00:00:00 GMT" "$BASE/files/a.txt"
+check "200, ETag before the date"     "$FRESH"      "${CACHED[@]}" -H 'If-None-Match: "other"' -H "If-Modified-Since: $MODIFIED" "$BASE/files/a.txt"
+check "static_file, handler's own"    'file a|200|"mine"|max-age=60'  "${CACHED[@]}" "$BASE/file-tagged"
+check "304, handler's own ETag"       '|304|"mine"|max-age=60'  "${CACHED[@]}" -H 'If-None-Match: "mine"' "$BASE/file-tagged"
+check "200, conditional POST"         'file a|200|"mine"|max-age=60'  "${CACHED[@]}" -X POST -H 'If-None-Match: "mine"' "$BASE/file-tagged"
+printf 'file b' > "$STATIC/root/a.txt"
+check "200, file changed"             "file b|200"  -w '|%{http_code}' -H "If-None-Match: $ETAG" "$BASE/files/a.txt"
+printf 'file a' > "$STATIC/root/a.txt"
 
 # raw_check <name> <expected-status> <request>: send bytes curl would not, and check the
 # status of the answer. The request is a printf format, so \r\n is written as such. The

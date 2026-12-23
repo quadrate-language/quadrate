@@ -175,6 +175,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`http::static` and `http::static_file` read the whole file into memory before sending it**, up to twice its size for each download, and held it until a slow client had finished. The file is now sent in 16 KB pieces. Both also send `ETag`, `Last-Modified` and `Cache-Control: no-cache`, and answer 304 to a client that has the file already; a handler that sets one of the three with `http::set_header` replaces it. Something other than a regular file, such as a FIFO, is a 404.
 - **`>>field` on a value of unknown type could store at the wrong struct's offset.** Where several structs declare the field it took the first one. That is now an error, as it is for `<<field`.
 - **The `http` client waited forever for a server that accepted the connection and then stalled.** A request, from connecting to the end of the response, now has 30 seconds, and then fails with `http::ErrTimeout`, which was documented but never returned. `req 120000 http::timeout` sets another limit; a download that takes longer than 30 seconds needs one.
 - **The `http` client read a response of any size into memory, until the server closed the connection.** A response over 64 MiB now fails with the new `http::ErrTooLarge`; `req 1048576 http::max_response` sets another maximum for a request. `http::send` and `http::get` also return as soon as the `Content-Length` or the final chunk is reached, rather than waiting for the server to close.

@@ -772,7 +772,7 @@ c http::sse_start
 
 ### `fn` static
 
-Serve files from a directory. Maps URL paths to filesystem paths. Use with a wildcard route (/*). Automatically serves index.html for directory requests. Returns 404 if file not found, 403 for path traversal attempts.
+Serve files from a directory. Maps URL paths to filesystem paths. Use with a wildcard route (/*). Automatically serves index.html for directory requests. Returns 404 if file not found, 403 for path traversal attempts. Answers a conditional request for an unchanged file with 304.
 
 **Signature:** `(c:Ctx prefix:str fs_path:str -- )`
 
@@ -792,7 +792,7 @@ e "/static/*" fn (c:http::Ctx -- ) { "/static" "./public" http::static } http::G
 
 ### `fn` static_file
 
-Serve a single file from the filesystem. Automatically detects MIME type from file extension. Returns 404 if file not found, 403 for path traversal attempts.
+Serve a single file from the filesystem. Automatically detects MIME type from file extension. Returns 404 if file not found, 403 for path traversal attempts. Answers a conditional request for an unchanged file with 304.
 
 **Signature:** `(c:Ctx filepath:str -- )`
 

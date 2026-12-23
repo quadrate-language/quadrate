@@ -133,6 +133,13 @@ def handle_file(c:http::Ctx -- ) {
 	c static_root "/a.txt" strings::concat http::static_file
 }
 
+// Its own validator and caching policy, in place of those static_file sends
+def handle_file_tagged(c:http::Ctx -- ) {
+	c "ETag" "\"mine\"" http::set_header
+	c "Cache-Control" "max-age=60" http::set_header
+	c static_root "/a.txt" strings::concat http::static_file
+}
+
 def handle_file_missing(c:http::Ctx -- ) {
 	c static_root "/missing" strings::concat http::static_file
 }
@@ -172,6 +179,7 @@ fn main() {
 	e "/stop" &handle_stop http::GET
 	e "/files/*" &handle_files http::GET
 	e "/file" &handle_file http::GET
+	e "/file-tagged" &handle_file_tagged http::ANY
 	e "/file-missing" &handle_file_missing http::GET
 	e "/file-dotdot" &handle_file_dotdot http::GET
 
