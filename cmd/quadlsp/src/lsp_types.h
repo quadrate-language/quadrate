@@ -51,4 +51,12 @@ struct StructInfo {
 	bool isGeneric = false;				 // True if struct has type params
 };
 
+// A function or struct as listed by workspace/symbol
+struct WorkspaceSymbol {
+	std::string name;
+	std::string lowerName; // Lower-cased, for matching
+	int kind = 0;		   // LSP SymbolKind
+	size_t line = 0;
+};
+
 #endif // QUADLSP_TYPES_H

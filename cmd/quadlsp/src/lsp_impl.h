@@ -2,6 +2,8 @@
 #define QUADLSP_LSP_IMPL_H
 
 #include "lsp_types.h"
+#include <cstdint>
+#include <filesystem>
 #include <jansson.h>
 #include <map>
 #include <optional>
@@ -9,6 +11,7 @@
 #include <quadrate/qc/ast_node.h>
 #include <quadrate/qc/ast_node_function.h>
 #include <quadrate/qc/ast_node_local.h>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -178,6 +181,14 @@ private:
 			size_t endLine, size_t endChar, json_t* diagnostics);
 
 	// Workspace symbols
+	struct FileSymbols {
+		std::filesystem::file_time_type modified;
+		std::uintmax_t size = 0;
+		std::vector<WorkspaceSymbol> symbols;
+	};
+	std::vector<WorkspaceSymbol> extractWorkspaceSymbols(const std::string& text);
+	// Bring fileSymbols_ up to date with the disk, parsing only new and changed files
+	void refreshFileSymbols(const std::set<std::string>& openFiles);
 	void handleWorkspaceSymbols(const std::string& id, const std::string& query);
 
 	// Inlay hints (inline type/parameter hints)
@@ -246,9 +257,11 @@ private:
 	std::string getWordAtPosition(const std::string& text, size_t line, size_t character);
 	std::string resolveModulePath(const std::string& moduleName, const std::string& sourceDir);
 
-	// Extraction functions
+	// Extraction functions, from source text or the root of an already parsed one
 	std::vector<FunctionInfo> extractFunctions(const std::string& text);
+	std::vector<FunctionInfo> extractFunctions(Qd::IAstNode* root);
 	std::vector<StructInfo> extractStructs(const std::string& text);
+	std::vector<StructInfo> extractStructs(Qd::IAstNode* root);
 
 	// Helper to collect .qd files in workspace
 	std::vector<std::string> collectWorkspaceFiles(const std::string& dir, int maxDepth = 5);
@@ -258,7 +271,15 @@ private:
 	// than this is a broken or hostile client, not a real document.
 	static constexpr size_t MAX_CONTENT_LENGTH = 16u * 1024u * 1024u;
 
+	// Most symbols returned for one workspace/symbol query
+	static constexpr size_t MAX_WORKSPACE_SYMBOLS = 300;
+
 	std::map<std::string, std::string> documents_;
+	// Workspace symbols of open documents by URI, built on demand and dropped
+	// whenever the document changes or closes
+	std::map<std::string, std::vector<WorkspaceSymbol>> documentSymbols_;
+	// Workspace symbols of files that aren't open, by path
+	std::map<std::string, FileSymbols> fileSymbols_;
 	// Word indexes of open documents, built on demand and dropped whenever the
 	// document changes or closes
 	std::map<std::string, WordIndex> wordIndexes_;

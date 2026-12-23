@@ -339,7 +339,7 @@ void QuadrateLSP::convertPositionsIn(json_t* node, const std::string& uri, bool 
 	json_t* lineJson = json_object_get(node, "line");
 	json_t* charJson = json_object_get(node, "character");
 	if (json_is_integer(lineJson) && json_is_integer(charJson) && json_integer_value(lineJson) >= 0 &&
-			json_integer_value(charJson) >= 0) {
+			json_integer_value(charJson) > 0) { // Column 0 is the same in every encoding, so its text isn't needed
 		const std::vector<std::string>* lines = positionLines(context);
 		size_t line = static_cast<size_t>(json_integer_value(lineJson));
 		if (lines && line < lines->size()) {
@@ -604,8 +604,15 @@ QuadrateLSP::DispatchResult QuadrateLSP::dispatchMessage(
 				(params && json_is_object(params)) ? getJsonObject(params, "initializationOptions") : nullptr;
 		handleInitialize(id, initOptions);
 	} else if (method == "initialized" || method == "$/cancelRequest" || method == "$/setTrace" ||
-			   method == "workspace/didChangeWatchedFiles" || method == "workspace/didChangeWorkspaceFolders") {
+			   method == "workspace/didChangeWorkspaceFolders") {
 		// Nothing to do
+	} else if (method == "workspace/didChangeWatchedFiles") {
+		// Workspace symbols are re-read when a file's time or size changes; this also
+		// catches an edit that changes neither
+		json_t* changes = getJsonObject(params, "changes");
+		for (size_t i = 0; json_is_array(changes) && i < json_array_size(changes); i++) {
+			fileSymbols_.erase(lspUriToPath(getJsonString(json_array_get(changes, i), "uri")));
+		}
 	} else if (method == "workspace/didChangeConfiguration") {
 		json_t* settings = (params && json_is_object(params)) ? getJsonObject(params, "settings") : nullptr;
 		json_t* quadrate = (settings && json_is_object(settings)) ? getJsonObject(settings, "quadrate") : nullptr;
@@ -911,6 +918,7 @@ void QuadrateLSP::handleInitialize(const std::string& id, json_t* initOptions) {
 
 void QuadrateLSP::handleDidOpen(const std::string& uri, const std::string& text) {
 	wordIndexes_.erase(uri); // Its keys view the text being replaced
+	documentSymbols_.erase(uri);
 	documents_[uri] = text;
 	publishDiagnostics(uri, text);
 }
@@ -921,6 +929,7 @@ void QuadrateLSP::handleDidClose(const std::string& uri) {
 	// workspace-wide queries with content that is no longer open. Clearing the
 	// diagnostics is what retires the squiggles the client is still showing.
 	wordIndexes_.erase(uri);
+	documentSymbols_.erase(uri);
 	documents_.erase(uri);
 	publishEmptyDiagnostics(uri);
 }
@@ -3309,109 +3318,120 @@ std::vector<std::string> QuadrateLSP::collectWorkspaceFiles(const std::string& d
 	return files;
 }
 
-void QuadrateLSP::handleWorkspaceSymbols(const std::string& id, const std::string& query) {
-	json_t* response = json_object();
-	json_object_set_new(response, "jsonrpc", json_string("2.0"));
-	json_object_set_new(response, "id", makeResponseId(id));
+static std::string toLowerAscii(std::string text) {
+	std::transform(text.begin(), text.end(), text.begin(),
+			[](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+	return text;
+}
 
-	json_t* symbols = json_array();
-	std::set<std::string> processedFiles;
+std::vector<WorkspaceSymbol> QuadrateLSP::extractWorkspaceSymbols(const std::string& text) {
+	std::vector<WorkspaceSymbol> symbols;
+	Qd::Ast ast;
+	Qd::IAstNode* root = ast.generate(text.c_str(), false, nullptr);
+	for (const FunctionInfo& func : extractFunctions(root)) {
+		symbols.push_back({func.name, toLowerAscii(func.name), 12, func.line}); // Function
+	}
+	for (const StructInfo& st : extractStructs(root)) {
+		symbols.push_back({st.name, toLowerAscii(st.name), 23, st.line}); // Struct
+	}
+	return symbols;
+}
 
-	// Helper lambda to add symbols from a file
-	auto processFile = [&](const std::string& filePath, const std::string& docText) {
-		std::string uri = lspPathToUri(filePath);
-
-		// Extract functions
-		std::vector<FunctionInfo> functions = extractFunctions(docText);
-		for (const auto& func : functions) {
-			// Filter by query (case-insensitive substring match)
-			std::string lowerName = func.name;
-			std::string lowerQuery = query;
-			std::transform(lowerName.begin(), lowerName.end(), lowerName.begin(), ::tolower);
-			std::transform(lowerQuery.begin(), lowerQuery.end(), lowerQuery.begin(), ::tolower);
-
-			if (lowerQuery.empty() || lowerName.find(lowerQuery) != std::string::npos) {
-				json_t* symbol = json_object();
-				json_object_set_new(symbol, "name", json_string(func.name.c_str()));
-				json_object_set_new(symbol, "kind", json_integer(12)); // Function
-
-				json_t* location = json_object();
-				json_object_set_new(location, "uri", json_string(uri.c_str()));
-				json_t* symRange = json_object();
-				json_t* symStart = json_object();
-				json_object_set_new(symStart, "line", json_integer(static_cast<json_int_t>(func.line)));
-				json_object_set_new(symStart, "character", json_integer(0));
-				json_t* symEnd = json_object();
-				json_object_set_new(symEnd, "line", json_integer(static_cast<json_int_t>(func.line)));
-				json_object_set_new(symEnd, "character", json_integer(0));
-				json_object_set_new(symRange, "start", symStart);
-				json_object_set_new(symRange, "end", symEnd);
-				json_object_set_new(location, "range", symRange);
-				json_object_set_new(symbol, "location", location);
-
-				json_array_append_new(symbols, symbol);
-			}
+void QuadrateLSP::refreshFileSymbols(const std::set<std::string>& openFiles) {
+	std::map<std::string, FileSymbols> current; // Only files still there, so deleted ones are dropped
+	for (const std::string& path : collectWorkspaceFiles(workspaceRoot_)) {
+		if (openFiles.count(path) > 0) {
+			continue;
 		}
-
-		// Extract structs
-		std::vector<StructInfo> structs = extractStructs(docText);
-		for (const auto& st : structs) {
-			std::string lowerName = st.name;
-			std::string lowerQuery = query;
-			std::transform(lowerName.begin(), lowerName.end(), lowerName.begin(), ::tolower);
-			std::transform(lowerQuery.begin(), lowerQuery.end(), lowerQuery.begin(), ::tolower);
-
-			if (lowerQuery.empty() || lowerName.find(lowerQuery) != std::string::npos) {
-				json_t* symbol = json_object();
-				json_object_set_new(symbol, "name", json_string(st.name.c_str()));
-				json_object_set_new(symbol, "kind", json_integer(23)); // Struct
-
-				json_t* location = json_object();
-				json_object_set_new(location, "uri", json_string(uri.c_str()));
-				json_t* symRange = json_object();
-				json_t* symStart = json_object();
-				json_object_set_new(symStart, "line", json_integer(static_cast<json_int_t>(st.line)));
-				json_object_set_new(symStart, "character", json_integer(0));
-				json_t* symEnd = json_object();
-				json_object_set_new(symEnd, "line", json_integer(static_cast<json_int_t>(st.line)));
-				json_object_set_new(symEnd, "character", json_integer(0));
-				json_object_set_new(symRange, "start", symStart);
-				json_object_set_new(symRange, "end", symEnd);
-				json_object_set_new(location, "range", symRange);
-				json_object_set_new(symbol, "location", location);
-
-				json_array_append_new(symbols, symbol);
+		try {
+			// Read before the text, so a write in between is picked up by the next query
+			const auto modified = std::filesystem::last_write_time(path);
+			const auto size = std::filesystem::file_size(path);
+			auto known = fileSymbols_.find(path);
+			if (known != fileSymbols_.end() && known->second.modified == modified && known->second.size == size) {
+				current.emplace(path, std::move(known->second));
+			} else {
+				current.emplace(path, FileSymbols{modified, size, extractWorkspaceSymbols(qdcli::readFile(path))});
 			}
+		} catch (const std::exception&) {
+			// Unreadable or not a regular file
+		}
+	}
+	fileSymbols_ = std::move(current);
+}
+
+void QuadrateLSP::handleWorkspaceSymbols(const std::string& id, const std::string& query) {
+	const std::string lowerQuery = toLowerAscii(query);
+
+	// Matches by rank: exact name, prefix, then anywhere in the name. The result is
+	// capped, so the best matches have to come first.
+	struct Match {
+		std::string uri;
+		const WorkspaceSymbol* symbol;
+	};
+	std::vector<Match> matches[3];
+	auto addMatches = [&](const std::string& path, const std::vector<WorkspaceSymbol>& symbols) {
+		std::string uri;
+		for (const WorkspaceSymbol& symbol : symbols) {
+			const size_t pos = symbol.lowerName.find(lowerQuery);
+			if (pos == std::string::npos) {
+				continue;
+			}
+			const size_t rank = pos > 0 ? 2 : (symbol.lowerName.size() == lowerQuery.size() ? 0 : 1);
+			if (matches[rank].size() >= MAX_WORKSPACE_SYMBOLS) {
+				continue;
+			}
+			if (uri.empty()) {
+				uri = lspPathToUri(path);
+			}
+			matches[rank].push_back({uri, &symbol});
 		}
 	};
 
-	// First, search through all open documents (they have the latest content)
+	// Open documents first: they have the latest content
+	std::set<std::string> openFiles;
 	for (const auto& [docUri, docText] : documents_) {
-		std::string filePath = lspUriToPath(docUri);
-		if (filePath.empty()) {
-			filePath = docUri;
+		std::string path = lspUriToPath(docUri);
+		if (path.empty()) {
+			path = docUri;
 		}
-		processedFiles.insert(filePath);
-		processFile(filePath, docText);
+		auto it = documentSymbols_.find(docUri);
+		if (it == documentSymbols_.end()) {
+			it = documentSymbols_.emplace(docUri, extractWorkspaceSymbols(docText)).first;
+		}
+		addMatches(path, it->second);
+		openFiles.insert(path);
 	}
 
-	// Then search through workspace files that aren't already open
+	// Then the workspace files that aren't open
 	if (!workspaceRoot_.empty()) {
-		std::vector<std::string> workspaceFiles = collectWorkspaceFiles(workspaceRoot_);
-		for (const auto& filePath : workspaceFiles) {
-			if (processedFiles.find(filePath) != processedFiles.end()) {
-				continue; // Already processed as open document
-			}
-
-			try {
-				processFile(filePath, qdcli::readFile(filePath));
-			} catch (const std::exception&) {
-				// Unreadable or not a regular file
-			}
+		refreshFileSymbols(openFiles);
+		for (const auto& [path, file] : fileSymbols_) {
+			addMatches(path, file.symbols);
 		}
 	}
 
-	json_object_set_new(response, "result", symbols);
+	json_t* result = json_array();
+	for (const std::vector<Match>& ranked : matches) {
+		for (const Match& match : ranked) {
+			if (json_array_size(result) >= MAX_WORKSPACE_SYMBOLS) {
+				break;
+			}
+			json_t* location = json_object();
+			json_object_set_new(location, "uri", json_string(match.uri.c_str()));
+			json_object_set_new(location, "range", lspMakeRange(match.symbol->line, 0, match.symbol->line, 0));
+			json_t* symbol = json_object();
+			json_object_set_new(symbol, "name", json_string(match.symbol->name.c_str()));
+			json_object_set_new(symbol, "kind", json_integer(match.symbol->kind));
+			json_object_set_new(symbol, "location", location);
+			json_array_append_new(result, symbol);
+		}
+	}
+
+	json_t* response = json_object();
+	json_object_set_new(response, "jsonrpc", json_string("2.0"));
+	json_object_set_new(response, "id", makeResponseId(id));
+	json_object_set_new(response, "result", result);
 	sendMessage(response);
 	json_decref(response);
 }
@@ -4070,11 +4090,12 @@ void QuadrateLSP::handleDocumentSymbols(const std::string& id, const std::string
 }
 
 std::vector<FunctionInfo> QuadrateLSP::extractFunctions(const std::string& text) {
-	std::vector<FunctionInfo> functions;
-
-	// Parse the document
 	Qd::Ast ast;
-	Qd::IAstNode* root = ast.generate(text.c_str(), false, nullptr);
+	return extractFunctions(ast.generate(text.c_str(), false, nullptr));
+}
+
+std::vector<FunctionInfo> QuadrateLSP::extractFunctions(Qd::IAstNode* root) {
+	std::vector<FunctionInfo> functions;
 
 	// A document being edited rarely parses cleanly, so what did parse is used
 	if (!root) {
@@ -4176,11 +4197,12 @@ std::vector<FunctionInfo> QuadrateLSP::extractFunctions(const std::string& text)
 }
 
 std::vector<StructInfo> QuadrateLSP::extractStructs(const std::string& text) {
-	std::vector<StructInfo> structs;
-
-	// Parse the document
 	Qd::Ast ast;
-	Qd::IAstNode* root = ast.generate(text.c_str(), false, nullptr);
+	return extractStructs(ast.generate(text.c_str(), false, nullptr));
+}
+
+std::vector<StructInfo> QuadrateLSP::extractStructs(Qd::IAstNode* root) {
+	std::vector<StructInfo> structs;
 
 	// A document being edited rarely parses cleanly, so what did parse is used
 	if (!root) {

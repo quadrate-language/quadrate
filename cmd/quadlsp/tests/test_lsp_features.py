@@ -600,6 +600,92 @@ class LSPFeatureTester:
         if response:
             self.assert_test("result" in response or "error" not in response, "Server handles unicode gracefully")
 
+    def test_workspace_symbols_index(self):
+        """Repeated queries see edits, new and deleted files, and are ranked and capped"""
+        print("\n=== Testing Workspace Symbols Index ===")
+
+        import os
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(os.path.realpath(tmpdir))
+            proc = subprocess.Popen([self.lsp_path], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+
+            def send(method, params, request_id=None):
+                message = {"jsonrpc": "2.0", "method": method, "params": params}
+                if request_id is not None:
+                    message["id"] = request_id
+                body = json.dumps(message).encode()
+                proc.stdin.write(b"Content-Length: %d\r\n\r\n" % len(body) + body)
+                proc.stdin.flush()
+                while request_id is not None:
+                    length = 0
+                    while True:
+                        line = proc.stdout.readline()
+                        if not line:
+                            raise RuntimeError("server closed its output")
+                        if line == b"\r\n":
+                            break
+                        if line.lower().startswith(b"content-length:"):
+                            length = int(line.split(b":")[1])
+                    response = json.loads(proc.stdout.read(length))
+                    if response.get("id") == request_id:
+                        return response["result"]
+                return None
+
+            next_id = iter(range(2, 1000))
+
+            def query(text):
+                return send("workspace/symbol", {"query": text}, next(next_id))
+
+            def names(text):
+                return [s["name"] for s in query(text)]
+
+            try:
+                a = root / "a.qd"
+                a.write_text("fn alpha_one( -- ) { }\nstruct AlphaBox { x:i64 }\n")
+                send("initialize", {"capabilities": {}, "rootUri": root.as_uri()}, 1)
+
+                found = query("alpha")
+                self.assert_test([(s["name"], s["kind"]) for s in found] == [("alpha_one", 12), ("AlphaBox", 23)],
+                                 "Functions and structs of unopened files are found")
+                self.assert_test(query("alpha") == found, "Repeated query gives the same result")
+
+                a.write_text("fn alpha_changed( -- ) { }\n")
+                self.assert_test(names("alpha") == ["alpha_changed"], "File changed on disk is read again")
+
+                # Same size and time: only the notification tells
+                stat = a.stat()
+                a.write_text("fn alpha_altered( -- ) { }\n")
+                os.utime(a, ns=(stat.st_atime_ns, stat.st_mtime_ns))
+                send("workspace/didChangeWatchedFiles", {"changes": [{"uri": a.as_uri(), "type": 2}]})
+                self.assert_test(names("alpha") == ["alpha_altered"], "didChangeWatchedFiles drops the indexed file")
+
+                doc = {"uri": a.as_uri(), "languageId": "quadrate", "version": 1}
+                send("textDocument/didOpen", {"textDocument": {**doc, "text": "fn alpha_open( -- ) { }\n"}})
+                self.assert_test(names("alpha") == ["alpha_open"], "Open document replaces the file")
+                send("textDocument/didChange", {"textDocument": {"uri": a.as_uri(), "version": 2},
+                                                "contentChanges": [{"text": "fn alpha_typed( -- ) { }\n"}]})
+                self.assert_test(names("alpha") == ["alpha_typed"], "Document change is seen")
+                send("textDocument/didClose", {"textDocument": {"uri": a.as_uri()}})
+                self.assert_test(names("alpha") == ["alpha_altered"], "Closed document falls back to the file")
+
+                b = root / "b.qd"
+                b.write_text("fn alpha_new( -- ) { }\n")
+                self.assert_test(names("alpha") == ["alpha_altered", "alpha_new"], "New file is found")
+                b.unlink()
+                self.assert_test(names("alpha") == ["alpha_altered"], "Deleted file is dropped")
+
+                (root / "many.qd").write_text("".join(f"fn my_item_{i}( -- ) {{ }}\n" for i in range(400)))
+                (root / "z.qd").write_text("fn item_z( -- ) { }\nfn Item( -- ) { }\n")
+                found = names("item")
+                self.assert_test(len(found) == 300, "Results are capped")
+                self.assert_test(found[:2] == ["Item", "item_z"], "Exact and prefix matches come first")
+                self.assert_test(len(names("")) == 300, "Empty query is capped")
+            finally:
+                proc.kill()
+                proc.communicate()
+
     # ============================================================================
     # Inlay hints tests
     # ============================================================================
@@ -737,6 +823,7 @@ class LSPFeatureTester:
         self.test_workspace_symbols_empty_query_response_format()
         self.test_workspace_symbols_partial_match()
         self.test_workspace_symbols_unicode_query()
+        self.test_workspace_symbols_index()
 
         # Inlay hints tests
         self.test_inlay_hints_basic()
