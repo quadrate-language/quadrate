@@ -520,6 +520,36 @@ class Runner:
             self.check("rename in a symlinked workspace edits the open sibling",
                        set(changes) == {main_uri, lib_uri} and lines == [1], "got %r" % (response,))
 
+        # A local path dependency keeps the opened path too, unless its `..` leaves through a
+        # symlink: then only the resolved path names the right directory
+        with tempfile.TemporaryDirectory() as tmp:
+            real = Path(tmp) / "real"
+            link = Path(tmp) / "link"
+            link.symlink_to(real)
+            app_link = Path(tmp) / "app_link"
+            app_link.symlink_to(real / "app")
+            (real / "app").mkdir(parents=True)
+            (real / "helper").mkdir()
+            (real / "helper" / "qd.json").write_text(json.dumps({"name": "helper"}))
+            (real / "helper" / "helper.qd").write_text("pub fn assist( -- x:i64) { 1 }\n")
+            main_text = "use helper\n\nfn main() {\n  helper::assist print\n}\n"
+            (real / "app" / "main.qd").write_text(main_text)
+            resolved = Path(os.path.realpath(real))
+            for name, app, written, expected in [
+                    ("keeps the opened path", link / "app", "../helper", link),
+                    ("with a trailing slash keeps the opened path", link / "app", "../helper/", link),
+                    ("above a symlinked directory is found", app_link, "../helper", resolved)]:
+                (real / "app" / "qd.json").write_text(json.dumps({"name": "app", "dependencies": {"helper": written}}))
+                main_uri = "file://" + urllib.parse.quote(str(app / "main.qd"))
+                helper_uri = "file://" + urllib.parse.quote(str(expected / "helper" / "helper.qd"))
+                for what, line, character in [("use", 0, 5), ("call", 3, 11)]:
+                    response = self.answer([did_open(uri=main_uri, text=main_text),
+                                            self.request(2, "textDocument/definition",
+                                                         self.at(main_uri, line, character))], 2)
+                    target = ((response or {}).get("result") or {}).get("uri")
+                    self.check("definition on a %s of a path dependency %s" % (what, name), target == helper_uri,
+                               "got %r" % (response,))
+
     # -- rename, references, highlight, definition ----------------------
     def test_names(self):
         print("\n-- names --")

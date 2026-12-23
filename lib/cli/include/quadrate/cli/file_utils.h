@@ -58,6 +58,8 @@ namespace qdcli {
 
 	// The module search paths the qd.json in `directory` adds: each local dependency's
 	// directory, and each git dependency quadpm has installed. Empty without a qd.json.
+	// A local dependency's path keeps the symlinks `directory` is spelled with, so that quadlsp
+	// names its files as the editor does.
 	std::vector<std::string> manifestIncludePaths(const std::string& directory);
 
 } // namespace qdcli

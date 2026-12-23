@@ -284,6 +284,21 @@ namespace qdcli {
 		return siblings;
 	}
 
+	// An existing path without its `.` and `..`, keeping the symlinks it is written through. Where
+	// a `..` follows a symlink, dropping the two names another place, so that path is resolved.
+	static std::string withoutDots(const std::filesystem::path& path) {
+		std::filesystem::path normal = path.lexically_normal();
+		if (!normal.has_filename() && normal.has_relative_path()) {
+			normal = normal.parent_path(); // a trailing slash
+		}
+		std::error_code ec;
+		if (std::filesystem::equivalent(normal, path, ec)) {
+			return normal.string();
+		}
+		const std::filesystem::path resolved = std::filesystem::canonical(path, ec);
+		return ec ? path.string() : resolved.string();
+	}
+
 	std::vector<std::string> manifestIncludePaths(const std::string& directory) {
 		std::vector<std::string> includePaths;
 		json_error_t error;
@@ -308,9 +323,8 @@ namespace qdcli {
 				if (path.is_relative()) {
 					path = std::filesystem::path(directory) / path;
 				}
-				path = std::filesystem::weakly_canonical(path, ec);
-				if (!ec && std::filesystem::exists(path, ec)) {
-					includePaths.push_back(path.string());
+				if (std::filesystem::exists(path, ec)) {
+					includePaths.push_back(withoutDots(path));
 				}
 				continue;
 			}
