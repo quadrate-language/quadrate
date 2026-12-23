@@ -297,6 +297,44 @@ fn main() {
             self.assert_test(len(data) > 0, "Token data is not empty")
             self.assert_test(len(data) % 5 == 0, "Token data length is multiple of 5")
 
+    def test_semantic_tokens_multiline(self):
+        """Comments and strings spanning lines give one token per line"""
+        print("\n  [Semantic Tokens Across Lines]")
+
+        legend = self.capabilities['semanticTokensProvider']['legend']['tokenTypes']
+        cases = [
+            ("block comment", '/* a\nb */ c',
+             [(0, 0, 4, 'comment'), (1, 0, 4, 'comment'), (1, 5, 1, 'variable')]),
+            ("quote and empty line in a comment", '/* "\n\n  don\'t */ c',
+             [(0, 0, 4, 'comment'), (2, 0, 10, 'comment'), (2, 11, 1, 'variable')]),
+            ("nested comment", '/* /* a */\nb */ c',
+             [(0, 0, 10, 'comment'), (1, 0, 4, 'comment'), (1, 5, 1, 'variable')]),
+            ("unterminated comment", '/* a\nb', [(0, 0, 4, 'comment'), (1, 0, 1, 'comment')]),
+            ("CRLF and non-ASCII comment", '/* a\r\n\u00e9 */ c',
+             [(0, 0, 4, 'comment'), (1, 0, 4, 'comment'), (1, 5, 1, 'variable')]),
+            ("string", '"a\nb" x', [(0, 0, 2, 'string'), (1, 0, 2, 'string'), (1, 3, 1, 'variable')]),
+            ("backslash-newline in a string", '"a\\\nb" x',
+             [(0, 0, 3, 'string'), (1, 0, 2, 'string'), (1, 3, 1, 'variable')]),
+            ("unterminated string", '"a\\\nb x',
+             [(0, 0, 3, 'string'), (1, 0, 1, 'variable'), (1, 2, 1, 'variable')]),
+            ("backslash-newline after a single quote", "'a\\\nb' x",
+             [(0, 0, 3, 'string'), (1, 0, 1, 'variable'), (1, 1, 3, 'string')]),
+        ]
+        for number, (name, content, expected) in enumerate(cases):
+            uri = f"file:///tmp/semantic_multiline_{number}.qd"
+            self.session.open_document(uri, content)
+            resp = self.session.send_request("textDocument/semanticTokens/full", {
+                "textDocument": {"uri": uri}
+            })
+            data = resp['result']['data']
+            tokens = []
+            line = col = 0
+            for k in range(0, len(data), 5):
+                col = data[k + 1] + (col if data[k] == 0 else 0)
+                line += data[k]
+                tokens.append((line, col, data[k + 2], legend[data[k + 3]]))
+            self.assert_test(tokens == expected, f"Tokens of {name}: {tokens}")
+
     # ==========================================================================
     # Document Links Tests
     # ==========================================================================
@@ -1034,6 +1072,7 @@ fn main() {
 
             # Semantic features
             self.test_semantic_tokens()
+            self.test_semantic_tokens_multiline()
             self.test_document_links()
 
             # Navigation features

@@ -1800,15 +1800,37 @@ static SemanticTokenKind classifyIdentifier(const std::string& word, const std::
 	return {TOKEN_VARIABLE, 0};
 }
 
-// Returns the offset just past the string or character literal that opens at `i`.
-// An unterminated literal ends at the end of its line.
-static size_t scanQuoted(const std::string& text, size_t i, char quote) {
+// Returns the offset just past the string or character literal that opens at `i`, or npos if it
+// is not closed. Only a string may span lines.
+static size_t scanQuoted(const std::string& text, size_t i, char quote, bool multiLine) {
 	i++;
-	while (i < text.size() && text[i] != quote && text[i] != '\n') {
-		i += (text[i] == '\\' && i + 1 < text.size()) ? 2 : 1;
-	}
-	if (i < text.size() && text[i] == quote) {
+	while (i < text.size() && text[i] != quote) {
+		if (text[i] == '\\' && i + 1 < text.size()) {
+			i++;
+		}
+		if (text[i] == '\n' && !multiLine) {
+			return std::string::npos;
+		}
 		i++;
+	}
+	return i < text.size() ? i + 1 : std::string::npos;
+}
+
+// Returns the offset just past the block comment that opens at `i`. Comments nest, as they do
+// in the parser, and an unterminated one runs to the end of the text.
+static size_t scanBlockComment(const std::string& text, size_t i) {
+	size_t depth = 1;
+	i += 2;
+	while (i < text.size() && depth > 0) {
+		if (text.compare(i, 2, "/*") == 0) {
+			depth++;
+			i += 2;
+		} else if (text.compare(i, 2, "*/") == 0) {
+			depth--;
+			i += 2;
+		} else {
+			i++;
+		}
 	}
 	return i;
 }
@@ -1917,6 +1939,35 @@ void QuadrateLSP::handleSemanticTokens(const std::string& id, const std::string&
 			prevChar = tokenCol;
 		};
 
+		// Emits the text from `i` up to `end` as one token per line, as a token may not span
+		// lines, and moves the position there
+		auto addSpan = [&](size_t end, int tokenType) {
+			while (i < end) {
+				const size_t newline = documentText.find('\n', i);
+				const bool endsLine = newline != std::string::npos && newline < end;
+				const size_t stop = endsLine ? newline : end;
+				size_t length = stop - i;
+				if (length > 0 && documentText[stop - 1] == '\r') {
+					length--;
+				}
+				if (length > 0) {
+					addToken(line, col, length, tokenType, 0);
+				}
+				col += stop - i;
+				i = stop;
+				if (endsLine) {
+					i++;
+					line++;
+					col = 0;
+					lineStart = i;
+				}
+			}
+		};
+
+		// Cleared at the first string that is never closed, so that later ones do not each scan
+		// to the end of the document again
+		bool stringsSpanLines = true;
+
 		while (i < documentText.size()) {
 			char c = documentText[i];
 
@@ -1938,50 +1989,26 @@ void QuadrateLSP::handleSemanticTokens(const std::string& id, const std::string&
 
 			// Single-line comment
 			if (c == '/' && i + 1 < documentText.size() && documentText[i + 1] == '/') {
-				size_t startCol = col;
-				size_t startI = i;
-				while (i < documentText.size() && documentText[i] != '\n') {
-					i++;
-					col++;
-				}
-				addToken(line, startCol, i - startI, TOKEN_COMMENT, 0);
+				addSpan(std::min(documentText.find('\n', i), documentText.size()), TOKEN_COMMENT);
 				continue;
 			}
 
 			// Multi-line comment
 			if (c == '/' && i + 1 < documentText.size() && documentText[i + 1] == '*') {
-				size_t startLine = line;
-				size_t startCol = col;
-				size_t length = 0;
-				i += 2;
-				col += 2;
-				length += 2;
-				while (i < documentText.size()) {
-					if (documentText[i] == '*' && i + 1 < documentText.size() && documentText[i + 1] == '/') {
-						i += 2;
-						col += 2;
-						length += 2;
-						break;
-					}
-					if (documentText[i] == '\n') {
-						// For multi-line comments, just emit token for first line
-						// (Editors typically handle multi-line comments differently)
-						break;
-					}
-					i++;
-					col++;
-					length++;
-				}
-				addToken(startLine, startCol, length, TOKEN_COMMENT, 0);
+				addSpan(scanBlockComment(documentText, i), TOKEN_COMMENT);
 				continue;
 			}
 
 			// String or character literal
 			if (c == '"' || c == '\'') {
-				size_t length = scanQuoted(documentText, i, c) - i;
-				addToken(line, col, length, TOKEN_STRING, 0);
-				i += length;
-				col += length;
+				size_t end = scanQuoted(documentText, i, c, c == '"' && stringsSpanLines);
+				if (end == std::string::npos) {
+					// Most likely still being typed: end it with its line rather than
+					// highlight the rest of the document as a string
+					stringsSpanLines = stringsSpanLines && c != '"';
+					end = std::min(documentText.find('\n', i), documentText.size());
+				}
+				addSpan(end, TOKEN_STRING);
 				continue;
 			}
 
