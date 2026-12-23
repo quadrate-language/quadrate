@@ -1,4 +1,4 @@
-/* GitHub-style colors, matching highlight.js github.min.css */
+/* GitHub-style colors, some darkened so all text keeps at least 4.5:1 contrast (WCAG 1.4.3) */
 .codehilite { background: #f6f8fa; color: #24292e; }
 .codehilite pre { line-height: 125%; background: transparent; }
 
@@ -8,10 +8,10 @@
 
 /* Keywords */
 .codehilite .k,  .codehilite .kc, .codehilite .kd, .codehilite .kn,
-.codehilite .kp, .codehilite .kr { color: #d73a49; }
+.codehilite .kp, .codehilite .kr { color: #b31d28; }
 
 /* Types */
-.codehilite .kt { color: #d73a49; }
+.codehilite .kt { color: #b31d28; }
 
 /* Strings */
 .codehilite .s,  .codehilite .sa, .codehilite .sb, .codehilite .sc,
@@ -28,17 +28,17 @@
 /* Names */
 .codehilite .nf, .codehilite .fm { color: #6f42c1; }
 .codehilite .nc, .codehilite .nn { color: #6f42c1; }
-.codehilite .nb, .codehilite .bp { color: #e36209; }
+.codehilite .nb, .codehilite .bp { color: #a04100; }
 .codehilite .na { color: #005cc5; }
 .codehilite .no { color: #005cc5; }
 .codehilite .nd { color: #6f42c1; }
-.codehilite .ne { color: #d73a49; }
-.codehilite .nt { color: #22863a; }
+.codehilite .ne { color: #b31d28; }
+.codehilite .nt { color: #176f2c; }
 .codehilite .nv, .codehilite .vc, .codehilite .vg,
-.codehilite .vi, .codehilite .vm { color: #e36209; }
+.codehilite .vi, .codehilite .vm { color: #a04100; }
 
 /* Operators */
-.codehilite .o, .codehilite .ow { color: #d73a49; }
+.codehilite .o, .codehilite .ow { color: #b31d28; }
 
 /* Whitespace marker - keep invisible */
 .codehilite .w { color: inherit; }
@@ -48,7 +48,7 @@
 
 /* Generic (diffs etc.) */
 .codehilite .gd { color: #b31d28; background-color: #ffeef0; }
-.codehilite .gi { color: #22863a; background-color: #f0fff4; }
+.codehilite .gi { color: #176f2c; background-color: #f0fff4; }
 .codehilite .gh { color: #005cc5; font-weight: bold; }
 .codehilite .gu { color: #6f42c1; font-weight: bold; }
 .codehilite .ge { font-style: italic; }

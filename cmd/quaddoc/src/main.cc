@@ -929,12 +929,12 @@ code { font-family: 'SF Mono', Consolas, monospace; background: #f0f0f5; padding
 pre { background: #2d2d3f; color: #e8e8e8; padding: 0.8rem 1rem; border-radius: 4px; overflow-x: auto; margin: 0.5rem 0; }
 pre code { background: none; padding: 0; color: inherit; }
 .tag { font-size: 0.75rem; padding: 0.1rem 0.4rem; border-radius: 3px; font-weight: 500; }
-.tag-fallible { background: #fce4e4; color: #c0392b; }
+.tag-fallible { background: #fce4e4; color: #a93226; }
 .module-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1rem; }
 .module-card { background: white; border: 1px solid #ddd; border-radius: 6px; padding: 1rem; }
 .module-card h3 { margin: 0 0 0.3rem; }
 .module-card p { font-size: 0.85rem; color: #666; }
-.module-card .count { font-size: 0.8rem; color: #999; }
+.module-card .count { font-size: 0.8rem; color: #666; }
 dl { margin: 0.5rem 0 1rem 1rem; }
 dt { font-weight: 500; margin-top: 0.4rem; }
 dd { margin-left: 1rem; color: #555; }
