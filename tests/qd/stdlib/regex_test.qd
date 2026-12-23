@@ -5,69 +5,69 @@ use strings
 use testing
 
 test "regex literal match" {
-	"hello" "hello" regex::is_match testing::assert_true
-	"hello" "world" regex::is_match testing::assert_false
+	"hello" "hello" regex::is_match! testing::assert_true
+	"hello" "world" regex::is_match! testing::assert_false
 }
 
 test "regex dot any char" {
-	"h.llo" "hello" regex::is_match testing::assert_true
-	"h.llo" "hxllo" regex::is_match testing::assert_true
-	"h.llo" "hllo" regex::is_match testing::assert_false
+	"h.llo" "hello" regex::is_match! testing::assert_true
+	"h.llo" "hxllo" regex::is_match! testing::assert_true
+	"h.llo" "hllo" regex::is_match! testing::assert_false
 }
 
 test "regex star zero or more" {
-	"ab*c" "ac" regex::is_match testing::assert_true
-	"ab*c" "abc" regex::is_match testing::assert_true
-	"ab*c" "abbbbc" regex::is_match testing::assert_true
+	"ab*c" "ac" regex::is_match! testing::assert_true
+	"ab*c" "abc" regex::is_match! testing::assert_true
+	"ab*c" "abbbbc" regex::is_match! testing::assert_true
 }
 
 test "regex plus one or more" {
-	"ab+c" "ac" regex::is_match testing::assert_false
-	"ab+c" "abc" regex::is_match testing::assert_true
-	"ab+c" "abbbc" regex::is_match testing::assert_true
+	"ab+c" "ac" regex::is_match! testing::assert_false
+	"ab+c" "abc" regex::is_match! testing::assert_true
+	"ab+c" "abbbc" regex::is_match! testing::assert_true
 }
 
 test "regex question zero or one" {
-	"ab?c" "ac" regex::is_match testing::assert_true
-	"ab?c" "abc" regex::is_match testing::assert_true
-	"ab?c" "abbc" regex::is_match testing::assert_false
+	"ab?c" "ac" regex::is_match! testing::assert_true
+	"ab?c" "abc" regex::is_match! testing::assert_true
+	"ab?c" "abbc" regex::is_match! testing::assert_false
 }
 
 test "regex alternation" {
-	"cat|dog" "cat" regex::is_match testing::assert_true
-	"cat|dog" "dog" regex::is_match testing::assert_true
-	"cat|dog" "bird" regex::is_match testing::assert_false
+	"cat|dog" "cat" regex::is_match! testing::assert_true
+	"cat|dog" "dog" regex::is_match! testing::assert_true
+	"cat|dog" "bird" regex::is_match! testing::assert_false
 }
 
 test "regex character class" {
-	"[abc]" "a" regex::is_match testing::assert_true
-	"[abc]" "b" regex::is_match testing::assert_true
-	"[abc]" "d" regex::is_match testing::assert_false
-	"[a-z]" "m" regex::is_match testing::assert_true
-	"[a-z]" "M" regex::is_match testing::assert_false
+	"[abc]" "a" regex::is_match! testing::assert_true
+	"[abc]" "b" regex::is_match! testing::assert_true
+	"[abc]" "d" regex::is_match! testing::assert_false
+	"[a-z]" "m" regex::is_match! testing::assert_true
+	"[a-z]" "M" regex::is_match! testing::assert_false
 }
 
 test "regex negated class" {
-	"[^abc]" "d" regex::is_match testing::assert_true
-	"[^abc]" "a" regex::is_match testing::assert_false
+	"[^abc]" "d" regex::is_match! testing::assert_true
+	"[^abc]" "a" regex::is_match! testing::assert_false
 }
 
 test "regex digit via class" {
-	"[0-9]+" "123" regex::is_match testing::assert_true
-	"[0-9]+" "abc" regex::is_match testing::assert_false
+	"[0-9]+" "123" regex::is_match! testing::assert_true
+	"[0-9]+" "abc" regex::is_match! testing::assert_false
 }
 
 test "regex word via class" {
-	"[a-zA-Z0-9_]+" "hello123" regex::is_match testing::assert_true
+	"[a-zA-Z0-9_]+" "hello123" regex::is_match! testing::assert_true
 }
 
 test "regex whitespace via class" {
-	"[ ]+" "   " regex::is_match testing::assert_true
-	"[ ]+" "abc" regex::is_match testing::assert_false
+	"[ ]+" "   " regex::is_match! testing::assert_true
+	"[ ]+" "abc" regex::is_match! testing::assert_false
 }
 
 test "regex find first match" {
-	"[0-9]+" regex::compile -> re
+	"[0-9]+" regex::compile! -> re
 	re "abc123def" regex::find -> end -> start
 	start 3 testing::assert_eq
 	end 6 testing::assert_eq
@@ -75,7 +75,7 @@ test "regex find first match" {
 }
 
 test "regex find no match" {
-	"[0-9]+" regex::compile -> re
+	"[0-9]+" regex::compile! -> re
 	re "abcdef" regex::find -> end -> start
 	start -1 testing::assert_eq
 	end -1 testing::assert_eq
@@ -83,7 +83,7 @@ test "regex find no match" {
 }
 
 test "regex find at start" {
-	"[a-z]+" regex::compile -> re
+	"[a-z]+" regex::compile! -> re
 	re "hello123" regex::find -> end -> start
 	start 0 testing::assert_eq
 	end 5 testing::assert_eq
@@ -91,33 +91,33 @@ test "regex find at start" {
 }
 
 test "regex match_count" {
-	"[0-9]+" regex::compile -> re
+	"[0-9]+" regex::compile! -> re
 	re "a1b22c333" regex::match_count 3 testing::assert_eq
 	re regex::release
 }
 
 test "regex match_count none" {
-	"[0-9]+" regex::compile -> re
+	"[0-9]+" regex::compile! -> re
 	re "abcdef" regex::match_count 0 testing::assert_eq
 	re regex::release
 }
 
 test "regex replace" {
-	"[0-9]+" regex::compile -> re
+	"[0-9]+" regex::compile! -> re
 	re "abc123def456" "#" regex::replace -> result
 	result "abc#def#" testing::assert_eq
 	re regex::release
 }
 
 test "regex replace no match" {
-	"[0-9]+" regex::compile -> re
+	"[0-9]+" regex::compile! -> re
 	re "abcdef" "#" regex::replace -> result
 	result "abcdef" testing::assert_eq
 	re regex::release
 }
 
 test "regex find prefers earlier start over earlier end" {
-	"abcde|c" regex::compile -> re
+	"abcde|c" regex::compile! -> re
 	re "xabcde" regex::find -> end -> start
 	start 1 testing::assert_eq
 	end 6 testing::assert_eq
@@ -125,7 +125,7 @@ test "regex find prefers earlier start over earlier end" {
 }
 
 test "regex find falls back to later start" {
-	"abcde|c" regex::compile -> re
+	"abcde|c" regex::compile! -> re
 	re "xabcdx" regex::find -> end -> start
 	start 3 testing::assert_eq
 	end 4 testing::assert_eq
@@ -133,7 +133,7 @@ test "regex find falls back to later start" {
 }
 
 test "regex find takes longest from leftmost start" {
-	"ab|abcd|bcdef" regex::compile -> re
+	"ab|abcd|bcdef" regex::compile! -> re
 	re "abcdef" regex::find -> end -> start
 	start 0 testing::assert_eq
 	end 4 testing::assert_eq
@@ -141,7 +141,7 @@ test "regex find takes longest from leftmost start" {
 }
 
 test "regex find retries inside a failed attempt" {
-	"aab" regex::compile -> re
+	"aab" regex::compile! -> re
 	re "aaab" regex::find -> end -> start
 	start 1 testing::assert_eq
 	end 4 testing::assert_eq
@@ -149,7 +149,7 @@ test "regex find retries inside a failed attempt" {
 }
 
 test "regex find zero-width" {
-	"a*" regex::compile -> re
+	"a*" regex::compile! -> re
 	re "baa" regex::find -> end -> start
 	start 0 testing::assert_eq
 	end 0 testing::assert_eq
@@ -157,7 +157,7 @@ test "regex find zero-width" {
 }
 
 test "regex find at end of string" {
-	"b*c|x" regex::compile -> re
+	"b*c|x" regex::compile! -> re
 	re "aabbc" regex::find -> end -> start
 	start 2 testing::assert_eq
 	end 5 testing::assert_eq
@@ -168,7 +168,7 @@ test "regex find at end of string" {
 // billions of steps.
 test "regex find long run without match" {
 	"a" 100000 strings::repeat -> s
-	"[a-z]+X" regex::compile -> re
+	"[a-z]+X" regex::compile! -> re
 	re s regex::find -> end -> start
 	start -1 testing::assert_eq
 	end -1 testing::assert_eq
@@ -179,20 +179,20 @@ test "regex find long run without match" {
 // pattern aborted the program.
 test "regex pattern of many states" {
 	"a" 1000 strings::repeat -> p
-	p p regex::is_match testing::assert_true
-	p "a" 999 strings::repeat regex::is_match testing::assert_false
+	p p regex::is_match! testing::assert_true
+	p "a" 999 strings::repeat regex::is_match! testing::assert_false
 }
 
 test "regex pattern of many character classes" {
 	"[ab]" 100 strings::repeat "[^c]" strings::concat -> p
-	p "b" 101 strings::repeat regex::is_match testing::assert_true
-	p "b" 100 strings::repeat "c" strings::concat regex::is_match testing::assert_false
+	p "b" 101 strings::repeat regex::is_match! testing::assert_true
+	p "b" 100 strings::repeat "c" strings::concat regex::is_match! testing::assert_false
 }
 
 // Every alternative adds a split in front of the ones before it. Following them by recursion
 // would run out of stack.
 test "regex pattern of many alternatives" {
-	"x" "|a" 20000 strings::repeat strings::concat regex::compile -> re
+	"x" "|a" 20000 strings::repeat strings::concat regex::compile! -> re
 	re "x" regex::matches testing::assert_true
 	re "a" regex::matches testing::assert_true
 	re "b" regex::matches testing::assert_false
@@ -200,7 +200,7 @@ test "regex pattern of many alternatives" {
 }
 
 test "regex find with a pattern of many states" {
-	"a?" 300 strings::repeat "b" strings::concat regex::compile -> re
+	"a?" 300 strings::repeat "b" strings::concat regex::compile! -> re
 	re "ccaaabcc" regex::find -> end -> start
 	start 2 testing::assert_eq
 	end 6 testing::assert_eq
@@ -208,51 +208,51 @@ test "regex find with a pattern of many states" {
 }
 
 test "regex metacharacters in a group" {
-	"(a.c)" "abc" regex::is_match testing::assert_true
-	"(a.c)" "a.d" regex::is_match testing::assert_false
-	"([0-9]+)" "42" regex::is_match testing::assert_true
-	"([0-9]+)" "4x" regex::is_match testing::assert_false
-	"(a\\.c)" "a.c" regex::is_match testing::assert_true
-	"(a\\.c)" "abc" regex::is_match testing::assert_false
-	"x(ab?c*)y" "xaccy" regex::is_match testing::assert_true
-	"x(ab?c*)y" "xbccy" regex::is_match testing::assert_false
+	"(a.c)" "abc" regex::is_match! testing::assert_true
+	"(a.c)" "a.d" regex::is_match! testing::assert_false
+	"([0-9]+)" "42" regex::is_match! testing::assert_true
+	"([0-9]+)" "4x" regex::is_match! testing::assert_false
+	"(a\\.c)" "a.c" regex::is_match! testing::assert_true
+	"(a\\.c)" "abc" regex::is_match! testing::assert_false
+	"x(ab?c*)y" "xaccy" regex::is_match! testing::assert_true
+	"x(ab?c*)y" "xbccy" regex::is_match! testing::assert_false
 }
 
 // The body ends in a split here, which the repeat has to leave by its second way out
 test "regex repeated group ending in a repeat" {
-	"(ab*)+c" "abbabc" regex::is_match testing::assert_true
-	"(ab*)+c" "c" regex::is_match testing::assert_false
-	"(ab*)*c" "aabbc" regex::is_match testing::assert_true
-	"(ab*)*c" "bc" regex::is_match testing::assert_false
-	"(ab+)?c" "abbc" regex::is_match testing::assert_true
-	"(ab+)?c" "c" regex::is_match testing::assert_true
-	"(ab+)?c" "abab" regex::is_match testing::assert_false
-	"(a*)*" "aaa" regex::is_match testing::assert_true
-	"(a?)+b" "aab" regex::is_match testing::assert_true
+	"(ab*)+c" "abbabc" regex::is_match! testing::assert_true
+	"(ab*)+c" "c" regex::is_match! testing::assert_false
+	"(ab*)*c" "aabbc" regex::is_match! testing::assert_true
+	"(ab*)*c" "bc" regex::is_match! testing::assert_false
+	"(ab+)?c" "abbc" regex::is_match! testing::assert_true
+	"(ab+)?c" "c" regex::is_match! testing::assert_true
+	"(ab+)?c" "abab" regex::is_match! testing::assert_false
+	"(a*)*" "aaa" regex::is_match! testing::assert_true
+	"(a?)+b" "aab" regex::is_match! testing::assert_true
 }
 
 test "regex alternation and nesting in a group" {
-	"(cat|dog)s" "cats" regex::is_match testing::assert_true
-	"(cat|dog)s" "dogs" regex::is_match testing::assert_true
-	"(cat|dog)s" "cat" regex::is_match testing::assert_false
-	"((a|b)+c)*d" "abcbcd" regex::is_match testing::assert_true
-	"((a|b)+c)*d" "abcd" regex::is_match testing::assert_true
-	"((a|b)+c)*d" "cd" regex::is_match testing::assert_false
+	"(cat|dog)s" "cats" regex::is_match! testing::assert_true
+	"(cat|dog)s" "dogs" regex::is_match! testing::assert_true
+	"(cat|dog)s" "cat" regex::is_match! testing::assert_false
+	"((a|b)+c)*d" "abcbcd" regex::is_match! testing::assert_true
+	"((a|b)+c)*d" "abcd" regex::is_match! testing::assert_true
+	"((a|b)+c)*d" "cd" regex::is_match! testing::assert_false
 }
 
 test "regex empty group and alternative" {
-	"()a" "a" regex::is_match testing::assert_true
-	"a()b" "ab" regex::is_match testing::assert_true
-	"(a|)b" "b" regex::is_match testing::assert_true
-	"(a|)b" "ab" regex::is_match testing::assert_true
-	"(|a)b" "ab" regex::is_match testing::assert_true
-	"(|a)b" "bb" regex::is_match testing::assert_false
-	"" "" regex::is_match testing::assert_true
-	"" "a" regex::is_match testing::assert_false
+	"()a" "a" regex::is_match! testing::assert_true
+	"a()b" "ab" regex::is_match! testing::assert_true
+	"(a|)b" "b" regex::is_match! testing::assert_true
+	"(a|)b" "ab" regex::is_match! testing::assert_true
+	"(|a)b" "ab" regex::is_match! testing::assert_true
+	"(|a)b" "bb" regex::is_match! testing::assert_false
+	"" "" regex::is_match! testing::assert_true
+	"" "a" regex::is_match! testing::assert_false
 }
 
 test "regex find with a group" {
-	"([a-z]+)=([0-9]+)" regex::compile -> re
+	"([a-z]+)=([0-9]+)" regex::compile! -> re
 	re "; key=42;" regex::find -> end -> start
 	start 2 testing::assert_eq
 	end 8 testing::assert_eq
@@ -260,39 +260,39 @@ test "regex find with a group" {
 }
 
 test "regex literal outside ASCII" {
-	"é" "é" regex::is_match testing::assert_true
-	"é" "e" regex::is_match testing::assert_false
-	"é" "Ã©" regex::is_match testing::assert_false
-	"caf\\é+" "cafééé" regex::is_match testing::assert_true
-	"a😀?b" "a😀b" regex::is_match testing::assert_true
-	"a😀?b" "ab" regex::is_match testing::assert_true
-	"(ж|語)x" "語x" regex::is_match testing::assert_true
+	"é" "é" regex::is_match! testing::assert_true
+	"é" "e" regex::is_match! testing::assert_false
+	"é" "Ã©" regex::is_match! testing::assert_false
+	"caf\\é+" "cafééé" regex::is_match! testing::assert_true
+	"a😀?b" "a😀b" regex::is_match! testing::assert_true
+	"a😀?b" "ab" regex::is_match! testing::assert_true
+	"(ж|語)x" "語x" regex::is_match! testing::assert_true
 }
 
 // š is U+0161, whose low byte is the code of a
 test "regex class does not confuse characters with the same low byte" {
-	"[a]" "š" regex::is_match testing::assert_false
-	"[^a]" "š" regex::is_match testing::assert_true
-	"[š]" "š" regex::is_match testing::assert_true
-	"[š]" "a" regex::is_match testing::assert_false
-	"[^š]" "a" regex::is_match testing::assert_true
-	"[^š]" "š" regex::is_match testing::assert_false
+	"[a]" "š" regex::is_match! testing::assert_false
+	"[^a]" "š" regex::is_match! testing::assert_true
+	"[š]" "š" regex::is_match! testing::assert_true
+	"[š]" "a" regex::is_match! testing::assert_false
+	"[^š]" "a" regex::is_match! testing::assert_true
+	"[^š]" "š" regex::is_match! testing::assert_false
 }
 
 test "regex class outside ASCII" {
-	"[é]" "é" regex::is_match testing::assert_true
-	"[é]" "Ã" regex::is_match testing::assert_false
-	"[а-я]+" "привет" regex::is_match testing::assert_true
-	"[а-я]+" "hello" regex::is_match testing::assert_false
-	"[^а-я]+" "hello" regex::is_match testing::assert_true
-	"[a-zà-ÿ😀]+" "déjà😀" regex::is_match testing::assert_true
-	"[a-é]" "é" regex::is_match testing::assert_true
-	"[é-]+" "é-" regex::is_match testing::assert_true
-	"[z-a]" "m" regex::is_match testing::assert_false
+	"[é]" "é" regex::is_match! testing::assert_true
+	"[é]" "Ã" regex::is_match! testing::assert_false
+	"[а-я]+" "привет" regex::is_match! testing::assert_true
+	"[а-я]+" "hello" regex::is_match! testing::assert_false
+	"[^а-я]+" "hello" regex::is_match! testing::assert_true
+	"[a-zà-ÿ😀]+" "déjà😀" regex::is_match! testing::assert_true
+	"[a-é]" "é" regex::is_match! testing::assert_true
+	"[é-]+" "é-" regex::is_match! testing::assert_true
+	"[z-a]" "m" regex::is_match! testing::assert_false
 }
 
 test "regex find and replace outside ASCII" {
-	"[а-я]+é" regex::compile -> re
+	"[а-я]+é" regex::compile! -> re
 	re "é, жукé!" regex::find -> end -> start
 	start 3 testing::assert_eq
 	end 7 testing::assert_eq
@@ -301,21 +301,21 @@ test "regex find and replace outside ASCII" {
 }
 
 test "regex anchors" {
-	"^abc" "abc" regex::is_match testing::assert_true
-	"abc$" "abc" regex::is_match testing::assert_true
-	"^abc$" "abc" regex::is_match testing::assert_true
-	"^$" "" regex::is_match testing::assert_true
-	"^$" "a" regex::is_match testing::assert_false
-	"a^b" "ab" regex::is_match testing::assert_false
-	"a$b" "ab" regex::is_match testing::assert_false
-	"(^a|b$)+" "ab" regex::is_match testing::assert_true
-	"^*a$?" "a" regex::is_match testing::assert_true
-	"é$" "é" regex::is_match testing::assert_true
-	"\\^a\\$" "^a$" regex::is_match testing::assert_true
+	"^abc" "abc" regex::is_match! testing::assert_true
+	"abc$" "abc" regex::is_match! testing::assert_true
+	"^abc$" "abc" regex::is_match! testing::assert_true
+	"^$" "" regex::is_match! testing::assert_true
+	"^$" "a" regex::is_match! testing::assert_false
+	"a^b" "ab" regex::is_match! testing::assert_false
+	"a$b" "ab" regex::is_match! testing::assert_false
+	"(^a|b$)+" "ab" regex::is_match! testing::assert_true
+	"^*a$?" "a" regex::is_match! testing::assert_true
+	"é$" "é" regex::is_match! testing::assert_true
+	"\\^a\\$" "^a$" regex::is_match! testing::assert_true
 }
 
 test "regex find with anchors" {
-	"^ab" regex::compile -> re
+	"^ab" regex::compile! -> re
 	re "abab" regex::find -> end -> start
 	start 0 testing::assert_eq
 	end 2 testing::assert_eq
@@ -326,7 +326,7 @@ test "regex find with anchors" {
 	re "abab" "#" regex::replace "#ab" testing::assert_eq
 	re regex::release
 
-	"ab$" regex::compile -> re
+	"ab$" regex::compile! -> re
 	re "abab" regex::find -> end -> start
 	start 2 testing::assert_eq
 	end 4 testing::assert_eq
@@ -339,7 +339,7 @@ test "regex find with anchors" {
 
 // The empty match of $ is not where the search for it began
 test "regex empty match at an anchor is found once" {
-	"$" regex::compile -> re
+	"$" regex::compile! -> re
 	re "abc" regex::match_count 1 testing::assert_eq
 	re "abc" -1 regex::find_all -> count -> results
 	count 1 testing::assert_eq
@@ -350,7 +350,7 @@ test "regex empty match at an anchor is found once" {
 	re "" "!" regex::replace "!" testing::assert_eq
 	re regex::release
 
-	"^" regex::compile -> re
+	"^" regex::compile! -> re
 	re "abc" regex::match_count 1 testing::assert_eq
 	re "abc" "> " regex::replace "> abc" testing::assert_eq
 	re regex::release
@@ -358,7 +358,7 @@ test "regex empty match at an anchor is found once" {
 
 // The result buffer starts at 64 matches; 200 makes it grow twice
 test "regex find_all keeps every match when the results grow" {
-	"a" regex::compile -> re
+	"a" regex::compile! -> re
 	re "ab" 200 strings::repeat -1 regex::find_all -> count -> results
 	count 200 testing::assert_eq
 	0 200 1 for i {
@@ -367,4 +367,76 @@ test "regex find_all keeps every match when the results grow" {
 	}
 	results mem::free
 	re regex::release
+}
+
+test "regex shorthand classes" {
+	"\\d+" "0189" regex::is_match! testing::assert_true
+	"\\d" "d" regex::is_match! testing::assert_false
+	"\\d" "/" regex::is_match! testing::assert_false
+	"\\d" ":" regex::is_match! testing::assert_false
+	"\\w+" "azAZ09_" regex::is_match! testing::assert_true
+	"\\w" "-" regex::is_match! testing::assert_false
+	"\\w" "é" regex::is_match! testing::assert_false
+	"\\s+" " \t\r\n" regex::is_match! testing::assert_true
+	"\\s" "s" regex::is_match! testing::assert_false
+	"(\\w+\\s?)*\\d" "ab cd 7" regex::is_match! testing::assert_true
+	"\\\\d" "\\d" regex::is_match! testing::assert_true
+}
+
+test "regex shorthand classes inside a class" {
+	"[\\d.]+" "3.14" regex::is_match! testing::assert_true
+	"[\\d.]+" "3,14" regex::is_match! testing::assert_false
+	"[^\\s\\d]+" "abc" regex::is_match! testing::assert_true
+	"[^\\s\\d]+" "a c" regex::is_match! testing::assert_false
+	"[^\\s\\d]+" "a1c" regex::is_match! testing::assert_false
+	// Next to a shorthand, '-' is an ordinary character
+	"[\\d-z]+" "1-z" regex::is_match! testing::assert_true
+	"[\\d-z]" "a" regex::is_match! testing::assert_false
+	"[a-\\d]+" "a-1" regex::is_match! testing::assert_true
+	"[a-\\d]" "b" regex::is_match! testing::assert_false
+}
+
+test "regex find and replace with a shorthand" {
+	"\\d+" regex::compile! -> re
+	re "abc123def" regex::find -> end -> start
+	start 3 testing::assert_eq
+	end 6 testing::assert_eq
+	re "a1b22" "#" regex::replace "a#b#" testing::assert_eq
+	re regex::release
+}
+
+fn assert_malformed(pattern:str message:str -- ) {
+	-> message
+	regex::compile ok if {
+		drop "expected a failure" testing::fail
+	} else {
+		drop err -> code -> msg
+		code regex::ErrSyntax testing::assert_eq
+		msg message testing::assert_eq
+	}
+}
+
+test "regex malformed patterns fail to compile" {
+	"a**b" "regex: nothing to repeat at offset 2" assert_malformed
+	"a+?" "regex: nothing to repeat at offset 2" assert_malformed
+	"*a" "regex: nothing to repeat at offset 0" assert_malformed
+	"é|+" "regex: nothing to repeat at offset 2" assert_malformed
+	"(?a)" "regex: nothing to repeat at offset 1" assert_malformed
+	"ab)c" "regex: unmatched closing parenthesis at offset 2" assert_malformed
+	"(ab" "regex: missing closing parenthesis at offset 3" assert_malformed
+	"((a)" "regex: missing closing parenthesis at offset 4" assert_malformed
+	"[ab" "regex: missing closing bracket at offset 3" assert_malformed
+	"[a-" "regex: missing closing bracket at offset 3" assert_malformed
+	"([a)" "regex: missing closing bracket at offset 4" assert_malformed
+	"a\\" "regex: nothing after the backslash at offset 2" assert_malformed
+	"[\\" "regex: nothing after the backslash at offset 2" assert_malformed
+}
+
+test "regex is_match reports a malformed pattern" {
+	"a**b" "a" regex::is_match ok if {
+		drop "expected a failure" testing::fail
+	} else {
+		drop err -> code -> _
+		code regex::ErrSyntax testing::assert_eq
+	}
 }

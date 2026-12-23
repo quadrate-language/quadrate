@@ -3,8 +3,14 @@
 <!-- doccheck: page-context use regex -->
 
 Regular expression matching using Thompson NFA.
-Supports . * + ? | () [] [^] [a-z] ^ $ and escapes.
+Supports . * + ? | () [] [^] [a-z] ^ $ \d \w \s and escapes.
 A group holds any pattern, other groups included. Groups do not capture.
+
+## Constants
+
+| Name | Value | Description |
+|------|-------|-------------|
+| `ErrSyntax` | `2` | Error: the pattern is malformed. |
 
 ## Functions
 
@@ -12,7 +18,7 @@ A group holds any pattern, other groups included. Groups do not capture.
 
 Compile and test if pattern matches string.
 
-**Signature:** `(pattern:str s:str -- result:i64)`
+**Signature:** `(pattern:str s:str -- result:i64)!`
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
@@ -23,10 +29,14 @@ Compile and test if pattern matches string.
 |--------|------|-------------|
 | `result` | `i64` | 1 if matches, 0 otherwise |
 
+| Error | Description |
+|-------|-------------|
+| `regex::ErrSyntax` | The pattern is malformed. The message says where |
+
 **Example:**
 
 ```qd
-"hello.*" "hello world" regex::is_match  // result
+"hello.*" "hello world" regex::is_match!  // result
 ```
 ## Regex
 
@@ -44,7 +54,7 @@ Compiled regular expression.
 
 Compile a regex pattern.
 
-**Signature:** `(pattern:str -- re:Regex)`
+**Signature:** `(pattern:str -- re:Regex)!`
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
@@ -54,10 +64,14 @@ Compile a regex pattern.
 |--------|------|-------------|
 | `re` | `Regex` | Compiled regex |
 
+| Error | Description |
+|-------|-------------|
+| `regex::ErrSyntax` | The pattern is malformed. The message says where |
+
 **Example:**
 
 ```qd
-"[0-9]+" regex::compile  // re
+"[0-9]+" regex::compile!  // re
 ```
 
 ### Methods
@@ -81,7 +95,7 @@ Find all non-overlapping matches. Returns array of start/end pairs and count. Ca
 **Example:**
 
 ```qd
-"[0-9]+" regex::compile "a1b22c333" -1 regex::find_all  // results count
+"[0-9]+" regex::compile! "a1b22c333" -1 regex::find_all  // results count
 ```
 
 ---
@@ -104,7 +118,7 @@ Find first match in string. Returns start and end (exclusive) indices. Returns -
 **Example:**
 
 ```qd
-"[0-9]+" regex::compile "abc123def" regex::find  // start end
+"[0-9]+" regex::compile! "abc123def" regex::find  // start end
 ```
 
 ---
@@ -126,7 +140,7 @@ Count non-overlapping matches in string.
 **Example:**
 
 ```qd
-"[0-9]+" regex::compile "a1b22c333" regex::match_count  // n
+"[0-9]+" regex::compile! "a1b22c333" regex::match_count  // n
 ```
 
 ---
@@ -156,7 +170,7 @@ Free a compiled regex.
 **Example:**
 
 ```qd
-"a+" regex::compile regex::release
+"a+" regex::compile! regex::release
 ```
 
 ---
@@ -179,6 +193,6 @@ Replace all matches with replacement string.
 **Example:**
 
 ```qd
-"[0-9]+" regex::compile "abc123def456" "#" regex::replace  // result
+"[0-9]+" regex::compile! "abc123def456" "#" regex::replace  // result
 ```
 

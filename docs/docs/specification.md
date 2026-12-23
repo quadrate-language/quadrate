@@ -2023,7 +2023,7 @@ like any other error.
 
 The standard library does not. Its allocation sites call these with `!`, which aborts the process
 with a message naming the allocation and a stack trace. This is a deliberate policy rather than an
-oversight: a library function such as `sb::new` or `regex::compile` has no way to report the
+oversight: a library function such as `sb::new` or `json::new_object` has no way to report the
 failure that would not make every one of its callers fallible for a condition none of them can act
 on. Where a program needs a different policy, it allocates for itself and handles the error.
 

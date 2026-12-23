@@ -1,12 +1,16 @@
 /// Regular expression matching using Thompson NFA.
-/// Supports . * + ? | () [] [^] [a-z] ^ $ and escapes.
+/// Supports . * + ? | () [] [^] [a-z] ^ $ \d \w \s and escapes.
 /// A group holds any pattern, other groups included. Groups do not capture.
 /// doccheck: page-context
 use bits
 use mem
 use sb
+use strconv
 use strings
 use unicode
+
+/// Error: the pattern is malformed.
+pub const ErrSyntax = 2
 
 // NFA state types
 enum StateType {
@@ -83,8 +87,8 @@ fn state_at(re:Nfa idx:i64 -- s:State) {
 	fn { <<states } dip nth
 }
 
-// Add a state to the regex, returns state index. The array grows with the pattern: compile
-// has no way to report an error, so there is no limit to run into.
+// Add a state to the regex, returns state index. The array grows with the pattern, so there
+// is no limit to run into.
 def add_state(re:Nfa stype:i64 -- idx:i64) {
 	re <<nstates -> n
 	State {
@@ -156,9 +160,17 @@ def parser_next(ps:Parser -- c:i64) {
 	c
 }
 
-// Parse escape sequence, returns character
-fn parse_escape(ps:Parser -- c:i64) {
-	parser_next -> c
+// The message for a malformed pattern. The offset counts characters, as pos does.
+fn parse_error(ps:Parser what:str -- msg:str) {
+	"regex: " swap strings::concat " at offset " strings::concat swap <<pos strconv::itoa strings::concat
+}
+
+// Parse what follows a backslash, returns the character it stands for
+def parse_escape(ps:Parser -- c:i64)! {
+	ps parser_peek -1 == if {
+		ps "nothing after the backslash" parse_error ErrSyntax panic
+	}
+	ps parser_next -> c
 	c switch {
 		unicode::n {
 			unicode::newline -> c
@@ -176,8 +188,45 @@ fn parse_escape(ps:Parser -- c:i64) {
 	c
 }
 
+// After a backslash: if a shorthand class comes next (d, w or s), read it, add its ranges
+// and return 1. Otherwise read nothing and return 0.
+def parse_shorthand(ps:Parser -- found:i64) {
+	ps <<nfa -> re
+	1 -> found
+	ps parser_peek switch {
+		unicode::d {
+			re unicode::digit0 unicode::digit9 add_range
+		}
+		unicode::w {
+			re unicode::a unicode::z add_range
+			re unicode::A unicode::Z add_range
+			re unicode::digit0 unicode::digit9 add_range
+			re unicode::underscore unicode::underscore add_range
+		}
+		unicode::s {
+			// Tab, newline, vertical tab, form feed and carriage return are consecutive
+			re unicode::tab unicode::cr add_range
+			re unicode::space unicode::space add_range
+		}
+		_ {
+			0 -> found
+		}
+	}
+	found if {
+		ps parser_next drop
+	}
+	found
+}
+
+// Add a state for the class whose ranges are those from 'first' on, returns state index
+def add_cclass(re:Nfa stype:i64 first:i64 -- idx:i64) {
+	re stype add_state -> idx
+	re idx state_at first >>cclass re <<ranges len >>cclass_end drop
+	idx
+}
+
 // Parse character class [...], returns state index
-def parse_cclass(ps:Parser -- start:i64) {
+def parse_cclass(ps:Parser -- start:i64)! {
 	ps <<nfa -> re
 
 	// Check for negation
@@ -199,7 +248,9 @@ def parse_cclass(ps:Parser -- start:i64) {
 		ps parser_next drop
 
 		c unicode::backslash == if {
-			ps parse_escape -> c
+			// A shorthand is a whole class, so a '-' after it is an ordinary character
+			ps parse_shorthand if { continue }
+			ps parse_escape? -> c
 		}
 
 		// Check for range
@@ -212,7 +263,13 @@ def parse_cclass(ps:Parser -- start:i64) {
 			} else {
 				ps parser_next drop
 				end_c unicode::backslash == if {
-					ps parse_escape -> end_c
+					// Nor can a shorthand end a range: "a-\d" is a, - and the digits
+					ps parse_shorthand if {
+						re c c add_range
+						re unicode::minus unicode::minus add_range
+						continue
+					}
+					ps parse_escape? -> end_c
 				}
 				re c end_c add_range
 			}
@@ -221,9 +278,10 @@ def parse_cclass(ps:Parser -- start:i64) {
 		}
 	}
 
-	ps parser_peek unicode::rbracket == if {
-		ps parser_next drop
+	ps parser_peek unicode::rbracket != if {
+		ps "missing closing bracket" parse_error ErrSyntax panic
 	}
+	ps parser_next drop
 
 	negated if {
 		StateType::Ncclass
@@ -231,13 +289,11 @@ def parse_cclass(ps:Parser -- start:i64) {
 		StateType::Cclass
 	}
 	-> stype
-	re stype add_state -> start
-	re start state_at first >>cclass re <<ranges len >>cclass_end drop
-	start
+	re stype first add_cclass
 }
 
 // Parse atom: char, ., (), [], ^, $
-def parse_atom(ps:Parser -- start:i64 end:i64) {
+def parse_atom(ps:Parser -- start:i64 end:i64)! {
 	ps <<nfa -> re
 	ps parser_peek -> c
 
@@ -246,16 +302,20 @@ def parse_atom(ps:Parser -- start:i64 end:i64) {
 			// (
 			ps parser_next drop
 			// The body is a whole pattern of its own, read up to the closing paren
-			ps parse_alt -> start -> end
-			ps parser_peek unicode::rparen == if {
-				ps parser_next drop
+			ps parse_alt? -> start -> end
+			ps parser_peek -1 == if {
+				ps "missing closing parenthesis" parse_error ErrSyntax panic
 			}
+			ps parser_peek unicode::rparen != if {
+				ps "nothing to repeat" parse_error ErrSyntax panic
+			}
+			ps parser_next drop
 			end start
 		}
 		unicode::lbracket {
 			// [
 			ps parser_next drop
-			ps parse_cclass -> start
+			ps parse_cclass? -> start
 			start start
 		}
 		unicode::dot {
@@ -279,10 +339,16 @@ def parse_atom(ps:Parser -- start:i64 end:i64) {
 		unicode::backslash {
 			// \
 			ps parser_next drop
-			ps parse_escape -> c
-			re StateType::Char add_state -> start
-			re start state_at c >>ch drop
-			start start
+			re <<ranges len -> first
+			ps parse_shorthand if {
+				re StateType::Cclass first add_cclass -> start
+				start start
+			} else {
+				ps parse_escape? -> c
+				re StateType::Char add_state -> start
+				re start state_at c >>ch drop
+				start start
+			}
 		}
 		_ {
 			// Regular character (not a metachar)
@@ -309,9 +375,9 @@ def connect_state(re:Nfa sidx:i64 next:i64 -- ) {
 }
 
 // Parse repeat: atom*, atom+, atom?
-def parse_repeat(ps:Parser -- start:i64 end:i64) {
+def parse_repeat(ps:Parser -- start:i64 end:i64)! {
 	ps <<nfa -> re
-	ps parse_atom -> astart -> aend
+	ps parse_atom? -> astart -> aend
 
 	astart -1 == if {
 		-1 -1
@@ -352,16 +418,16 @@ def parse_repeat(ps:Parser -- start:i64 end:i64) {
 
 // Parse concatenation. An empty one, as in "()" or "(a|)", is a split with nowhere to go yet:
 // it reads no character, and connect_state gives it its way out.
-def parse_concat(ps:Parser -- start:i64 end:i64) {
+def parse_concat(ps:Parser -- start:i64 end:i64)! {
 	ps <<nfa -> re
-	ps parse_repeat -> start -> end
+	ps parse_repeat? -> start -> end
 
 	start -1 == if {
 		re StateType::Split add_state -> empty
 		empty empty
 	} else {
 		loop {
-			ps parse_repeat -> nstart -> nend
+			ps parse_repeat? -> nstart -> nend
 			nstart -1 == if {
 				break
 			}
@@ -374,16 +440,16 @@ def parse_concat(ps:Parser -- start:i64 end:i64) {
 }
 
 // Parse alternation
-def parse_alt(ps:Parser -- start:i64 end:i64) {
+def parse_alt(ps:Parser -- start:i64 end:i64)! {
 	ps <<nfa -> re
-	ps parse_concat -> start -> end
+	ps parse_concat? -> start -> end
 
 	loop {
 		ps parser_peek unicode::pipe != if {
 			break
 		}
 		ps parser_next drop
-		ps parse_concat -> astart -> aend
+		ps parse_concat? -> astart -> aend
 
 		re StateType::Split add_state -> split
 		re split state_at start >>out1 drop
@@ -403,12 +469,26 @@ def parse_alt(ps:Parser -- start:i64 end:i64) {
 /// Compile a regex pattern.
 /// @param pattern str Regular expression pattern
 /// @return re Regex Compiled regex
-/// @example "[0-9]+" regex::compile -> re
-pub def compile(pattern:str -- re:Regex) {
+/// @error ErrSyntax The pattern is malformed. The message says where
+/// @example "[0-9]+" regex::compile! -> re
+pub def compile(pattern:str -- re:Regex)! {
 	regex_new -> raw
 	pattern raw parser_new -> ps
 
-	ps parse_alt -> start -> end
+	ps parse_alt? -> start -> end
+
+	// Parsing stops at a character it has no use for
+	ps parser_peek switch {
+		-1 {
+			// All of it was read
+		}
+		unicode::rparen {
+			ps "unmatched closing parenthesis" parse_error ErrSyntax panic
+		}
+		_ {
+			ps "nothing to repeat" parse_error ErrSyntax panic
+		}
+	}
 
 	raw StateType::Match add_state -> match_state
 	raw end match_state connect_state
@@ -420,7 +500,7 @@ pub def compile(pattern:str -- re:Regex) {
 }
 
 /// Free a compiled regex.
-/// @example "a+" regex::compile regex::release
+/// @example "a+" regex::compile! regex::release
 pub fn (self:Regex) release() {
 	// The arrays and the Nfa itself are refcounted values, not raw allocations, so there is
 	// nothing to free by hand.
@@ -584,9 +664,10 @@ pub def (self:Regex) matches(s:str -- result:i64) {
 /// @param pattern str Regex pattern
 /// @param s str String to match
 /// @return result i64 1 if matches, 0 otherwise
-/// @example "hello.*" "hello world" regex::is_match -> result
-pub def is_match(pattern:str s:str -- result:i64) {
-	pattern compile -> re
+/// @error ErrSyntax The pattern is malformed. The message says where
+/// @example "hello.*" "hello world" regex::is_match! -> result
+pub def is_match(pattern:str s:str -- result:i64)! {
+	pattern compile? -> re
 	re s matches -> result
 	re release
 	result
@@ -701,7 +782,7 @@ def match_from(re:Nfa s:str from:i64 -- start:i64 end:i64) {
 /// @param s str String to search
 /// @return start i64 Start index of match (-1 if none)
 /// @return end i64 End index of match, exclusive (-1 if none)
-/// @example "[0-9]+" regex::compile "abc123def" regex::find -> start end
+/// @example "[0-9]+" regex::compile! "abc123def" regex::find -> start end
 pub fn (self:Regex) find(s:str -- start:i64 end:i64) {
 	self <<re swap 0 match_from
 }
@@ -712,7 +793,7 @@ pub fn (self:Regex) find(s:str -- start:i64 end:i64) {
 /// @param max i64 Maximum matches to find (-1 for unlimited)
 /// @return results ptr Array of i64 pairs [start0, end0, start1, end1, ...]
 /// @return count i64 Number of matches found
-/// @example "[0-9]+" regex::compile "a1b22c333" -1 regex::find_all -> results count
+/// @example "[0-9]+" regex::compile! "a1b22c333" -1 regex::find_all -> results count
 pub def (self:Regex) find_all(s:str max:i64 -- results:ptr count:i64) {
 	self <<re -> re
 	// Allocate initial results array (grow as needed)
@@ -756,7 +837,7 @@ pub def (self:Regex) find_all(s:str max:i64 -- results:ptr count:i64) {
 /// @param s str Input string
 /// @param repl str Replacement string
 /// @return result str String with all matches replaced
-/// @example "[0-9]+" regex::compile "abc123def456" "#" regex::replace -> result
+/// @example "[0-9]+" regex::compile! "abc123def456" "#" regex::replace -> result
 pub def (self:Regex) replace(s:str repl:str -- result:str) {
 	self <<re -> re
 	s len -> slen
@@ -805,7 +886,7 @@ pub def (self:Regex) replace(s:str repl:str -- result:str) {
 /// Count non-overlapping matches in string.
 /// @param s str String to search
 /// @return count i64 Number of matches
-/// @example "[0-9]+" regex::compile "a1b22c333" regex::match_count -> n
+/// @example "[0-9]+" regex::compile! "a1b22c333" regex::match_count -> n
 pub def (self:Regex) match_count(s:str -- count:i64) {
 	self <<re -> re
 	0 -> count
