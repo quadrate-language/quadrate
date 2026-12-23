@@ -87,6 +87,41 @@ def v1_middleware(c:http::Ctx -- ) {
 	c "X-Group" "v1" http::set_header
 }
 
+// Logs that a step ran, for a request that names itself in X-Trace. The response alone does
+// not show it: once a middleware has answered, a handler's own answer is dropped.
+def trace(c:http::Ctx step:str -- ) {
+	c "X-Trace" http::get_header -> name
+	name strings::is_empty 0 == if {
+		name ": " strings::concat step strings::concat print nl
+	}
+}
+
+def blocking_middleware(c:http::Ctx -- ) {
+	c "X-Block" http::get_header "yes" strings::compare 0 == if {
+		c 403 "blocked" http::abort
+	}
+}
+
+def second_global_middleware(c:http::Ctx -- ) {
+	c "global" trace
+}
+
+def auth_middleware(c:http::Ctx -- ) {
+	c "auth" trace
+	c "X-Token" http::get_header "secret" strings::compare 0 != if {
+		c 401 "denied" http::abort
+	}
+}
+
+def second_admin_middleware(c:http::Ctx -- ) {
+	c "group" trace
+}
+
+def handle_admin(c:http::Ctx -- ) {
+	c "handler" trace
+	c 200 "admin" http::string
+}
+
 // The directory handle_files serves, from the command line
 var static_root:str = ""
 
@@ -141,6 +176,8 @@ fn main() {
 	e "/file-dotdot" &handle_file_dotdot http::GET
 
 	e &global_middleware http::use
+	e &blocking_middleware http::use
+	e &second_global_middleware http::use
 
 	// The same path in two groups: only the prefix tells them apart
 	e "/v1" http::group -> v1
@@ -151,6 +188,12 @@ fn main() {
 	v1 "/items" &handle_group_post http::group_POST
 	v1 "/items" &handle_group_put http::group_PUT
 	v1 "/items" &handle_group_delete http::group_DELETE
+
+	// The first middleware refuses a request without the token
+	e "/admin" http::group -> admin
+	admin &auth_middleware http::group_use
+	admin &second_admin_middleware http::group_use
+	admin "/x" &handle_admin http::group_GET
 
 	// Start server (blocking) on the address tests/run_http_test.sh passes, e.g. ":8765",
 	// serving the directory it passes second under /files

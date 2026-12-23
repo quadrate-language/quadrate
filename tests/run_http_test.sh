@@ -178,6 +178,14 @@ check "middleware, no group"     "yes,"        "${MIDDLEWARE[@]}" "$BASE/"
 check "middleware, group"        "yes,v1"      "${MIDDLEWARE[@]}" "$BASE/v1/users"
 check "middleware, other group"  "yes,"        "${MIDDLEWARE[@]}" "$BASE/v2/users"
 
+# http::abort in a middleware answers the request. X-Trace has the server log each step the
+# request reaches; that log is checked once the server has stopped, as its output is buffered
+ANSWER=(-w '|%{http_code}|%header{x-global}')
+check "401, no token"            "denied|401|yes"   "${ANSWER[@]}" -H "X-Trace: no-token" "$BASE/admin/x"
+check "401, wrong token"         "denied|401|yes"   "${ANSWER[@]}" -H "X-Trace: wrong-token" -H "X-Token: guess" "$BASE/admin/x"
+check "group, right token"       "admin|200|yes"    "${ANSWER[@]}" -H "X-Trace: token" -H "X-Token: secret" "$BASE/admin/x"
+check "403, global middleware"   "blocked|403|yes"  "${ANSWER[@]}" -H "X-Trace: blocked" -H "X-Block: yes" -H "X-Token: secret" "$BASE/admin/x"
+
 # curl sends the body only once the server answers "100 Continue"; the server read once
 # and saw none of it
 check "POST, body after 100"  "payload"        -H "Expect: 100-continue" --data-binary "payload" "$BASE/body"
@@ -297,6 +305,28 @@ else
     echo "      server log:  $(cat "$WORK_DIR/server.log")"
     TESTS_FAILED=$((TESTS_FAILED + 1))
 fi
+
+# trace_check <name> <request> <expected>: the steps the server logged for that X-Trace
+trace_check() {
+    local name="$1" request="$2" expected="$3" actual
+    TESTS_RUN=$((TESTS_RUN + 1))
+    actual=$(sed -n "s/^$request: //p" "$WORK_DIR/server.log" | tr '\n' ' ')
+    actual="${actual% }"
+    if [ "$actual" = "$expected" ]; then
+        echo -e "  ${GREEN}✓${NC} $name"
+    else
+        echo -e "  ${RED}✗${NC} $name"
+        echo "      expected: $expected"
+        echo "      actual:   $actual"
+        TESTS_FAILED=$((TESTS_FAILED + 1))
+    fi
+}
+
+# Global middleware, then the group's, then the handler; nothing after an abort
+trace_check "order of middleware and handler"   "token"        "global auth group handler"
+trace_check "nothing runs after 401, no token"  "no-token"     "global auth"
+trace_check "nothing runs after 401, wrong token"  "wrong-token"  "global auth"
+trace_check "nothing runs after a global abort"  "blocked"     ""
 
 # A chunked response, which the client must decode
 if command -v python3 > /dev/null 2>&1; then
