@@ -88,6 +88,7 @@ import "libos.a" as "os" {
 	/// @param dstpath str Destination path
 	/// @error ErrNotFound File not found
 	/// @error ErrPermission Permission denied
+	/// @error ErrInvalidArg Source and destination are the same file
 	/// @example "src.txt" "dst.txt" os::copy!
 	pub fn copy(srcpath:str dstpath:str -- )!
 
@@ -103,6 +104,7 @@ import "libos.a" as "os" {
 	/// @return count i64 Number of entries
 	/// @error ErrNotFound File not found
 	/// @error ErrNotDirectory Path is not a directory
+	/// @error ErrPermission Permission denied
 	/// @example "/tmp" os::list! -> entries count
 	pub fn list(path:str -- entries:[]str count:i64)!
 
@@ -166,11 +168,12 @@ import "libos.a" as "os" {
 	/// @param callback fn(str i64 i64 --) Called with each path, whether it is a directory, and its depth
 	/// @error ErrNotFound Path not found
 	/// @error ErrNotDirectory Path is not a directory
+	/// @error ErrPermission A directory in the tree cannot be read; the walk stops there
 	/// @example "/tmp" fn (p:str is_dir:i64 depth:i64 -- ) { drop2 print nl } os::walk!
 	pub fn walk(path:str callback:fn(str i64 i64 --) -- )!
 
 	/// Match files using glob pattern.
-	/// Supports *, ?, and ** for recursive matching.
+	/// Supports * and ? in any part of the path, and ** as a whole part for any number of directories.
 	/// @param pattern str Glob pattern
 	/// @return entries []str Array of matching paths
 	/// @return count i64 Number of matches

@@ -7,10 +7,43 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <string>
 #include <system_error>
+#include <unordered_set>
 #include <vector>
 
 namespace fs = std::filesystem;
+
+// Read a directory's entries into `entries`, in one pass, so the result is consistent even when
+// the directory changes meanwhile. What was read before an error is kept.
+static std::error_code read_dir(const fs::path& path, std::vector<fs::directory_entry>& entries) {
+	std::error_code ec;
+	// A failed open or increment gives the end iterator, so `ec` is only of use after the loop
+	for (fs::directory_iterator it(path, ec), end; !ec && it != end; it.increment(ec)) {
+		entries.push_back(*it);
+	}
+	return ec;
+}
+
+// A malloc'd, NULL-terminated copy of `strings`, or nullptr when out of memory
+static char** to_c_list(const std::vector<std::string>& strings) {
+	char** list = static_cast<char**>(malloc((strings.size() + 1) * sizeof(char*)));
+	if (!list) {
+		return nullptr;
+	}
+	for (size_t i = 0; i < strings.size(); i++) {
+		list[i] = strdup(strings[i].c_str());
+		if (!list[i]) {
+			for (size_t j = 0; j < i; j++) {
+				free(list[j]);
+			}
+			free(list);
+			return nullptr;
+		}
+	}
+	list[strings.size()] = nullptr;
+	return list;
+}
 
 extern "C" {
 
@@ -94,64 +127,36 @@ int os_fs_rmdir_r(const char* path) {
 }
 
 // List directory contents
-// Returns NULL-terminated array of strings on success, NULL on failure
+// Returns NULL-terminated array of strings on success; on failure NULL, with the errno in *err
 // Caller must free the array and all strings using os_fs_free_list()
-char** os_fs_list_dir(const char* path, size_t* count) {
+char** os_fs_list_dir(const char* path, size_t* count, int* err) {
 	*count = 0;
+	*err = 0;
 
 	try {
-		std::error_code ec;
-
-		// Check if directory exists
-		if (!fs::is_directory(path, ec)) {
+		std::vector<fs::directory_entry> entries;
+		const std::error_code ec = read_dir(path, entries);
+		if (ec) {
+			*err = ec.value();
 			return nullptr;
 		}
 
-		// First pass: count entries
-		size_t entry_count = 0;
-		for ([[maybe_unused]] const auto& entry : fs::directory_iterator(path, ec)) {
-			if (ec) {
-				return nullptr;
-			}
-			entry_count++;
+		std::vector<std::string> names;
+		names.reserve(entries.size());
+		for (const auto& entry : entries) {
+			names.push_back(entry.path().filename().string());
 		}
 
-		// Allocate array (plus one for NULL terminator)
-		char** entries = static_cast<char**>(malloc((entry_count + 1) * sizeof(char*)));
-		if (!entries) {
+		char** list = to_c_list(names);
+		if (!list) {
+			*err = ENOMEM;
 			return nullptr;
 		}
-
-		// Second pass: copy filenames
-		size_t i = 0;
-		for (const auto& entry : fs::directory_iterator(path, ec)) {
-			if (ec) {
-				// Clean up on error
-				for (size_t j = 0; j < i; j++) {
-					free(entries[j]);
-				}
-				free(entries);
-				return nullptr;
-			}
-
-			std::string filename = entry.path().filename().string();
-			entries[i] = strdup(filename.c_str());
-			if (!entries[i]) {
-				// Clean up on error
-				for (size_t j = 0; j < i; j++) {
-					free(entries[j]);
-				}
-				free(entries);
-				return nullptr;
-			}
-			i++;
-		}
-
-		entries[entry_count] = nullptr; // NULL terminator
-		*count = entry_count;
-		return entries;
+		*count = names.size();
+		return list;
 
 	} catch (...) {
+		*err = EIO;
 		return nullptr;
 	}
 }
@@ -171,14 +176,16 @@ void os_fs_free_list(char** list) {
 // Helper for recursive walk
 static int walk_recursive(const fs::path& dir_path, os_fs_walk_callback callback, void* user_data, int depth) {
 	std::error_code ec;
+	fs::directory_iterator it(dir_path, ec);
+	if (ec == std::errc::no_such_file_or_directory && depth > 0) {
+		return 0; // Removed since its parent was read, perhaps by the callback itself
+	}
 
-	for (const auto& entry : fs::directory_iterator(dir_path, ec)) {
-		if (ec) {
-			return ec.value();
-		}
-
+	for (const fs::directory_iterator end; !ec && it != end; it.increment(ec)) {
+		const fs::directory_entry entry = *it;
 		std::string path_str = entry.path().string();
-		int is_dir = entry.is_directory(ec) ? 1 : 0;
+		std::error_code type_ec; // A dangling link is no directory, and no reason to stop
+		int is_dir = entry.is_directory(type_ec) ? 1 : 0;
 
 		// Call the callback
 		int result = callback(path_str.c_str(), is_dir, depth, user_data);
@@ -195,7 +202,8 @@ static int walk_recursive(const fs::path& dir_path, os_fs_walk_callback callback
 		}
 	}
 
-	return 0;
+	// Opening the directory or reading on in it failed, which also ends the loop
+	return ec.value();
 }
 
 // Walk a directory tree recursively
@@ -241,70 +249,99 @@ static bool glob_match(const std::string& pattern, const std::string& str) {
 	return pi == pattern.size();
 }
 
+static const char* const GLOB_CHARS = "*?[";
+
+// Add everything below `dir`, or only the directories, to `out`. Links to directories are not
+// followed, so a cycle ends. `seen` keeps out what an overlapping `dir` has added already.
+static void glob_descend(
+		const fs::path& dir, bool dirs_only, std::unordered_set<std::string>& seen, std::vector<fs::path>& out) {
+	std::vector<fs::directory_entry> entries;
+	read_dir(dir, entries); // As in a shell, an unreadable directory matches nothing
+	for (const auto& entry : entries) {
+		std::error_code ec;
+		const bool descend = entry.is_directory(ec) && !entry.is_symlink(ec);
+		if ((dirs_only && !descend) || !seen.insert(entry.path().string()).second) {
+			continue;
+		}
+		out.push_back(entry.path());
+		if (descend) {
+			glob_descend(entry.path(), dirs_only, seen, out);
+		}
+	}
+}
+
+// The paths that one pattern component gives from the directories in `dirs`. Unless the component
+// is the last, only directories are of use.
+static std::vector<fs::path> glob_component(
+		const std::vector<fs::path>& dirs, const std::string& component, bool last) {
+	std::vector<fs::path> out;
+	std::unordered_set<std::string> seen;
+	for (const auto& dir : dirs) {
+		std::error_code ec;
+		if (component == "**") {
+			// Any number of directories, so none too
+			if (!last && seen.insert(dir.string()).second) {
+				out.push_back(dir);
+			}
+			glob_descend(dir, !last, seen, out);
+		} else if (component.find_first_of(GLOB_CHARS) == std::string::npos) {
+			const fs::path path = dir / component;
+			if (last ? fs::exists(path, ec) : fs::is_directory(path, ec)) {
+				out.push_back(path);
+			}
+		} else {
+			std::vector<fs::directory_entry> entries;
+			read_dir(dir, entries);
+			for (const auto& entry : entries) {
+				if (glob_match(component, entry.path().filename().string()) && (last || entry.is_directory(ec))) {
+					out.push_back(entry.path());
+				}
+			}
+		}
+	}
+	return out;
+}
+
 // Glob pattern matching
-// Returns NULL-terminated array of matching paths, NULL on failure
+// Returns NULL-terminated array of matching paths, NULL on failure or when nothing matches
 // Caller must free using os_fs_free_list()
 char** os_fs_glob(const char* pattern, size_t* count) {
 	*count = 0;
 
 	try {
 		std::vector<std::string> matches;
-		fs::path pat_path(pattern);
+		const std::string pat = pattern;
+		const size_t first_glob = pat.find_first_of(GLOB_CHARS);
 
-		// Find the base directory (everything before the first glob character)
-		fs::path base_dir = ".";
-		std::string glob_pattern = pattern;
-
-		// Check if pattern has directory components
-		size_t first_glob = glob_pattern.find_first_of("*?[");
-		if (first_glob != std::string::npos) {
-			size_t last_sep = glob_pattern.rfind('/', first_glob);
-			if (last_sep != std::string::npos) {
-				base_dir = glob_pattern.substr(0, last_sep);
-				glob_pattern = glob_pattern.substr(last_sep + 1);
-			}
-		} else {
+		if (first_glob == std::string::npos) {
 			// No glob chars - just check if file exists
 			if (fs::exists(pattern)) {
-				matches.push_back(pattern);
+				matches.push_back(pat);
 			}
-		}
+		} else {
+			// The base directory is everything before the first component with a glob character
+			fs::path base_dir = ".";
+			size_t pos = 0;
+			const size_t last_sep = pat.rfind('/', first_glob);
+			if (last_sep != std::string::npos) {
+				base_dir = last_sep == 0 ? "/" : pat.substr(0, last_sep);
+				pos = last_sep + 1;
+			}
 
-		// Handle ** for recursive matching
-		bool recursive = glob_pattern.find("**") != std::string::npos;
-
-		std::error_code ec;
-		if (fs::is_directory(base_dir, ec)) {
-			if (recursive) {
-				for (const auto& entry : fs::recursive_directory_iterator(base_dir, ec)) {
-					if (ec) {
-						break;
-					}
-					std::string filename = entry.path().filename().string();
-					std::string rel_path = entry.path().string();
-					// Simple pattern match on filename for now
-					std::string simple_pattern = glob_pattern;
-					size_t star_star = simple_pattern.find("**");
-					if (star_star != std::string::npos) {
-						simple_pattern = simple_pattern.substr(star_star + 2);
-						if (!simple_pattern.empty() && simple_pattern[0] == '/') {
-							simple_pattern = simple_pattern.substr(1);
-						}
-					}
-					if (simple_pattern.empty() || glob_match(simple_pattern, filename)) {
-						matches.push_back(rel_path);
-					}
+			// Match the rest one component at a time. A trailing separator asks for directories:
+			// no component is then the last one.
+			std::vector<fs::path> paths = {base_dir};
+			while (pos < pat.size() && !paths.empty()) {
+				const size_t sep = pat.find('/', pos);
+				const bool last = sep == std::string::npos;
+				const std::string component = pat.substr(pos, last ? sep : sep - pos);
+				if (!component.empty()) {
+					paths = glob_component(paths, component, last);
 				}
-			} else {
-				for (const auto& entry : fs::directory_iterator(base_dir, ec)) {
-					if (ec) {
-						break;
-					}
-					std::string filename = entry.path().filename().string();
-					if (glob_match(glob_pattern, filename)) {
-						matches.push_back(entry.path().string());
-					}
-				}
+				pos = last ? pat.size() : sep + 1;
+			}
+			for (const auto& path : paths) {
+				matches.push_back(path.string());
 			}
 		}
 
@@ -312,24 +349,10 @@ char** os_fs_glob(const char* pattern, size_t* count) {
 			return nullptr;
 		}
 
-		// Allocate result array
-		char** result = static_cast<char**>(malloc((matches.size() + 1) * sizeof(char*)));
-		if (!result) {
-			return nullptr;
+		char** result = to_c_list(matches);
+		if (result) {
+			*count = matches.size();
 		}
-
-		for (size_t i = 0; i < matches.size(); i++) {
-			result[i] = strdup(matches[i].c_str());
-			if (!result[i]) {
-				for (size_t j = 0; j < i; j++) {
-					free(result[j]);
-				}
-				free(result);
-				return nullptr;
-			}
-		}
-		result[matches.size()] = nullptr;
-		*count = matches.size();
 		return result;
 
 	} catch (...) {

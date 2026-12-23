@@ -119,7 +119,7 @@
       "description": "Copy a file.",
       "params": [{"name": "srcpath", "type": "str", "description": "Source path"}, {"name": "dstpath", "type": "str", "description": "Destination path"}],
       "returns": [],
-      "errors": [{"code": "ErrNotFound", "description": "File not found"}, {"code": "ErrPermission", "description": "Permission denied"}],
+      "errors": [{"code": "ErrNotFound", "description": "File not found"}, {"code": "ErrPermission", "description": "Permission denied"}, {"code": "ErrInvalidArg", "description": "Source and destination are the same file"}],
       "examples": ["\"src.txt\" \"dst.txt\" os::copy!"]
     },
     {
@@ -216,7 +216,7 @@
       "name": "glob",
       "signature": "(pattern:str -- entries:[]str count:i64)",
       "failable": true,
-      "description": "Match files using glob pattern. Supports *, ?, and ** for recursive matching.",
+      "description": "Match files using glob pattern. Supports * and ? in any part of the path, and ** as a whole part for any number of directories.",
       "params": [{"name": "pattern", "type": "str", "description": "Glob pattern"}],
       "returns": [{"name": "entries", "type": "[]str", "description": "Array of matching paths"}, {"name": "count", "type": "i64", "description": "Number of matches"}],
       "errors": [],
@@ -269,7 +269,7 @@
       "description": "List directory contents.",
       "params": [{"name": "path", "type": "str", "description": "Directory path"}],
       "returns": [{"name": "entries", "type": "[]str", "description": "Array of entry names"}, {"name": "count", "type": "i64", "description": "Number of entries"}],
-      "errors": [{"code": "ErrNotFound", "description": "File not found"}, {"code": "ErrNotDirectory", "description": "Path is not a directory"}],
+      "errors": [{"code": "ErrNotFound", "description": "File not found"}, {"code": "ErrNotDirectory", "description": "Path is not a directory"}, {"code": "ErrPermission", "description": "Permission denied"}],
       "examples": ["\"/tmp\" os::list! -> entries count"]
     },
     {
@@ -399,7 +399,7 @@
       "description": "Walk a directory tree recursively. Calls callback for each file and directory.",
       "params": [{"name": "path", "type": "str", "description": "Directory path to walk"}, {"name": "callback", "type": "fn(str i64 i64 --)", "description": "Called with each path, whether it is a directory, and its depth"}],
       "returns": [],
-      "errors": [{"code": "ErrNotFound", "description": "Path not found"}, {"code": "ErrNotDirectory", "description": "Path is not a directory"}],
+      "errors": [{"code": "ErrNotFound", "description": "Path not found"}, {"code": "ErrNotDirectory", "description": "Path is not a directory"}, {"code": "ErrPermission", "description": "A directory in the tree cannot be read; the walk stops there"}],
       "examples": ["\"/tmp\" fn (p:str is_dir:i64 depth:i64 -- ) { drop2 print nl } os::walk!"]
     }
   ]

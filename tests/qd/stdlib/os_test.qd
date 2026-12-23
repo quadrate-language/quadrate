@@ -236,6 +236,82 @@ test "os::glob matches files" {
 	tmpdir os::rmdir!
 }
 
+test "os::copy onto itself fails and keeps the contents" {
+	os::mktemp! -> tmpdir
+	tmpdir "/data.txt" strings::concat -> file
+	tmpdir "/link.txt" strings::concat -> link
+	"printf keep > " file strings::concat os::system drop
+	file link os::symlink!
+
+	file file os::copy ok testing::assert_false
+	file link os::copy ok testing::assert_false
+	link file os::copy ok testing::assert_false
+
+	"cat " file strings::concat os::exec! -> code -> contents
+	contents "keep" testing::assert_eq
+
+	tmpdir os::rmdir!
+}
+
+test "os::list and os::walk fail on an unreadable directory" {
+	// Root can read any directory
+	os::getuid 0 != if {
+		os::mktemp! -> tmpdir
+		tmpdir "/locked" strings::concat -> locked
+		locked os::mkdir!
+		"chmod 000 " locked strings::concat os::system drop
+
+		locked os::list switch {
+			Ok { drop2 false testing::assert_true }
+			_ { drop2 err -> code -> msg code os::ErrPermission testing::assert_eq }
+		}
+		locked fn (path:str is_dir:i64 depth:i64 -- ) { drop2 drop } os::walk ok testing::assert_false
+		tmpdir fn (path:str is_dir:i64 depth:i64 -- ) { drop2 drop } os::walk ok testing::assert_false
+
+		"chmod 700 " locked strings::concat os::system drop
+		tmpdir os::rmdir!
+	}
+}
+
+test "os::walk goes on when its callback removes a directory" {
+	os::mktemp! -> tmpdir
+	tmpdir "/sub/deep" strings::concat os::mkdir!
+	tmpdir fn (path:str is_dir:i64 depth:i64 -- ) { drop2 os::rmdir! } os::walk!
+	tmpdir os::list! -> count -> entries
+	count 0 testing::assert_eq
+	tmpdir os::rmdir!
+}
+
+test "os::glob matches one path component at a time" {
+	os::mktemp! -> tmpdir
+	tmpdir "/a/deep/x.qd" strings::concat -> deep
+	"mkdir -p " tmpdir strings::concat "/a/deep " strings::concat tmpdir strings::concat "/b" strings::concat os::system drop
+	"cd " tmpdir strings::concat " && touch x.qd a/x.qd b/x.qd b/y.qd a/deep/x.qd" strings::concat os::system drop
+
+	// A plain name is matched once, relative or not
+	os::cwd! -> olddir
+	tmpdir os::chdir!
+	"x.qd" os::glob! -> plain_count -> plain
+	olddir os::chdir!
+	plain_count 1 testing::assert_eq
+	plain 0 nth "x.qd" testing::assert_eq
+
+	"/*" os::glob! 0 > testing::assert_true drop
+
+	tmpdir "/*/x.qd" strings::concat os::glob! 2 testing::assert_eq drop
+	tmpdir "/*/*/x.qd" strings::concat os::glob! -> count -> entries
+	count 1 testing::assert_eq
+	entries 0 nth deep testing::assert_eq
+
+	tmpdir "/*/" strings::concat os::glob! 2 testing::assert_eq drop
+	tmpdir "/**" strings::concat os::glob! 8 testing::assert_eq drop
+	tmpdir "/**/x.qd" strings::concat os::glob! 4 testing::assert_eq drop
+	tmpdir "/**/**/x.qd" strings::concat os::glob! 4 testing::assert_eq drop
+	tmpdir "/**/deep/*.qd" strings::concat os::glob! 1 testing::assert_eq drop
+
+	tmpdir os::rmdir!
+}
+
 test "os::exists empty path" {
 	"" os::exists 0 testing::assert_eq
 }

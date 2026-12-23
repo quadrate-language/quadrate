@@ -164,6 +164,15 @@ static int copy_file(const char* srcpath, const char* dstpath) {
 	if (!src) {
 		return errno;
 	}
+	// Opening the destination truncates it, which would empty the source if they are one file,
+	// by the same path or through a link
+	struct stat src_st;
+	struct stat dst_st;
+	if (fstat(fileno(src), &src_st) == 0 && stat(dstpath, &dst_st) == 0 && src_st.st_dev == dst_st.st_dev &&
+			src_st.st_ino == dst_st.st_ino) {
+		fclose(src);
+		return EINVAL;
+	}
 	FILE* dst = fopen(dstpath, "wb");
 	if (!dst) {
 		const int err = errno;
@@ -222,13 +231,11 @@ int usr_os_list(qd_context* ctx) {
 	qd_string_t* path;
 	qd_args(ctx, "os::list", "s", &path);
 	size_t count = 0;
-	char** entries = os_fs_list_dir(qd_string_data(path), &count);
+	int err = 0;
+	char** entries = os_fs_list_dir(qd_string_data(path), &count, &err);
 	if (!entries) {
-		// os_fs_list_dir does not say why; ErrNotDirectory and ErrNotFound are the documented
-		// causes, and anything else (permissions, a read error) is an I/O error
-		const char* p = qd_string_data(path);
-		const int code = !os_fs_exists(p) ? OS_ERR_NOT_FOUND : !os_fs_is_dir(p) ? OS_ERR_NOT_DIRECTORY : OS_ERR_IO;
-		const int result = qd_fail(ctx, code, "os::list: cannot list '%s'", p);
+		const int result = qd_fail(
+				ctx, errno_to_os_error(err), "os::list: cannot list '%s': %s", qd_string_data(path), strerror(err));
 		qd_string_release(path);
 		return result;
 	}

@@ -180,7 +180,7 @@ int usr_os_rename(qd_context* ctx);
  *
  * @par Stack Effect: ( srcpath:s dstpath:s -- result:i )
  *
- * Copies a file from srcpath to dstpath.
+ * Copies a file from srcpath to dstpath. Fails when both are the same file.
  * Returns 0 on success, -1 on failure.
  *
  * @param ctx Execution context
@@ -346,7 +346,7 @@ int usr_os_walk(qd_context* ctx);
  * @par Stack Effect: ( pattern:s -- entries:p count:i )
  *
  * Returns array of paths matching the glob pattern.
- * Supports *, ?, and ** for recursive matching.
+ * Supports * and ? in any part of the path, and ** as a whole part for any number of directories.
  *
  * @param ctx Execution context
  * @return Execution result

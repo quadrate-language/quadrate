@@ -35,9 +35,9 @@ int os_fs_mkdir_p(const char* path);
 int os_fs_rmdir_r(const char* path);
 
 // List directory contents
-// Returns NULL-terminated array of strings on success, NULL on failure
+// Returns NULL-terminated array of strings on success; on failure NULL, with the errno in *err
 // Caller must free the array and all strings using os_fs_free_list()
-char** os_fs_list_dir(const char* path, size_t* count);
+char** os_fs_list_dir(const char* path, size_t* count, int* err);
 
 // Free the list returned by os_fs_list_dir()
 void os_fs_free_list(char** list);
@@ -55,7 +55,7 @@ typedef int (*os_fs_walk_callback)(const char* path, int is_dir, int depth, void
 int os_fs_walk(const char* path, os_fs_walk_callback callback, void* user_data);
 
 // Glob pattern matching
-// Returns NULL-terminated array of matching paths, NULL on failure
+// Returns NULL-terminated array of matching paths, NULL on failure or when nothing matches
 // Caller must free using os_fs_free_list()
 char** os_fs_glob(const char* pattern, size_t* count);
 

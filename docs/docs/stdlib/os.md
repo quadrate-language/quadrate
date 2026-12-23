@@ -129,6 +129,7 @@ Copy a file.
 |-------|-------------|
 | `os::ErrNotFound` | File not found |
 | `os::ErrPermission` | Permission denied |
+| `os::ErrInvalidArg` | Source and destination are the same file |
 
 **Example:**
 
@@ -329,7 +330,7 @@ os::getuid print
 
 ### `fn` glob
 
-Match files using glob pattern. Supports *, ?, and ** for recursive matching.
+Match files using glob pattern. Supports * and ? in any part of the path, and ** as a whole part for any number of directories.
 
 **Signature:** `(pattern:str -- entries:[]str count:i64)!`
 
@@ -457,6 +458,7 @@ List directory contents.
 |-------|-------------|
 | `os::ErrNotFound` | File not found |
 | `os::ErrNotDirectory` | Path is not a directory |
+| `os::ErrPermission` | Permission denied |
 
 **Example:**
 
@@ -749,6 +751,7 @@ Walk a directory tree recursively. Calls callback for each file and directory.
 |-------|-------------|
 | `os::ErrNotFound` | Path not found |
 | `os::ErrNotDirectory` | Path is not a directory |
+| `os::ErrPermission` | A directory in the tree cannot be read; the walk stops there |
 
 **Example:**
 
