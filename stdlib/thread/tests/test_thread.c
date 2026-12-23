@@ -700,6 +700,42 @@ TEST(WaitGroupWaitBlocksUntilDone) {
 	destroy_test_context(ctx);
 }
 
+static int delayed_negative_add(void* arg) {
+	waitgroup_peer* peer = arg;
+	qd_context* ctx = create_test_context();
+	sleep_ms(peer->delay_ms);
+	qd_push_i(ctx, -2);
+	qd_push_p(ctx, peer->wg);
+	usr_thread_raw_wg_add(ctx);
+	destroy_test_context(ctx);
+	return 0;
+}
+
+// Hangs until the test times out if the add does not wake the waiter
+TEST(WaitGroupNegativeAddWakesWaiter) {
+	qd_context* ctx = create_test_context();
+	usr_thread_raw_wg_new(ctx);
+	pop_int(ctx); // discard THREAD_OK
+	void* wg = pop_ptr(ctx);
+
+	qd_push_i(ctx, 2);
+	qd_push_p(ctx, wg);
+	usr_thread_raw_wg_add(ctx);
+
+	waitgroup_peer peer = {wg, 50};
+	thrd_t worker;
+	ASSERT_EQ(thrd_success, thrd_create(&worker, delayed_negative_add, &peer), "worker should start");
+
+	qd_push_p(ctx, wg);
+	usr_thread_raw_wg_wait(ctx);
+	thrd_join(worker, NULL);
+	ASSERT_EQ(THREAD_OK, (int)pop_int(ctx), "wg_wait should push THREAD_OK");
+
+	qd_push_p(ctx, wg);
+	usr_thread_raw_wg_free(ctx);
+	destroy_test_context(ctx);
+}
+
 // ============================================================================
 // Once tests
 // ============================================================================
@@ -781,6 +817,94 @@ TEST(OnceDoRunsOnceTest) {
 	qd_push_p(ctx, once_ptr);
 	usr_thread_raw_once_free(ctx);
 
+	destroy_test_context(ctx);
+}
+
+static void* function_value(int (*func)(qd_context*)) {
+	void* raw_fn;
+	memcpy(&raw_fn, &func, sizeof(raw_fn));
+	return qd_closure_new(raw_fn, NULL, 0);
+}
+
+static void* new_once(qd_context* ctx) {
+	usr_thread_raw_once_new(ctx);
+	pop_int(ctx); // discard THREAD_OK
+	return pop_ptr(ctx);
+}
+
+static int once_is_done(qd_context* ctx, void* once) {
+	qd_push_p(ctx, once);
+	usr_thread_raw_once_done(ctx);
+	return (int)pop_int(ctx);
+}
+
+// Takes the reference to the function value
+static void once_do(qd_context* ctx, int (*func)(qd_context*), void* once) {
+	qd_push_struct(ctx, function_value(func));
+	qd_push_p(ctx, once);
+	usr_thread_raw_once_do(ctx);
+}
+
+static atomic_int slow_init_started;
+static atomic_int slow_init_finished;
+
+static int slow_init(qd_context* ctx) {
+	(void)ctx;
+	atomic_store(&slow_init_started, 1);
+	sleep_ms(100);
+	atomic_store(&slow_init_finished, 1);
+	return 0;
+}
+
+static int once_runner(void* once) {
+	qd_context* ctx = create_test_context();
+	once_do(ctx, slow_init, once);
+	destroy_test_context(ctx);
+	return 0;
+}
+
+TEST(OnceOtherCallersWaitForTheFunction) {
+	qd_context* ctx = create_test_context();
+	void* once = new_once(ctx);
+	atomic_store(&slow_init_started, 0);
+	atomic_store(&slow_init_finished, 0);
+
+	thrd_t runner;
+	ASSERT_EQ(thrd_success, thrd_create(&runner, once_runner, once), "runner should start");
+	while (!atomic_load(&slow_init_started)) {
+		sleep_ms(1);
+	}
+	ASSERT_EQ(0, once_is_done(ctx, once), "once should not be done while the function runs");
+
+	once_do(ctx, slow_init, once);
+	ASSERT_EQ(1, atomic_load(&slow_init_finished), "do should return only once the function has finished");
+	ASSERT_EQ(1, once_is_done(ctx, once), "once should be done after the function has finished");
+	thrd_join(runner, NULL);
+
+	qd_push_p(ctx, once);
+	usr_thread_raw_once_free(ctx);
+	destroy_test_context(ctx);
+}
+
+static void* reentrant_once;
+
+static int reentrant_init(qd_context* ctx) {
+	once_test_counter++;
+	once_do(ctx, reentrant_init, reentrant_once);
+	return 0;
+}
+
+TEST(OnceReentrantCallDoesNotDeadlock) {
+	qd_context* ctx = create_test_context();
+	reentrant_once = new_once(ctx);
+	once_test_counter = 0;
+
+	once_do(ctx, reentrant_init, reentrant_once);
+	ASSERT_EQ(1, once_test_counter, "a call from inside the function should do nothing");
+	ASSERT_EQ(1, once_is_done(ctx, reentrant_once), "once should be done");
+
+	qd_push_p(ctx, reentrant_once);
+	usr_thread_raw_once_free(ctx);
 	destroy_test_context(ctx);
 }
 
@@ -1023,6 +1147,73 @@ TEST(RwLockWaitingWriterGoesBeforeNewReader) {
 
 	qd_push_p(ctx, rw);
 	usr_thread_raw_rwlock_free(ctx);
+	destroy_test_context(ctx);
+}
+
+// ============================================================================
+// Thread handle tests
+// ============================================================================
+
+static atomic_int worker_may_finish;
+static atomic_int worker_finished;
+
+static int gated_worker(qd_context* ctx) {
+	(void)ctx;
+	while (!atomic_load(&worker_may_finish)) {
+		sleep_ms(1);
+	}
+	atomic_store(&worker_finished, 1);
+	return 0;
+}
+
+static void* spawn_gated_worker(qd_context* ctx) {
+	atomic_store(&worker_may_finish, 0);
+	atomic_store(&worker_finished, 0);
+	qd_push_struct(ctx, function_value(gated_worker));
+	usr_thread_raw_spawn(ctx);
+	ASSERT_EQ(THREAD_OK, (int)pop_int(ctx), "spawn should succeed");
+	return pop_ptr(ctx);
+}
+
+static int is_alive(qd_context* ctx, void* thread) {
+	qd_push_p(ctx, thread);
+	usr_thread_raw_is_alive(ctx);
+	return (int)pop_int(ctx);
+}
+
+TEST(ThreadIsAliveUntilItFinishes) {
+	qd_context* ctx = create_test_context();
+	void* thread = spawn_gated_worker(ctx);
+	ASSERT_EQ(1, is_alive(ctx, thread), "a running thread should be alive");
+
+	atomic_store(&worker_may_finish, 1);
+	int alive = 1;
+	for (int i = 0; i < 5000 && alive; i++) {
+		sleep_ms(1);
+		alive = is_alive(ctx, thread);
+	}
+	ASSERT_EQ(0, alive, "a finished thread should not be alive before it is joined");
+
+	qd_push_p(ctx, thread);
+	usr_thread_raw_join(ctx);
+	ASSERT_EQ(THREAD_OK, (int)pop_int(ctx), "a finished thread should still be joinable");
+	destroy_test_context(ctx);
+}
+
+// The thread outlives its handle, and must not write to it once freed (seen under ASAN)
+TEST(ThreadFinishesAfterDetach) {
+	qd_context* ctx = create_test_context();
+	void* thread = spawn_gated_worker(ctx);
+	qd_push_p(ctx, thread);
+	usr_thread_raw_detach(ctx);
+	ASSERT_EQ(THREAD_OK, (int)pop_int(ctx), "detach should succeed");
+
+	atomic_store(&worker_may_finish, 1);
+	for (int i = 0; i < 5000 && !atomic_load(&worker_finished); i++) {
+		sleep_ms(1);
+	}
+	ASSERT_EQ(1, atomic_load(&worker_finished), "a detached thread should run to its end");
+	sleep_ms(20); // lets the thread's own cleanup run
 	destroy_test_context(ctx);
 }
 

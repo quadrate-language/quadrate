@@ -10,6 +10,7 @@
 #include <unistd.h> // for sysconf
 
 typedef struct {
+	qd_thread* thread;
 	void* func;
 	// The spawning context's stack capacity, which is what `-s` sets. The thread used
 	// to get a hardcoded 1,024 elements whatever the program asked for, so a thread
@@ -17,12 +18,25 @@ typedef struct {
 	size_t stack_size;
 } qd_thread_spawn_data;
 
+static void thread_release(qd_thread* thread) {
+	if (atomic_fetch_sub(&thread->refs, 1) == 1) {
+		free(thread);
+	}
+}
+
+static void thread_finish(qd_thread* thread) {
+	atomic_store(&thread->finished, true);
+	thread_release(thread);
+}
+
 static int thread_entry(void* arg) {
 	qd_thread_spawn_data* data = (qd_thread_spawn_data*)arg;
+	qd_thread* thread = data->thread;
 
 	qd_context* thread_ctx = qd_create_context(data->stack_size);
 	if (!thread_ctx) {
 		free(data);
+		thread_finish(thread);
 		return 1;
 	}
 
@@ -34,6 +48,7 @@ static int thread_entry(void* arg) {
 
 	qd_free_context(thread_ctx);
 	free(data);
+	thread_finish(thread);
 	return 0;
 }
 
@@ -53,6 +68,14 @@ int usr_thread_raw_spawn(qd_context* ctx) {
 		return qd_fail(ctx, THREAD_ERR_CREATE, "thread::spawn: failed to allocate thread data");
 	}
 
+	// Set up before the thread starts, since it may finish before thrd_create returns
+	thread->started = true;
+	thread->joined = false;
+	thread->detached = false;
+	atomic_init(&thread->finished, false);
+	atomic_init(&thread->refs, 2);
+
+	data->thread = thread;
 	data->func = func;
 	data->stack_size = (ctx->st != NULL) ? (size_t)ctx->st->capacity : QD_DEFAULT_STACK_SIZE;
 
@@ -62,10 +85,6 @@ int usr_thread_raw_spawn(qd_context* ctx) {
 		free(thread);
 		return qd_fail(ctx, THREAD_ERR_CREATE, "thread::spawn: failed to create thread");
 	}
-
-	thread->started = true;
-	thread->joined = false;
-	thread->detached = false;
 
 	qd_push_p(ctx, thread);
 	qd_push_i(ctx, THREAD_OK);
@@ -89,7 +108,7 @@ int usr_thread_raw_join(qd_context* ctx) {
 	}
 
 	thread->joined = true;
-	free(thread);
+	thread_release(thread);
 
 	qd_push_i(ctx, THREAD_OK);
 	return (int){0};
@@ -112,7 +131,7 @@ int usr_thread_raw_detach(qd_context* ctx) {
 	}
 
 	thread->detached = true;
-	free(thread);
+	thread_release(thread);
 
 	qd_push_i(ctx, THREAD_OK);
 	return (int){0};
@@ -124,7 +143,9 @@ int usr_thread_raw_is_alive(qd_context* ctx) {
 	qd_args(ctx, "thread::is_alive", "p", &handle);
 
 	qd_thread* thread = (qd_thread*)handle;
-	int alive = (thread && thread->started && !thread->joined && !thread->detached) ? 1 : 0;
+	int alive = (thread && thread->started && !thread->joined && !thread->detached && !atomic_load(&thread->finished))
+						? 1
+						: 0;
 	qd_push_i(ctx, alive);
 	return (int){0};
 }
@@ -612,6 +633,9 @@ int usr_thread_raw_wg_add(qd_context* ctx) {
 
 	mtx_lock(&wg->mutex);
 	wg->count += (int)n;
+	if (wg->count <= 0) {
+		cnd_broadcast(&wg->done);
+	}
 	mtx_unlock(&wg->mutex);
 
 	return (int){0};
@@ -690,7 +714,13 @@ int usr_thread_raw_once_new(qd_context* ctx) {
 		return qd_fail(ctx, THREAD_ERR_CREATE, "once::new: failed to init mutex");
 	}
 
-	once->completed = false;
+	if (cnd_init(&once->done) != thrd_success) {
+		mtx_destroy(&once->mutex);
+		free(once);
+		return qd_fail(ctx, THREAD_ERR_CREATE, "once::new: failed to init condvar");
+	}
+
+	once->state = QD_ONCE_NEW;
 
 	qd_push_p(ctx, once);
 	qd_push_i(ctx, THREAD_OK);
@@ -710,17 +740,27 @@ int usr_thread_raw_once_do(qd_context* ctx) {
 	}
 
 	mtx_lock(&once->mutex);
-	if (!once->completed) {
-		once->completed = true;
+	if (once->state == QD_ONCE_NEW) {
+		once->state = QD_ONCE_RUNNING;
+		once->runner = thrd_current();
 		mtx_unlock(&once->mutex);
 
 		// Call the function outside the lock (safe for reentrancy)
 		if (func_p) {
 			qd_call_value(ctx, func_p);
 		}
-	} else {
-		mtx_unlock(&once->mutex);
+
+		mtx_lock(&once->mutex);
+		once->state = QD_ONCE_DONE;
+		cnd_broadcast(&once->done);
+	} else if (once->state == QD_ONCE_RUNNING && !thrd_equal(once->runner, thrd_current())) {
+		// The function calling back into its own once must not wait for itself, so only
+		// other threads wait
+		while (once->state != QD_ONCE_DONE) {
+			cnd_wait(&once->done, &once->mutex);
+		}
 	}
+	mtx_unlock(&once->mutex);
 	qd_struct_release(func_p);
 
 	return (int){0};
@@ -737,7 +777,11 @@ int usr_thread_raw_once_done(qd_context* ctx) {
 		return (int){0};
 	}
 
-	qd_push_i(ctx, once->completed ? 1 : 0);
+	mtx_lock(&once->mutex);
+	int done = (once->state == QD_ONCE_DONE) ? 1 : 0;
+	mtx_unlock(&once->mutex);
+
+	qd_push_i(ctx, done);
 	return (int){0};
 }
 
@@ -748,6 +792,7 @@ int usr_thread_raw_once_free(qd_context* ctx) {
 
 	qd_once* once = (qd_once*)handle;
 	if (once) {
+		cnd_destroy(&once->done);
 		mtx_destroy(&once->mutex);
 	}
 	free(once);

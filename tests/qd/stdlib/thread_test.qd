@@ -369,6 +369,18 @@ test "once::do runs only once" {
 	o free
 }
 
+test "thread::is_alive turns 0 when the thread finishes" {
+	&empty_worker thread::spawn! -> t
+	0 2000 1 for i {
+		t is_alive 0 == if {
+			break
+		}
+		1 thread::sleep
+	}
+	t is_alive 0 testing::assert_eq
+	t join!
+}
+
 test "once::is_done before call" {
 	thread::once_new! -> o
 	o is_done 0 testing::assert_eq

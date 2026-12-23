@@ -9,7 +9,14 @@
 #include <threads.h>
 
 #ifdef __cplusplus
+#include <atomic>
 extern "C" {
+typedef std::atomic<bool> qd_thread_atomic_bool;
+typedef std::atomic<int> qd_thread_atomic_int;
+#else
+#include <stdatomic.h>
+typedef atomic_bool qd_thread_atomic_bool;
+typedef atomic_int qd_thread_atomic_int;
 #endif
 
 // Error codes
@@ -27,6 +34,10 @@ typedef struct qd_thread {
 	bool started;
 	bool joined;
 	bool detached;
+	qd_thread_atomic_bool finished; // set by the thread itself as it ends
+	// The handle's owner and the running thread each hold one: a detached thread still
+	// writes `finished` after detach has let go of the handle.
+	qd_thread_atomic_int refs;
 } qd_thread;
 
 // Thread functions exposed to Quadrate (raw_ prefix to avoid collision with Quadrate wrappers)
@@ -91,9 +102,17 @@ int usr_thread_raw_wg_done(qd_context* ctx); // (wg:ptr -- )
 int usr_thread_raw_wg_wait(qd_context* ctx); // (wg:ptr -- )!
 int usr_thread_raw_wg_free(qd_context* ctx); // (wg:ptr -- )
 
+typedef enum qd_once_state {
+	QD_ONCE_NEW,
+	QD_ONCE_RUNNING,
+	QD_ONCE_DONE
+} qd_once_state;
+
 typedef struct qd_once {
 	mtx_t mutex;
-	bool completed;
+	cnd_t done;
+	qd_once_state state; // guarded by mutex
+	thrd_t runner;		 // the thread running the function, while state is QD_ONCE_RUNNING
 } qd_once;
 
 // Once functions - run initialization code exactly once
