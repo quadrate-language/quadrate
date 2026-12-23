@@ -27,11 +27,11 @@ fn make_enc_table( -- tbl:ptr) {
 	tbl
 }
 
-// Build base64 decoding lookup table (128 bytes, -1 for invalid, -2 for '=')
+// Build base64 decoding lookup table (one entry for each byte value, 255 for invalid, 254 for '=')
 fn make_dec_table( -- tbl:ptr) {
-	128 mem::alloc! -> tbl
-	// Initialize all to -1 (invalid)
-	255 tbl 128 mem::fill
+	256 mem::alloc! -> tbl
+	// Initialize all to 255 (invalid)
+	255 tbl 256 mem::fill
 	// A-Z -> 0-25
 	0 26 1 for it {
 		it tbl unicode::A it + mem::set_byte
@@ -51,6 +51,16 @@ fn make_dec_table( -- tbl:ptr) {
 	// = -> 254 (padding marker, will check separately)
 	254 tbl unicode::equals mem::set_byte
 	tbl
+}
+
+// The table's value for the character at `i`, or 254 (padding) past the end of the input
+fn dec_value(tbl:ptr inbuf:ptr enclen:i64 i:i64 -- v:i64) {
+	-> i -> enclen -> inbuf -> tbl
+	i enclen < if {
+		tbl inbuf i mem::get_byte mem::get_byte
+	} else {
+		254
+	}
 }
 
 /// Encode a string to base64.
@@ -133,6 +143,8 @@ pub fn encode(input:str -- encoded:str) {
 }
 
 /// Decode a base64 string.
+/// Characters outside the alphabet are never output: a group of four that starts with one is dropped.
+/// Missing characters in a short last group count as padding.
 /// @param encoded str Base64-encoded string
 /// @return decoded str Decoded string
 /// @example "SGVsbG8=" base64::decode -> text
@@ -146,8 +158,8 @@ pub fn decode(encoded:str -- decoded:str) {
 		// Build lookup table
 		make_dec_table -> dec_tbl
 
-		// Allocate output buffer (max 3/4 of input length)
-		enclen 3 * 4 / 1 + mem::alloc! -> buf
+		// Allocate output buffer: up to 3 bytes for each group of 4, a short last group included
+		enclen 3 + 4 / 3 * mem::alloc! -> buf
 		0 -> o
 		0 -> i
 		0 -> v1
@@ -163,14 +175,14 @@ pub fn decode(encoded:str -- decoded:str) {
 				break
 			}
 
-			// Get 4 base64 values via lookup (direct buffer access)
-			dec_tbl inbuf i mem::get_byte mem::get_byte -> v1
-			dec_tbl inbuf i 1 + mem::get_byte mem::get_byte -> v2
-			dec_tbl inbuf i 2 + mem::get_byte mem::get_byte -> v3
-			dec_tbl inbuf i 3 + mem::get_byte mem::get_byte -> v4
+			// Get 4 base64 values via lookup
+			dec_tbl inbuf enclen i dec_value -> v1
+			dec_tbl inbuf enclen i 1 + dec_value -> v2
+			dec_tbl inbuf enclen i 2 + dec_value -> v3
+			dec_tbl inbuf enclen i 3 + dec_value -> v4
 
-			// Skip invalid (255 = -1 as unsigned byte)
-			v1 255 == v2 255 == or if {
+			// Skip the group unless its first two are values (0-63), not invalid or padding
+			v1 63 > v2 63 > or if {
 				i 4 + -> i
 				continue
 			}
@@ -180,15 +192,15 @@ pub fn decode(encoded:str -- decoded:str) {
 			b1 buf o mem::set_byte
 			o 1 + -> o
 
-			// Decode byte 2 (if not padding, 254 = '=')
-			v3 254 != v3 255 != and if {
+			// Decode byte 2 (if not padding or invalid)
+			v3 64 < if {
 				v2 15 bits::and 4 bits::shl v3 2 bits::shr bits::or 255 bits::and -> b2
 				b2 buf o mem::set_byte
 				o 1 + -> o
 			}
 
-			// Decode byte 3 (if not padding)
-			v4 254 != v4 255 != and if {
+			// Decode byte 3 (if not padding or invalid; it takes bits from both)
+			v3 64 < v4 64 < and if {
 				v3 3 bits::and 6 bits::shl v4 bits::or 255 bits::and -> b3
 				b3 buf o mem::set_byte
 				o 1 + -> o

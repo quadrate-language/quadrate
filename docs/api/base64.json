@@ -12,7 +12,7 @@
       "name": "decode",
       "signature": "(encoded:str -- decoded:str)",
       "failable": false,
-      "description": "Decode a base64 string.",
+      "description": "Decode a base64 string. Characters outside the alphabet are never output: a group of four that starts with one is dropped. Missing characters in a short last group count as padding.",
       "params": [{"name": "encoded", "type": "str", "description": "Base64-encoded string"}],
       "returns": [{"name": "decoded", "type": "str", "description": "Decoded string"}],
       "errors": [],

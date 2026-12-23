@@ -10,6 +10,8 @@ Optimized with lookup tables and direct buffer writes.
 ### `fn` decode
 
 Decode a base64 string.
+Characters outside the alphabet are never output: a group of four that starts with one is dropped.
+Missing characters in a short last group count as padding.
 
 **Signature:** `(encoded:str -- decoded:str)`
 

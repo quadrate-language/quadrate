@@ -1,5 +1,7 @@
 // Unit tests for the base64 module
 use base64
+use mem
+use strings
 use testing
 
 test "base64::encode simple" {
@@ -36,4 +38,50 @@ test "base64 roundtrip" {
 	"Hello" base64::encode base64::decode "Hello" testing::assert_eq
 	"The quick brown fox" base64::encode base64::decode "The quick brown fox" testing::assert_eq
 	"1234567890" base64::encode base64::decode "1234567890" testing::assert_eq
+}
+
+// "AAAA" with the byte at `pos` replaced by `value`, for bytes a literal cannot hold
+fn group_with(value:i64 pos:i64 -- s:str) {
+	-> pos -> value
+	"AAAA" mem::from_string -> len -> buf
+	value buf pos mem::set_byte
+	buf len mem::to_string
+	buf mem::free
+}
+
+test "base64::decode bytes of 0x80 and above are invalid" {
+	128 256 1 for b {
+		// In the first two places the group is dropped, later only the bytes that need it
+		b 0 group_with base64::decode "" testing::assert_eq
+		b 1 group_with base64::decode "" testing::assert_eq
+		b 2 group_with base64::decode mem::from_string -> n2 mem::free
+		n2 1 testing::assert_eq
+		b 3 group_with base64::decode mem::from_string -> n3 mem::free
+		n3 2 testing::assert_eq
+	}
+	"QUJDé==QUJD" base64::decode "ABCABC" testing::assert_eq
+}
+
+test "base64::decode short last group" {
+	"Q" base64::decode "" testing::assert_eq
+	"QQ" base64::decode "A" testing::assert_eq
+	"QUI" base64::decode "AB" testing::assert_eq
+	"QUJDQ" base64::decode "ABC" testing::assert_eq
+	"QUJDQQ" base64::decode "ABCA" testing::assert_eq
+}
+
+test "base64::decode length 53" {
+	"" -> encoded
+	"" -> expected
+	0 13 1 for it {
+		encoded "QUJD" strings::concat -> encoded
+		expected "ABC" strings::concat -> expected
+	}
+	encoded "Q" strings::concat base64::decode expected testing::assert_eq
+}
+
+test "base64::decode misplaced padding" {
+	"====" base64::decode "" testing::assert_eq
+	"Q===" base64::decode "" testing::assert_eq
+	"QQ=A" base64::decode "A" testing::assert_eq
 }
