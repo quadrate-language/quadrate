@@ -1043,7 +1043,7 @@ static int generate(const std::vector<Module>& modules, const std::string& outDi
 		if (!openOutput(f, path)) {
 			return 1;
 		}
-		f << "<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\"><title>" << htmlEscape(title)
+		f << "<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>" << htmlEscape(title)
 		  << "</title>\n<link rel=\"stylesheet\" href=\"style.css\"></head>\n<body>\n"
 		  << "<nav><h1>" << htmlEscape(title) << " Documentation</h1></nav>\n"
 		  << "<div class=\"container\">\n<h2>Modules</h2>\n<div class=\"module-list\">\n";
@@ -1080,7 +1080,7 @@ static int generate(const std::vector<Module>& modules, const std::string& outDi
 		if (!openOutput(f, path)) {
 			return 1;
 		}
-		f << "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>" << htmlEscape(mod.name) << " - "
+		f << "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>" << htmlEscape(mod.name) << " - "
 		  << htmlEscape(title) << "</title><link rel=\"stylesheet\" href=\"style.css\"></head><body>\n"
 		  << "<nav><h1>" << htmlEscape(title) << "</h1><a href=\"index.html\">All Modules</a></nav>\n"
 		  << "<div class=\"container\"><h2>" << htmlEscape(moduleHeading(mod)) << "</h2>\n";
