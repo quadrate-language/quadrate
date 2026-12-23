@@ -495,6 +495,50 @@ test "Map tombstones" {
 	m release
 }
 
+// A probe stops only at an empty slot, so removed ones have to be cleaned up: 1000 different
+// keys pass through here with four live at a time, and there must always be an empty
+// slot without the table growing to hold them.
+test "Map churn cleans up deleted slots" {
+	// Kept in the literal's local, which has the type the field reads need
+	Map<i64> { keys = null values = null states = null len = 0 cap = 0 } -> m
+	0 1000 1 for i {
+		m i cast<str> i insert! drop
+		m <<used m <<cap < testing::assert_true
+		i 4 >= if {
+			m i 4 - cast<str> remove! drop
+		}
+	}
+	m length 4 testing::assert_eq
+	m <<cap 16 <= testing::assert_true
+	996 1000 1 for i {
+		m i cast<str> get! i testing::assert_eq
+	}
+	m "0" has testing::assert_false
+	m "995" has testing::assert_false
+	m release
+	m <<used 0 testing::assert_eq
+}
+
+test "Set churn cleans up deleted slots" {
+	Set { keys = null states = null len = 0 cap = 0 } -> s
+	0 1000 1 for i {
+		s i cast<str> add! -> s
+		s <<used s <<cap < testing::assert_true
+		i 4 >= if {
+			s i 4 - cast<str> remove! -> s
+		}
+	}
+	s length 4 testing::assert_eq
+	s <<cap 16 <= testing::assert_true
+	996 1000 1 for i {
+		s i cast<str> contains testing::assert_true
+	}
+	s "0" contains testing::assert_false
+	s "995" contains testing::assert_false
+	s release
+	s <<used 0 testing::assert_eq
+}
+
 test "Map growth" {
 	empty_map -> m
 	0 32 1 for i {

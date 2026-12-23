@@ -211,6 +211,7 @@ Hash map with string keys and values of any type V -- i64, f64, str, ptr or a st
 | `states` | `ptr` | Array of slot states (0=empty, 1=occupied, 2=deleted) |
 | `len` | `i64` | Number of entries |
 | `cap` | `i64` | Allocated capacity |
+| `used` | `i64` | Number of slots not empty: occupied plus deleted |
 
 ### Methods
 
@@ -473,6 +474,7 @@ Set of unique string elements.
 | `states` | `ptr` | Array of slot states (0=empty, 1=occupied, 2=deleted) |
 | `len` | `i64` | Number of elements |
 | `cap` | `i64` | Allocated capacity |
+| `used` | `i64` | Number of slots not empty: occupied plus deleted |
 
 ### Methods
 

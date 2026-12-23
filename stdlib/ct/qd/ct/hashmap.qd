@@ -45,12 +45,14 @@ use strings
 /// @field states ptr Array of slot states (0=empty, 1=occupied, 2=deleted)
 /// @field len i64 Number of entries
 /// @field cap i64 Allocated capacity
+/// @field used i64 Number of slots not empty: occupied plus deleted
 pub struct Map<V> {
 	keys:   ptr
 	values: ptr
 	states: ptr
 	len:    i64
 	cap:    i64
+	used:   i64 = 0
 }
 
 // Internal: DJB2 hash a string key to an index
@@ -172,16 +174,20 @@ pub def (m:Map<V>) insert<V>(key:str value:V -- m2:Map<V>)! {
 	m <<states -> states
 	m <<len -> len
 	m <<cap -> cap
+	m <<used -> used
 
-	// Check load factor and grow if needed (threshold: 70%)
-	len 10 * cap 7 * >= cap 0 == or if {
-		// Double capacity (or start at 8)
+	// Rehash at 70% load. Deleted slots count too: a probe only stops at an empty slot, so
+	// without them a table that keeps adding and removing keys runs out of empty slots.
+	used 10 * cap 7 * >= cap 0 == or if {
+		// Start at 8, then double
 		8 -> new_cap
 		cap 0 > if {
-			cap 2 * -> new_cap
+			// Mostly deleted slots: the same capacity is enough once they are gone
+			len 2 * used < if { cap } else { cap 2 * } -> new_cap
 		}
 		keys values states cap new_cap rehash? -> states -> values -> keys
 		new_cap -> cap
+		len -> used
 	}
 
 	keys states cap key find_slot -> found -> slot
@@ -202,6 +208,8 @@ pub def (m:Map<V>) insert<V>(key:str value:V -- m2:Map<V>)! {
 		tmpbuf mem::free
 		key_buf keys slot 8 * mem::set_ptr
 		len 1 + -> len
+		// A reused deleted slot is already counted
+		states slot 8 * mem::get_i64 0 == if { used 1 + -> used }
 	}
 
 	// Store value and mark occupied
@@ -211,7 +219,7 @@ pub def (m:Map<V>) insert<V>(key:str value:V -- m2:Map<V>)! {
 	// Written through the receiver, and the receiver is what comes back: a container is a
 	// reference (3.2.1), and a fresh struct over the same buffer leaves every earlier copy
 	// live and pointing at a buffer the next grow reallocates and `release` frees.
-	m keys >>keys values >>values states >>states len >>len cap >>cap
+	m keys >>keys values >>values states >>states len >>len cap >>cap used >>used
 }
 
 /// Get the value for a key.
@@ -328,5 +336,5 @@ pub fn (m:Map<V>) release<V>() {
 
 	// Cleared so a second `release` is a no-op rather than a double free: nothing stops a
 	// caller holding two names for one container, and the freed buffer is what both hold.
-	m null >>keys null >>values null >>states 0 >>len 0 >>cap drop
+	m null >>keys null >>values null >>states 0 >>len 0 >>cap 0 >>used drop
 }

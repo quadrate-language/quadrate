@@ -24,7 +24,8 @@
         {"name": "values", "type": "ptr", "description": "Array of V values"},
         {"name": "states", "type": "ptr", "description": "Array of slot states (0=empty, 1=occupied, 2=deleted)"},
         {"name": "len", "type": "i64", "description": "Number of entries"},
-        {"name": "cap", "type": "i64", "description": "Allocated capacity"}
+        {"name": "cap", "type": "i64", "description": "Allocated capacity"},
+        {"name": "used", "type": "i64", "description": "Number of slots not empty: occupied plus deleted"}
       ]
     },
     {
@@ -53,7 +54,8 @@
         {"name": "keys", "type": "ptr", "description": "Array of string key pointers"},
         {"name": "states", "type": "ptr", "description": "Array of slot states (0=empty, 1=occupied, 2=deleted)"},
         {"name": "len", "type": "i64", "description": "Number of elements"},
-        {"name": "cap", "type": "i64", "description": "Allocated capacity"}
+        {"name": "cap", "type": "i64", "description": "Allocated capacity"},
+        {"name": "used", "type": "i64", "description": "Number of slots not empty: occupied plus deleted"}
       ]
     },
     {

@@ -38,11 +38,13 @@ use strings
 /// @field states ptr Array of slot states (0=empty, 1=occupied, 2=deleted)
 /// @field len i64 Number of elements
 /// @field cap i64 Allocated capacity
+/// @field used i64 Number of slots not empty: occupied plus deleted
 pub struct Set {
 	keys:   ptr
 	states: ptr
 	len:    i64
 	cap:    i64
+	used:   i64 = 0
 }
 
 // Internal: DJB2 hash a string key to an index
@@ -143,14 +145,19 @@ pub def (s:Set) add(key:str -- s2:Set)! {
 	s <<states -> states
 	s <<len -> len
 	s <<cap -> cap
+	s <<used -> used
 
-	len 10 * cap 7 * >= cap 0 == or if {
+	// Rehash at 70% load. Deleted slots count too: a probe only stops at an empty slot, so
+	// without them a table that keeps adding and removing keys runs out of empty slots.
+	used 10 * cap 7 * >= cap 0 == or if {
 		8 -> new_cap
 		cap 0 > if {
-			cap 2 * -> new_cap
+			// Mostly deleted slots: the same capacity is enough once they are gone
+			len 2 * used < if { cap } else { cap 2 * } -> new_cap
 		}
 		keys states cap new_cap set_rehash? -> states -> keys
 		new_cap -> cap
+		len -> used
 	}
 
 	keys states cap key set_find_slot -> found -> slot
@@ -168,6 +175,8 @@ pub def (s:Set) add(key:str -- s2:Set)! {
 		0 key_buf klen mem::set_byte
 		tmpbuf mem::free
 		key_buf keys slot 8 * mem::set_ptr
+		// A reused deleted slot is already counted
+		states slot 8 * mem::get_i64 0 == if { used 1 + -> used }
 		1 states slot 8 * mem::set_i64
 		len 1 + -> len
 	}
@@ -175,7 +184,7 @@ pub def (s:Set) add(key:str -- s2:Set)! {
 	// Written through the receiver, and the receiver is what comes back: a container is a
 	// reference (3.2.1), and a fresh struct over the same buffer leaves every earlier copy
 	// live and pointing at a buffer the next grow reallocates and `release` frees.
-	s keys >>keys states >>states len >>len cap >>cap
+	s keys >>keys states >>states len >>len cap >>cap used >>used
 }
 
 /// Check if an element exists in the set.
@@ -258,5 +267,5 @@ pub fn (s:Set) release() {
 
 	// Cleared so a second `release` is a no-op rather than a double free: nothing stops a
 	// caller holding two names for one container, and the freed buffer is what both hold.
-	s null >>keys null >>states 0 >>len 0 >>cap drop
+	s null >>keys null >>states 0 >>len 0 >>cap 0 >>used drop
 }
