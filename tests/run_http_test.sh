@@ -128,9 +128,23 @@ echo "=== HTTP server integration ==="
     exit 1
 }
 
+# What http::static serves, and what lies outside it. The sibling's name starts with the
+# root's, so comparing the two paths as plain prefixes would let it through; the other's
+# is as long as the root's, so checking only for a "/" at that length would
+STATIC="$WORK_DIR/static"
+mkdir -p "$STATIC/root/sub" "$STATIC/root-secret" "$STATIC/evil"
+printf 'file a' > "$STATIC/root/a.txt"
+printf 'index page' > "$STATIC/root/index.html"
+printf 'sub index' > "$STATIC/root/sub/index.html"
+printf 'secret' > "$STATIC/root-secret/s.txt"
+printf 'secret' > "$STATIC/evil/s.txt"
+ln -s ../root-secret/s.txt "$STATIC/root/link.txt"
+ln -s ../root-secret "$STATIC/root/linkdir"
+ln -s a.txt "$STATIC/root/inside.txt"
+
 PORT=$(free_port)
 BASE="http://127.0.0.1:$PORT"
-start_server "$BASE/" "$WORK_DIR/server" ":$PORT"
+start_server "$BASE/" "$WORK_DIR/server" ":$PORT" "$STATIC/root"
 
 check "GET /"                "Hello, World!"   "$BASE/"
 check "GET /json"            "{}"              "$BASE/json"
@@ -169,6 +183,28 @@ check "middleware, other group"  "yes,"        "${MIDDLEWARE[@]}" "$BASE/v2/user
 check "POST, body after 100"  "payload"        -H "Expect: 100-continue" --data-binary "payload" "$BASE/body"
 # A response head over 4 KB overran the buffer it was formatted into
 check "6000-byte header"      "$(head -c 6000 /dev/zero | tr '\0' x)" -o /dev/null -w '%header{x-big}' "$BASE/big-header"
+
+# http::static serves what is under its root and nothing else. --path-as-is keeps curl from
+# resolving the ".." itself
+TYPED=(-w '|%{http_code}|%{content_type}' --path-as-is)
+FORBIDDEN="Forbidden|403|text/plain"
+NOT_FOUND="Not Found|404|text/plain"
+check "static, file"              "file a|200|text/plain; charset=utf-8"     "${TYPED[@]}" "$BASE/files/a.txt"
+check "static, index.html"        "index page|200|text/html; charset=utf-8"  "${TYPED[@]}" "$BASE/files/"
+check "static, index.html below"  "sub index|200|text/html; charset=utf-8"   "${TYPED[@]}" "$BASE/files/sub/"
+check "static, .. inside root"    "file a|200|text/plain; charset=utf-8"     "${TYPED[@]}" "$BASE/files/sub/../a.txt"
+check "static, link inside root"  "file a|200|text/plain; charset=utf-8"     "${TYPED[@]}" "$BASE/files/inside.txt"
+# Each refusal follows a 404, whose errno must not turn it into another 404
+for escape in "../root-secret/s.txt" "../evil/s.txt" "/etc/passwd" "link.txt" "linkdir/s.txt"; do
+    check "404, static, missing"      "$NOT_FOUND"  "${TYPED[@]}" "$BASE/files/missing"
+    check "403, static, /files/$escape"  "$FORBIDDEN"  "${TYPED[@]}" "$BASE/files/$escape"
+done
+check "404, static, below a file"     "$NOT_FOUND"  "${TYPED[@]}" "$BASE/files/a.txt/x"
+check "404, static, encoded .."       "$NOT_FOUND"  "${TYPED[@]}" "$BASE/files/%2e%2e/root-secret/s.txt"
+
+check "static_file"               "file a|200|text/plain; charset=utf-8"     "${TYPED[@]}" "$BASE/file"
+check "404, static_file, missing"     "$NOT_FOUND"  "${TYPED[@]}" "$BASE/file-missing"
+check "403, static_file, .."          "$FORBIDDEN"  "${TYPED[@]}" "$BASE/file-dotdot"
 
 # raw_check <name> <expected-status> <request>: send bytes curl would not, and check the
 # status of the answer. The request is a printf format, so \r\n is written as such. The

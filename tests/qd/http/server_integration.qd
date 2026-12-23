@@ -87,6 +87,26 @@ def v1_middleware(c:http::Ctx -- ) {
 	c "X-Group" "v1" http::set_header
 }
 
+// The directory handle_files serves, from the command line
+var static_root:str = ""
+
+def handle_files(c:http::Ctx -- ) {
+	c "/files" static_root http::static
+}
+
+def handle_file(c:http::Ctx -- ) {
+	c static_root "/a.txt" strings::concat http::static_file
+}
+
+def handle_file_missing(c:http::Ctx -- ) {
+	c static_root "/missing" strings::concat http::static_file
+}
+
+// The file exists: only the ".." in its path is there to refuse
+def handle_file_dotdot(c:http::Ctx -- ) {
+	c static_root "/../root-secret/s.txt" strings::concat http::static_file
+}
+
 // The engine for handle_stop: a handler gets only the request's context
 var engine:ptr = 0
 
@@ -115,6 +135,10 @@ fn main() {
 	e "/items" &handle_item_delete http::DELETE
 	e "/any" &handle_any http::ANY
 	e "/stop" &handle_stop http::GET
+	e "/files/*" &handle_files http::GET
+	e "/file" &handle_file http::GET
+	e "/file-missing" &handle_file_missing http::GET
+	e "/file-dotdot" &handle_file_dotdot http::GET
 
 	e &global_middleware http::use
 
@@ -128,8 +152,10 @@ fn main() {
 	v1 "/items" &handle_group_put http::group_PUT
 	v1 "/items" &handle_group_delete http::group_DELETE
 
-	// Start server (blocking) on the address tests/run_http_test.sh passes, e.g. ":8765"
+	// Start server (blocking) on the address tests/run_http_test.sh passes, e.g. ":8765",
+	// serving the directory it passes second under /files
 	os::args -> args
+	args 1 nth -> static_root
 	e args 0 nth http::run!
 	"stopped" print nl
 	e http::free_engine
