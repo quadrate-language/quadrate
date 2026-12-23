@@ -20,8 +20,8 @@
 //   -h, --help    show this help
 //   --version     print version
 //
-// Demonstrates: CSV parsing with quote handling as stack code over a cursor
-// in globals, argument parsing as a fold, file I/O, stdin fallback.
+// Demonstrates: CSV parsing with quote handling as words over a string and a
+// cursor on the stack, argument parsing as a fold, file I/O, stdin fallback.
 
 use io
 use os
@@ -39,13 +39,6 @@ var asked_help:i64 = 0
 var asked_version:i64 = 0
 var got_spec:i64 = 0
 var got_file:i64 = 0
-
-// The input; the cursor in it; where the row it is in ends, and where the next one starts
-var text:str = ""
-var size:i64 = 0
-var pos:i64 = 0
-var limit:i64 = 0
-var stop:i64 = 0
 
 fn help() {
 	"Usage: csvcut [OPTION]... COLUMNS [FILE]" print nl
@@ -97,64 +90,67 @@ fn column(part:str -- n:i64) { dup digits if { number } else { drop 0 } }
 fn columns_of(spec:str -- numbers:[]i64) { "," strings::split! fn { column } map }
 fn picked(i:i64 -- yes:i64) { 0 columns fn { pick == or } each nip }
 
-// Rows. A newline in quotes is not the end of one, and "" in quotes is a quote
+// Scanning. The cursor is a string and a character index in it, s i, side by side on the stack.
+// A word that looks leaves them there; one that searches gives the index where it stopped, j
 
-fn quote_after( -- yes:i64) { stop 1 + size < if { text stop 1 + strings::char_at 34 == } else { 0 } }
+fn at(s:str i:i64 c:i64 -- s:str i:i64 yes:i64) { fn { dup2 strings::char_at } dip == }
+fn or_end(s:str j:i64 -- j:i64) { dup 0 < if { drop len } else { nip } }
+fn cut(s:str i:i64 j:i64 -- s:str j:i64 part:str) { pick pick pick strings::slice rot drop }
 
-// From pos, where the row ends: stop is past its newline, or the end of the input
-fn row_end() {
-	pos -> stop
+fn to_quote(s:str i:i64 -- j:i64) { over swap fn { 34 == } scan or_end }
+fn to_delim(s:str i:i64 -- j:i64) { over swap fn { delim == } scan or_end }
+fn to_mark(s:str i:i64 -- j:i64) { over swap fn { dup 34 == swap 10 == or } scan or_end }
+
+// Fields. In quotes, "" is a quote and does not close the field
+
+fn closing(s:str i:i64 -- j:i64) { loop { over swap to_quote 1 + 34 at while 1 + } nip 1 - }
+fn plain(s:str i:i64 -- s:str j:i64 field:str) { dup2 to_delim cut }
+
+fn quoted(s:str i:i64 -- s:str j:i64 field:str) {
+	1 + dup2 closing cut "\"\"" "\"" strings::replace!
+	fn { 34 at if { 1 + } over swap to_delim } dip
+}
+
+fn field(s:str i:i64 -- s:str j:i64 field:str) { 34 at if { quoted } else { plain } }
+
+// A delimiter always has a field after it, an empty one where the row ends there
+fn fields(row:str -- fields:[]str) {
+	0 []str
+	loop {
+		fn { field } dip swap append
+		fn { delim at } dip swap while
+		fn { 1 + } dip
+	}
+	nip nip
+}
+
+// Rows: the picked fields, in the order they come, then a newline
+
+// Field n, after a delimiter if one has been printed before it
+fn cell(printed:i64 n:i64 field:str -- printed:i64 n:i64) {
+	over picked if { rot if { delim strings::from_char print } print 1 swap } else { drop } 1 +
+}
+
+fn row(row:str -- ) { 0 0 rot fields fn { cell } each drop2 nl }
+
+// Where the row at i ends: past its newline, or at the end of the text. A newline in quotes is
+// not the end of a row
+fn row_end(text:str i:i64 -- j:i64) {
+	loop {
+		over swap to_mark
+		34 at while
+		1 + over swap to_quote 1 +
+	}
+	10 at if { 1 + } nip
+}
+
+fn rows(text:str -- ) {
 	0
 	loop {
-		stop size < while
-		text stop strings::char_at
-		dup 34 == if {
-			drop dup quote_after and if { stop 2 + -> stop continue } not 34
-		}
-		10 == over not and if { stop 1 + -> stop break }
-		stop 1 + -> stop
+		dup2 swap len < while
+		dup2 row_end cut "\n" strings::trim_suffix row
 	}
-	drop
-}
-
-// Fields, read with the cursor up to limit
-
-fn in_row( -- yes:i64) { pos limit < }
-fn ch( -- c:i64) { text pos strings::char_at }
-fn at(c:i64 -- yes:i64) { in_row if { ch == } else { drop 0 } }
-fn next() { pos 1 + -> pos }
-fn to_delim() { loop { in_row while ch delim == until next } }
-fn since(start:i64 -- s:str) { text swap pos over - strings::substring! }
-fn escaped( -- yes:i64) { pos 1 + limit < if { text pos 1 + strings::char_at 34 == } else { 0 } }
-
-// To the closing quote, past each "" pair
-fn closing() { loop { in_row while 34 at if { escaped if { next } else { break } } next } }
-
-fn plain( -- field:str) { pos to_delim since }
-fn quoted( -- field:str) { next pos closing since "\"\"" "\"" strings::replace! 34 at if { next } to_delim }
-fn field( -- f:str) { 34 at if { quoted } else { plain } }
-
-// The row from pos to limit: its picked fields, in the order they come, then a newline. A
-// delimiter always has a field after it, an empty one where the row ends there
-fn row() {
-	0 0
-	loop {
-		field pick picked if { swap if { delim strings::from_char print } print 1 } else { drop }
-		delim at while
-		next
-		swap 1 + swap
-	}
-	drop2 nl
-}
-
-fn rows() {
-	loop {
-		pos size < while
-		row_end
-		text stop 1 - strings::char_at 10 == if { stop 1 - } else { stop } -> limit
-		row
-		stop -> pos
-	}
+	drop2
 }
 
 // The input as one string: the file, or stdin for -
@@ -170,7 +166,6 @@ fn run() {
 	} else {
 		fn { 1 - } map -> columns
 		path slurp if {
-			dup -> text len -> size
 			rows
 		} else {
 			drop "csvcut: " print path print ": cannot read file" print nl

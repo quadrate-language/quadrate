@@ -17,70 +17,80 @@ fn glyph(k:i64 -- ) { dup 12 < if { Shades swap strings::char_at strings::from_c
 // of 80 is where a line ends, and is not drawn
 fn frame(o:[]i64 -- ) { "\x1b[H" print 0 swap fn { over 80 % 0 != if { glyph } else { drop nl } 1 + } each drop nl }
 
-fn main() {
-	0.5 -> A  // X rotation
-	0.3 -> B  // Z rotation
-	[1760]f64 -> z  // Z-buffer (80x22 screen)
-	[1760]i64 -> o  // Output buffer (char indices)
+fn circle(angle:f64 -- sin:f64 cos:f64) { fn { math::sin } fn { math::cos } bi }
 
+// The donut's rotation, by angle a about the screen's x axis and then b about the line of sight
+struct Tilt {
+	sin_a: f64
+	cos_a: f64
+	sin_b: f64
+	cos_b: f64
+}
+
+fn tilt(a:f64 b:f64 -- t:Tilt) { fn { circle } dip circle Tilt }
+
+// A vector in the plane turned by the angle with this sine and cosine
+def turn(u:f64 v:f64 sin:f64 cos:f64 -- p:f64 q:f64) { u sin * v cos * + u cos * v sin * - }
+
+// Where the tilt takes a point: how far away, down and across it is
+def rotate(x:f64 y:f64 z:f64 t:Tilt -- depth:f64 down:f64 across:f64) {
+	y z t <<sin_a t <<cos_a turn
+	x swap t <<sin_b t <<cos_b turn
+}
+
+// On the screen, with the nearness 1/depth that is also what the z-buffer holds
+fn scaled(near:f64 v:f64 size:f64 middle:f64 -- near:f64 cell:i64) { fn { over * } dip2 fn { * } dip + cast<i64> }
+
+fn project(depth:f64 down:f64 across:f64 -- near:f64 row:i64 col:i64) {
+	rot 5.0 + 1.0 swap /
+	swap 30.0 40.0 scaled
+	fn { swap 15.0 12.0 scaled } dip
+}
+
+// The index in the buffers of a place on the 80x22 screen, or -1 off it
+fn cell(row:i64 col:i64 -- q:i64) {
+	dup2 1 79 within swap 1 21 within and if { swap 80 * + } else { drop2 -1 }
+}
+
+// Luminance from the surface normal: the light is above the donut and in front of it
+fn shine(depth:f64 down:f64 across:f64 -- k:i64) { drop + neg 8.0 * cast<i64> clamp }
+
+// The point at ring angle phi (sp, cp) and tube angle theta (st, ct), drawn if it is on the
+// screen and nearer than what is there. Its normal is the same point on a ring of radius 0
+def speck(sp:f64 cp:f64 st:f64 ct:f64 t:Tilt z:[]f64 o:[]i64 -- ) {
+	ct 2.0 + -> h
+	cp h * sp h * st t rotate project cell -> q -> near
+	q 0 > if {
+		near z q nth > if {
+			z q near set
+			o q cp ct * sp ct * st t rotate shine set
+		}
+	}
+}
+
+def ring(st:f64 ct:f64 t:Tilt z:[]f64 o:[]i64 -- ) {
+	0.0 314 fn { dup circle st ct t z o speck 0.02 + } times drop
+}
+
+// A frame's output buffer: glyph numbers, 12 where there is no donut
+def torus(t:Tilt -- o:[]i64) {
+	[1760]f64 -> z  // Z-buffer
+	[1760]i64 fn { drop 12 } map -> o
+	0.0 90 fn { dup circle t z o ring 0.07 + } times drop
+	o
+}
+
+fn main() {
 	signal::SigInt signal::trap  // Ctrl+C sets a flag, and the loop ends after the frame
 	"\x1b[2J" print "\x1b[?25l" print  // Clear screen, hide cursor
 
+	0.5 0.3  // The rotation angles
 	loop {
-		// Reset buffers
-		0 1760 1 for it {
-			z it 0.0 set  o it 12 set
-		}
-
-		// Precompute rotation matrix components
-		A math::sin A math::cos -> g -> e
-		B math::sin B math::cos -> m -> n
-
-		// Render torus: j=theta (tube), i=phi (ring)
-		0.0 -> j
-		0 90 1 for it {
-			j math::sin j math::cos -> d -> f
-
-			0.0 -> i
-			0 314 1 for it {
-				i math::sin i math::cos -> l -> c
-				d 2.0 + -> h  // h = R2 + R1*cos(theta)
-
-				// Perspective projection
-				c h * e * f g * + 5.0 + -> W  // 1/z
-				1.0 W / -> D
-
-				// Rotation
-				c h * g * f e * - -> t
-
-				// Project to screen (80x22)
-				l h * m * t n * - D * 30.0 * 40.0 + cast<i64> -> x
-				l h * n * t m * + D * 15.0 * 12.0 + cast<i64> -> y
-				x y 80 * + -> q
-
-				// Luminance from surface normal
-				f e * c d * g * - m * c d * e * - f g * - l d * n * - 8.0 * -> N
-
-				// Z-buffer test and update
-				y 0 > y 22 < and x 0 > and x 80 < and if {
-					D z q nth > if {
-						z q D set
-						o q N cast<i64> clamp set
-					}
-				}
-
-				i 0.02 + -> i
-			}
-			j 0.07 + -> j
-		}
-
-		o frame
-
-		A 0.04 + -> A
-		B 0.02 + -> B
-
+		dup2 tilt torus frame
+		fn { 0.04 + } dip 0.02 +
 		signal::SigInt signal::pending until
 	}
+	drop2
 
 	"\x1b[?25h" print  // Show cursor
 }

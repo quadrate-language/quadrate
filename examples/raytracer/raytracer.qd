@@ -2,8 +2,10 @@
 // Outputs PPM P3 image to stdout (800x800)
 //
 // A vector is three f64s on the stack, x deepest, and its words take and leave them as
-// they would any numbers: `math::v3_sub` is ( ax ay az bx by bz -- x y z ). Nothing is allocated
-// per ray, and every word that is arithmetic runs as native code.
+// they would any numbers: `math::v3_sub` is ( ax ay az bx by bz -- x y z ). The ray, the point it
+// hits and the nearest hit so far are all passed that way, so a word's signature is all that it
+// reads and writes. Nothing is allocated per ray, and every word that is arithmetic runs as
+// native code; the small words the inner loop is made of are `inline`, so splitting it up costs little.
 //
 // Run: quadc raytracer.qd -r > image.ppm
 use fmt
@@ -13,25 +15,14 @@ use testing
 const W = 800
 const H = 800
 const VpW = 2.0
+const Spheres = 4
 
-const CamX = 0.0
-const CamY = 0.5
-const CamZ = 2.0
+inline fn dup3(x:f64 y:f64 z:f64 -- x:f64 y:f64 z:f64 x:f64 y:f64 z:f64) { pick pick pick }
 
-// The ray being traced, the light's direction, and the point the ray hits
-var ray_x:f64 = 0.0
-var ray_y:f64 = 0.0
-var ray_z:f64 = 0.0
-var light_x:f64 = 0.0
-var light_y:f64 = 0.0
-var light_z:f64 = 0.0
-var hit_x:f64 = 0.0
-var hit_y:f64 = 0.0
-var hit_z:f64 = 0.0
-
-// The nearest sphere it hits, by distance (-1.0 for none) and number
-var best_t:f64 = -1.0
-var best_id:i64 = 0
+// Where the rays start, and the direction the light is in: -0.5 0.8 0.6, scaled to length 1 here
+// rather than for every shadow
+inline fn camera( -- x:f64 y:f64 z:f64) { 0.0 0.5 2.0 }
+fn light( -- x:f64 y:f64 z:f64) { -0.4472135954999579 0.7155417527999327 0.5366563145999494 }
 
 // The scene, by sphere: 0 is the ground, whose colour is a checkerboard worked out where it is hit
 fn center(id:i64 -- x:f64 y:f64 z:f64) {
@@ -44,74 +35,91 @@ fn color(id:i64 -- r:f64 g:f64 b:f64) {
 	switch { 0 { 0.0 0.0 0.0 } 1 { 0.9 0.15 0.15 } 2 { 0.15 0.9 0.15 } _ { 0.15 0.15 0.9 } }
 }
 
+inline fn sphere(id:i64 -- cx:f64 cy:f64 cz:f64 r:f64) { fn { center } fn { radius } bi }
+
 // Ray-sphere intersection (half-b optimization): the nearest t past 0.001, or -1.0 for a miss
-fn past(t:f64 -- yes:i64) { 0.001 > }
+inline fn past(t:f64 -- yes:i64) { 0.001 > }
+inline fn first(near:f64 far:f64 -- t:f64) { over past if { drop } else { nip dup past not if { drop -1.0 } } }
+inline fn roots(hb:f64 sq:f64 -- near:f64 far:f64) { fn { neg } dip dup2 - rrot + }
 
 def hit(ox:f64 oy:f64 oz:f64 dx:f64 dy:f64 dz:f64 cx:f64 cy:f64 cz:f64 r:f64 -- t:f64) {
 	ox oy oz cx cy cz math::v3_sub -> ez -> ey -> ex
-	dx dy dz ex ey ez math::v3_dot -> hb
-	hb hb * ex ey ez ex ey ez math::v3_dot - r r * + -> disc
-	disc 0.0 < if {
-		-1.0
-	} else {
-		disc math::sqrt -> sq
-		hb neg sq - -> near
-		near past if { near } else { hb neg sq + -> far far past if { far } else { -1.0 } }
-	}
+	dx dy dz ex ey ez math::v3_dot
+	dup dup * ex ey ez math::v3_length_sq - r r * +  // hb, and the discriminant
+	dup 0.0 < if { drop2 -1.0 } else { math::sqrt roots first }
 }
 
 // Clamp float to [0, 255] integer
 fn to_byte(v:f64 -- b:i64) { dup 0.0 < if { drop 0 } else { dup 1.0 > if { drop 255 } else { 255.0 * cast<i64> } } }
 
-// Tracing: each sphere in turn, kept when it is hit nearer than the best so far
+// Tracing: each sphere in turn, kept when it is hit nearer than the best so far. A t of -1.0 is
+// no hit
 
-fn nearer(best:f64 t:f64 -- yes:i64) { dup 0.0 > if { over 0.0 < rrot > or } else { drop2 0 } }
+inline fn nearer(t:f64 best:f64 -- yes:i64) { over 0.0 > if { dup 0.0 < rrot < or } else { drop2 0 } }
+inline fn closer(id:i64 t:f64 id2:i64 t2:f64 -- id:i64 t:f64) { rot dup2 nearer if { drop rot drop } else { nip nip } }
 
-def look(id:i64 -- ) {
-	CamX CamY CamZ ray_x ray_y ray_z id center id radius hit -> t
-	best_t t nearer if { t -> best_t id -> best_id }
+def trace(dx:f64 dy:f64 dz:f64 -- id:i64 t:f64) {
+	0 -1.0
+	0 Spheres 1 for id { id camera dx dy dz id sphere hit closer }
 }
 
-fn trace() { -1.0 -> best_t 0 -> best_id 0 look 1 look 2 look 3 look }
+// Shading the point p that was hit, on sphere id
 
-// Shading the hit point
+fn along(dx:f64 dy:f64 dz:f64 t:f64 -- px:f64 py:f64 pz:f64) { math::v3_scale camera math::v3_add }
 
-fn normal( -- x:f64 y:f64 z:f64) { hit_x hit_y hit_z best_id center math::v3_sub 1.0 best_id radius / math::v3_scale }
-def blocks(ox:f64 oy:f64 oz:f64 id:i64 -- yes:i64) { ox oy oz light_x light_y light_z id center id radius hit 0.0 > }
-def shadowed(ox:f64 oy:f64 oz:f64 -- yes:i64) { ox oy oz 1 blocks ox oy oz 2 blocks or ox oy oz 3 blocks or }
+fn normal(px:f64 py:f64 pz:f64 id:i64 -- nx:f64 ny:f64 nz:f64) {
+	fn { center math::v3_sub } fn { 1.0 swap radius / math::v3_scale } bi
+}
 
-def diffuse(nx:f64 ny:f64 nz:f64 -- d:f64) {
-	nx ny nz light_x light_y light_z math::v3_dot -> d
-	d 0.0 < if { 0.0 -> d }
-	hit_x hit_y hit_z nx ny nz 0.001 math::v3_scale math::v3_add shadowed if { 0.1 -> d }
-	d
+// Whether the light is behind a sphere, seen from p; the ground is under everything
+fn blocks(px:f64 py:f64 pz:f64 id:i64 -- yes:i64) { fn { light } dip sphere hit 0.0 > }
+fn shadowed(px:f64 py:f64 pz:f64 -- yes:i64) { dup3 1 blocks rrot4 dup3 2 blocks rrot4 3 blocks or or }
+
+// Shadows are looked for from just off the surface, or it would shadow itself
+fn off(px:f64 py:f64 pz:f64 nx:f64 ny:f64 nz:f64 -- x:f64 y:f64 z:f64) { 0.001 math::v3_scale math::v3_add }
+fn facing(nx:f64 ny:f64 nz:f64 -- d:f64) { light math::v3_dot dup 0.0 < if { drop 0.0 } }
+
+def diffuse(px:f64 py:f64 pz:f64 nx:f64 ny:f64 nz:f64 -- d:f64) {
+	px py pz nx ny nz off shadowed if { 0.1 } else { nx ny nz facing }
 }
 
 fn floor_of(v:f64 -- n:i64) { math::floor cast<i64> }
-fn checker( -- r:f64 g:f64 b:f64) { hit_x floor_of hit_z floor_of + 2 % 0 == if { 0.9 0.9 0.9 } else { 0.4 0.4 0.4 } }
-fn material( -- r:f64 g:f64 b:f64) { best_id 0 == if { checker } else { best_id color } }
-def rgb(r:f64 g:f64 b:f64 -- ) { r to_byte g to_byte b to_byte "%d %d %d\n" fmt::printf }
+
+fn checker(px:f64 py:f64 pz:f64 -- r:f64 g:f64 b:f64) {
+	nip floor_of swap floor_of + 2 % 0 == if { 0.9 0.9 0.9 } else { 0.4 0.4 0.4 }
+}
+
+fn material(px:f64 py:f64 pz:f64 id:i64 -- r:f64 g:f64 b:f64) {
+	dup 0 == if { drop checker } else { fn { drop2 drop } dip color }
+}
 
 // Ambient plus diffuse, in the material's colour
 fn lit(d:f64 -- k:f64) { 0.9 * 0.1 + }
 
-fn shade() {
-	CamX CamY CamZ ray_x ray_y ray_z best_t math::v3_scale math::v3_add -> hit_z -> hit_y -> hit_x
-	normal diffuse lit -> k
-	material k math::v3_scale rgb
+inline fn put(r:i64 g:i64 b:i64 -- ) { "%d %d %d\n" fmt::printf }
+inline fn rgb(r:f64 g:f64 b:f64 -- ) { fn { to_byte } fn { to_byte } fn { to_byte } tri_star put }
+
+def shade(px:f64 py:f64 pz:f64 id:i64 -- ) {
+	px py pz id material
+	px py pz px py pz id normal diffuse lit math::v3_scale rgb
 }
 
 // The sky: a gradient by the ray's height
 fn fade(t:f64 k:f64 -- b:i64) { over * 1.0 rot - swap + to_byte }
-fn sky() { ray_y 0.5 * 0.5 + dup 0.5 fade swap 0.7 fade 255 "%d %d %d\n" fmt::printf }
+fn sky(dx:f64 dy:f64 dz:f64 -- ) { drop nip 0.5 * 0.5 + fn { 0.5 fade } fn { 0.7 fade } bi 255 put }
 
 // The image, row by row
 
 fn vp_h( -- h:f64) { W cast<f64> H cast<f64> / VpW * }
 fn px(col:i64 -- x:f64) { cast<f64> 0.5 + W cast<f64> / VpW * VpW 2.0 / - }
 fn py(row:i64 -- y:f64) { vp_h 2.0 / swap cast<f64> 0.5 + H cast<f64> / vp_h * - }
-fn aim(row:i64 col:i64 -- ) { px swap py 0.0 CamX CamY CamZ math::v3_sub math::v3_normalize -> ray_z -> ray_y -> ray_x }
-fn pixel(row:i64 col:i64 -- ) { aim trace best_t 0.0 > if { shade } else { sky } }
+fn aim(row:i64 col:i64 -- dx:f64 dy:f64 dz:f64) { px swap py 0.0 camera math::v3_sub math::v3_normalize }
+
+fn pixel(row:i64 col:i64 -- ) {
+	aim dup3 trace
+	dup 0.0 > if { swap fn { along } dip shade } else { drop2 sky }
+}
+
 fn line(row:i64 -- row:i64) { 0 W fn { dup2 pixel 1 + } times drop }
 
 // --- Tests (run with: quadc raytracer.qd --test -r) ---
@@ -150,6 +158,11 @@ test "hit: large sphere (ground plane)" {
 	0.0 > testing::assert_true
 }
 
+test "light: is -0.5 0.8 0.6 normalized" {
+	-0.5 0.8 0.6 math::v3_normalize light math::v3_sub math::v3_length
+	0.0 0.000000000000001 testing::assert_approx_eq
+}
+
 test "to_byte: mid-range value" {
 	0.5 to_byte 127 testing::assert_eq
 }
@@ -171,7 +184,6 @@ test "to_byte: one maps to 255" {
 }
 
 fn main() {
-	-0.5 0.8 0.6 math::v3_normalize -> light_z -> light_y -> light_x
 	"P3" print nl
 	W H "%d %d\n" fmt::printf
 	"255" print nl

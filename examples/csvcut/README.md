@@ -52,8 +52,8 @@ as is a missing `COLUMNS`, an unknown option or a file that cannot be read; each
 ## Features demonstrated
 
 - File I/O via `io::read_file`, stdin read the same way from `/dev/stdin`
-- CSV parsing with double-quoted field handling (incl. escaped `""`), as one-line words over a
-  cursor kept in globals (`ch`, `at`, `next`, `to_delim`, `closing`), the way a Forth parser keeps one
+- CSV parsing with double-quoted field handling (incl. escaped `""`), as short words over a string
+  and a cursor on the stack (`at`, `to_quote`, `to_delim`, `cut`), each search a `scan`
 - Arguments parsed by a `fold` whose value says what the next argument is
 - The column spec through `strings::split`, `map`, `all` and `any`
 - An array held by a global, `var columns = []i64`
