@@ -142,7 +142,7 @@
       "name": "strings",
       "signature": "(arr:[]str -- )",
       "failable": false,
-      "description": "Sort an array of strings in ascending alphabetical order (insertion sort).",
+      "description": "Sort an array of strings in ascending alphabetical order.",
       "params": [{"name": "arr", "type": "[]str", "description": "Array of strings"}],
       "returns": [],
       "errors": [],

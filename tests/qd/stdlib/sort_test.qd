@@ -361,6 +361,45 @@ test "sort::strings_desc sorts a string array" {
 	arr 2 nth "a" testing::assert_eq
 }
 
+test "sort::strings and strings_desc order a large array with duplicates" {
+	20000 -> n
+	[n]str -> arr
+	0 n 1 for it {
+		it -> i
+		arr i i 7919 * 15000 % cast<str> set
+	}
+
+	arr sort::strings
+	0 -> misplaced
+	1 n 1 for it {
+		it -> i
+		arr i 1 - nth arr i nth strings::compare 0 > if { misplaced 1 + -> misplaced }
+	}
+	misplaced 0 testing::assert_eq
+
+	arr sort::strings_desc
+	1 n 1 for it {
+		it -> i
+		arr i 1 - nth arr i nth strings::compare 0 < if { misplaced 1 + -> misplaced }
+	}
+	misplaced 0 testing::assert_eq
+}
+
+test "sort::strings handles empty and unset elements" {
+	[]str -> none
+	none sort::strings
+	none sort::strings_desc
+	none len 0 testing::assert_eq
+
+	[3]str -> arr
+	arr 0 "b" set
+	arr sort::strings
+	arr 0 nth "" testing::assert_eq
+	arr 2 nth "b" testing::assert_eq
+	arr sort::strings_desc
+	arr 0 nth "b" testing::assert_eq
+}
+
 // --- comparator-ordered sort -----------------------------------------------------------
 
 def cmp_desc(a:i64 b:i64 -- r:i64) {

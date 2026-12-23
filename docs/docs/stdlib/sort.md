@@ -288,7 +288,7 @@ arr 42 sort::search  // idx
 
 ### `fn` strings
 
-Sort an array of strings in ascending alphabetical order (insertion sort).
+Sort an array of strings in ascending alphabetical order.
 
 **Signature:** `(arr:[]str -- )`
 

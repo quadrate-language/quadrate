@@ -664,50 +664,16 @@ pub def unique(arr:[]i64 -- new_count:i64) {
 	}
 }
 
-/// Sort an array of strings in ascending alphabetical order (insertion sort).
+/// Sort an array of strings in ascending alphabetical order.
 /// @param arr []str Array of strings
 /// @example strs sort::strings
 pub def strings(arr:[]str -- ) {
-	arr len -> count
-	1 count 1 for it {
-		it -> i
-		arr i nth -> key
-		i 1 - -> j
-		loop {
-			j 0 < if {
-				break
-			}
-			arr j nth -> jval
-			jval key strings::compare 0 <= if {
-				break
-			}
-			arr j 1 + jval set
-			j 1 - -> j
-		}
-		arr j 1 + key set
-	}
+	arr strings::sort
 }
 
 /// Sort an array of strings in descending alphabetical order.
 /// @param arr []str Array of strings
 /// @example strs sort::strings_desc
 pub def strings_desc(arr:[]str -- ) {
-	arr len -> count
-	1 count 1 for it {
-		it -> i
-		arr i nth -> key
-		i 1 - -> j
-		loop {
-			j 0 < if {
-				break
-			}
-			arr j nth -> jval
-			jval key strings::compare 0 >= if {
-				break
-			}
-			arr j 1 + jval set
-			j 1 - -> j
-		}
-		arr j 1 + key set
-	}
+	arr strings::sort_desc
 }
