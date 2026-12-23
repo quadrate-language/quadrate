@@ -1896,6 +1896,42 @@ for missing in "file://$REG/lk@^3.0.0" "file://$REG/lk@v3.0.0" "./nowhere"; do
         fail "lock rewrote qd.lock without ${missing##*/}" "$output"
     fi
 done
+
+# lock follows the dependencies of dependencies: a git module's git dependency, and a path module's
+# relative path, which starts from that module. The cycle back to lkmid must not loop.
+mkdir -p "$REG/lkleaf" "$REG/lkmid" "$REG/lk_paths/near/deep"
+echo 'pub fn one( -- r:i64) { 1 }' | tee "$REG/lkleaf/module.qd" "$REG/lkmid/module.qd" \
+    "$REG/lk_paths/near/module.qd" "$REG/lk_paths/near/deep/module.qd" > /dev/null
+printf '{"name": "lkleaf", "dependencies": {"lkmid": "file://%s@v1.0.0"}}\n' "$REG/lkmid" > "$REG/lkleaf/qd.json"
+printf '{"name": "lkmid", "dependencies": {"lkleaf": "file://%s@v1.0.0"}}\n' "$REG/lkleaf" > "$REG/lkmid/qd.json"
+echo '{"name": "near", "dependencies": {"deep": "./deep"}}' > "$REG/lk_paths/near/qd.json"
+for module in lkleaf lkmid; do
+    make_repo "$REG/$module"
+    git -C "$REG/$module" tag v1.0.0
+done
+printf '{"name": "lkp", "dependencies": {"lkmid": "file://%s@v1.0.0", "near": "../lk_paths/near"}}\n' "$REG/lkmid" > qd.json
+rm -f qd.lock
+"$QUADPM" install > /dev/null 2>&1
+mv qd.lock qd.lock.install
+output=$("$QUADPM" lock 2>&1)
+if [ $? -eq 0 ] && cmp -s qd.lock qd.lock.install && grep -q '"lkleaf"' qd.lock && grep -q '"deep"' qd.lock; then
+    pass "lock pins transitive dependencies as install does"
+else
+    fail "lock and install disagree on transitive dependencies" "$output"
+fi
+if output=$("$QUADPM" install --frozen 2>&1); then
+    pass "install --frozen accepts a lockfile with transitive dependencies written by lock"
+else
+    fail "install --frozen rejected lock's transitive dependencies" "$output"
+fi
+cp qd.lock qd.lock.before
+mv "$REG/lk_paths/near/deep" "$REG/lk_paths/near/moved"
+output=$("$QUADPM" lock 2>&1)
+if [ $? -ne 0 ] && cmp -s qd.lock qd.lock.before; then
+    pass "lock fails and keeps qd.lock when a transitive dependency is missing"
+else
+    fail "lock rewrote qd.lock without a transitive dependency" "$output"
+fi
 unset QUADRATE_PATH
 cd - > /dev/null
 

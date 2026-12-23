@@ -1476,7 +1476,7 @@ static std::optional<std::string> findInstalledRef(const Dependency& dep, const 
 	return bestRef;
 }
 
-// Generate/update lockfile without installing
+// Generate/update lockfile without installing. Walks transitive dependencies as installDependencies does
 int generateLockfile() {
 	std::string cwd = fs::current_path().string();
 
@@ -1493,23 +1493,39 @@ int generateLockfile() {
 		return 0;
 	}
 
-	std::cout << COLOR_CYAN << "Generating lockfile for " << deps.size() << " dependenc"
-			  << (deps.size() == 1 ? "y" : "ies") << "..." << COLOR_RESET << "\n\n";
+	std::cout << COLOR_CYAN << "Generating lockfile for " << deps.size() << " direct dependenc"
+			  << (deps.size() == 1 ? "y" : "ies") << " (+ transitive)..." << COLOR_RESET << "\n\n";
 
 	std::string modulesDir = getModulesDir();
 	std::vector<LockedDependency> lockedDeps;
 	int missing = 0;
 
+	// Breadth-first, so that the first of several dependencies with one name is the one install picks.
+	// Each entry is (dependency, base path for resolving relative paths)
+	std::queue<std::pair<Dependency, std::string>> pendingDeps;
+	std::set<std::string> processedDeps;
 	for (const auto& dep : deps) {
+		pendingDeps.push({dep, cwd});
+	}
+
+	while (!pendingDeps.empty()) {
+		auto [dep, basePath] = pendingDeps.front();
+		pendingDeps.pop();
+
+		if (!processedDeps.insert(dep.name).second) {
+			continue;
+		}
+
 		std::cout << COLOR_BOLD << dep.name << COLOR_RESET << ": ";
 
 		LockedDependency locked;
 		locked.name = dep.name;
 		locked.isPath = dep.isPath;
+		std::string modulePath;
 
 		if (dep.isPath) {
 			// Local path dependency
-			std::string resolvedPath = resolveLocalPath(dep.url, cwd);
+			std::string resolvedPath = resolveLocalPath(dep.url, basePath);
 
 			if (!fs::exists(resolvedPath)) {
 				std::cout << COLOR_YELLOW << "⚠ not found" << COLOR_RESET << "\n";
@@ -1520,6 +1536,7 @@ int generateLockfile() {
 			locked.url = dep.url;
 			locked.resolvedPath = resolvedPath;
 			lockedDeps.push_back(locked);
+			modulePath = resolvedPath;
 			std::cout << COLOR_GREEN << "✓ " << COLOR_RESET << resolvedPath << "\n";
 		} else {
 			// Git URL dependency
@@ -1543,9 +1560,17 @@ int generateLockfile() {
 			locked.resolvedRef = commitHash;
 			locked.integrity = commitHash;
 			lockedDeps.push_back(locked);
+			modulePath = installedDir;
 
 			std::cout << COLOR_GREEN << "✓ " << COLOR_RESET << (ref->empty() ? "HEAD" : *ref) << " ("
 					  << commitHash.substr(0, 8) << ")\n";
+		}
+
+		std::string depManifest = modulePath + "/qd.json";
+		if (fs::exists(depManifest)) {
+			for (const auto& transDep : parseDependencies(depManifest)) {
+				pendingDeps.push({transDep, modulePath});
+			}
 		}
 	}
 
