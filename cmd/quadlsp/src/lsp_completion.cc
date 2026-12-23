@@ -193,7 +193,7 @@ static void setMarkdown(json_t* item, const std::string& text) {
 	json_object_set_new(item, "documentation", documentation);
 }
 
-static std::string joinNames(const std::vector<std::string>& names, const char* separator) {
+std::string joinNames(const std::vector<std::string>& names, const char* separator) {
 	std::string joined;
 	for (size_t i = 0; i < names.size(); i++) {
 		joined += (i > 0 ? separator : "") + names[i];
@@ -201,8 +201,7 @@ static std::string joinNames(const std::vector<std::string>& names, const char* 
 	return joined;
 }
 
-// "<T, U>" for a generic declaration, nothing otherwise
-static std::string typeParamSuffix(bool isGeneric, const std::vector<std::string>& typeParams) {
+std::string typeParamSuffix(bool isGeneric, const std::vector<std::string>& typeParams) {
 	return isGeneric ? "<" + joinNames(typeParams, ", ") + ">" : "";
 }
 

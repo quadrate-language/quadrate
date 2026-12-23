@@ -81,6 +81,12 @@ std::optional<std::pair<size_t, size_t>> lspFindUseModuleSpan(const std::string&
 // be used as a user-defined name.
 bool lspIsReservedName(const std::string& name);
 
+// The names with `separator` between them
+std::string joinNames(const std::vector<std::string>& names, const char* separator);
+
+// "<T, U>" for a generic declaration, nothing otherwise
+std::string typeParamSuffix(bool isGeneric, const std::vector<std::string>& typeParams);
+
 // Completion and hover information for a declared function: its signature as written
 // (receiver, `<…>` parameters, `( … -- … )` list, `!`), its parameters and call snippet
 FunctionInfo lspMakeFunctionInfo(const Qd::AstNodeFunctionDeclaration* funcNode);

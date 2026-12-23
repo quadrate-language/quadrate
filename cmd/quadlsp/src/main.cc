@@ -3164,263 +3164,121 @@ void QuadrateLSP::handleWorkspaceSymbols(const std::string& id, const std::strin
 	sendResult(id, result);
 }
 
-void QuadrateLSP::handleHover(const std::string& id, const std::string& uri, size_t line, size_t character) {
-	// Get document text
-	std::string documentText = getDocumentText(uri);
+// A Hover reply showing `markdown`
+static json_t* makeMarkdownHover(const std::string& markdown) {
+	json_t* contents = json_object();
+	json_object_set_new(contents, "kind", json_string("markdown"));
+	json_object_set_new(contents, "value", json_string(markdown.c_str()));
+	json_t* hover = json_object();
+	json_object_set_new(hover, "contents", contents);
+	return hover;
+}
 
-	json_t* result = json_null();
+// Hover for a function or method, from the current document (`moduleName` empty) or from a module.
+// Only the current document's functions list their inputs and outputs below the signature.
+static json_t* hoverForFunction(const FunctionInfo& func, const std::string& moduleName) {
+	std::ostringstream doc;
+	if (func.isMethod) {
+		doc << "**Method on:** `" << func.receiverType
+			<< typeParamSuffix(!func.receiverTypeParams.empty(), func.receiverTypeParams) << "`\n\n";
+	}
+	if (func.isGeneric) {
+		doc << "**Type parameters:** `" << typeParamSuffix(true, func.typeParams) << "`\n\n";
+	}
 
-	if (!documentText.empty()) {
-		std::string word = getWordAtPosition(documentText, line, character);
+	doc << "**" << (func.isMethod ? "Method" : "Function");
+	if (!moduleName.empty()) {
+		doc << " (from " << moduleName << ")";
+	}
+	doc << ":**\n```quadrate\n" << func.signature << "\n```";
+	if (!moduleName.empty()) {
+		return makeMarkdownHover(doc.str());
+	}
 
-		if (!word.empty()) {
-			// Check if it's a built-in instruction
-			std::string doc = getBuiltInDocumentation(word);
+	doc << "\n\n";
+	if (!func.inputParams.empty()) {
+		doc << "**Inputs:** `" << joinNames(func.inputParams, "`, `") << "`\n\n";
+	}
+	if (!func.outputParams.empty()) {
+		doc << "**Outputs:** `" << joinNames(func.outputParams, "`, `") << "`";
+	}
+	return makeMarkdownHover(doc.str());
+}
 
-			if (!doc.empty()) {
-				// Create hover response with documentation
-				result = json_object();
-				json_t* contents = json_object();
-				json_object_set_new(contents, "kind", json_string("markdown"));
-				json_object_set_new(contents, "value", json_string(doc.c_str()));
-				json_object_set_new(result, "contents", contents);
-			} else {
-				// Check if it's a user-defined function
-				std::vector<FunctionInfo> functions = extractFunctions(documentText);
-				for (const auto& func : functions) {
-					if (func.name == word) {
-						// Build documentation for user function
-						std::ostringstream docStream;
+// Hover for `moduleName::symbolName`: a function, constant or imported function declared in the
+// module file at `modulePath`. Returns nullptr if the module declares no such symbol.
+static json_t* hoverForModuleSymbol(
+		const std::string& modulePath, const std::string& moduleName, const std::string& symbolName) {
+	Qd::Ast ast;
+	Qd::IAstNode* root = lspParseModuleFile(modulePath, ast);
+	if (!root) {
+		return nullptr;
+	}
 
-						// Show if it's a method
-						if (func.isMethod) {
-							docStream << "**Method on:** `" << func.receiverType;
-							if (!func.receiverTypeParams.empty()) {
-								docStream << "<";
-								for (size_t i = 0; i < func.receiverTypeParams.size(); i++) {
-									if (i > 0) {
-										docStream << ", ";
-									}
-									docStream << func.receiverTypeParams[i];
-								}
-								docStream << ">";
-							}
-							docStream << "`\n\n";
-						}
+	for (size_t i = 0; i < root->childCount(); i++) {
+		Qd::IAstNode* child = root->child(i);
+		if (!child) {
+			continue;
+		}
 
-						// Show type parameters for generic functions
-						if (func.isGeneric) {
-							docStream << "**Type parameters:** `<";
-							for (size_t i = 0; i < func.typeParams.size(); i++) {
-								if (i > 0) {
-									docStream << ", ";
-								}
-								docStream << func.typeParams[i];
-							}
-							docStream << ">`\n\n";
-						}
-
-						docStream << "**" << (func.isMethod ? "Method" : "Function") << ":**\n```quadrate\n"
-								  << func.signature << "\n```\n\n";
-						if (!func.inputParams.empty()) {
-							docStream << "**Inputs:** ";
-							for (size_t i = 0; i < func.inputParams.size(); i++) {
-								if (i > 0) {
-									docStream << ", ";
-								}
-								docStream << "`" << func.inputParams[i] << "`";
-							}
-							docStream << "\n\n";
-						}
-						if (!func.outputParams.empty()) {
-							docStream << "**Outputs:** ";
-							for (size_t i = 0; i < func.outputParams.size(); i++) {
-								if (i > 0) {
-									docStream << ", ";
-								}
-								docStream << "`" << func.outputParams[i] << "`";
-							}
-						}
-
-						result = json_object();
-						json_t* contents = json_object();
-						json_object_set_new(contents, "kind", json_string("markdown"));
-						json_object_set_new(contents, "value", json_string(docStream.str().c_str()));
-						json_object_set_new(result, "contents", contents);
-						break;
-					}
-				}
-
-				// Check if it's a scoped identifier (module::symbol)
-				if (json_is_null(result) && word.find("::") != std::string::npos) {
-					size_t colonPos = word.find("::");
-					std::string moduleName = word.substr(0, colonPos);
-					std::string symbolName = word.substr(colonPos + 2);
-
-					// Get source directory from URI
-					std::string filePath = lspUriToPath(uri);
-					std::string sourceDir = std::filesystem::path(filePath).parent_path().string();
-
-					// Resolve module path
-					std::string modulePath = resolveModulePath(moduleName, sourceDir);
-
-					if (!modulePath.empty()) {
-						// Read and parse the module file
-						Qd::Ast ast;
-						Qd::IAstNode* root = lspParseModuleFile(modulePath, ast);
-						if (root) {
-							// Search for the symbol
-							for (size_t i = 0; i < root->childCount(); i++) {
-								Qd::IAstNode* child = root->child(i);
-
-								if (child && child->type() == Qd::IAstNode::Type::FUNCTION_DECLARATION) {
-									Qd::AstNodeFunctionDeclaration* funcNode =
-											static_cast<Qd::AstNodeFunctionDeclaration*>(child);
-									if (funcNode->name() == symbolName) {
-										// Build function documentation
-										std::ostringstream docStream;
-
-										// Show if it's a method
-										if (funcNode->hasReceiver()) {
-											docStream << "**Method on:** `" << funcNode->receiverType();
-											if (funcNode->hasReceiverTypeParams()) {
-												docStream << "<";
-												const auto& rTypeParams = funcNode->receiverTypeParams();
-												for (size_t j = 0; j < rTypeParams.size(); j++) {
-													if (j > 0) {
-														docStream << ", ";
-													}
-													docStream << rTypeParams[j];
-												}
-												docStream << ">";
-											}
-											docStream << "`\n\n";
-										}
-
-										// Show type parameters for generic functions
-										if (!funcNode->declaredParameters().empty()) {
-											docStream << "**Type parameters:** `<";
-											const auto typeParams = funcNode->declaredParameters();
-											for (size_t j = 0; j < typeParams.size(); j++) {
-												if (j > 0) {
-													docStream << ", ";
-												}
-												docStream << typeParams[j];
-											}
-											docStream << ">`\n\n";
-										}
-
-										docStream << "**" << (funcNode->hasReceiver() ? "Method" : "Function")
-												  << " (from " << moduleName << "):**\n```quadrate\n";
-
-										// Build full signature
-										if (funcNode->hasReceiver()) {
-											docStream << (funcNode->isStack() ? "fn (" : "def (")
-													  << funcNode->receiverName() << ":" << funcNode->receiverType();
-											if (funcNode->hasReceiverTypeParams()) {
-												docStream << "<";
-												const auto& rTypeParams = funcNode->receiverTypeParams();
-												for (size_t j = 0; j < rTypeParams.size(); j++) {
-													if (j > 0) {
-														docStream << ", ";
-													}
-													docStream << rTypeParams[j];
-												}
-												docStream << ">";
-											}
-											docStream << ") " << funcNode->name();
-										} else {
-											docStream << (funcNode->isStack() ? "fn " : "def ") << funcNode->name();
-										}
-
-										// Add type parameters
-										if (!funcNode->declaredParameters().empty()) {
-											docStream << "<";
-											const auto typeParams = funcNode->declaredParameters();
-											for (size_t j = 0; j < typeParams.size(); j++) {
-												if (j > 0) {
-													docStream << ", ";
-												}
-												docStream << typeParams[j];
-											}
-											docStream << ">";
-										}
-
-										docStream << "(";
-
-										// Inputs and outputs, a stack variable first in its list
-										const auto inputs = funcNode->inputItems();
-										for (size_t j = 0; j < inputs.size(); j++) {
-											docStream << (j > 0 ? " " : "") << inputs[j];
-										}
-										const auto outputs = funcNode->outputItems();
-										if (!inputs.empty() || !outputs.empty()) {
-											docStream << " -- ";
-										}
-										for (size_t j = 0; j < outputs.size(); j++) {
-											docStream << (j > 0 ? " " : "") << outputs[j];
-										}
-										docStream << ")";
-										if (funcNode->throws()) {
-											docStream << "!";
-										}
-										docStream << "\n```";
-
-										result = json_object();
-										json_t* contents = json_object();
-										json_object_set_new(contents, "kind", json_string("markdown"));
-										json_object_set_new(contents, "value", json_string(docStream.str().c_str()));
-										json_object_set_new(result, "contents", contents);
-										break;
-									}
-								} else if (child && child->type() == Qd::IAstNode::Type::CONSTANT_DECLARATION) {
-									Qd::AstNodeConstant* constNode = static_cast<Qd::AstNodeConstant*>(child);
-									if (constNode->name() == symbolName) {
-										// Build constant documentation
-										std::ostringstream docStream;
-										docStream << "**Constant (from " << moduleName << "):** `" << constNode->name()
-												  << " = " << constNode->value() << "`";
-
-										result = json_object();
-										json_t* contents = json_object();
-										json_object_set_new(contents, "kind", json_string("markdown"));
-										json_object_set_new(contents, "value", json_string(docStream.str().c_str()));
-										json_object_set_new(result, "contents", contents);
-										break;
-									}
-								} else if (child && child->type() == Qd::IAstNode::Type::IMPORT_STATEMENT) {
-									// Check for imported functions (like stdlib)
-									Qd::AstNodeImport* importNode = static_cast<Qd::AstNodeImport*>(child);
-									const auto& importedFuncs = importNode->functions();
-									for (const auto& importedFunc : importedFuncs) {
-										if (importedFunc->name == symbolName) {
-											// Build imported function documentation
-											std::ostringstream docStream;
-											docStream << "**Function (from " << moduleName << "):** `"
-													  << lspMakeImportedFunctionInfo(*importedFunc, "").signature << "`";
-
-											result = json_object();
-											json_t* contents = json_object();
-											json_object_set_new(contents, "kind", json_string("markdown"));
-											json_object_set_new(
-													contents, "value", json_string(docStream.str().c_str()));
-											json_object_set_new(result, "contents", contents);
-											break;
-										}
-									}
-									if (!json_is_null(result)) {
-										break;
-									}
-								}
-							}
-						}
-					}
+		if (child->type() == Qd::IAstNode::Type::FUNCTION_DECLARATION) {
+			const auto* funcNode = static_cast<Qd::AstNodeFunctionDeclaration*>(child);
+			if (funcNode->name() == symbolName) {
+				return hoverForFunction(lspMakeFunctionInfo(funcNode), moduleName);
+			}
+		} else if (child->type() == Qd::IAstNode::Type::CONSTANT_DECLARATION) {
+			const auto* constNode = static_cast<Qd::AstNodeConstant*>(child);
+			if (constNode->name() == symbolName) {
+				return makeMarkdownHover("**Constant (from " + moduleName + "):** `" + constNode->name() + " = " +
+										 constNode->value() + "`");
+			}
+		} else if (child->type() == Qd::IAstNode::Type::IMPORT_STATEMENT) {
+			// Functions of a native library, as much of the stdlib is
+			const auto* importNode = static_cast<Qd::AstNodeImport*>(child);
+			for (const auto& importedFunc : importNode->functions()) {
+				if (importedFunc->name == symbolName) {
+					return makeMarkdownHover("**Function (from " + moduleName + "):** `" +
+											 lspMakeImportedFunctionInfo(*importedFunc, "").signature + "`");
 				}
 			}
 		}
 	}
+	return nullptr;
+}
 
-	sendResult(id, result);
+void QuadrateLSP::handleHover(const std::string& id, const std::string& uri, size_t line, size_t character) {
+	const std::string documentText = getDocumentText(uri);
+	const std::string word = getWordAtPosition(documentText, line, character);
+	if (word.empty()) {
+		sendResult(id, json_null());
+		return;
+	}
+
+	const std::string builtInDoc = getBuiltInDocumentation(word);
+	if (!builtInDoc.empty()) {
+		sendResult(id, makeMarkdownHover(builtInDoc));
+		return;
+	}
+
+	for (const auto& func : extractFunctions(documentText)) {
+		if (func.name == word) {
+			sendResult(id, hoverForFunction(func, ""));
+			return;
+		}
+	}
+
+	// A scoped identifier, module::symbol
+	json_t* hover = nullptr;
+	const size_t colonPos = word.find("::");
+	if (colonPos != std::string::npos) {
+		const std::string moduleName = word.substr(0, colonPos);
+		const std::string sourceDir = std::filesystem::path(lspUriToPath(uri)).parent_path().string();
+		const std::string modulePath = resolveModulePath(moduleName, sourceDir);
+		if (!modulePath.empty()) {
+			hover = hoverForModuleSymbol(modulePath, moduleName, word.substr(colonPos + 2));
+		}
+	}
+	sendResult(id, hover ? hover : json_null());
 }
 
 void QuadrateLSP::handleSignatureHelp(const std::string& id, const std::string& uri, size_t line, size_t character) {

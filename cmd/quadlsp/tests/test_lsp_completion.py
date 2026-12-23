@@ -528,6 +528,60 @@ fn main() {{
             self.assert_test(f'"label": "{risky}"' in json.dumps(sig), "Signature help shows the import's signature",
                              str(sig))
 
+    def test_hover_text(self):
+        """Hover on each kind of symbol, from the document and from a module"""
+        print("\n=== Testing Hover Text ===")
+
+        declarations = """pub struct Box<T> {
+    v:T
+}
+
+pub fn pair<..a, T>(..a x:T y:i64 -- ..a x:T)! {
+    drop
+}
+
+pub def (b:Box<T>) get<T>(n:i64 -- r:i64) {
+    n
+}
+
+pub const LIMIT = 42
+"""
+        pair = "fn pair<..a, T>(..a x:T y:i64 -- ..a x:T)!"
+        get = "def (b:Box<T>) get<T>(n:i64 -- r:i64)"
+
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "hovermod"))
+            with open(os.path.join(root, "hovermod", "module.qd"), "w") as f:
+                f.write(declarations)
+
+            def check(name, uri, line, character, expected):
+                position = {"textDocument": {"uri": uri}, "position": {"line": line, "character": character}}
+                result = (self.session.send_request("textDocument/hover", position) or {}).get("result", "no reply")
+                want = expected and {"contents": {"kind": "markdown", "value": expected}}
+                self.assert_test(result == want, name, str(result))
+
+            uri = f"file://{root}/own.qd"
+            self.open_document(uri, declarations)
+            check("Hover on a generic function", uri, 4, 8,
+                  f"**Type parameters:** `<..a, T>`\n\n**Function:**\n```quadrate\n{pair}\n```\n\n"
+                  "**Inputs:** `x:T`, `y:i64`\n\n**Outputs:** `x:T`")
+            check("Hover on a method", uri, 8, 20,
+                  f"**Method on:** `Box<T>`\n\n**Type parameters:** `<T>`\n\n"
+                  f"**Method:**\n```quadrate\n{get}\n```\n\n**Inputs:** `n:i64`\n\n**Outputs:** `r:i64`")
+
+            uri = f"file://{root}/user.qd"
+            self.open_document(uri, "use hovermod\n\nfn main() {\n    hovermod::pair\n    hovermod::get\n"
+                                    "    hovermod::LIMIT\n    hovermod::missing\n    missing::pair\n}\n")
+            check("Hover on a module's generic function", uri, 3, 16,
+                  f"**Type parameters:** `<..a, T>`\n\n**Function (from hovermod):**\n```quadrate\n{pair}\n```")
+            check("Hover on a module's method", uri, 4, 16,
+                  f"**Method on:** `Box<T>`\n\n**Type parameters:** `<T>`\n\n"
+                  f"**Method (from hovermod):**\n```quadrate\n{get}\n```")
+            check("Hover on a module's constant", uri, 5, 16, "**Constant (from hovermod):** `LIMIT = 42`")
+            check("Hover on a name the module lacks", uri, 6, 16, None)
+            check("Hover on an unknown module", uri, 7, 16, None)
+            check("Hover on a blank line", uri, 1, 0, None)
+
     # ============================================================================
     # Field access completion tests
     # ============================================================================
@@ -662,6 +716,7 @@ fn main() {
             # Module completion tests
             self.test_module_prefix_completion()
             self.test_imported_function_signatures()
+            self.test_hover_text()
 
             # Field access tests
             self.test_field_access_completion()
