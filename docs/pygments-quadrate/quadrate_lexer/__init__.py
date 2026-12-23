@@ -9,7 +9,7 @@ __all__ = ['QuadrateLexer']
 
 
 class QuadrateLexer(RegexLexer):
-    """Pygments lexer for Quadrate, a stack-based programming language."""
+    """Pygments lexer for Quadrate, a statically typed, stack-based concatenative language."""
 
     name = 'Quadrate'
     aliases = ['quadrate', 'qd']

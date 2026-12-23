@@ -1,6 +1,6 @@
 # Quadrate
 
-A stack-based concatenative programming language with static typing and LLVM compilation.
+Quadrate is a statically typed, stack-based concatenative language that compiles to native code via LLVM.
 
 > **Quadrate is under active development. Language syntax and standard library interfaces may change in future releases.**
 
@@ -10,7 +10,7 @@ fn main() {
 }
 ```
 
-Quadrate is a concatenative language where data flows through a stack. Operations consume values from the stack and produce new values. Function signatures explicitly declare stack effects, enabling compile-time validation.
+Programs are built by placing operations one after another, with data flowing between them on a stack ([what "concatenative" means](about.md#what-concatenative-means)). Operations consume values from the stack and produce new values. Function signatures explicitly declare stack effects, enabling compile-time validation.
 
 ## Core concepts
 

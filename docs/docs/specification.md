@@ -34,7 +34,7 @@ This document provides a complete specification of the Quadrate programming lang
 
 ## 1. Introduction
 
-Quadrate is a **stack-based programming language** that compiles to native code via LLVM. It combines the simplicity of stack-based execution with modern features like generics, closures, and a module system.
+Quadrate is a statically typed, **stack-based concatenative language** that compiles to native code via LLVM. It combines the simplicity of stack-based execution with modern features like generics, closures, and a module system.
 
 ### 1.1 Design Principles
 

@@ -1,6 +1,6 @@
 # Quadrate
 
-A stack-based language that compiles to native code via LLVM.
+Quadrate is a statically typed, stack-based concatenative language that compiles to native code via LLVM.
 
 > For users: see **https://quad.r8.rs** for documentation, tutorials, and the online playground.
 
