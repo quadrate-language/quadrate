@@ -1,14 +1,38 @@
 #!/usr/bin/env python3
 """
 Extended test suite for Quadrate Language Server Protocol (LSP)
-Covers edge cases, error handling, and comprehensive protocol testing
+Covers edge cases, document notifications and published diagnostics.
+Bad framing, unknown methods and huge documents are in test_lsp_robustness.py.
 """
 
 import json
 import subprocess
 import sys
-import time
 from pathlib import Path
+
+TIMEOUT = 10
+
+
+def frame(message):
+    body = json.dumps(message).encode()
+    return b"Content-Length: %d\r\n\r\n" % len(body) + body
+
+
+def notification(method, params):
+    return {"jsonrpc": "2.0", "method": method, "params": params}
+
+
+def did_open(uri, text):
+    return notification("textDocument/didOpen", {
+        "textDocument": {"uri": uri, "languageId": "quadrate", "version": 1, "text": text}})
+
+
+# quadlint is a separate program that may not be on PATH, so its warnings are
+# switched off: what these tests check is the server's own diagnostics.
+INIT = {"jsonrpc": "2.0", "id": 1, "method": "initialize",
+        "params": {"processId": None, "rootUri": None, "capabilities": {},
+                   "initializationOptions": {"lint": {"enabled": False}}}}
+
 
 class ExtendedLSPTester:
     def __init__(self, lsp_path):
@@ -59,73 +83,34 @@ class ExtendedLSPTester:
             print(f"  ✗ {test_name}")
             return False
 
-    def test_malformed_json(self):
-        """Test handling of malformed JSON"""
-        print("\n=== Testing Malformed JSON ===")
-
-        # Test with invalid JSON (should not crash)
-        malformed = b'Content-Length: 20\r\n\r\n{invalid json here}'
+    def survives(self, messages, test_name):
+        """Send messages to one server, which must exit by itself and not on a
+        signal. Returns everything it sent back, or [] if it did not survive."""
+        data = b"".join(frame(m) for m in [INIT] + messages)
         try:
-            result = subprocess.run(
-                [self.lsp_path],
-                input=malformed,
-                capture_output=True,
-                timeout=1
-            )
-            # Server should not crash, just handle gracefully
-            self.assert_test(result.returncode >= 0, "Server handles malformed JSON without crashing")
-        except:
-            self.assert_test(False, "Server crashed on malformed JSON")
-
-    def test_missing_content_length(self):
-        """Test request without Content-Length header"""
-        print("\n=== Testing Missing Content-Length ===")
-
-        malformed = b'{"jsonrpc":"2.0","id":1,"method":"shutdown"}'
-        try:
-            result = subprocess.run(
-                [self.lsp_path],
-                input=malformed,
-                capture_output=True,
-                timeout=1
-            )
-            self.assert_test(True, "Server handles missing Content-Length")
+            result = subprocess.run([self.lsp_path], input=data, capture_output=True, timeout=TIMEOUT)
         except subprocess.TimeoutExpired:
-            self.assert_test(True, "Server waits for proper headers")
+            self.assert_test(False, f"{test_name} (server hung)")
+            return []
+        if result.returncode < 0:
+            self.assert_test(False, f"{test_name} (server died on signal {-result.returncode})")
+            return []
+        self.assert_test(True, test_name)
 
-    def test_wrong_content_length(self):
-        """Test request with incorrect Content-Length"""
-        print("\n=== Testing Wrong Content-Length ===")
+        responses = []
+        rest = result.stdout
+        while rest:
+            header, _, rest = rest.partition(b"\r\n\r\n")
+            length = int(header.split(b":")[1])
+            responses.append(json.loads(rest[:length]))
+            rest = rest[length:]
+        return responses
 
-        request = '{"jsonrpc":"2.0","id":1,"method":"shutdown","params":{}}'
-        wrong_length = len(request) + 100
-        malformed = f'Content-Length: {wrong_length}\r\n\r\n{request}'.encode()
-
-        try:
-            result = subprocess.run(
-                [self.lsp_path],
-                input=malformed,
-                capture_output=True,
-                timeout=2
-            )
-            self.assert_test(True, "Server handles incorrect Content-Length")
-        except subprocess.TimeoutExpired:
-            self.assert_test(True, "Server waits for correct content length")
-
-    def test_unknown_method(self):
-        """Test request with unknown method"""
-        print("\n=== Testing Unknown Method ===")
-
-        request = {
-            "jsonrpc": "2.0",
-            "id": 999,
-            "method": "unknownMethod",
-            "params": {}
-        }
-
-        response = self.send_request(request)
-        # Server might not respond to unknown methods, but shouldn't crash
-        self.assert_test(True, "Server handles unknown method")
+    @staticmethod
+    def published(responses, uri):
+        """The diagnostics list of each publishDiagnostics sent for uri, in order"""
+        return [r["params"]["diagnostics"] for r in responses
+                if r.get("method") == "textDocument/publishDiagnostics" and r["params"]["uri"] == uri]
 
     def test_initialize_twice(self):
         """Test calling initialize twice"""
@@ -154,22 +139,10 @@ class ExtendedLSPTester:
         """Test notification (request without ID)"""
         print("\n=== Testing Notification (No ID) ===")
 
-        request = {
-            "jsonrpc": "2.0",
-            "method": "textDocument/didOpen",
-            "params": {
-                "textDocument": {
-                    "uri": "file:///tmp/test.qd",
-                    "languageId": "quadrate",
-                    "version": 1,
-                    "text": "fn main() { 5 10 + print }"
-                }
-            }
-        }
-
-        # Notifications don't expect responses
-        response = self.send_request(request, timeout=1)
-        self.assert_test(True, "Notification sent without error")
+        responses = self.survives([did_open("file:///tmp/test.qd", "fn main() { 5 10 + print }")],
+                                  "Notification doesn't crash server")
+        replies = [r for r in responses if "method" not in r]
+        self.assert_test([r.get("id") for r in replies] == [1], "Only initialize gets a response")
 
     def test_completion_with_invalid_position(self):
         """Test completion with out-of-bounds position"""
@@ -223,51 +196,19 @@ class ExtendedLSPTester:
         """Test document open, change, save sequence"""
         print("\n=== Testing Document Lifecycle ===")
 
-        # didOpen
-        open_request = {
-            "jsonrpc": "2.0",
-            "method": "textDocument/didOpen",
-            "params": {
-                "textDocument": {
-                    "uri": "file:///tmp/lifecycle.qd",
-                    "languageId": "quadrate",
-                    "version": 1,
-                    "text": "fn test() {}"
-                }
-            }
-        }
-        self.send_request(open_request, timeout=1)
-        self.assert_test(True, "didOpen notification sent")
-
-        # didChange
-        change_request = {
-            "jsonrpc": "2.0",
-            "method": "textDocument/didChange",
-            "params": {
-                "textDocument": {
-                    "uri": "file:///tmp/lifecycle.qd",
-                    "version": 2
-                },
-                "contentChanges": [
-                    {"text": "fn test() { 5 10 + }"}
-                ]
-            }
-        }
-        self.send_request(change_request, timeout=1)
-        self.assert_test(True, "didChange notification sent")
-
-        # didSave
-        save_request = {
-            "jsonrpc": "2.0",
-            "method": "textDocument/didSave",
-            "params": {
-                "textDocument": {
-                    "uri": "file:///tmp/lifecycle.qd"
-                }
-            }
-        }
-        self.send_request(save_request, timeout=1)
-        self.assert_test(True, "didSave notification sent")
+        uri = "file:///tmp/lifecycle.qd"
+        responses = self.survives([
+            did_open(uri, "fn before() {}"),
+            notification("textDocument/didChange", {
+                "textDocument": {"uri": uri, "version": 2},
+                "contentChanges": [{"text": "fn after() {}"}]}),
+            notification("textDocument/didSave", {"textDocument": {"uri": uri}}),
+            {"jsonrpc": "2.0", "id": 2, "method": "textDocument/documentSymbol",
+             "params": {"textDocument": {"uri": uri}}},
+        ], "Open, change and save don't crash server")
+        symbols = next((r.get("result") for r in responses if r.get("id") == 2), None) or []
+        names = [symbol["name"] for symbol in symbols]
+        self.assert_test(names == ["after"], f"Changed text is kept after save (symbols: {names})")
 
     def test_completion_items_structure(self):
         """Test detailed completion items structure"""
@@ -346,21 +287,9 @@ class ExtendedLSPTester:
     print
 }"""
 
-        request = {
-            "jsonrpc": "2.0",
-            "method": "textDocument/didOpen",
-            "params": {
-                "textDocument": {
-                    "uri": "file:///tmp/valid.qd",
-                    "languageId": "quadrate",
-                    "version": 1,
-                    "text": valid_code
-                }
-            }
-        }
-
-        response = self.send_request(request, timeout=1)
-        self.assert_test(True, "Valid code doesn't crash server")
+        uri = "file:///tmp/valid.qd"
+        published = self.published(self.survives([did_open(uri, valid_code)], "Valid code doesn't crash server"), uri)
+        self.assert_test(published == [[]], f"Valid code publishes an empty diagnostics list (got {published})")
 
     def test_diagnostics_with_invalid_code(self):
         """Test diagnostics with invalid Quadrate code"""
@@ -371,78 +300,24 @@ class ExtendedLSPTester:
     random words here
 }"""
 
-        request = {
-            "jsonrpc": "2.0",
-            "method": "textDocument/didOpen",
-            "params": {
-                "textDocument": {
-                    "uri": "file:///tmp/invalid.qd",
-                    "languageId": "quadrate",
-                    "version": 1,
-                    "text": invalid_code
-                }
-            }
-        }
-
-        response = self.send_request(request, timeout=2)
-        self.assert_test(True, "Invalid code doesn't crash server")
+        uri = "file:///tmp/invalid.qd"
+        published = self.published(self.survives([did_open(uri, invalid_code)], "Invalid code doesn't crash server"), uri)
+        self.assert_test(len(published) == 1 and len(published[0]) > 0, "Invalid code publishes diagnostics")
+        line = published[0][0]["range"]["start"]["line"] if published and published[0] else None
+        self.assert_test(line == 1, f"First diagnostic is on the first bad line (got {line}, 0-based)")
 
     def test_empty_document(self):
         """Test with empty document"""
         print("\n=== Testing Empty Document ===")
 
-        request = {
-            "jsonrpc": "2.0",
-            "method": "textDocument/didOpen",
-            "params": {
-                "textDocument": {
-                    "uri": "file:///tmp/empty.qd",
-                    "languageId": "quadrate",
-                    "version": 1,
-                    "text": ""
-                }
-            }
-        }
-
-        response = self.send_request(request, timeout=1)
-        self.assert_test(True, "Empty document handled")
-
-        # Try completion on empty doc
-        comp_request = {
-            "jsonrpc": "2.0",
-            "id": 30,
-            "method": "textDocument/completion",
-            "params": {
-                "textDocument": {"uri": "file:///tmp/empty.qd"},
-                "position": {"line": 0, "character": 0}
-            }
-        }
-
-        response = self.send_request(comp_request)
-        self.assert_test(response is not None, "Completion works on empty document")
-
-    def test_very_large_document(self):
-        """Test with very large document"""
-        print("\n=== Testing Large Document ===")
-
-        # Generate large document
-        large_code = "fn test() {\n" + "    5 10 add\n" * 1000 + "}\n"
-
-        request = {
-            "jsonrpc": "2.0",
-            "method": "textDocument/didOpen",
-            "params": {
-                "textDocument": {
-                    "uri": "file:///tmp/large.qd",
-                    "languageId": "quadrate",
-                    "version": 1,
-                    "text": large_code
-                }
-            }
-        }
-
-        response = self.send_request(request, timeout=5)
-        self.assert_test(True, "Large document handled")
+        uri = "file:///tmp/empty.qd"
+        responses = self.survives([
+            did_open(uri, ""),
+            {"jsonrpc": "2.0", "id": 30, "method": "textDocument/completion",
+             "params": {"textDocument": {"uri": uri}, "position": {"line": 0, "character": 0}}},
+        ], "Empty document doesn't crash server")
+        self.assert_test(any(r.get("id") == 30 and "result" in r for r in responses),
+                         "Completion works on empty document")
 
     def test_special_characters_in_uri(self):
         """Test URIs with special characters"""
@@ -516,28 +391,16 @@ class ExtendedLSPTester:
         """Test UTF-8 characters in documents"""
         print("\n=== Testing UTF-8 Support ===")
 
-        utf8_code = """fn test() {
+        utf8_code = """fn main() {
     // Комментарий по-русски
     // コメント in 日本語
     // Commentaire en français
-    5 10 add
+    5 10 + print
 }"""
 
-        request = {
-            "jsonrpc": "2.0",
-            "method": "textDocument/didOpen",
-            "params": {
-                "textDocument": {
-                    "uri": "file:///tmp/utf8.qd",
-                    "languageId": "quadrate",
-                    "version": 1,
-                    "text": utf8_code
-                }
-            }
-        }
-
-        response = self.send_request(request, timeout=2)
-        self.assert_test(True, "UTF-8 content handled")
+        uri = "file:///tmp/utf8.qd"
+        published = self.published(self.survives([did_open(uri, utf8_code)], "UTF-8 content doesn't crash server"), uri)
+        self.assert_test(published == [[]], f"UTF-8 comments publish no diagnostics (got {published})")
 
     def run_all_tests(self):
         """Run all extended tests"""
@@ -546,10 +409,6 @@ class ExtendedLSPTester:
         print("=" * 60)
 
         # Protocol tests
-        self.test_malformed_json()
-        self.test_missing_content_length()
-        self.test_wrong_content_length()
-        self.test_unknown_method()
         self.test_initialize_twice()
         self.test_request_without_id()
 
@@ -560,7 +419,6 @@ class ExtendedLSPTester:
         # Document tests
         self.test_text_document_lifecycle()
         self.test_empty_document()
-        self.test_very_large_document()
         self.test_utf8_in_documents()
 
         # Diagnostics tests
