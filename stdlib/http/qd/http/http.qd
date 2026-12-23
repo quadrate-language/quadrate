@@ -199,7 +199,8 @@ import "libhttp.a" as "http" {
 	/// @example req 5000 http::timeout
 	pub fn timeout(req:ptr ms:i64 -- )
 
-	/// Execute HTTP request. A chunked response body is decoded. The `Host` header
+	/// Execute HTTP request. A chunked response body is decoded, and interim responses such
+	/// as 100 Continue and 103 Early Hints are skipped. The `Host` header
 	/// carries the port when it is not the scheme's default, and `Content-Length` is sent
 	/// whenever a body was set, even an empty one.
 	/// @param req ptr Request object
@@ -300,7 +301,7 @@ import "libhttp.a" as "http" {
 	/// @example e ":8080" http::handle_one! -> handled
 	pub fn handle_one(engine:ptr addr:str -- handled:i64)!
 
-	/// Stop the server.
+	/// Stop the server: `run` returns, and `handle_one` stops listening. May be called from a handler or another thread while `run` is running.
 	/// @param engine ptr Engine
 	/// @example e http::stop
 	pub fn stop(engine:ptr -- )

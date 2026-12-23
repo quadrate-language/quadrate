@@ -410,9 +410,11 @@ typedef struct {
 	size_t next_chunk;				   // for BODY_CHUNKED: the first chunk not yet checked
 } response_head_t;
 
-// Parse the status line and headers in `data`, `head_len` bytes with the blank line.
+// Parse the status line and headers from `start` to `head_end` in `buf`, the blank line included.
 // `is_head` says the request was a HEAD, whose response has the headers of a body only.
-static bool parse_head(const char* data, size_t head_len, bool is_head, response_head_t* out) {
+static bool parse_head(const char* buf, size_t start, size_t head_end, bool is_head, response_head_t* out) {
+	const char* data = buf + start;
+	const size_t head_len = head_end - start;
 	if (head_len < 12 || strncmp(data, "HTTP/1.", 7) != 0) {
 		return false;
 	}
@@ -425,10 +427,10 @@ static bool parse_head(const char* data, size_t head_len, bool is_head, response
 	const char* header_end = data + head_len - 4;
 	const char* first_header = memchr(data, '\n', (size_t)(header_end - data));
 	first_header = first_header ? first_header + 1 : header_end;
-	out->headers = (size_t)(first_header - data);
+	out->headers = (size_t)(first_header - buf);
 	out->headers_len = (size_t)(header_end - first_header);
-	out->body = head_len;
-	out->next_chunk = head_len;
+	out->body = head_end;
+	out->next_chunk = head_end;
 	out->content_length = 0;
 
 	size_t te_len;
@@ -527,9 +529,12 @@ static size_t dechunk(char* body, size_t len) {
 }
 
 // Read a response into `buf`, at most `max` bytes of it, and no further than its own framing
-// says it goes: the server may keep the connection open after it
+// says it goes: the server may keep the connection open after it. Interim responses, such as
+// 100 Continue, may come first: they are skipped, but stay in `buf` and count towards `max`.
 static int receive_response(conn_t* conn, size_t max, bool is_head, qd_string_builder_t* buf, response_head_t* head) {
 	bool have_head = false;
+	size_t start = 0;	   // of the head to parse next
+	size_t unsearched = 0; // where the blank line that ends it may begin
 	for (;;) {
 		char chunk[8192];
 		// One byte past the maximum tells a response of just that size from a larger one
@@ -547,17 +552,27 @@ static int receive_response(conn_t* conn, size_t max, bool is_head, qd_string_bu
 			return head->framing == BODY_UNTIL_CLOSE ? HTTP_OK : HTTP_ERR_RECEIVE;
 		}
 
-		// The blank line may have begun in what was read before
-		const size_t unsearched = buf->length > 3 ? buf->length - 3 : 0;
 		if (!qd_sb_append(buf, chunk, (size_t)got)) {
 			return HTTP_ERR_MEMORY;
 		}
-		if (!have_head) {
+		while (!have_head) {
 			const char* end = memmem(buf->data + unsearched, buf->length - unsearched, "\r\n\r\n", 4);
-			if (end) {
-				if (!parse_head(buf->data, (size_t)(end - buf->data) + 4, is_head, head)) {
-					return HTTP_ERR_PARSE;
+			if (!end) {
+				// It may have begun in what was read so far
+				if (buf->length > unsearched + 3) {
+					unsearched = buf->length - 3;
 				}
+				break;
+			}
+			const size_t head_end = (size_t)(end - buf->data) + 4;
+			if (!parse_head(buf->data, start, head_end, is_head, head)) {
+				return HTTP_ERR_PARSE;
+			}
+			// 101 is final: what follows it is no longer HTTP
+			if (head->status < 200 && head->status != 101) {
+				start = head_end;
+				unsearched = head_end;
+			} else {
 				have_head = true;
 			}
 		}

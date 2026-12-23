@@ -66,11 +66,11 @@ typedef struct {
 
 /** HTTP Engine */
 typedef struct {
+	// The socket http::handle_one listens on, or -1. http::run keeps its own to itself.
 	int server_fd;
-	// Whether http::handle_one opened server_fd, rather than http::run, which closes its own
-	bool polled;
-	// `http::stop` runs in a handler's thread while `http::run` waits in accept
-	atomic_bool running;
+	// The write end of the pipe that ends http::run, or -1 when it is not running. Whoever
+	// takes it out closes it: http::stop, from any thread, or an http::run that fails.
+	atomic_int stop_fd;
 
 	// Routes
 	http_route_t routes[HTTP_MAX_ROUTES];
@@ -426,7 +426,7 @@ int usr_http_engine(qd_context* ctx) {
 		qd_fatal_raise(ctx, "http::engine", "Out of memory");
 	}
 	engine->server_fd = -1;
-	atomic_init(&engine->running, false);
+	atomic_init(&engine->stop_fd, -1);
 	return qd_push_p(ctx, engine);
 }
 
@@ -758,11 +758,15 @@ static int connection_limit(void) {
 	return HTTP_MAX_CONNECTIONS;
 }
 
+static bool set_nonblocking(int fd, bool on) {
+	const int flags = fcntl(fd, F_GETFL);
+	return flags >= 0 && fcntl(fd, F_SETFL, on ? flags | O_NONBLOCK : flags & ~O_NONBLOCK) == 0;
+}
+
 // Answer 503 without waiting for the client, as this runs on the thread that accepts. The
 // answer fits the empty send buffer of a new connection.
 static void refuse_connection(int client_fd) {
-	const int flags = fcntl(client_fd, F_GETFL);
-	if (flags >= 0 && fcntl(client_fd, F_SETFL, flags | O_NONBLOCK) == 0) {
+	if (set_nonblocking(client_fd, true)) {
 		send_text(client_fd, 503, NULL, http_status_text(503));
 		// Closing with the request unread would reset the connection, and may cost the
 		// client the answer. This takes what has arrived, up to a full head.
@@ -798,7 +802,19 @@ static bool start_request(http_engine_t* engine, int client_fd, atomic_int* user
 	return true;
 }
 
-// Listen on `addr`, which is released, into `fd`. 0, or the error raised as `op`.
+// Take a connection from a socket listen_on opened. NET_SOCKET_INVALID with errno set when
+// there is none.
+static int accept_client(int server_fd) {
+	const int client_fd = net_platform_accept(server_fd);
+	if (client_fd != NET_SOCKET_INVALID) {
+		// Some systems have the connection inherit O_NONBLOCK, and the sends need it off
+		set_nonblocking(client_fd, false);
+	}
+	return client_fd;
+}
+
+// Listen on `addr`, which is released, into `fd`, a non-blocking socket: a client may leave
+// between the poll and the accept, which must not wait for another. 0, or the error raised as `op`.
 static int listen_on(qd_context* ctx, const char* op, qd_string_t* addr, int* fd) {
 	char host[256];
 	int port;
@@ -821,9 +837,12 @@ static int listen_on(qd_context* ctx, const char* op, qd_string_t* addr, int* fd
 	if (server_fd < 0) {
 		return qd_fail(ctx, HTTP_ERR_BIND, "%s: could not create the server socket: %s", op, strerror(errno));
 	}
+	// A program a handler starts would keep the port open after http::stop
+	fcntl(server_fd, F_SETFD, FD_CLOEXEC);
 	int opt = 1;
 	setsockopt(server_fd, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));
-	if (bind(server_fd, (struct sockaddr*)&server_addr, sizeof(server_addr)) < 0 || listen(server_fd, 128) < 0) {
+	if (bind(server_fd, (struct sockaddr*)&server_addr, sizeof(server_addr)) < 0 || !set_nonblocking(server_fd, true) ||
+			listen(server_fd, 128) < 0) {
 		const int err = errno;
 		close(server_fd);
 		return qd_fail(ctx, HTTP_ERR_BIND, "%s: could not listen on %s:%d: %s", op, host, port, strerror(err));
@@ -834,11 +853,35 @@ static int listen_on(qd_context* ctx, const char* op, qd_string_t* addr, int* fd
 
 // Close the socket http::handle_one listens on, if there is one
 static void close_polled(http_engine_t* engine) {
-	if (engine->polled) {
+	if (engine->server_fd >= 0) {
 		close(engine->server_fd);
 		engine->server_fd = -1;
-		engine->polled = false;
 	}
+}
+
+// Open the pipe http::stop ends http::run with. The end to read, or -1 with errno set.
+static int open_stop_pipe(http_engine_t* engine) {
+	int fds[2];
+	if (pipe(fds) != 0) {
+		return -1;
+	}
+	fcntl(fds[0], F_SETFD, FD_CLOEXEC);
+	fcntl(fds[1], F_SETFD, FD_CLOEXEC);
+	atomic_store(&engine->stop_fd, fds[1]);
+	return fds[0];
+}
+
+static void close_stop_pipe(http_engine_t* engine, int read_fd) {
+	const int write_fd = atomic_exchange(&engine->stop_fd, -1);
+	if (write_fd >= 0) {
+		close(write_fd);
+	} else {
+		// http::stop has it. Closing this end before it has written would raise SIGPIPE.
+		char byte;
+		while (read(read_fd, &byte, 1) < 0 && errno == EINTR) {
+		}
+	}
+	close(read_fd);
 }
 
 // Stack signature: ( engine:ptr addr:str -- )!
@@ -849,29 +892,46 @@ int usr_http_run(qd_context* ctx) {
 	http_engine_t* engine = (http_engine_t*)handle;
 
 	close_polled(engine);
-	int server_fd;
-	const int failed = listen_on(ctx, "http::run", addr, &server_fd);
-	if (failed) {
-		return failed;
-	}
-
 	atomic_int* users = malloc(sizeof(atomic_int));
 	if (!users) {
-		close(server_fd);
+		qd_string_release(addr);
 		qd_fatal_raise(ctx, "http::run", "Out of memory");
 	}
 	atomic_init(users, 1);
 	const int limit = connection_limit();
 
-	engine->server_fd = server_fd;
-	atomic_store(&engine->running, true);
+	// Before listening, so that http::stop works from when the first client can connect
+	const int stop_fd = open_stop_pipe(engine);
+	if (stop_fd < 0) {
+		const int err = errno;
+		qd_string_release(addr);
+		free(users);
+		return qd_fail(ctx, HTTP_ERR_BIND, "http::run: could not create a pipe: %s", strerror(err));
+	}
+	int server_fd;
+	const int failed = listen_on(ctx, "http::run", addr, &server_fd);
+	if (failed) {
+		close_stop_pipe(engine, stop_fd);
+		free(users);
+		return failed;
+	}
 
-	while (atomic_load(&engine->running)) {
-		const int client_fd = net_platform_accept(server_fd);
+	struct pollfd fds[] = {{.fd = server_fd, .events = POLLIN}, {.fd = stop_fd, .events = POLLIN}};
+	for (;;) {
+		if (poll(fds, 2, -1) < 0) {
+			if (errno != EINTR) {
+				thrd_sleep(&(struct timespec){.tv_nsec = HTTP_ACCEPT_RETRY_MS * 1000000L}, NULL);
+			}
+			continue;
+		}
+		if (fds[1].revents) {
+			break;
+		}
+		const int client_fd = accept_client(server_fd);
 		if (client_fd == NET_SOCKET_INVALID) {
 			// Out of descriptors, it would fail again at once, for as long as that lasts.
-			// ECONNABORTED is only a client that left before its turn.
-			if (errno != ECONNABORTED && atomic_load(&engine->running)) {
+			// The others are only a client that left before its turn.
+			if (errno != ECONNABORTED && errno != EAGAIN && errno != EWOULDBLOCK) {
 				thrd_sleep(&(struct timespec){.tv_nsec = HTTP_ACCEPT_RETRY_MS * 1000000L}, NULL);
 			}
 			continue;
@@ -883,7 +943,7 @@ int usr_http_run(qd_context* ctx) {
 
 	release_users(users);
 	close(server_fd);
-	engine->server_fd = -1;
+	close_stop_pipe(engine, stop_fd);
 	return qd_push_i(ctx, HTTP_OK);
 }
 
@@ -896,32 +956,17 @@ int usr_http_handle_one(qd_context* ctx) {
 	if (engine->server_fd >= 0) {
 		qd_string_release(addr);
 	} else {
-		int server_fd;
-		const int failed = listen_on(ctx, "http::handle_one", addr, &server_fd);
+		const int failed = listen_on(ctx, "http::handle_one", addr, &engine->server_fd);
 		if (failed) {
 			return failed;
 		}
-		// A client may leave between the poll and the accept, which must not wait for another
-		const int flags = fcntl(server_fd, F_GETFL);
-		if (flags < 0 || fcntl(server_fd, F_SETFL, flags | O_NONBLOCK) < 0) {
-			const int err = errno;
-			close(server_fd);
-			return qd_fail(ctx, HTTP_ERR_BIND, "http::handle_one: could not set up the server socket: %s", strerror(err));
-		}
-		engine->server_fd = server_fd;
-		engine->polled = true;
 	}
 
 	int64_t handled = 0;
 	struct pollfd pfd = {.fd = engine->server_fd, .events = POLLIN};
 	if (poll(&pfd, 1, 0) > 0) {
-		const int client_fd = net_platform_accept(engine->server_fd);
+		const int client_fd = accept_client(engine->server_fd);
 		if (client_fd != NET_SOCKET_INVALID) {
-			// Some systems have the connection inherit O_NONBLOCK, and the sends need it off
-			const int flags = fcntl(client_fd, F_GETFL);
-			if (flags >= 0) {
-				fcntl(client_fd, F_SETFL, flags & ~O_NONBLOCK);
-			}
 			handle_request(engine, client_fd, ctx);
 			handled = 1;
 		}
@@ -935,11 +980,12 @@ int usr_http_stop(qd_context* ctx) {
 	void* handle;
 	qd_args(ctx, "http::stop", "p", &handle);
 	http_engine_t* engine = (http_engine_t*)handle;
-	atomic_store(&engine->running, false);
 	close_polled(engine);
-	// Unblocks the accept in http::run
-	if (engine->server_fd >= 0) {
-		shutdown(engine->server_fd, SHUT_RDWR);
+	const int stop_fd = atomic_exchange(&engine->stop_fd, -1);
+	if (stop_fd >= 0) {
+		// http::run may return from here on, and the engine be freed: it must not be used
+		(void)!write(stop_fd, "", 1);
+		close(stop_fd);
 	}
 	return 0;
 }
@@ -949,9 +995,7 @@ int usr_http_free_engine(qd_context* ctx) {
 	void* handle;
 	qd_args(ctx, "http::free_engine", "p", &handle);
 	http_engine_t* engine = (http_engine_t*)handle;
-	if (engine->server_fd >= 0) {
-		close(engine->server_fd);
-	}
+	close_polled(engine);
 	for (int i = 0; i < engine->route_count; i++) {
 		free(engine->routes[i].path);
 	}

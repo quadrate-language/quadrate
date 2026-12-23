@@ -10,8 +10,9 @@
  * goes into a request or response head.
  *
  * usr_http_send is tested against a loopback server for where it stops
- * reading a response, and for its timeout, and usr_http_handle_one against a loopback client.
- * Other functions that inherently require networking (usr_http_get, usr_http_run, and most context/response methods) are not covered
+ * reading a response, and for its timeout, and usr_http_handle_one, usr_http_run and usr_http_stop
+ * against a loopback client.
+ * Other functions that inherently require networking (usr_http_get, and most context/response methods) are not covered
  * here; they need integration tests with a real or loopback server.
  */
 
@@ -1357,6 +1358,23 @@ TEST(HttpResponseEndTest) {
 	EXPECT_FETCH("error 5", "GET", 0, false, "not HTTP", "SSH-2.0-OpenSSH_9.0\r\n\r\n");
 }
 
+TEST(HttpInterimResponseTest) {
+#define CONTINUE "HTTP/1.1 100 Continue\r\n\r\n" /* 25 bytes */
+#define EARLY_HINTS "HTTP/1.1 103 Early Hints\r\nLink: </a.css>\r\nContent-Length: 9\r\n\r\n"
+#define HELLO "HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhello" /* 43 bytes */
+	EXPECT_FETCH("hello", "GET", 0, false, "in the same read", CONTINUE HELLO);
+	EXPECT_FETCH("hello", "GET", 0, false, "in a read of its own", CONTINUE, HELLO);
+	EXPECT_FETCH("hello", "GET", 0, false, "several, split across reads", "HTTP/1.1 100 Continue\r\n\r",
+			"\n" EARLY_HINTS "HT", "TP/1.1 200 OK\r\nContent-Length: 5\r\n\r", "\nhello");
+	EXPECT_FETCH("hello", "GET", 0, false, "before a chunked response", EARLY_HINTS CHUNKED "5\r\nhel", "lo\r\n0\r\n\r\n");
+	EXPECT_FETCH("", "HEAD", 0, false, "before the answer to HEAD", CONTINUE "HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\n");
+	EXPECT_FETCH("raw", "GET", 0, true, "101 is final", "HTTP/1.1 101 Switching Protocols\r\n\r\nraw");
+	EXPECT_FETCH("error 5", "GET", 0, true, "closed after it", CONTINUE);
+	EXPECT_FETCH("hello", "GET", 68, false, "exactly the maximum, both counted", CONTINUE HELLO);
+	EXPECT_FETCH("error 11", "GET", 67, false, "one byte over", CONTINUE HELLO);
+	EXPECT_FETCH("error 11", "GET", 60, false, "nothing but interim responses", CONTINUE CONTINUE CONTINUE);
+}
+
 TEST(HttpMaxResponseTest) {
 	/* "HTTP/1.1 200 OK\r\n\r\n" is 19 bytes */
 	EXPECT_FETCH("hello", "GET", 24, true, "exactly the maximum", "HTTP/1.1 200 OK\r\n\r\nhello");
@@ -1691,6 +1709,97 @@ TEST(HttpHandleOneTest) {
 	ASSERT_EQ(0, (int)qd_stack_size(ctx->st), "the stack should be empty");
 	qd_stack_push_ptr(ctx->st, engine);
 	usr_http_free_engine(ctx);
+	destroy_test_context(ctx);
+}
+
+/* ------------------------------------------------------------------ */
+/* http::run and http::stop                                           */
+/* ------------------------------------------------------------------ */
+
+typedef struct {
+	void* engine;
+	struct sockaddr_in addr;
+	bool answered;
+} stopper_t;
+
+/* Wait for http::run to listen, send it a request, and stop it while another client connects */
+static void* stop_when_running(void* arg) {
+	stopper_t* s = arg;
+	int fd = -1;
+	for (int i = 0; i < 2000 && (fd = connect_to(&s->addr)) < 0; i++) {
+		usleep(1000);
+	}
+	static const char request[] = "POST / HTTP/1.1\r\nContent-Length: 2\r\n\r\nok";
+	char response[1024] = "";
+	size_t len = 0;
+	ssize_t got;
+	if (fd >= 0 && send(fd, request, sizeof(request) - 1, 0) > 0) {
+		while (len < sizeof(response) - 1 && (got = read(fd, response + len, sizeof(response) - 1 - len)) > 0) {
+			len += (size_t)got;
+		}
+	}
+	close(fd);
+	s->answered = strstr(response, "\r\n\r\nok") != NULL;
+
+	const int other = connect_to(&s->addr);
+	qd_context* ctx = create_test_context();
+	qd_stack_push_ptr(ctx->st, s->engine);
+	usr_http_stop(ctx);
+	destroy_test_context(ctx);
+	close(other);
+	return NULL;
+}
+
+static int64_t run_engine(qd_context* ctx, void* engine, const char* addr) {
+	qd_stack_push_ptr(ctx->st, engine);
+	qd_push_s(ctx, addr);
+	usr_http_run(ctx);
+	qd_stack_element_t elem;
+	qd_stack_pop(ctx->st, &elem);
+	return elem.value.i;
+}
+
+TEST(HttpRunStopTest) {
+	qd_context* ctx = create_test_context();
+	struct sockaddr_in addr = {0};
+	addr.sin_family = AF_INET;
+	addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+	socklen_t addr_len = sizeof(addr);
+	const int other = socket(AF_INET, SOCK_STREAM, 0);
+	ASSERT_TRUE(bind(other, (struct sockaddr*)&addr, sizeof(addr)) == 0 && listen(other, 1) == 0 &&
+					getsockname(other, (struct sockaddr*)&addr, &addr_len) == 0,
+			"should find a port");
+	char addr_str[32];
+	snprintf(addr_str, sizeof(addr_str), "127.0.0.1:%d", ntohs(addr.sin_port));
+
+	/* The engine is freed as soon as http::run returns, while http::stop may still be at work */
+	for (int i = 0; i < 20; i++) {
+		usr_http_engine(ctx);
+		qd_stack_element_t elem;
+		qd_stack_pop(ctx->st, &elem);
+		void* engine = elem.value.p;
+		qd_stack_push_ptr(ctx->st, engine);
+		qd_push_s(ctx, "/");
+		qd_stack_push_ptr(ctx->st, (void*)(uintptr_t)&echo_handler);
+		usr_http_ANY(ctx);
+		if (i == 0) {
+			ASSERT_EQ(HTTP_ERR_BIND, (int)run_engine(ctx, engine, addr_str), "the port is in use");
+			close(other);
+			qd_stack_push_ptr(ctx->st, engine);
+			usr_http_stop(ctx); /* nothing to stop, and no effect on a later http::run */
+		}
+
+		stopper_t stopper = {engine, addr, false};
+		pthread_t thread;
+		ASSERT_EQ(0, pthread_create(&thread, NULL, stop_when_running, &stopper), "should start a thread");
+		const int64_t status = run_engine(ctx, engine, addr_str);
+		qd_stack_push_ptr(ctx->st, engine);
+		usr_http_free_engine(ctx);
+		pthread_join(thread, NULL);
+		ASSERT_EQ(HTTP_OK, (int)status, "http::run returns once stopped");
+		ASSERT_TRUE(stopper.answered, "it answered a request before that");
+	}
+	ASSERT_EQ(0, (int)qd_stack_size(ctx->st), "the stack should be empty");
 	destroy_test_context(ctx);
 }
 

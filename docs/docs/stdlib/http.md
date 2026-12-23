@@ -816,7 +816,7 @@ c "/var/www/index.html" http::static_file
 
 ### `fn` stop
 
-Stop the server.
+Stop the server: `run` returns, and `handle_one` stops listening. May be called from a handler or another thread while `run` is running.
 
 **Signature:** `(engine:ptr -- )`
 
@@ -942,7 +942,7 @@ Simple GET request. Fails as `send` does, with the default maximum of 64 MiB and
 
 #### `fn` send
 
-Execute HTTP request. A chunked response body is decoded. The `Host` header carries the port when it is not the scheme's default, and `Content-Length` is sent whenever a body was set, even an empty one.
+Execute HTTP request. A chunked response body is decoded, and interim responses such as 100 Continue and 103 Early Hints are skipped. The `Host` header carries the port when it is not the scheme's default, and `Content-Length` is sent whenever a body was set, even an empty one.
 
 **Signature:** `(req:ptr -- resp:Response)!`
 
