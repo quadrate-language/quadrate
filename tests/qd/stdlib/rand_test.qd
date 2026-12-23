@@ -1,4 +1,5 @@
 // Unit tests for the rand module
+use bits
 use rand
 use mem
 use testing
@@ -170,6 +171,17 @@ test "rand::int with max 0 returns 0" {
 	42 rand::with_seed -> rng
 	rng 0 rand::int -> val -> rng
 	val 0 testing::assert_eq
+}
+
+// The first draw from this seed is the smallest i64, whose negation is itself.
+test "rand::int and rand::float with the smallest raw value" {
+	-2304153747003006976 rand::with_seed -> rng
+	rng rand::next -> raw -> rng2
+	raw 1 63 bits::shl testing::assert_eq
+	rng 100 rand::int -> n -> rng2
+	n 0 testing::assert_eq
+	rng rand::float -> f -> rng2
+	f 0.0 == testing::assert_true
 }
 
 test "rand::multiple calls advance state" {

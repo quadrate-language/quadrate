@@ -97,6 +97,19 @@ pub fn (rng:Rng) next( -- rng2:Rng n:i64) {
 	result
 }
 
+/// Absolute value of a raw draw. The smallest i64 has no positive counterpart:
+/// negating it wraps back to itself, and clearing the sign bit makes it 0. Every
+/// other value is unaffected by the mask.
+/// @param raw i64 Raw value from `next`
+/// @return n i64 Value in [0, 2^63)
+def non_negative(raw:i64 -- n:i64) {
+	raw 0 < if {
+		0 raw - 9223372036854775807 bits::and
+	} else {
+		raw
+	}
+}
+
 /// Generate random i64 in range [0, max).
 /// @param max i64 Upper bound (exclusive)
 /// @return rng2 Rng Updated RNG state
@@ -108,14 +121,7 @@ pub def (rng:Rng) int(max:i64 -- rng2:Rng n:i64) {
 		rng 0
 	} else {
 		rng next -> raw -> newrng
-		// Make positive and mod
-		raw 0 < if {
-			0 raw -
-		} else {
-			raw
-		}
-		-> pos
-		pos max % -> result
+		raw non_negative max % -> result
 		newrng result
 	}
 }
@@ -148,13 +154,7 @@ pub fn (rng:Rng) boolean( -- rng2:Rng b:i64) {
 /// @example rng rand::float -> rng f
 pub fn (rng:Rng) float( -- rng2:Rng f:f64) {
 	rng next -> raw -> newrng
-	// Make positive
-	raw 0 < if {
-		0 raw -
-	} else {
-		raw
-	}
-	-> pos
+	raw non_negative -> pos
 	// Divide by max i64 to get [0, 1)
 	pos cast<f64> 9223372036854775807.0 / -> result
 	newrng
