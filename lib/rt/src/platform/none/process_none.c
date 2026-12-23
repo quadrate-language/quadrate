@@ -11,12 +11,14 @@ int process_platform_exec_wait_signal(const char* path, char* const argv[], int*
 	return -1;
 }
 
-int process_platform_exec_capture(const char* command, char* output, size_t output_size) {
-	(void)command;
-	if (output && output_size > 0) {
-		output[0] = '\0';
-	}
+long process_platform_spawn_capture(char* const argv[], int* output_fd) {
+	(void)argv;
+	(void)output_fd;
 	return -1;
+}
+
+void process_platform_end(long pid) {
+	(void)pid;
 }
 
 unsigned long process_platform_getpid(void) {

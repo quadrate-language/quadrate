@@ -18,12 +18,16 @@ Covered:
   * formatting documents larger than any fixed output buffer
   * UTF-16 positions, percent-encoded URIs and incremental didChange
   * rename, references, highlight and definition land on the exact name
+  * diagnostics wait for a pause in typing, and a hung quadlint blocks nothing
 """
 
 import json
+import os
+import select
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.parse
 from pathlib import Path
 
@@ -46,6 +50,64 @@ def did_open(uri=DOC_URI, text=DOC_TEXT, version=1):
     return {"jsonrpc": "2.0", "method": "textDocument/didOpen",
             "params": {"textDocument": {"uri": uri, "languageId": "quadrate",
                                         "version": version, "text": text}}}
+
+
+def did_change(text, version):
+    return {"jsonrpc": "2.0", "method": "textDocument/didChange",
+            "params": {"textDocument": {"uri": DOC_URI, "version": version},
+                       "contentChanges": [{"text": text}]}}
+
+
+class Session:
+    """A server that stays up, for tests where the time between messages matters."""
+
+    def __init__(self, lsp, lint, env=None):
+        self.proc = subprocess.Popen([lsp], stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=env)
+        self.data = b""
+        self.send({**INIT, "params": {**INIT["params"], "initializationOptions": {"lint": lint}}})
+        self.until(lambda m: m.get("id") == 1)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.proc.kill()
+        self.proc.communicate()
+
+    def send(self, *messages):
+        self.proc.stdin.write(b"".join(frame(m) for m in messages))
+        self.proc.stdin.flush()
+
+    def receive(self, timeout):
+        """The next message, or None if none arrives in time"""
+        deadline = time.monotonic() + timeout
+        while True:
+            header, separator, rest = self.data.partition(b"\r\n\r\n")
+            if separator:
+                length = int(header.split(b":")[1])
+                if len(rest) >= length:
+                    self.data = rest[length:]
+                    return json.loads(rest[:length])
+            left = deadline - time.monotonic()
+            if left <= 0 or not select.select([self.proc.stdout], [], [], left)[0]:
+                return None
+            chunk = os.read(self.proc.stdout.fileno(), 65536)
+            if not chunk:
+                return None
+            self.data += chunk
+
+    def until(self, wanted, timeout=TIMEOUT):
+        """Every message up to the first wanted one; the last is None if it never came"""
+        messages = []
+        deadline = time.monotonic() + timeout
+        while not messages or (messages[-1] is not None and not wanted(messages[-1])):
+            messages.append(self.receive(max(0, deadline - time.monotonic())))
+        return messages
+
+    def diagnostics(self, timeout=TIMEOUT):
+        """The messages of the next diagnostics published, or None"""
+        last = self.until(lambda m: m.get("method") == "textDocument/publishDiagnostics", timeout)[-1]
+        return last and [d["message"] for d in last["params"]["diagnostics"]]
 
 
 class Runner:
@@ -495,6 +557,99 @@ class Runner:
                    {"start": {"line": 1, "character": 12}, "end": {"line": 1, "character": 18}},
                    "got %r" % (response,))
 
+    # -- scheduling of diagnostics --------------------------------------
+    def test_diagnostics(self):
+        print("\n-- diagnostics while typing --")
+        symbols = {"jsonrpc": "2.0", "id": 2, "method": "textDocument/documentSymbol",
+                   "params": {"textDocument": {"uri": DOC_URI}}}
+
+        with Session(self.lsp, {"enabled": False}) as session:
+            session.send(did_open())
+            self.check("opening a document validates it", session.diagnostics() == [])
+            changes = [did_change("fn main() { unknown_%d }\n" % i, i) for i in range(2, 22)]
+            session.send(*changes, symbols)
+            before = session.until(lambda m: m.get("id") == 2)
+            self.check("a request is answered before the changes are validated",
+                       len(before) == 1 and before[0] is not None, "got %r" % (before,))
+            found = session.diagnostics()
+            self.check("only the newest text is validated",
+                       bool(found) and "unknown_21" in found[0], "got %r" % (found,))
+            self.check("queued changes are validated once", session.diagnostics(1) is None)
+
+            session.send(did_change("fn main() { gone }\n", 22),
+                         {"jsonrpc": "2.0", "method": "textDocument/didClose",
+                          "params": {"textDocument": {"uri": DOC_URI}}})
+            self.check("closing a document clears its diagnostics", session.diagnostics() == [])
+            self.check("a closed document is not validated later", session.diagnostics(1) is None)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            (tmp / "tmp").mkdir()
+            env = {**os.environ, "TMPDIR": str(tmp / "tmp")}
+            linter = tmp / "it's a linter"
+
+            def write_linter(script):
+                linter.write_text("#!/bin/sh\necho $$ >> '%s/pids'\n%s\n" % (tmp, script))
+                linter.chmod(0o755)
+
+            def running():
+                """The started linters that are still alive"""
+                alive = []
+                pids = tmp / "pids"
+                for pid in pids.read_text().split() if pids.exists() else []:
+                    try:
+                        os.kill(int(pid), 0)
+                        alive.append(pid)
+                    except ProcessLookupError:
+                        pass
+                return alive
+
+            def eventually(condition, timeout=5):
+                deadline = time.monotonic() + timeout
+                while not condition() and time.monotonic() < deadline:
+                    time.sleep(0.02)
+                return condition()
+
+            lint = {"enabled": True, "path": str(linter)}
+            # Warns with the first line of the file it is given last
+            write_linter('for f; do :; done\necho "$f:1:1: warning: $(head -n 1 "$f")"')
+            with Session(self.lsp, lint, env) as session:
+                session.send(did_open(text="fn one() { }\n"))
+                got = [session.diagnostics(), session.diagnostics()]
+                self.check("quadlint warnings follow the server's own diagnostics",
+                           got == [[], ["fn one() { }"]], "got %r" % (got,))
+                session.send(did_change("fn two() { }\n", 2))
+                got = [session.diagnostics(), session.diagnostics()]
+                self.check("earlier warnings stay until quadlint is done",
+                           got == [["fn one() { }"], ["fn two() { }"]], "got %r" % (got,))
+                self.check("the linted copy is removed", eventually(lambda: not any((tmp / "tmp").iterdir())))
+
+            write_linter("sleep 60")
+            with Session(self.lsp, lint, env) as session:
+                session.send(did_open(text="fn main() { missing }\n"))
+                found = session.diagnostics(5)
+                self.check("a hung quadlint doesn't hold back errors",
+                           bool(found) and "missing" in found[0], "got %r" % (found,))
+                self.check("quadlint was started", eventually(lambda: len(running()) == 1))
+                session.send(symbols)
+                self.check("a hung quadlint doesn't hold back requests",
+                           session.until(lambda m: m.get("id") == 2, 5)[-1] is not None)
+
+                first = running()
+                session.send(did_change(DOC_TEXT, 2))
+                self.check("a change stops the quadlint of the old text",
+                           eventually(lambda: running() != first and len(running()) == 1),
+                           "running: %r, first: %r" % (running(), first))
+                self.check("a hung quadlint is given up on", eventually(lambda: not running(), 15))
+                self.check("its copy is removed", eventually(lambda: not any((tmp / "tmp").iterdir())))
+
+                session.send(did_open())
+                self.check("quadlint is started again", eventually(lambda: len(running()) == 1))
+                session.send({"jsonrpc": "2.0", "method": "exit"})
+                session.proc.wait(timeout=TIMEOUT)
+                self.check("exit stops quadlint", eventually(lambda: not running()))
+                self.check("exit removes its copy", not any((tmp / "tmp").iterdir()))
+
     def run(self):
         print("Quadrate LSP robustness tests\n" + "=" * 40)
         self.test_ids()
@@ -506,6 +661,7 @@ class Runner:
         self.test_formatting()
         self.test_positions()
         self.test_names()
+        self.test_diagnostics()
         print("\n" + "=" * 40)
         print("passed: %d  failed: %d" % (self.passed, self.failed))
         return 1 if self.failed else 0

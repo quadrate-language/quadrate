@@ -1,16 +1,21 @@
 #ifndef QUADLSP_LSP_IMPL_H
 #define QUADLSP_LSP_IMPL_H
 
+#include "lsp_input.h"
 #include "lsp_types.h"
+#include <chrono>
 #include <cstdint>
+#include <deque>
 #include <filesystem>
 #include <jansson.h>
 #include <map>
+#include <memory>
 #include <optional>
 #include <quadrate/qc/ast.h>
 #include <quadrate/qc/ast_node.h>
 #include <quadrate/qc/ast_node_function.h>
 #include <quadrate/qc/ast_node_local.h>
+#include <quadrate/qc/error_reporter.h>
 #include <set>
 #include <string>
 #include <utility>
@@ -101,7 +106,10 @@ private:
 		UnknownMethod
 	};
 
+	using Clock = std::chrono::steady_clock;
+
 	// Core messaging
+	void waitForInput();
 	bool readMessage(std::string& content);
 	void sendMessage(json_t* json);
 	void sendError(const std::string& id, int code, const std::string& message);
@@ -121,6 +129,7 @@ private:
 
 	// Initialization
 	void handleInitialize(const std::string& id, json_t* initOptions);
+	void setDocument(const std::string& uri, const std::string& text);
 	void handleDidOpen(const std::string& uri, const std::string& text);
 	void handleDidClose(const std::string& uri);
 	void handleShutdown(const std::string& id);
@@ -130,17 +139,46 @@ private:
 		size_t line;
 		size_t column;
 		std::string message;
+
+		bool operator==(const LintWarning&) const = default;
+	};
+
+	// What was last found in an open document
+	struct DocumentDiagnostics {
+		std::vector<Qd::ErrorInfo> errors;
+		std::vector<LintWarning> warnings;
+	};
+
+	// A running quadlint. Destroying it kills the process and removes its directory.
+	struct LintJob {
+		std::string uri;
+		std::filesystem::path dir;
+		long pid = -1;
+		int outputFd = -1;
+		std::string output;
+		Clock::time_point deadline;
+
+		LintJob() = default;
+		LintJob(const LintJob&) = delete;
+		LintJob& operator=(const LintJob&) = delete;
+		~LintJob();
 	};
 
 	// Strip ANSI escape codes from a string
 	static std::string stripAnsiCodes(const std::string& input);
 
-	// Run quadlint on source content and return warnings
-	std::vector<LintWarning> runQuadlint(const std::string& source, const std::string& filePath);
+	// Run quadlint on an open document in the background
+	void startLint(const std::string& uri);
+	void readLintOutput();
+	void finishLint(bool complete);
+	static std::vector<LintWarning> parseLintOutput(const std::string& output);
 
 	// Diagnostics and formatting
-	void publishDiagnostics(const std::string& uri, const std::string& text);
-	void publishEmptyDiagnostics(const std::string& uri);
+	void validateDocument(const std::string& uri);
+	void publishDiagnostics(const std::string& uri);
+	// Drop the validation and lint that are due or running for one document, or for all
+	void cancelDiagnostics(const std::string& uri);
+	void cancelDiagnostics();
 	void handleFormatting(const std::string& id, const std::string& uri);
 	bool formatDocument(const std::string& uri, const std::string& source, std::string& formatted);
 
@@ -274,7 +312,21 @@ private:
 	// Most symbols returned for one workspace/symbol query
 	static constexpr size_t MAX_WORKSPACE_SYMBOLS = 300;
 
+	// How long a document must go unchanged before it is validated
+	static constexpr std::chrono::milliseconds VALIDATION_DELAY{250};
+
+	// How long quadlint may run, and how much it may print, before it is given up on
+	static constexpr std::chrono::seconds LINT_TIMEOUT{10};
+	static constexpr size_t MAX_LINT_OUTPUT = 1024u * 1024u;
+
+	LspInput input_;
 	std::map<std::string, std::string> documents_;
+	std::map<std::string, DocumentDiagnostics> diagnostics_;
+	// When each changed document is to be validated
+	std::map<std::string, Clock::time_point> validationDue_;
+	// Documents to lint, one at a time
+	std::deque<std::string> lintQueue_;
+	std::unique_ptr<LintJob> lintJob_;
 	// Workspace symbols of open documents by URI, built on demand and dropped
 	// whenever the document changes or closes
 	std::map<std::string, std::vector<WorkspaceSymbol>> documentSymbols_;

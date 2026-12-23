@@ -7,12 +7,14 @@
 #include "version.h"
 #include <algorithm>
 #include <cctype>
+#include <cerrno>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <limits>
+#include <poll.h>
 #include <quadrate/cli/cli.h>
 #include <quadrate/cli/file_utils.h>
 #include <quadrate/cli/help.h>
@@ -37,14 +39,64 @@
 #include <quadrate/qc/type_names.h>
 #include <set>
 #include <sstream>
+#include <unistd.h>
 #include <unordered_map>
 
 // QuadrateLSP implementation
 
 void QuadrateLSP::run() {
 	std::string message;
+	waitForInput();
 	while (readMessage(message)) {
 		handleMessage(message);
+		waitForInput();
+	}
+	cancelDiagnostics();
+}
+
+// Returns once there is input to read. Until then this validates the documents whose text has
+// settled and collects the output of quadlint. Input always goes first, so requests don't wait
+// behind diagnostics and queued changes are all applied before the result is validated.
+void QuadrateLSP::waitForInput() {
+	while (!input_.buffered() && !input_.ended()) {
+		if (!lintJob_ && !lintQueue_.empty()) {
+			const std::string uri = lintQueue_.front();
+			lintQueue_.pop_front();
+			startLint(uri);
+			continue;
+		}
+
+		auto next = std::min_element(validationDue_.begin(), validationDue_.end(),
+				[](const auto& a, const auto& b) { return a.second < b.second; });
+		std::optional<Clock::time_point> wake;
+		if (next != validationDue_.end()) {
+			wake = next->second;
+		}
+		if (lintJob_ && (!wake || lintJob_->deadline < *wake)) {
+			wake = lintJob_->deadline;
+		}
+		int timeout = -1;
+		if (wake) {
+			const auto left = std::chrono::ceil<std::chrono::milliseconds>(*wake - Clock::now()).count();
+			timeout = static_cast<int>(std::max<decltype(left)>(left, 0));
+		}
+
+		pollfd fds[2] = {{STDIN_FILENO, POLLIN, 0}, {lintJob_ ? lintJob_->outputFd : -1, POLLIN, 0}};
+		const int ready = poll(fds, 2, timeout);
+		if (ready < 0 && errno == EINTR) {
+			continue;
+		}
+		if (ready < 0 || fds[0].revents != 0) {
+			return;
+		}
+		if (fds[1].revents != 0) {
+			readLintOutput();
+		} else if (lintJob_ && lintJob_->deadline <= Clock::now()) {
+			finishLint(false);
+		} else if (next != validationDue_.end() && next->second <= Clock::now()) {
+			const std::string uri = next->first;
+			validateDocument(uri);
+		}
 	}
 }
 
@@ -91,7 +143,7 @@ bool QuadrateLSP::readMessage(std::string& content) {
 		size_t contentLength = 0;
 
 		while (true) {
-			if (!std::getline(std::cin, line)) {
+			if (!input_.readLine(line)) {
 				return false;
 			}
 			if (!line.empty() && line.back() == '\r') {
@@ -140,10 +192,9 @@ bool QuadrateLSP::readMessage(std::string& content) {
 		if (oversize) {
 			char discard[65536];
 			size_t remaining = contentLength;
-			while (remaining > 0 && std::cin) {
+			while (remaining > 0) {
 				size_t chunk = std::min(remaining, sizeof(discard));
-				std::cin.read(discard, static_cast<std::streamsize>(chunk));
-				size_t got = static_cast<size_t>(std::cin.gcount());
+				size_t got = input_.read(discard, chunk);
 				if (got == 0) {
 					break;
 				}
@@ -151,7 +202,7 @@ bool QuadrateLSP::readMessage(std::string& content) {
 			}
 			currentIdIsString_ = false;
 			sendError("", -32600, "Message exceeds the maximum size of 16 MiB");
-			if (!std::cin) {
+			if (input_.ended()) {
 				return false;
 			}
 			continue;
@@ -159,8 +210,7 @@ bool QuadrateLSP::readMessage(std::string& content) {
 
 		content.resize(contentLength);
 		if (contentLength > 0) {
-			std::cin.read(&content[0], static_cast<std::streamsize>(contentLength));
-			content.resize(static_cast<size_t>(std::cin.gcount()));
+			content.resize(input_.read(&content[0], contentLength));
 		}
 		return true;
 	}
@@ -427,7 +477,8 @@ void QuadrateLSP::applyContentChanges(const std::string& uri, json_t* contentCha
 	}
 
 	if (changed) {
-		handleDidOpen(uri, text);
+		setDocument(uri, text);
+		validationDue_[uri] = Clock::now() + VALIDATION_DELAY;
 	}
 }
 
@@ -478,6 +529,7 @@ void QuadrateLSP::handleMessage(const std::string& message) {
 
 	if (method == "exit") {
 		json_decref(root);
+		cancelDiagnostics();
 		exit(shutdownRequested_ ? 0 : 1);
 	}
 
@@ -621,6 +673,10 @@ QuadrateLSP::DispatchResult QuadrateLSP::dispatchMessage(
 			json_t* enabled = json_object_get(lint, "enabled");
 			if (enabled && json_is_boolean(enabled)) {
 				lintEnabled_ = json_boolean_value(enabled);
+				if (!lintEnabled_) {
+					lintQueue_.clear();
+					lintJob_.reset();
+				}
 			}
 			json_t* path = json_object_get(lint, "path");
 			if (path && json_is_string(path)) {
@@ -654,9 +710,8 @@ QuadrateLSP::DispatchResult QuadrateLSP::dispatchMessage(
 			handleDidOpen(uri, text);
 		} else {
 			// Fallback: use stored document content
-			auto it = documents_.find(uri);
-			if (it != documents_.end()) {
-				publishDiagnostics(uri, it->second);
+			if (documents_.count(uri) != 0) {
+				validateDocument(uri);
 			}
 		}
 	} else if (method == "textDocument/rangeFormatting") {
@@ -916,11 +971,30 @@ void QuadrateLSP::handleInitialize(const std::string& id, json_t* initOptions) {
 	json_decref(response);
 }
 
-void QuadrateLSP::handleDidOpen(const std::string& uri, const std::string& text) {
+void QuadrateLSP::setDocument(const std::string& uri, const std::string& text) {
 	wordIndexes_.erase(uri); // Its keys view the text being replaced
 	documentSymbols_.erase(uri);
+	cancelDiagnostics(uri);
 	documents_[uri] = text;
-	publishDiagnostics(uri, text);
+}
+
+void QuadrateLSP::handleDidOpen(const std::string& uri, const std::string& text) {
+	setDocument(uri, text);
+	validateDocument(uri);
+}
+
+void QuadrateLSP::cancelDiagnostics(const std::string& uri) {
+	validationDue_.erase(uri);
+	std::erase(lintQueue_, uri);
+	if (lintJob_ && lintJob_->uri == uri) {
+		lintJob_.reset();
+	}
+}
+
+void QuadrateLSP::cancelDiagnostics() {
+	validationDue_.clear();
+	lintQueue_.clear();
+	lintJob_.reset();
 }
 
 void QuadrateLSP::handleDidClose(const std::string& uri) {
@@ -930,12 +1004,15 @@ void QuadrateLSP::handleDidClose(const std::string& uri) {
 	// diagnostics is what retires the squiggles the client is still showing.
 	wordIndexes_.erase(uri);
 	documentSymbols_.erase(uri);
+	cancelDiagnostics(uri);
 	documents_.erase(uri);
-	publishEmptyDiagnostics(uri);
+	diagnostics_.erase(uri);
+	publishDiagnostics(uri); // An empty list: nothing wrong here any more
 }
 
 void QuadrateLSP::handleShutdown(const std::string& id) {
 	shutdownRequested_ = true;
+	cancelDiagnostics();
 	json_t* response = json_object();
 	json_object_set_new(response, "jsonrpc", json_string("2.0"));
 	json_object_set_new(response, "id", makeResponseId(id));
@@ -972,21 +1049,22 @@ std::string QuadrateLSP::stripAnsiCodes(const std::string& input) {
 	return result;
 }
 
-// One word for /bin/sh, whatever the path holds
-static std::string shellQuote(const std::string& text) {
-	std::string quoted = "'";
-	for (const char c : text) {
-		quoted += c == '\'' ? std::string("'\\''") : std::string(1, c);
+QuadrateLSP::LintJob::~LintJob() {
+	if (outputFd >= 0) {
+		close(outputFd);
 	}
-	return quoted + "'";
+	process_platform_end(pid);
+	std::error_code ignored;
+	std::filesystem::remove_all(dir, ignored);
 }
 
 // Lints the editor's buffer, not the file on disk. The buffer is written to a directory of
 // its own, so nothing else gets linted with it, and quadlint is told the file it stands for,
-// so the neighbours that may call its functions are the real ones. The directory is removed
-// however this returns.
-std::vector<QuadrateLSP::LintWarning> QuadrateLSP::runQuadlint(const std::string& source, const std::string& filePath) {
-	std::vector<LintWarning> warnings;
+// so the neighbours that may call its functions are the real ones. The job removes the
+// directory however it ends.
+void QuadrateLSP::startLint(const std::string& uri) {
+	const std::string& source = documents_[uri];
+	const std::string filePath = lspUriToPath(uri);
 
 	if (quadlintPath_.empty()) {
 		char exePath[4096];
@@ -995,14 +1073,14 @@ std::vector<QuadrateLSP::LintWarning> QuadrateLSP::runQuadlint(const std::string
 		quadlintPath_ = qdcli::findTool("quadlint", known ? std::filesystem::path(exePath).parent_path().string() : "");
 		if (quadlintPath_.empty()) {
 			lintEnabled_ = false;
-			return warnings;
+			return;
 		}
 	}
 
 	std::error_code ec;
 	const std::filesystem::path base = std::filesystem::temp_directory_path(ec);
 	if (ec) {
-		return warnings;
+		return;
 	}
 	std::filesystem::path dir;
 	for (int attempt = 0; attempt < 100 && dir.empty(); attempt++) {
@@ -1013,38 +1091,71 @@ std::vector<QuadrateLSP::LintWarning> QuadrateLSP::runQuadlint(const std::string
 		}
 	}
 	if (dir.empty()) {
-		return warnings;
+		return;
 	}
 
-	struct RemoveOnExit {
-		std::filesystem::path path;
-
-		~RemoveOnExit() {
-			std::error_code ignored;
-			std::filesystem::remove_all(path, ignored);
-		}
-	} removeOnExit{dir};
+	auto job = std::make_unique<LintJob>();
+	job->uri = uri;
+	job->dir = dir;
 
 	const std::string name = filePath.empty() ? "untitled.qd" : std::filesystem::path(filePath).filename().string();
 	const std::string tempPath = (dir / name).string();
 	{
 		std::ofstream tempFile(tempPath);
 		if (!tempFile.good()) {
-			return warnings;
+			return;
 		}
 		tempFile << source;
 	}
 
-	const std::string sourcePath = filePath.empty() ? "" : " --source-path " + shellQuote(filePath);
-	const std::string command = shellQuote(quadlintPath_) + sourcePath + " " + shellQuote(tempPath) + " 2>&1";
-
-	// Execute command and capture output
-	char outputBuffer[65536];
-	int result = process_platform_exec_capture(command.c_str(), outputBuffer, sizeof(outputBuffer));
-	if (result < 0) {
-		return warnings;
+	std::vector<std::string> args = {quadlintPath_};
+	if (!filePath.empty()) {
+		args.insert(args.end(), {"--source-path", filePath});
 	}
-	std::string output(outputBuffer);
+	args.push_back(tempPath);
+	std::vector<char*> argv;
+	for (std::string& arg : args) {
+		argv.push_back(arg.data());
+	}
+	argv.push_back(nullptr);
+
+	job->pid = process_platform_spawn_capture(argv.data(), &job->outputFd);
+	if (job->pid < 0) {
+		return;
+	}
+	job->deadline = Clock::now() + LINT_TIMEOUT;
+	lintJob_ = std::move(job);
+}
+
+void QuadrateLSP::readLintOutput() {
+	char buffer[65536];
+	const ssize_t got = read(lintJob_->outputFd, buffer, sizeof(buffer));
+	if (got > 0) {
+		lintJob_->output.append(buffer, static_cast<size_t>(got));
+		if (lintJob_->output.size() > MAX_LINT_OUTPUT) {
+			finishLint(false);
+		}
+	} else if (got == 0 || errno != EINTR) {
+		finishLint(got == 0);
+	}
+}
+
+// Ends the running lint job and publishes its warnings. Without a complete output there are none.
+void QuadrateLSP::finishLint(bool complete) {
+	const std::unique_ptr<LintJob> job = std::move(lintJob_);
+	std::vector<LintWarning> warnings;
+	if (complete) {
+		warnings = parseLintOutput(job->output);
+	}
+	DocumentDiagnostics& diagnostics = diagnostics_[job->uri];
+	if (diagnostics.warnings != warnings) {
+		diagnostics.warnings = std::move(warnings);
+		publishDiagnostics(job->uri);
+	}
+}
+
+std::vector<QuadrateLSP::LintWarning> QuadrateLSP::parseLintOutput(const std::string& output) {
+	std::vector<LintWarning> warnings;
 
 	// Parse output - format: "filepath:line:column: warning: message"
 	std::istringstream stream(output);
@@ -1110,23 +1221,6 @@ std::vector<QuadrateLSP::LintWarning> QuadrateLSP::runQuadlint(const std::string
 	return warnings;
 }
 
-void QuadrateLSP::publishEmptyDiagnostics(const std::string& uri) {
-	// An empty diagnostics array is how LSP says "nothing wrong here any more".
-	// Sent on close rather than re-running the parser and the linter over a
-	// buffer that is going away.
-	json_t* notification = json_object();
-	json_object_set_new(notification, "jsonrpc", json_string("2.0"));
-	json_object_set_new(notification, "method", json_string("textDocument/publishDiagnostics"));
-
-	json_t* params = json_object();
-	json_object_set_new(params, "uri", json_string(uri.c_str()));
-	json_object_set_new(params, "diagnostics", json_array());
-	json_object_set_new(notification, "params", params);
-
-	sendMessage(notification);
-	json_decref(notification);
-}
-
 // One LSP diagnostic at a 1-based line/column (as the parser, validator and quadlint report
 // them), spanning ERROR_SPAN_LENGTH characters. Severity: 1 = Error, 2 = Warning.
 static json_t* makeDiagnostic(
@@ -1159,40 +1253,24 @@ static void runSemanticValidator(Qd::SemanticValidator& validator, Qd::IAstNode*
 	validator.validate(root, filePath.c_str(), false, false);
 }
 
-void QuadrateLSP::publishDiagnostics(const std::string& uri, const std::string& text) {
-	// Parse using Ast class
+// Parses and validates the newest text of an open document, publishes the errors found and
+// queues the document for quadlint. The warnings quadlint gave last time stay up until it is
+// done, so they don't flicker on every pause in typing.
+void QuadrateLSP::validateDocument(const std::string& uri) {
+	cancelDiagnostics(uri);
+	DocumentDiagnostics& diagnostics = diagnostics_[uri];
+
 	Qd::Ast ast;
-	Qd::IAstNode* root = ast.generate(text.c_str(), false, nullptr);
-
-	json_t* notification = json_object();
-	json_object_set_new(notification, "jsonrpc", json_string("2.0"));
-	json_object_set_new(notification, "method", json_string("textDocument/publishDiagnostics"));
-
-	json_t* params = json_object();
-	json_object_set_new(params, "uri", json_string(uri.c_str()));
-
-	json_t* diagnostics = json_array();
-
-	// First, show parse errors from AST
-	if (ast.hasErrors()) {
-		const auto& errors = ast.getErrors();
-		for (const auto& error : errors) {
-			json_array_append_new(diagnostics, makeDiagnostic(error.line, error.column, 1, error.message));
-		}
-	}
+	Qd::IAstNode* root = ast.generate(documents_[uri].c_str(), false, nullptr);
+	diagnostics.errors = ast.getErrors();
 
 	// If parsing succeeded, run semantic validation to catch unresolved symbols, etc.
 	if (root && !ast.hasErrors()) {
 		Qd::SemanticValidator validator;
 		validator.setStoreErrors(true);
-
 		runSemanticValidator(validator, root, lspUriToPath(uri));
-
 		if (validator.errorCount() > 0) {
-			const auto& errors = validator.getErrors();
-			for (const auto& error : errors) {
-				json_array_append_new(diagnostics, makeDiagnostic(error.line, error.column, 1, error.message));
-			}
+			diagnostics.errors = validator.getErrors();
 		}
 	}
 
@@ -1216,16 +1294,34 @@ void QuadrateLSP::publishDiagnostics(const std::string& uri, const std::string& 
 		}
 	}
 
-	if (lintEnabled_ && !isExternalModule && root && !ast.hasErrors()) {
-		std::vector<LintWarning> warnings = runQuadlint(text, filePath);
+	const bool lint = lintEnabled_ && !isExternalModule && root && !ast.hasErrors();
+	if (!lint) {
+		diagnostics.warnings.clear();
+	}
+	publishDiagnostics(uri);
+	if (lint) {
+		lintQueue_.push_back(uri);
+	}
+}
 
-		for (const auto& warning : warnings) {
-			json_array_append_new(
-					diagnostics, makeDiagnostic(warning.line, warning.column, 2, warning.message, "quadlint"));
+void QuadrateLSP::publishDiagnostics(const std::string& uri) {
+	json_t* list = json_array();
+	if (auto it = diagnostics_.find(uri); it != diagnostics_.end()) {
+		for (const auto& error : it->second.errors) {
+			json_array_append_new(list, makeDiagnostic(error.line, error.column, 1, error.message));
+		}
+		for (const auto& warning : it->second.warnings) {
+			json_array_append_new(list, makeDiagnostic(warning.line, warning.column, 2, warning.message, "quadlint"));
 		}
 	}
 
-	json_object_set_new(params, "diagnostics", diagnostics);
+	json_t* params = json_object();
+	json_object_set_new(params, "uri", json_string(uri.c_str()));
+	json_object_set_new(params, "diagnostics", list);
+
+	json_t* notification = json_object();
+	json_object_set_new(notification, "jsonrpc", json_string("2.0"));
+	json_object_set_new(notification, "method", json_string("textDocument/publishDiagnostics"));
 	json_object_set_new(notification, "params", params);
 
 	sendMessage(notification);

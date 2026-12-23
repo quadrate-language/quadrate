@@ -1,6 +1,7 @@
 quadlsp_sources = files(
 	'src/main.cc',
 	'src/lsp_completion.cc',
+	'src/lsp_input.cc',
 	'src/lsp_navigation.cc',
 	'src/lsp_text.cc',
 )

@@ -2,8 +2,8 @@
 #define _POSIX_C_SOURCE 200809L
 #include "../process_platform.h"
 #include <errno.h>
-#include <stdio.h>
-#include <string.h>
+#include <fcntl.h>
+#include <signal.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -45,47 +45,56 @@ int process_platform_exec_wait_signal(const char* path, char* const argv[], int*
 	return -1;
 }
 
-int process_platform_exec_capture(const char* command, char* output, size_t output_size) {
-	if (!command || !output || output_size == 0) {
+long process_platform_spawn_capture(char* const argv[], int* output_fd) {
+	if (!argv || !argv[0] || !output_fd) {
 		return -1;
 	}
 
-	output[0] = '\0';
+	int fds[2];
+	if (pipe(fds) == -1) {
+		return -1;
+	}
+	fcntl(fds[0], F_SETFD, FD_CLOEXEC);
 
-	FILE* pipe = popen(command, "r");
-	if (!pipe) {
+	pid_t pid = fork();
+	if (pid == -1) {
+		close(fds[0]);
+		close(fds[1]);
 		return -1;
 	}
 
-	size_t total = 0;
-	int truncated = 0;
-	char buffer[4096];
-	size_t len;
-	while ((len = fread(buffer, 1, sizeof(buffer), pipe)) > 0) {
-		size_t room = output_size - 1 - total;
-		if (len > room) {
-			truncated = 1;
-			len = room;
+	if (pid == 0) {
+		setpgid(0, 0);
+		int null_fd = open("/dev/null", O_RDONLY);
+		if (null_fd == -1 || dup2(null_fd, STDIN_FILENO) == -1 || dup2(fds[1], STDOUT_FILENO) == -1 ||
+				dup2(fds[1], STDERR_FILENO) == -1) {
+			_exit(127);
 		}
-		memcpy(output + total, buffer, len);
-		total += len;
-	}
-	output[total] = '\0';
-
-	int status = pclose(pipe);
-	if (status == -1) {
-		return -1;
-	}
-
-	if (truncated) {
-		return PROCESS_PLATFORM_ERR_TRUNCATED;
+		if (null_fd > STDERR_FILENO) {
+			close(null_fd);
+		}
+		if (fds[1] > STDERR_FILENO) {
+			close(fds[1]);
+		}
+		execvp(argv[0], argv);
+		_exit(127);
 	}
 
-	if (WIFEXITED(status)) {
-		return WEXITSTATUS(status);
-	}
+	// Set by both processes, so the group exists whichever runs first
+	setpgid(pid, pid);
+	close(fds[1]);
+	*output_fd = fds[0];
+	return (long)pid;
+}
 
-	return -1;
+void process_platform_end(long pid) {
+	if (pid <= 0) {
+		return;
+	}
+	// Not waited for yet, so the ID cannot have been given to another process
+	kill(-(pid_t)pid, SIGKILL);
+	while (waitpid((pid_t)pid, NULL, 0) == -1 && errno == EINTR) {
+	}
 }
 
 unsigned long process_platform_getpid(void) {

@@ -17,19 +17,22 @@ extern "C" {
  */
 int process_platform_exec_wait_signal(const char* path, char* const argv[], int* term_signal);
 
-/** Returned by process_platform_exec_capture when the output did not fit the buffer. */
-#define PROCESS_PLATFORM_ERR_TRUNCATED (-2)
+/**
+ * Start a program without waiting for it. It reads from /dev/null and leads a process group of
+ * its own, so that process_platform_end also reaches the processes it starts.
+ *
+ * @param argv Null-terminated array of arguments; argv[0] is looked up on PATH if it has no '/'
+ * @param output_fd Set to a descriptor the program's stdout and stderr can be read from; the
+ *        caller closes it
+ * @return Process ID, or -1 on failure
+ */
+long process_platform_spawn_capture(char* const argv[], int* output_fd);
 
 /**
- * Execute a shell command and capture its stdout output.
- *
- * @param command Shell command to execute
- * @param output Buffer to store output (caller allocated, always NUL-terminated)
- * @param output_size Size of output buffer
- * @return Exit code of the command, -1 on failure, or PROCESS_PLATFORM_ERR_TRUNCATED when
- *         the output exceeded the buffer (which then holds the part that fitted)
+ * Kill a program started by process_platform_spawn_capture, if it still runs, and release it.
+ * Call this exactly once for every program started.
  */
-int process_platform_exec_capture(const char* command, char* output, size_t output_size);
+void process_platform_end(long pid);
 
 /**
  * Get current process ID.
