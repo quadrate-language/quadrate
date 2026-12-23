@@ -652,7 +652,7 @@ run_qd_tests() {
     local -a test_files=()
     while IFS= read -r file; do
         test_files+=("$file")
-    done <<< "$(find "$test_dir" -name "*.qd" -type f ! -path "*/network/*" | sort)"
+    done <<< "$(find "$test_dir" -name "*.qd" -type f | sort)"
 
     # Filter tests
     local -a filtered_tests=()
@@ -1680,24 +1680,26 @@ run_http_tests() {
     fi
 }
 
-# Run mTLS tests
-run_mtls_tests() {
+# Run one of the TLS test scripts, which need openssl
+# Usage: run_tls_script NAME SCRIPT TITLE
+run_tls_script() {
     local suite="mtls"
+    local name="$1" script="$2" title="$3"
 
-    if ! should_run_test "$suite" "mtls_test"; then
+    if ! should_run_test "$suite" "$name"; then
         return
     fi
 
     # Check for openssl
     if ! command -v openssl &> /dev/null; then
-        log_skip "$suite" "mtls_test" "openssl not found"
+        log_skip "$suite" "$name" "openssl not found"
         return
     fi
 
     if [[ $USE_VALGRIND -eq 1 ]]; then
-        print_header "mTLS Tests ${DIM}(valgrind)${NC}"
+        print_header "$title ${DIM}(valgrind)${NC}"
     else
-        print_header "mTLS Tests"
+        print_header "$title"
     fi
 
     local output
@@ -1707,15 +1709,21 @@ run_mtls_tests() {
         valgrind_arg="valgrind"
     fi
 
-    output=$(QUADC="$QUADC" QUADRATE_LIBDIR="$QUADRATE_LIBDIR_DEFAULT" QUADRATE_EXTERNAL_MODULES="${QUADRATE_EXTERNAL_MODULES:-}" bash "$PROJECT_ROOT/tests/run_mtls_test.sh" $valgrind_arg 2>&1)
+    output=$(QUADC="$QUADC" QUADRATE_LIBDIR="$QUADRATE_LIBDIR_DEFAULT" QUADRATE_EXTERNAL_MODULES="${QUADRATE_EXTERNAL_MODULES:-}" bash "$PROJECT_ROOT/tests/$script" $valgrind_arg 2>&1)
     exit_code=$?
 
     if [[ $exit_code -eq 0 ]]; then
-        log_pass "$suite" "mtls_test"
+        log_pass "$suite" "$name"
     else
         local error_msg=$(echo "$output" | grep -A 20 "FAIL\|error\|Error" | head -20)
-        log_fail "$suite" "mtls_test" "test failed" "$error_msg"
+        log_fail "$suite" "$name" "test failed" "$error_msg"
     fi
+}
+
+# Run mTLS and TLS server tests
+run_mtls_tests() {
+    run_tls_script mtls_test run_mtls_test.sh "mTLS Tests"
+    run_tls_script tls_server_test run_tls_server_test.sh "TLS Server Tests"
 }
 
 run_stdlib_tests() {
@@ -1927,7 +1935,7 @@ list_all_tests() {
     echo ""
 
     echo "Language Tests (suite: qd):"
-    find "$PROJECT_ROOT/tests/qd" -name "*.qd" -type f ! -path "*/network/*" | sort | while read -r file; do
+    find "$PROJECT_ROOT/tests/qd" -name "*.qd" -type f | sort | while read -r file; do
         local rel="${file#$PROJECT_ROOT/tests/qd/}"
         echo "  ${rel%.qd}"
     done
@@ -1972,6 +1980,7 @@ list_all_tests() {
 
     echo "mTLS Tests (suite: mtls):"
     echo "  mtls_test"
+    echo "  tls_server_test"
     echo ""
 
     echo "Fuzz Tests (suite: fuzz):"

@@ -21,6 +21,7 @@ tests/
 ├── run_http_test.sh         # HTTP client and server tests
 ├── run_memory_test.sh       # Peak-memory regression checks
 ├── run_mtls_test.sh         # mTLS tests
+├── run_tls_server_test.sh   # tls::accept, tls::send and tls::receive tests
 ├── run_tools_test.sh        # Tool behaviour tests
 └── external_modules.txt     # External modules for testing
 ```
@@ -182,11 +183,14 @@ Tests that use external stdlib modules (requires network access to clone).
 bash tests/run_all.sh --suite stdlib
 ```
 
-### mTLS tests (`mtls`)
+### TLS tests (`mtls`)
 
 Tests for mutual TLS functionality (requires openssl). A client with a trusted
 certificate must get an answer from the server; one with no certificate, or with one from
 another CA, must be refused.
+
+The suite also runs `run_tls_server_test.sh`: a Quadrate server using `tls::accept`,
+`tls::send` and `tls::receive` on the loopback, with `openssl s_client` as its client.
 
 ```bash
 bash tests/run_all.sh --suite mtls
