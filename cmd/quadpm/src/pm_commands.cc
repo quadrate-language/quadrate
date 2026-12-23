@@ -2,11 +2,14 @@
 
 #include "pm_impl.h"
 #include <algorithm>
+#include <atomic>
 #include <cctype>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <future>
 #include <iostream>
+#include <optional>
 #include <queue>
 #include <sstream>
 #include <tuple>
@@ -945,10 +948,13 @@ int buildModule() {
 	return 0;
 }
 
-// List all tags from a remote git repository
-// Returns pairs of (tag_name, commit_hash)
-std::vector<std::pair<std::string, std::string>> listRemoteTags(const std::string& gitUrl) {
-	std::vector<std::pair<std::string, std::string>> tags;
+// (tag_name, commit_hash) pairs
+using RemoteTags = std::vector<std::pair<std::string, std::string>>;
+
+// Query a remote's tags; nullopt if git failed.
+// With allowPrompt false, git fails instead of asking for credentials.
+static std::optional<RemoteTags> queryRemoteTags(const std::string& gitUrl, bool allowPrompt) {
+	RemoteTags tags;
 
 	if (!isSafeGitArgument(gitUrl)) {
 		pmError("refusing unsafe git URL: " + gitUrl);
@@ -957,7 +963,12 @@ std::vector<std::pair<std::string, std::string>> listRemoteTags(const std::strin
 
 	try {
 		// git ls-remote --tags -- <url> ("--" forces <url> to be positional)
-		std::string output = execCommand({"git", "ls-remote", "--tags", "--", gitUrl});
+		std::vector<std::string> command = {"git", "ls-remote", "--tags", "--", gitUrl};
+		if (!allowPrompt) {
+			// An empty GIT_ASKPASS overrides core.askPass and SSH_ASKPASS
+			command.insert(command.begin(), {"env", "GIT_TERMINAL_PROMPT=0", "GIT_ASKPASS="});
+		}
+		std::string output = execCommand(command);
 
 		// Parse output: "commit_hash\trefs/tags/tag_name" (one per line)
 		std::istringstream iss(output);
@@ -991,10 +1002,48 @@ std::vector<std::pair<std::string, std::string>> listRemoteTags(const std::strin
 			tags.emplace_back(tagName, commitHash);
 		}
 	} catch (...) {
-		// Failed to list tags
+		return std::nullopt; // Failed to list tags
 	}
 
 	return tags;
+}
+
+// List all tags from a remote git repository
+// Returns pairs of (tag_name, commit_hash)
+RemoteTags listRemoteTags(const std::string& gitUrl) {
+	return queryRemoteTags(gitUrl, true).value_or(RemoteTags{});
+}
+
+// List the tags of several remotes, a few at a time
+static std::map<std::string, RemoteTags> listRemoteTagsParallel(const std::set<std::string>& gitUrls) {
+	constexpr size_t MAX_PARALLEL_QUERIES = 8;
+
+	const std::vector<std::string> urls(gitUrls.begin(), gitUrls.end());
+	std::vector<std::optional<RemoteTags>> results(urls.size());
+	std::atomic<size_t> next{0};
+
+	{
+		// Each worker takes the next unclaimed URL and writes only that URL's result
+		std::vector<std::future<void>> workers;
+		for (size_t i = 0; i < std::min(MAX_PARALLEL_QUERIES, urls.size()); i++) {
+			workers.push_back(std::async(std::launch::async, [&urls, &results, &next]() {
+				for (size_t index = next++; index < urls.size(); index = next++) {
+					results[index] = queryRemoteTags(urls[index], false);
+				}
+			}));
+		}
+		for (auto& worker : workers) {
+			worker.get();
+		}
+	}
+
+	// Prompts from parallel queries would overlap on the terminal, so a remote that
+	// failed, perhaps for want of credentials, is asked again on its own.
+	std::map<std::string, RemoteTags> tagsByUrl;
+	for (size_t i = 0; i < urls.size(); i++) {
+		tagsByUrl[urls[i]] = results[i] ? std::move(*results[i]) : listRemoteTags(urls[i]);
+	}
+	return tagsByUrl;
 }
 
 // Check if a dependency version is a semver range (not a branch name or commit)
@@ -1728,8 +1777,15 @@ int showOutdated() {
 		std::string gitUrl;
 	};
 
-	std::vector<OutdatedPackage> outdated;
-	int checked = 0;
+	struct InstalledPackage {
+		std::string name;
+		std::string hostPath;
+		std::string currentVersion;
+		std::string gitUrl;
+	};
+
+	std::vector<InstalledPackage> installed;
+	std::set<std::string> gitUrls; // several versions of a package share one URL
 
 	// Find all installed packages
 	for (const auto& entry : fs::recursive_directory_iterator(modulesDir)) {
@@ -1766,8 +1822,6 @@ int showOutdated() {
 			continue;
 		}
 
-		checked++;
-
 		// Reconstruct git URL from hostPath
 		std::string gitUrl;
 		if (hostPath.find("github.com") == 0) {
@@ -1780,18 +1834,20 @@ int showOutdated() {
 			gitUrl = "https://" + hostPath;
 		}
 
-		// Get remote tags
-		auto remoteTags = listRemoteTags(gitUrl);
-		if (remoteTags.empty()) {
-			continue;
-		}
+		installed.push_back({dirname.substr(0, atPos), hostPath, currentVersion, gitUrl});
+		gitUrls.insert(gitUrl);
+	}
 
+	const auto tagsByUrl = listRemoteTagsParallel(gitUrls);
+
+	std::vector<OutdatedPackage> outdated;
+	for (const auto& package : installed) {
 		// Find highest semver tag
-		SemVer currentSemVer = parseSemVer(currentVersion);
+		SemVer currentSemVer = parseSemVer(package.currentVersion);
 		SemVer latestSemVer = currentSemVer;
 		std::string latestTag;
 
-		for (const auto& [tagName, commitHash] : remoteTags) {
+		for (const auto& [tagName, commitHash] : tagsByUrl.at(package.gitUrl)) {
 			if (isSemVer(tagName)) {
 				SemVer tagVer = parseSemVer(tagName);
 				if (tagVer.isValid() && tagVer > latestSemVer) {
@@ -1803,17 +1859,17 @@ int showOutdated() {
 
 		if (!latestTag.empty() && latestSemVer > currentSemVer) {
 			OutdatedPackage pkg;
-			pkg.name = dirname.substr(0, atPos);
-			pkg.hostPath = hostPath;
-			pkg.currentVersion = currentVersion;
+			pkg.name = package.name;
+			pkg.hostPath = package.hostPath;
+			pkg.currentVersion = package.currentVersion;
 			pkg.latestVersion = latestTag;
-			pkg.gitUrl = gitUrl;
+			pkg.gitUrl = package.gitUrl;
 			outdated.push_back(pkg);
 		}
 	}
 
 	if (outdated.empty()) {
-		std::cout << COLOR_GREEN << "All " << checked << " packages are up to date!" << COLOR_RESET << "\n";
+		std::cout << COLOR_GREEN << "All " << installed.size() << " packages are up to date!" << COLOR_RESET << "\n";
 		return 0;
 	}
 

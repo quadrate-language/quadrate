@@ -4,9 +4,11 @@
 #include <array>
 #include <cctype>
 #include <cstdlib>
+#include <fcntl.h>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <mutex>
 #include <quadrate/qc/module_resolver.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -64,10 +66,25 @@ bool hasQuadrateFiles(const std::string& dirPath) {
 
 // Execute a command safely using fork/exec (no shell interpretation)
 // Returns exit status, captures stdout in 'output' if provided
+// May be called from several threads at once
 int execCommandSafe(const std::vector<std::string>& args, std::string* output, bool showOutput) {
 	if (args.empty()) {
 		return -1;
 	}
+
+	// Convert args to char* array. Done before the fork: with other threads running,
+	// the child should not allocate.
+	std::vector<char*> argv;
+	for (const auto& arg : args) {
+		argv.push_back(const_cast<char*>(arg.c_str()));
+	}
+	argv.push_back(nullptr);
+
+	// A child forked by another thread must not keep this pipe's write end open, or the
+	// read below would wait for that child too. Close-on-exec takes care of that, and the
+	// lock keeps another thread from forking before the flag is set.
+	static std::mutex forkMutex;
+	std::unique_lock<std::mutex> forkLock(forkMutex);
 
 	// Create pipe for capturing output
 	int pipefd[2] = {-1, -1};
@@ -75,6 +92,8 @@ int execCommandSafe(const std::vector<std::string>& args, std::string* output, b
 		if (pipe(pipefd) == -1) {
 			return -1;
 		}
+		fcntl(pipefd[0], F_SETFD, FD_CLOEXEC);
+		fcntl(pipefd[1], F_SETFD, FD_CLOEXEC);
 	}
 
 	pid_t pid = fork();
@@ -95,18 +114,12 @@ int execCommandSafe(const std::vector<std::string>& args, std::string* output, b
 			close(pipefd[1]);
 		}
 
-		// Convert args to char* array
-		std::vector<char*> argv;
-		for (const auto& arg : args) {
-			argv.push_back(const_cast<char*>(arg.c_str()));
-		}
-		argv.push_back(nullptr);
-
 		execvp(argv[0], argv.data());
 		_exit(127); // exec failed
 	}
 
 	// Parent process
+	forkLock.unlock();
 	if (pipefd[1] != -1) {
 		close(pipefd[1]);
 	}

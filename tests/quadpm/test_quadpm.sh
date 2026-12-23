@@ -1692,6 +1692,47 @@ fi
 unset QUADRATE_PATH
 cd - > /dev/null
 
+echo ""
+echo "Test 57: outdated asks each remote once, and compares every installed version"
+export QUADRATE_PATH="$TEST_CACHE_DIR/outdated_modules"
+for pkg in a@1.0.0 a@1.1.0 b@2.0.0 c@1.0.0 d@1.0.0 e@1.0.0 f@1.0.0 g@1.0.0 h@1.0.0 i@1.0.0 locked@1.0.0; do
+    mkdir -p "$QUADRATE_PATH/example.com/u/$pkg"
+    echo '{"name": "x"}' > "$QUADRATE_PATH/example.com/u/$pkg/qd.json"
+done
+# A git that logs the URL it was asked for. "locked" needs a credential prompt.
+mkdir -p "$TEST_CACHE_DIR/outdated_bin"
+export OUTDATED_LOG="$TEST_CACHE_DIR/outdated.log"
+: > "$OUTDATED_LOG"
+cat > "$TEST_CACHE_DIR/outdated_bin/git" << 'EOF'
+#!/bin/sh
+for url; do :; done
+echo "$url" >> "$OUTDATED_LOG"
+case "$url" in
+    */a) printf '1\trefs/tags/1.0.0\n2\trefs/tags/1.2.0\n' ;;
+    */locked)
+        [ "${GIT_TERMINAL_PROMPT:-1}" = 0 ] && exit 128
+        printf '1\trefs/tags/3.0.0\n' ;;
+    *) printf '1\trefs/tags/1.0.0\n' ;;
+esac
+EOF
+chmod +x "$TEST_CACHE_DIR/outdated_bin/git"
+output=$(PATH="$TEST_CACHE_DIR/outdated_bin:$PATH" "$QUADPM" outdated 2>&1)
+if [ "$(echo "$output" | grep -c "Latest:.*1\.2\.0")" -eq 2 ] && echo "$output" | grep -q "3 packages can be updated"; then
+    pass "outdated reports every installed version that is behind"
+else
+    fail "outdated reported the wrong packages" "$output"
+fi
+if echo "$output" | grep -q "Latest:.*3\.0\.0" && [ "$(grep -c "/locked$" "$OUTDATED_LOG")" -eq 2 ]; then
+    pass "a remote that needs credentials is asked again with prompting allowed"
+else
+    fail "a remote that needs credentials was not asked again" "$output"
+fi
+if [ -z "$(grep -v "/locked$" "$OUTDATED_LOG" | sort | uniq -d)" ] && [ "$(sort -u "$OUTDATED_LOG" | wc -l)" -eq 10 ]; then
+    pass "each remote is queried once"
+else
+    fail "a remote was queried more than once, or not at all" "$(sort "$OUTDATED_LOG")"
+fi
+unset QUADRATE_PATH OUTDATED_LOG
 
 # Print summary
 echo ""

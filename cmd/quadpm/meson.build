@@ -9,11 +9,14 @@ quadpm_sources = files(
 
 # jansson_dep is declared in root meson.build
 
+# `quadpm outdated` queries remotes from several threads
+quadpm_threads_dep = dependency('threads', required: true)
+
 quadpm_exe = executable(
 	'quadpm',
 	quadpm_sources,
 	include_directories: [version_inc],
-	dependencies: [qdcli_dep, jansson_dep],
+	dependencies: [qdcli_dep, jansson_dep, quadpm_threads_dep],
 	install: true,
 	cpp_args: ['-std=c++20'],
 )
