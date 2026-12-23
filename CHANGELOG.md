@@ -178,6 +178,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A module that a module uses and that cannot be found is an error.** `quadc` said nothing about it and stopped with `LLVM module verification failed: Global is external`, naming a function such as `usr_sb_new`, or compiled the program when nothing called it. It now names the missing module and the file that uses it. `$"..."` uses `sb`, so a module with an interpolated string failed this way when the standard library was not found.
 - **A local named like a builtin changed what combinators and `inline fn` words did.** `4 -> len  [1 2 3] fn { print } each` read the local for the array's length, and `4 -> dup  3 sq` with `inline fn sq(x:i64 -- r:i64) { dup * }` gave 12. The builtins they are compiled to are now always the builtins; a name written in the function itself is still the local.
 - **A lambda captures a variable whose name is also a builtin's.** Inside a lambda the builtin ran instead, so `4 -> dup fn ( -- r:i64) { dup }` was a type error and `5 -> dup 7 fn { dup * } call` silently used the wrong value. A lambda captures a `for` iterator with such a name too.
 - **A lambda reads a global that the function around it has stored to.** `6 -> total fn { total }` stopped with an internal compiler error.

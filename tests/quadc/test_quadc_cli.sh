@@ -374,6 +374,32 @@ else
 fi
 
 # ===================================================================
+# A module's $"..." uses sb, which is reported when there is no standard library
+# ===================================================================
+mkdir -p interp_mod no_stdlib/bin no_stdlib/root
+printf 'pub def f(s:str -- r:str) {\n\t$"own {s}"\n}\n' > interp_mod/interp_mod.qd
+printf 'use interp_mod\n\nfn main() {\n\t"hi" interp_mod::f print nl\n}\n' > interp_main.qd
+output=$("$QUADC" -r interp_main.qd 2>&1)
+if [[ "$output" == "own hi" ]]; then
+    pass "a module's string interpolation runs without 'use sb'"
+else
+    fail "a module's string interpolation did not run" "$output"
+fi
+# A copy, so that no standard library is found beside the binary; an installed one still may be
+if [ -d /usr/share/quadrate/sb ] || [ -d /boot/system/data/quadrate/sb ]; then
+    echo "  - skipped: missing sb (a standard library is installed)"
+else
+    cp "$QUADC" no_stdlib/bin/quadc
+    output=$(HOME="$TEST_DIR" QUADRATE_ROOT="$PWD/no_stdlib/root" LD_LIBRARY_PATH="$QUADRATE_LIBDIR" \
+        DYLD_LIBRARY_PATH="$QUADRATE_LIBDIR" no_stdlib/bin/quadc -r interp_main.qd 2>&1)
+    if [[ "$output" == *"interp_mod.qd: Module 'sb' not found"* && "$output" != *"LLVM"* ]]; then
+        pass "a missing sb is reported for a module's string interpolation"
+    else
+        fail "a missing sb was not reported for a module's string interpolation" "$output"
+    fi
+fi
+
+# ===================================================================
 # --target reaches the clang that links
 # ===================================================================
 # Without it clang linked for the host and rejected the target's object file. A stand-in clang

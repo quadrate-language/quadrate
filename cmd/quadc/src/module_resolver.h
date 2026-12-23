@@ -22,6 +22,7 @@ inline bool isQdFile(const std::string& name) {
 struct ResolvedModule {
 	std::vector<std::string> files;
 	std::string namespaceName; // Its words' namespace: a full-path import's is the one its qd.json declares
+	std::vector<std::string> ambiguous; // The installed packages that claim the name, when several do
 };
 
 ResolvedModule findModuleFiles(const std::string& moduleName, const std::string& sourceDir);

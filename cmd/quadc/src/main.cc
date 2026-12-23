@@ -366,6 +366,7 @@ static bool loadImportedModules(const Options& opts, Timer& timer, std::vector<P
 	std::set<std::pair<std::string, std::string>> loadedModuleFiles;
 	std::unordered_map<std::string, std::string> moduleToPackage;	// moduleName -> packageName
 	std::unordered_map<std::string, std::string> moduleToSourceDir; // moduleName -> sourceDirectory
+	std::unordered_map<std::string, std::string> moduleToImporter;	// moduleName -> the file whose `use` named it first
 	std::unordered_set<std::string> modulesToMergeIntoMain;			// modules that should merge into main
 	std::string sourceDirectory;
 	// Directories holding a main source file. Files there are directory-namespace siblings
@@ -379,6 +380,7 @@ static bool loadImportedModules(const Options& opts, Timer& timer, std::vector<P
 	for (const auto& module : parsedModules) {
 		for (const auto& importedModule : module.importedModules) {
 			allModules.insert(importedModule);
+			moduleToImporter.try_emplace(importedModule, module.name);
 
 			// Check if this is a .qd file import (direct file import)
 			if (isQdFile(importedModule)) {
@@ -436,8 +438,24 @@ static bool loadImportedModules(const Options& opts, Timer& timer, std::vector<P
 
 		const std::vector<std::string>& moduleFilePaths = resolved.files;
 		if (moduleFilePaths.empty()) {
-			// Module files not found - skip silently (already validated)
-			continue;
+			// The validator reports a missing file's names as undefined where they are used
+			if (isQdFile(moduleName)) {
+				continue;
+			}
+			// It reports a missing module only for the main file's own `use`. Skipped here, one
+			// that another file uses, or needs for its $"...", reached code generation as calls
+			// of functions that nothing defines.
+			const std::string& importer = moduleToImporter[moduleName];
+			if (!resolved.ambiguous.empty()) {
+				printError(importer + ": Ambiguous module '" + moduleName +
+						   "': multiple installed packages claim this namespace");
+				for (const auto& claim : resolved.ambiguous) {
+					printNote("claimed by " + claim);
+				}
+			} else {
+				printError(importer + ": Module '" + moduleName + "' not found in any search path");
+			}
+			return false;
 		}
 		// A full-path import resolves, and the validator checks the program against it, but
 		// code generation keys a module by the name its `use` wrote, which is a path here
@@ -509,6 +527,7 @@ static bool loadImportedModules(const Options& opts, Timer& timer, std::vector<P
 			for (const auto& transitiveModule : parsedMod.importedModules) {
 				if (!processedModules.count(transitiveModule)) {
 					allModules.insert(transitiveModule);
+					moduleToImporter.try_emplace(transitiveModule, moduleFilePath);
 
 					// Determine package for transitive imports
 					if (isQdFile(transitiveModule)) {

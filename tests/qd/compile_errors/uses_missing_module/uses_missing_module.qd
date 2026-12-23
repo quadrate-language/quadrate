@@ -1,0 +1,5 @@
+use nonexistent_module
+
+pub fn f( -- r:i64) {
+	nonexistent_module::g
+}

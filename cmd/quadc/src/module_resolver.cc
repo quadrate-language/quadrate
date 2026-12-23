@@ -34,6 +34,7 @@ ResolvedModule findModuleFiles(const std::string& moduleName, const std::string&
 	if (!location.directory.empty()) {
 		resolved.files = Qd::moduleFiles(location.directory);
 	}
+	resolved.ambiguous = location.ambiguous;
 	resolved.namespaceName = location.namespaceName.empty() ? moduleName : location.namespaceName;
 	return resolved;
 }

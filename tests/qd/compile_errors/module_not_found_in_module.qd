@@ -1,0 +1,7 @@
+// Test: a module that an imported module uses does not exist. Nothing reported it, and the call
+// of its function failed LLVM verification.
+use uses_missing_module
+
+fn main() {
+	uses_missing_module::f print nl
+}
