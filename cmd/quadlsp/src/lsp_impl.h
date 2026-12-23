@@ -16,6 +16,7 @@
 #include <quadrate/qc/ast_node_function.h>
 #include <quadrate/qc/ast_node_import.h>
 #include <quadrate/qc/ast_node_local.h>
+#include <quadrate/qc/ast_node_struct_declaration.h>
 #include <quadrate/qc/error_reporter.h>
 #include <set>
 #include <string>
@@ -83,6 +84,10 @@ FunctionInfo lspMakeFunctionInfo(const Qd::AstNodeFunctionDeclaration* funcNode)
 // The same for a function an `import` block declares. `namePrefix` ("namespace::" or "") goes
 // before the name in `name` and the snippet; the signature shows the name as declared.
 FunctionInfo lspMakeImportedFunctionInfo(const Qd::ImportedFunction& func, const std::string& namePrefix);
+
+// Completion and hover information for a declared struct: its type parameters, fields,
+// signature and 0-based line
+StructInfo lspMakeStructInfo(const Qd::AstNodeStructDeclaration* structNode);
 
 // Read a module file from disk (regular files only, via qdcli::readFile) and parse it into
 // `ast`. Returns the PROGRAM root, or nullptr if the file cannot be read or has parse errors.

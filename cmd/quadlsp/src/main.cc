@@ -4118,44 +4118,7 @@ std::vector<StructInfo> QuadrateLSP::extractStructs(Qd::IAstNode* root) {
 		Qd::IAstNode* child = root->child(i);
 
 		if (child && child->type() == Qd::IAstNode::Type::STRUCT_DECLARATION) {
-			Qd::AstNodeStructDeclaration* structNode = static_cast<Qd::AstNodeStructDeclaration*>(child);
-
-			StructInfo info;
-			info.name = structNode->name();
-			info.line = structNode->line();
-
-			// Extract generic type parameters
-			info.isGeneric = structNode->isGeneric();
-			if (info.isGeneric) {
-				info.typeParams = structNode->typeParams();
-			}
-
-			// Build signature
-			std::ostringstream sig;
-			sig << "struct " << info.name;
-
-			// Include type parameters in signature
-			if (info.isGeneric) {
-				sig << "<";
-				for (size_t j = 0; j < info.typeParams.size(); j++) {
-					if (j > 0) {
-						sig << ", ";
-					}
-					sig << info.typeParams[j];
-				}
-				sig << ">";
-			}
-
-			sig << " { ";
-			for (const auto& field : structNode->fields()) {
-				const Qd::AstNodeStructField* structField = static_cast<const Qd::AstNodeStructField*>(field.get());
-				info.fields.push_back({structField->name(), structField->typeName()});
-				sig << structField->name() << ":" << structField->typeName() << " ";
-			}
-			sig << "}";
-			info.signature = sig.str();
-
-			structs.push_back(info);
+			structs.push_back(lspMakeStructInfo(static_cast<Qd::AstNodeStructDeclaration*>(child)));
 		}
 	}
 

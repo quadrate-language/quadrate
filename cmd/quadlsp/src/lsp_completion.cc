@@ -715,6 +715,29 @@ FunctionInfo lspMakeImportedFunctionInfo(const Qd::ImportedFunction& func, const
 	return info;
 }
 
+StructInfo lspMakeStructInfo(const Qd::AstNodeStructDeclaration* structNode) {
+	StructInfo info;
+	info.name = structNode->name();
+	// AST uses 1-based lines, convert to 0-based for LSP
+	info.line = structNode->line() > 0 ? structNode->line() - 1 : 0;
+	info.isGeneric = structNode->isGeneric();
+	if (info.isGeneric) {
+		info.typeParams = structNode->typeParams();
+	}
+
+	std::ostringstream sig;
+	sig << "struct " << info.name << typeParamSuffix(info.isGeneric, info.typeParams) << " { ";
+	for (const auto& field : structNode->fields()) {
+		const Qd::AstNodeStructField* structField = static_cast<const Qd::AstNodeStructField*>(field.get());
+		info.fields.push_back({structField->name(), structField->typeName()});
+		sig << structField->name() << ":" << structField->typeName() << " ";
+	}
+	sig << "}";
+	info.signature = sig.str();
+
+	return info;
+}
+
 std::vector<FunctionInfo> QuadrateLSP::extractModuleFunctions(const std::string& modulePath) {
 	std::vector<FunctionInfo> functions;
 
@@ -774,41 +797,7 @@ std::vector<StructInfo> QuadrateLSP::extractModuleStructs(const std::string& mod
 				continue;
 			}
 
-			StructInfo info;
-			info.name = structNode->name();
-
-			// Extract generic type parameters
-			info.isGeneric = structNode->isGeneric();
-			if (info.isGeneric) {
-				info.typeParams = structNode->typeParams();
-			}
-
-			// Build signature
-			std::ostringstream sig;
-			sig << "struct " << info.name;
-
-			// Include type parameters in signature
-			if (info.isGeneric) {
-				sig << "<";
-				for (size_t j = 0; j < info.typeParams.size(); j++) {
-					if (j > 0) {
-						sig << ", ";
-					}
-					sig << info.typeParams[j];
-				}
-				sig << ">";
-			}
-
-			sig << " { ";
-			for (const auto& field : structNode->fields()) {
-				const Qd::AstNodeStructField* structField = static_cast<const Qd::AstNodeStructField*>(field.get());
-				info.fields.push_back({structField->name(), structField->typeName()});
-				sig << structField->name() << ":" << structField->typeName() << " ";
-			}
-			sig << "}";
-			info.signature = sig.str();
-
-			structs.push_back(info);
+			structs.push_back(lspMakeStructInfo(structNode));
 		}
 	}
 

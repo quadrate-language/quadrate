@@ -649,6 +649,8 @@ class LSPFeatureTester:
                 found = query("alpha")
                 self.assert_test([(s["name"], s["kind"]) for s in found] == [("alpha_one", 12), ("AlphaBox", 23)],
                                  "Functions and structs of unopened files are found")
+                self.assert_test([s["location"]["range"]["start"]["line"] for s in found] == [0, 1],
+                                 "Functions and structs are reported on their declaration line")
                 self.assert_test(query("alpha") == found, "Repeated query gives the same result")
 
                 a.write_text("fn alpha_changed( -- ) { }\n")
