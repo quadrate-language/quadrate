@@ -136,6 +136,9 @@ pub const ErrSend = 9
 /// Receive failed.
 pub const ErrReceive = 10
 
+/// Response larger than the maximum.
+pub const ErrTooLarge = 11
+
 /// Server error: bind failed.
 pub const ErrBind = 20
 
@@ -179,6 +182,14 @@ import "libhttp.a" as "http" {
 	/// @example req "/path/client.crt" "/path/client.key" http::cert
 	pub fn cert(req:ptr cert_path:str key_path:str -- )
 
+	/// Set the most bytes to receive for the response, its status line and headers
+	/// included. A larger response fails with `ErrTooLarge`. The default is 64 MiB. A
+	/// maximum below 1 is a runtime error.
+	/// @param req ptr Request object
+	/// @param bytes i64 Maximum response size in bytes
+	/// @example req 1048576 http::max_response
+	pub fn max_response(req:ptr bytes:i64 -- )
+
 	/// Execute HTTP request. A chunked response body is decoded. The `Host` header
 	/// carries the port when it is not the scheme's default, and `Content-Length` is sent
 	/// whenever a body was set, even an empty one.
@@ -190,6 +201,7 @@ import "libhttp.a" as "http" {
 	/// @error ErrSend The request could not be sent
 	/// @error ErrReceive The connection failed before the response was complete
 	/// @error ErrParse The reply is not an HTTP response
+	/// @error ErrTooLarge The response is larger than the maximum, see `max_response`
 	/// @example req http::send! <<status print
 	pub fn send(req:ptr -- resp:Response)!
 
@@ -203,7 +215,7 @@ import "libhttp.a" as "http" {
 	/// @example resp http::close
 	pub fn close(resp:Response -- )
 
-	/// Simple GET request. Fails as `send` does.
+	/// Simple GET request. Fails as `send` does, with the default maximum of 64 MiB.
 	/// @param url str The request URL
 	/// @return resp Response Response struct
 	/// @example "https://example.com" http::get! -> resp

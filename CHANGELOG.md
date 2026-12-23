@@ -175,6 +175,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The `http` client read a response of any size into memory, until the server closed the connection.** A response over 64 MiB now fails with the new `http::ErrTooLarge`; `req 1048576 http::max_response` sets another maximum for a request. `http::send` and `http::get` also return as soon as the `Content-Length` or the final chunk is reached, rather than waiting for the server to close.
 - **Storing over a function-typed struct field leaked the function value it held.** `h fn … >>f` replaced the pointer without releasing the old one, so the closure and everything it had captured were never freed. It is released now, as for any other counted field.
 - **`quadpm lock` reported every git dependency with a version as not installed**, because it looked for `<repo>@HEAD` whatever version `qd.json` asked for. It now pins the installed commit of that tag or branch, or of the highest installed version a range allows. It also fails without touching `qd.lock` when a dependency is missing, where it used to rewrite the file without that pin and exit 0.
 - **`quadpm` wrote build outputs through symlinks a package shipped in `lib/`**, so installing one, even with `--no-scripts`, could overwrite a file outside the modules directory. The `.o`, `.so`, `.a` and `.deps` files now replace whatever is at their path, and only `-l<name>` lines and `.a` paths beside installed modules are taken from a dependency's `.deps`.

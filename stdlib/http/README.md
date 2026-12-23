@@ -134,6 +134,7 @@ fn main() {
 - `http::header(req:ptr name:str value:str -- )` - Add header
 - `http::body(req:ptr body:str -- )` - Set request body
 - `http::cert(req:ptr cert:str key:str -- )` - Set client certificate for mTLS
+- `http::max_response(req:ptr bytes:i64 -- )` - Set the largest response to accept, headers included (default 64 MiB)
 - `http::send(req:ptr -- resp:Response)!` - Execute request
 - `http::get(url:str -- resp:Response)!` - Simple GET request
 - `http::free_request(req:ptr -- )` - Free request object
@@ -182,6 +183,7 @@ fn main() {
 - `http::ErrMemory (8)` - Memory allocation failed
 - `http::ErrSend (9)` - Send failed
 - `http::ErrReceive (10)` - Receive failed
+- `http::ErrTooLarge (11)` - Response larger than the maximum
 - `http::ErrBind (20)` - Server bind failed
 - `http::ErrAccept (21)` - Accept failed
 

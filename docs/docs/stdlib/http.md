@@ -32,6 +32,7 @@ Error codes: Ok=0 (success); error codes start at 2
 | `ErrServerParse` | `22` | Server error: parse failed. |
 | `ErrTimeout` | `4` | Request timeout. |
 | `ErrTls` | `3` | TLS handshake failed. |
+| `ErrTooLarge` | `11` | Response larger than the maximum. |
 | `StatusAccepted` | `202` |  |
 | `StatusAlreadyReported` | `208` |  |
 | `StatusBadGateway` | `502` |  |
@@ -489,6 +490,25 @@ c 200 "{\"ok\":true}" http::json
 
 ---
 
+### `fn` max_response
+
+Set the most bytes to receive for the response, its status line and headers included. A larger response fails with `ErrTooLarge`. The default is 64 MiB. A maximum below 1 is a runtime error.
+
+**Signature:** `(req:ptr bytes:i64 -- )`
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `req` | `ptr` | Request object |
+| `bytes` | `i64` | Maximum response size in bytes |
+
+**Example:**
+
+```qd
+req 1048576 http::max_response
+```
+
+---
+
 ### `fn` method
 
 Set request HTTP method. A method with a line break in it is a runtime error.
@@ -695,7 +715,7 @@ c http::sse_end
 
 ### `fn` sse_event
 
-Send a named SSE event. The event is sent as "event: <name>\ndata: <content>\n\n". Clients can listen for specific event types with addEventListener.
+Send a named SSE event. The event is sent as "event: <name>\ndata: <content>\n\n". Clients can listen for specific event types with addEventListener. Multi-line data is split as in sse_send. Raises if name contains a line break.
 
 **Signature:** `(c:Ctx name:str data:str -- )`
 
@@ -715,7 +735,7 @@ c "progress" "{\"percent\": 50}" http::sse_event
 
 ### `fn` sse_send
 
-Send a data-only SSE event. The data is sent as "data: <content>\n\n".
+Send a data-only SSE event. The data is sent as "data: <content>\n\n"; each line of multi-line data goes in its own "data:" field, so a line break cannot start a new event.
 
 **Signature:** `(c:Ctx data:str -- )`
 
@@ -876,7 +896,7 @@ HTTP Response structure (for client)
 
 #### `fn` get
 
-Simple GET request. Fails as `send` does.
+Simple GET request. Fails as `send` does, with the default maximum of 64 MiB.
 
 **Signature:** `(url:str -- resp:Response)!`
 
@@ -918,6 +938,7 @@ Execute HTTP request. A chunked response body is decoded. The `Host` header carr
 | `http::ErrSend` | The request could not be sent |
 | `http::ErrReceive` | The connection failed before the response was complete |
 | `http::ErrParse` | The reply is not an HTTP response |
+| `http::ErrTooLarge` | The response is larger than the maximum, see `max_response` |
 
 **Example:**
 

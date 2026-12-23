@@ -27,9 +27,10 @@ typedef struct {
 	char* url;
 	char* method;
 	qd_string_builder_t headers; // "Name: value\r\n" lines
-	char* body;			// NULL when no body was set
-	char* client_cert;	// Path to client certificate for mTLS
-	char* client_key;	// Path to client private key for mTLS
+	char* body;					 // NULL when no body was set
+	char* client_cert;			 // Path to client certificate for mTLS
+	char* client_key;			 // Path to client private key for mTLS
+	size_t max_response;		 // Most bytes to receive: status line, headers and body
 } http_request_t;
 
 /** HTTP Response structure, laid out as the Quadrate struct `Response`: three 8-byte fields */
@@ -156,6 +157,7 @@ static http_request_t* request_new(qd_context* ctx, const char* op, const char* 
 	}
 	req->url = dup_or_raise(ctx, op, url);
 	req->method = dup_or_raise(ctx, op, "GET");
+	req->max_response = HTTP_DEFAULT_MAX_RESPONSE;
 	return req;
 }
 
@@ -248,6 +250,18 @@ int usr_http_cert(qd_context* ctx) {
 	if (!req->client_cert || !req->client_key) {
 		qd_fatal_raise(ctx, "http::cert", "Out of memory");
 	}
+	return 0;
+}
+
+// Stack signature: ( req:ptr bytes:i64 -- )
+int usr_http_max_response(qd_context* ctx) {
+	void* handle;
+	int64_t bytes;
+	qd_args(ctx, "http::max_response", "pi", &handle, &bytes);
+	if (bytes <= 0) {
+		qd_fatal_raise(ctx, "http::max_response", "the maximum must be positive");
+	}
+	((http_request_t*)handle)->max_response = (size_t)bytes;
 	return 0;
 }
 
@@ -346,86 +360,212 @@ const char* http_find_header(const char* headers, size_t len, const char* name, 
 	return NULL;
 }
 
-// Decode a chunked body in place. Its length, or -1 when it is malformed or cut short.
-static ssize_t dechunk(char* body, size_t len) {
-	size_t in = 0;
-	size_t out = 0;
-	for (;;) {
-		const char* line_end = memmem(body + in, len - in, "\r\n", 2);
-		if (!line_end) {
-			return -1;
-		}
-		char* digits_end;
-		const unsigned long long size = strtoull(body + in, &digits_end, 16);
-		if (digits_end == body + in) {
-			return -1;
-		}
-		in = (size_t)(line_end - body) + 2;
-		if (size == 0) {
-			return (ssize_t)out;
-		}
-		if (size > len - in || len - in - size < 2 || memcmp(body + in + size, "\r\n", 2) != 0) {
-			return -1;
-		}
-		memmove(body + out, body + in, size);
-		out += size;
-		in += size + 2;
-	}
-}
+/** How the end of a response's body is marked */
+typedef enum {
+	BODY_NONE,		  // there is no body, whatever the headers say
+	BODY_CHUNKED,	  // a chunk of size 0
+	BODY_LENGTH,	  // Content-Length
+	BODY_UNTIL_CLOSE, // the server closes the connection
+} body_framing_t;
 
-// Read the response from `data`. `complete` says the peer closed the connection cleanly;
-// otherwise the read failed, and the response counts only if its own framing says it is
-// all there.
-static int parse_response(char* data, size_t len, bool complete, http_response_t** out) {
-	*out = NULL;
-	if (len < 12 || strncmp(data, "HTTP/1.", 7) != 0) {
-		return complete ? HTTP_ERR_PARSE : HTTP_ERR_RECEIVE;
+/** Where the parts of a received response are, as offsets into the buffer */
+typedef struct {
+	long status;
+	size_t headers; // The header lines, without the status line or the blank line that ends them
+	size_t headers_len;
+	size_t body;
+	body_framing_t framing;
+	unsigned long long content_length; // for BODY_LENGTH
+	size_t next_chunk;				   // for BODY_CHUNKED: the first chunk not yet checked
+} response_head_t;
+
+// Parse the status line and headers in `data`, `head_len` bytes with the blank line.
+// `is_head` says the request was a HEAD, whose response has the headers of a body only.
+static bool parse_head(const char* data, size_t head_len, bool is_head, response_head_t* out) {
+	if (head_len < 12 || strncmp(data, "HTTP/1.", 7) != 0) {
+		return false;
 	}
 	char* endptr;
-	const long status = strtol(data + 9, &endptr, 10);
-	const char* header_end = memmem(data, len, "\r\n\r\n", 4);
-	if (endptr == data + 9 || status < 100 || status > 599 || !header_end) {
-		return complete ? HTTP_ERR_PARSE : HTTP_ERR_RECEIVE;
+	out->status = strtol(data + 9, &endptr, 10);
+	if (endptr == data + 9 || out->status < 100 || out->status > 599) {
+		return false;
 	}
 
-	// The header lines, without the status line or the blank line that ends them
+	const char* header_end = data + head_len - 4;
 	const char* first_header = memchr(data, '\n', (size_t)(header_end - data));
 	first_header = first_header ? first_header + 1 : header_end;
-	const size_t headers_len = (size_t)(header_end - first_header);
-
-	char* body = (char*)header_end + 4;
-	size_t body_len = len - (size_t)(body - data);
+	out->headers = (size_t)(first_header - data);
+	out->headers_len = (size_t)(header_end - first_header);
+	out->body = head_len;
+	out->next_chunk = head_len;
+	out->content_length = 0;
 
 	size_t te_len;
 	size_t cl_len;
-	const char* te = http_find_header(first_header, headers_len, "Transfer-Encoding", &te_len);
-	const char* cl = http_find_header(first_header, headers_len, "Content-Length", &cl_len);
-	if (te && te_len >= 7 && strncasecmp(te + te_len - 7, "chunked", 7) == 0) {
-		const ssize_t decoded = dechunk(body, body_len);
-		if (decoded < 0) {
-			return complete ? HTTP_ERR_PARSE : HTTP_ERR_RECEIVE;
-		}
-		body_len = (size_t)decoded;
+	const char* te = http_find_header(first_header, out->headers_len, "Transfer-Encoding", &te_len);
+	const char* cl = http_find_header(first_header, out->headers_len, "Content-Length", &cl_len);
+	if (is_head || out->status == 204 || out->status == 304) {
+		out->framing = BODY_NONE;
+	} else if (te && te_len >= 7 && strncasecmp(te + te_len - 7, "chunked", 7) == 0) {
+		out->framing = BODY_CHUNKED;
 	} else if (cl) {
-		const unsigned long long want = strtoull(cl, NULL, 10);
-		if (body_len > want) {
-			body_len = (size_t)want;
-		} else if (body_len < want && !complete) {
+		out->framing = BODY_LENGTH;
+		out->content_length = strtoull(cl, NULL, 10);
+	} else {
+		out->framing = BODY_UNTIL_CLOSE;
+	}
+	return true;
+}
+
+/** Longest line that gives a chunk's size, extensions included */
+#define MAX_CHUNK_LINE 4096
+
+// Read the line at `p` that gives a chunk's size. The line's length with its CRLF, 0 when
+// it has not all arrived, or -1 when it is malformed.
+static ssize_t chunk_line(const char* p, size_t len, unsigned long long* size) {
+	const char* line_end = memmem(p, len < MAX_CHUNK_LINE ? len : MAX_CHUNK_LINE, "\r\n", 2);
+	if (!line_end) {
+		return len < MAX_CHUNK_LINE ? 0 : -1;
+	}
+	char* digits_end;
+	*size = strtoull(p, &digits_end, 16);
+	if (digits_end == p || digits_end > line_end) {
+		return -1;
+	}
+	return line_end - p + 2;
+}
+
+// Whether the whole response is in `data`: HTTP_OK when it is, 0 when more must be read, or
+// an error when it is malformed or is going to be larger than `max`
+static int check_body(const char* data, size_t len, size_t max, response_head_t* head) {
+	switch (head->framing) {
+	case BODY_NONE:
+		return HTTP_OK;
+	case BODY_LENGTH:
+		if (head->body > max || head->content_length > max - head->body) {
+			return HTTP_ERR_TOO_LARGE;
+		}
+		return len - head->body >= head->content_length ? HTTP_OK : 0;
+	case BODY_CHUNKED:
+		while (head->next_chunk < len) {
+			unsigned long long size;
+			const ssize_t line = chunk_line(data + head->next_chunk, len - head->next_chunk, &size);
+			if (line <= 0) {
+				return line == 0 ? 0 : HTTP_ERR_PARSE;
+			}
+			if (size == 0) {
+				return HTTP_OK;
+			}
+			const size_t start = head->next_chunk + (size_t)line;
+			if (start > max || size > max - start) {
+				return HTTP_ERR_TOO_LARGE;
+			}
+			const size_t end = start + (size_t)size;
+			if (len < end + 2) {
+				return 0;
+			}
+			if (memcmp(data + end, "\r\n", 2) != 0) {
+				return HTTP_ERR_PARSE;
+			}
+			head->next_chunk = end + 2;
+		}
+		return 0;
+	default:
+		return 0;
+	}
+}
+
+// Decode in place a chunked body check_body found complete. Its length.
+static size_t dechunk(char* body, size_t len) {
+	size_t in = 0;
+	size_t out = 0;
+	for (;;) {
+		unsigned long long size;
+		const ssize_t line = chunk_line(body + in, len - in, &size);
+		if (line <= 0 || size == 0) {
+			return out;
+		}
+		in += (size_t)line;
+		memmove(body + out, body + in, (size_t)size);
+		out += (size_t)size;
+		in += (size_t)size + 2;
+	}
+}
+
+// Read a response into `buf`, at most `max` bytes of it, and no further than its own framing
+// says it goes: the server may keep the connection open after it
+static int receive_response(conn_t* conn, size_t max, bool is_head, qd_string_builder_t* buf, response_head_t* head) {
+	bool have_head = false;
+	for (;;) {
+		char chunk[8192];
+		// One byte past the maximum tells a response of just that size from a larger one
+		const size_t room = max - buf->length;
+		const ssize_t got = conn_read(conn, chunk, room < sizeof(chunk) ? room + 1 : sizeof(chunk));
+		if (got < 0) {
 			return HTTP_ERR_RECEIVE;
 		}
-	} else if (!complete) {
-		return HTTP_ERR_RECEIVE;
+		if (got == 0) {
+			// The server closed the connection. That ends a body without framing, and one
+			// shorter than its Content-Length is taken as it is.
+			return have_head && head->framing != BODY_CHUNKED ? HTTP_OK : HTTP_ERR_PARSE;
+		}
+
+		// The blank line may have begun in what was read before
+		const size_t unsearched = buf->length > 3 ? buf->length - 3 : 0;
+		if (!qd_sb_append(buf, chunk, (size_t)got)) {
+			return HTTP_ERR_MEMORY;
+		}
+		if (!have_head) {
+			const char* end = memmem(buf->data + unsearched, buf->length - unsearched, "\r\n\r\n", 4);
+			if (end) {
+				if (!parse_head(buf->data, (size_t)(end - buf->data) + 4, is_head, head)) {
+					return HTTP_ERR_PARSE;
+				}
+				have_head = true;
+			}
+		}
+		if (have_head) {
+			const int status = check_body(buf->data, buf->length, max, head);
+			if (status != 0) {
+				return status;
+			}
+		}
+		if (buf->length > max) {
+			return HTTP_ERR_TOO_LARGE;
+		}
+	}
+}
+
+// The Response for what receive_response read, or NULL when out of memory
+static http_response_t* make_response(qd_string_builder_t* buf, const response_head_t* head) {
+	char* body = buf->data + head->body;
+	size_t body_len = buf->length - head->body;
+	if (head->framing == BODY_NONE) {
+		body_len = 0;
+	} else if (head->framing == BODY_CHUNKED) {
+		body_len = dechunk(body, body_len);
+	} else if (head->framing == BODY_LENGTH && body_len > head->content_length) {
+		body_len = (size_t)head->content_length;
 	}
 
 	http_response_t* resp = malloc(sizeof(http_response_t));
 	if (!resp) {
-		return HTTP_ERR_MEMORY;
+		return NULL;
 	}
-	resp->status = status;
-	resp->headers = qd_string_create_with_length(first_header, headers_len);
+	resp->status = head->status;
+	resp->headers = qd_string_create_with_length(buf->data + head->headers, head->headers_len);
 	resp->body = qd_string_create_with_length(body, body_len);
-	*out = resp;
-	return HTTP_OK;
+	if (!resp->headers || !resp->body) {
+		if (resp->headers) {
+			qd_string_release(resp->headers);
+		}
+		if (resp->body) {
+			qd_string_release(resp->body);
+		}
+		free(resp);
+		return NULL;
+	}
+	return resp;
 }
 
 static int send_request(qd_context* ctx, const char* op, const http_request_t* req) {
@@ -468,20 +608,16 @@ static int send_request(qd_context* ctx, const char* op, const http_request_t* r
 	}
 
 	qd_string_builder_t response = {0};
-	char chunk[8192];
-	ssize_t got;
-	while ((got = conn_read(&conn, chunk, sizeof(chunk))) > 0) {
-		if (!qd_sb_append(&response, chunk, (size_t)got)) {
-			conn_close(&conn);
-			free(response.data);
-			return qd_fail(ctx, HTTP_ERR_MEMORY, "%s: out of memory", op);
+	response_head_t head = {0};
+	int status = receive_response(&conn, req->max_response, strcmp(req->method, "HEAD") == 0, &response, &head);
+	conn_close(&conn);
+	http_response_t* resp = NULL;
+	if (status == HTTP_OK) {
+		resp = make_response(&response, &head);
+		if (!resp) {
+			status = HTTP_ERR_MEMORY;
 		}
 	}
-	conn_close(&conn);
-
-	char nothing[1] = "";
-	http_response_t* resp;
-	const int status = parse_response(response.data ? response.data : nothing, response.length, got == 0, &resp);
 	free(response.data);
 	switch (status) {
 	case HTTP_OK:
@@ -492,6 +628,9 @@ static int send_request(qd_context* ctx, const char* op, const http_request_t* r
 		return qd_fail(ctx, status, "%s: the connection to %s failed before the response was complete", op, url.host);
 	case HTTP_ERR_PARSE:
 		return qd_fail(ctx, status, "%s: %s did not send a valid HTTP response", op, url.host);
+	case HTTP_ERR_TOO_LARGE:
+		return qd_fail(ctx, status, "%s: the response from %s is larger than the maximum of %zu bytes", op, url.host,
+				req->max_response);
 	default:
 		return qd_fail(ctx, status, "%s: out of memory", op);
 	}

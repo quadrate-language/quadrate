@@ -1,3 +1,4 @@
+#define _DEFAULT_SOURCE // strdup, usleep
 /**
  * @file test_http.c
  * @brief Unit tests for the qdhttp HTTP module
@@ -8,8 +9,9 @@
  * network connection -- and the guards against line breaks in what
  * goes into a request or response head.
  *
- * Functions that inherently require networking (usr_http_send,
- * usr_http_get, usr_http_run, usr_http_handle_one, usr_http_stop,
+ * usr_http_send is tested against a loopback server for where it stops
+ * reading a response.  Other functions that inherently require networking
+ * (usr_http_get, usr_http_run, usr_http_handle_one, usr_http_stop,
  * usr_http_close, and most context/response methods) are not covered
  * here; they need integration tests with a real or loopback server.
  */
@@ -19,10 +21,14 @@
 #include <quadrate/rt/runtime.h>
 #include <quadrate/rt/stack.h>
 #include <unit-check/uc.h>
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <pthread.h>
 #include <setjmp.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
@@ -1192,6 +1198,166 @@ TEST(HttpResponseLineBreakTest) {
 				  "Content-Length: 2\r\nConnection: close\r\n\r\nok",
 		response, "no refused header is sent");
 
+	destroy_test_context(ctx);
+}
+
+/* ------------------------------------------------------------------ */
+/* Test 31: Where the client stops reading a response                 */
+/* ------------------------------------------------------------------ */
+
+typedef struct {
+	int listener;
+	const char* parts[4]; /* sent one after another, up to a NULL */
+	bool close_after;	  /* close at once, rather than when the client does */
+} canned_server_t;
+
+/* Answer one connection. Unless close_after is set, it stays open until the client closes
+ * it, so a client that reads on past the response hangs, and the test times out. */
+static void* canned_server_run(void* arg) {
+	const canned_server_t* server = arg;
+	const int fd = accept(server->listener, NULL, NULL);
+	if (fd < 0) {
+		return NULL;
+	}
+	char buf[4096];
+	if (read(fd, buf, sizeof(buf)) > 0) {
+		for (size_t i = 0; i < 4 && server->parts[i]; i++) {
+			if (i > 0) {
+				usleep(20000); /* so that the parts arrive apart */
+			}
+			if (send(fd, server->parts[i], strlen(server->parts[i]), 0) < 0) {
+				break;
+			}
+		}
+		while (!server->close_after && read(fd, buf, sizeof(buf)) > 0) {
+		}
+	}
+	close(fd);
+	return NULL;
+}
+
+/* Send a request to a server that answers with `server->parts`. The body of the response,
+ * for the caller to free, or "error <code>". `max` is the maximum size, 0 for the default. */
+static char* fetch(canned_server_t server, const char* method, int64_t max) {
+	struct sockaddr_in addr = {0};
+	addr.sin_family = AF_INET;
+	addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+	socklen_t addr_len = sizeof(addr);
+	server.listener = socket(AF_INET, SOCK_STREAM, 0);
+	pthread_t thread;
+	if (server.listener < 0 || bind(server.listener, (struct sockaddr*)&addr, sizeof(addr)) != 0 ||
+			listen(server.listener, 1) != 0 ||
+			getsockname(server.listener, (struct sockaddr*)&addr, &addr_len) != 0 ||
+			pthread_create(&thread, NULL, canned_server_run, &server) != 0) {
+		return strdup("could not start the server");
+	}
+
+	qd_context* ctx = create_test_context();
+	char url[64];
+	snprintf(url, sizeof(url), "http://127.0.0.1:%d/", ntohs(addr.sin_port));
+	qd_push_s(ctx, url);
+	usr_http_new(ctx);
+	qd_stack_element_t elem;
+	qd_stack_pop(ctx->st, &elem);
+	void* req = elem.value.p;
+	qd_stack_push_ptr(ctx->st, req);
+	qd_push_s(ctx, method);
+	usr_http_method(ctx);
+	if (max > 0) {
+		qd_stack_push_ptr(ctx->st, req);
+		qd_push_i(ctx, max);
+		usr_http_max_response(ctx);
+	}
+
+	qd_stack_push_ptr(ctx->st, req);
+	usr_http_send(ctx);
+	pthread_join(thread, NULL);
+	close(server.listener);
+
+	char* result;
+	qd_stack_pop(ctx->st, &elem);
+	if (elem.value.i == HTTP_OK) {
+		qd_stack_pop(ctx->st, &elem);
+		const struct {
+			int64_t status;
+			qd_string_t* headers;
+			qd_string_t* body;
+		}* resp = elem.value.p;
+		result = strdup(qd_string_data(resp->body));
+		qd_stack_push_ptr(ctx->st, elem.value.p);
+		usr_http_close(ctx);
+	} else {
+		result = malloc(32);
+		snprintf(result, 32, "error %d", (int)elem.value.i);
+	}
+	qd_stack_push_ptr(ctx->st, req);
+	usr_http_free_request(ctx);
+	destroy_test_context(ctx);
+	return result;
+}
+
+#define EXPECT_FETCH(expected, method, max, close_after, message, ...)                                                 \
+	do {                                                                                                               \
+		char* got = fetch((canned_server_t){-1, {__VA_ARGS__}, close_after}, method, max);                             \
+		ASSERT_STR_EQ(expected, got, message);                                                                         \
+		free(got);                                                                                                     \
+	} while (0)
+
+#define CHUNKED "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n"
+
+TEST(HttpResponseEndTest) {
+	EXPECT_FETCH("hello", "GET", 0, false, "stops at Content-Length",
+			"HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhello");
+	EXPECT_FETCH("hello", "GET", 0, false, "head and body split across reads",
+			"HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r", "\nhe", "llo");
+	EXPECT_FETCH("", "GET", 0, false, "an empty body", "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n");
+	EXPECT_FETCH("hello world", "GET", 0, false, "stops at the final chunk",
+			CHUNKED "5\r\nhello\r\n6;x=y\r\n world\r\n0\r\n\r\n");
+	EXPECT_FETCH("hello world", "GET", 0, false, "chunks split across reads", CHUNKED "5\r\nhel", "lo\r",
+			"\n6\r", "\n world\r\n0\r\n\r\n");
+	EXPECT_FETCH("", "GET", 0, false, "204 has no body", "HTTP/1.1 204 No Content\r\n\r\n");
+	EXPECT_FETCH("", "HEAD", 0, false, "HEAD gets no body", "HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\n");
+	EXPECT_FETCH("hello", "GET", 0, true, "no framing: ends at the close", "HTTP/1.1 200 OK\r\n\r\nhel", "lo");
+	EXPECT_FETCH("error 5", "GET", 0, true, "closed before the final chunk", CHUNKED "5\r\nhello\r\n");
+	EXPECT_FETCH("error 5", "GET", 0, false, "a malformed chunk size", CHUNKED "zz\r\n");
+	EXPECT_FETCH("error 5", "GET", 0, false, "a chunk longer than its size", CHUNKED "2\r\nhello\r\n");
+	EXPECT_FETCH("error 5", "GET", 0, false, "not HTTP", "SSH-2.0-OpenSSH_9.0\r\n\r\n");
+}
+
+TEST(HttpMaxResponseTest) {
+	/* "HTTP/1.1 200 OK\r\n\r\n" is 19 bytes */
+	EXPECT_FETCH("hello", "GET", 24, true, "exactly the maximum", "HTTP/1.1 200 OK\r\n\r\nhello");
+	EXPECT_FETCH("error 11", "GET", 23, false, "one byte over", "HTTP/1.1 200 OK\r\n\r\nhello");
+	EXPECT_FETCH("error 11", "GET", 20, false, "a head that never ends", "HTTP/1.1 200 OK\r\nX-Endless: aaaaaaaa");
+	/* These announce more than they send: they are refused without waiting for it */
+	EXPECT_FETCH("error 11", "GET", 1000, false, "Content-Length over the maximum",
+			"HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\n");
+	EXPECT_FETCH("error 11", "GET", 0, false, "Content-Length over the default maximum",
+			"HTTP/1.1 200 OK\r\nContent-Length: 67108864\r\n\r\n");
+	EXPECT_FETCH("error 11", "GET", 1000, false, "a chunk over the maximum", CHUNKED "3e8\r\n");
+	EXPECT_FETCH("error 11", "GET", 0, false, "a chunk size that overflows", CHUNKED "ffffffffffffffffffff\r\n");
+}
+
+TEST(HttpMaxResponseInvalidTest) {
+	qd_context* ctx = create_test_context();
+	qd_push_s(ctx, "http://example.com");
+	usr_http_new(ctx);
+	qd_stack_element_t elem;
+	qd_stack_pop(ctx->st, &elem);
+
+	qd_stack_push_ptr(ctx->st, elem.value.p);
+	qd_push_i(ctx, 0);
+	volatile bool raised = true;
+	if (setjmp(*qd_recovery_buf(ctx)) == 0) {
+		qd_recovery_arm(ctx);
+		usr_http_max_response(ctx);
+		qd_recovery_disarm(ctx);
+		raised = false;
+	}
+	ASSERT_TRUE(raised, "a maximum of 0 is refused");
+
+	qd_stack_push_ptr(ctx->st, elem.value.p);
+	usr_http_free_request(ctx);
 	destroy_test_context(ctx);
 }
 

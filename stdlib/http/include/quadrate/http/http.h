@@ -26,6 +26,7 @@ extern "C" {
 #define HTTP_ERR_MEMORY 8
 #define HTTP_ERR_SEND 9
 #define HTTP_ERR_RECEIVE 10
+#define HTTP_ERR_TOO_LARGE 11
 
 /** Server error codes */
 #define HTTP_ERR_BIND 20
@@ -37,6 +38,9 @@ extern "C" {
 
 /** Maximum size of a request body the server reads; a larger one gets 413 */
 #define HTTP_MAX_BODY (1024 * 1024)
+
+/** Most bytes of a response the client receives, unless http::max_response says otherwise */
+#define HTTP_DEFAULT_MAX_RESPONSE (64 * 1024 * 1024)
 
 /** Maximum URL length */
 #define HTTP_MAX_URL 4096
@@ -79,6 +83,12 @@ int usr_http_body(qd_context* ctx);
  * Stack: ( req:ptr cert_path:str key_path:str -- )
  */
 int usr_http_cert(qd_context* ctx);
+
+/**
+ * @brief Set the maximum response size, headers included
+ * Stack: ( req:ptr bytes:i64 -- )
+ */
+int usr_http_max_response(qd_context* ctx);
 
 /**
  * @brief Execute HTTP request

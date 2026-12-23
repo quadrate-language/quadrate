@@ -63,6 +63,11 @@
       "description": "TLS handshake failed."
     },
     {
+      "name": "ErrTooLarge",
+      "value": "11",
+      "description": "Response larger than the maximum."
+    },
+    {
       "name": "StatusAccepted",
       "value": "202",
       "description": ""
@@ -513,7 +518,7 @@
       "name": "get",
       "signature": "(url:str -- resp:Response)",
       "failable": true,
-      "description": "Simple GET request. Fails as `send` does.",
+      "description": "Simple GET request. Fails as `send` does, with the default maximum of 64 MiB.",
       "params": [{"name": "url", "type": "str", "description": "The request URL"}],
       "returns": [{"name": "resp", "type": "Response", "description": "Response struct"}],
       "errors": [],
@@ -630,6 +635,16 @@
       "examples": ["c 200 \"{\\\"ok\\\":true}\" http::json"]
     },
     {
+      "name": "max_response",
+      "signature": "(req:ptr bytes:i64 -- )",
+      "failable": false,
+      "description": "Set the most bytes to receive for the response, its status line and headers included. A larger response fails with `ErrTooLarge`. The default is 64 MiB. A maximum below 1 is a runtime error.",
+      "params": [{"name": "req", "type": "ptr", "description": "Request object"}, {"name": "bytes", "type": "i64", "description": "Maximum response size in bytes"}],
+      "returns": [],
+      "errors": [],
+      "examples": ["req 1048576 http::max_response"]
+    },
+    {
       "name": "method",
       "signature": "(req:ptr method:str -- )",
       "failable": false,
@@ -716,7 +731,7 @@
       "description": "Execute HTTP request. A chunked response body is decoded. The `Host` header carries the port when it is not the scheme's default, and `Content-Length` is sent whenever a body was set, even an empty one.",
       "params": [{"name": "req", "type": "ptr", "description": "Request object"}],
       "returns": [{"name": "resp", "type": "Response", "description": "Response struct with status, headers, body"}],
-      "errors": [{"code": "ErrInvalidUrl", "description": "The URL is not http:// or https://, or is malformed"}, {"code": "ErrConnect", "description": "Host not found, unreachable or refusing connections"}, {"code": "ErrTls", "description": "The TLS handshake failed, or the certificate is not trusted"}, {"code": "ErrSend", "description": "The request could not be sent"}, {"code": "ErrReceive", "description": "The connection failed before the response was complete"}, {"code": "ErrParse", "description": "The reply is not an HTTP response"}],
+      "errors": [{"code": "ErrInvalidUrl", "description": "The URL is not http:// or https://, or is malformed"}, {"code": "ErrConnect", "description": "Host not found, unreachable or refusing connections"}, {"code": "ErrTls", "description": "The TLS handshake failed, or the certificate is not trusted"}, {"code": "ErrSend", "description": "The request could not be sent"}, {"code": "ErrReceive", "description": "The connection failed before the response was complete"}, {"code": "ErrParse", "description": "The reply is not an HTTP response"}, {"code": "ErrTooLarge", "description": "The response is larger than the maximum, see `max_response`"}],
       "examples": ["req http::send! <<status print"]
     },
     {
@@ -743,7 +758,7 @@
       "name": "sse_event",
       "signature": "(c:Ctx name:str data:str -- )",
       "failable": false,
-      "description": "Send a named SSE event. The event is sent as \"event: <name>\\ndata: <content>\\n\\n\". Clients can listen for specific event types with addEventListener.",
+      "description": "Send a named SSE event. The event is sent as \"event: <name>\\ndata: <content>\\n\\n\". Clients can listen for specific event types with addEventListener. Multi-line data is split as in sse_send. Raises if name contains a line break.",
       "params": [{"name": "c", "type": "Ctx", "description": "Context"}, {"name": "name", "type": "str", "description": "Event name"}, {"name": "data", "type": "str", "description": "Event data (typically JSON)"}],
       "returns": [],
       "errors": [],
@@ -753,7 +768,7 @@
       "name": "sse_send",
       "signature": "(c:Ctx data:str -- )",
       "failable": false,
-      "description": "Send a data-only SSE event. The data is sent as \"data: <content>\\n\\n\".",
+      "description": "Send a data-only SSE event. The data is sent as \"data: <content>\\n\\n\"; each line of multi-line data goes in its own \"data:\" field, so a line break cannot start a new event.",
       "params": [{"name": "c", "type": "Ctx", "description": "Context"}, {"name": "data", "type": "str", "description": "Event data (typically JSON)"}],
       "returns": [],
       "errors": [],
