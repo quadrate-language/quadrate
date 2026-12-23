@@ -13,6 +13,7 @@ use http
 ## Dependencies
 
 This module depends on:
+- [net](../net) - TCP sockets
 - [tls](../tls) - TLS/SSL encryption
 - OpenSSL (libssl, libcrypto) - System libraries
 
