@@ -118,7 +118,7 @@ for name in $TOOLS; do
 
     # Help is read through pipes and pagers as often as on a terminal.
     check "help contains no ANSI escapes" \
-          "$(grep -qP '\x1b\[' "$help_out" && echo 1 || echo 0)" "found an escape sequence"
+          "$(grep -q $'\x1b\\[' "$help_out" && echo 1 || echo 0)" "found an escape sequence"
 
     # -h is the same page as --help, not a shorter one.
     "$bin" -h >"$WORK_DIR/$name.h.out" 2>/dev/null </dev/null || true
