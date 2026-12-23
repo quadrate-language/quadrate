@@ -402,6 +402,33 @@ fn main(--) {
 	acc print nl
 }' 400000 4096
 
+# A field that names its struct through an alias, behind a pointer or with type
+# arguments. The destructor did not see a struct in either, so whatever the field held
+# was never given back; `clone` and a store over the field are in the loop because each
+# has a reference of its own to account for.
+check_flat "aliased_struct_fields" 'struct Point { x:i64 y:i64 }
+type Pt = Point
+struct Box<T> { v:T n:i64 }
+type SBox = Box<str>
+struct ByPointer { p:*Pt }
+struct ByGeneric { b:SBox }
+
+fn main(--) {
+	0 -> acc
+	0 @N@ 1 for i {
+		ByPointer { p = Point { x = i y = i } } -> a
+		a clone -> b
+		b Point { x = i y = i } >>p drop
+		Box<str> { v = "one" n = i } -> one
+		Box<str> { v = "two" n = i } -> two
+		ByGeneric { b = one } -> c
+		c clone -> d
+		d two >>b drop
+		a <<p <<x d <<b <<n + acc + -> acc
+	}
+	acc print nl
+}' 200000 4096
+
 echo ""
 echo "Memory tests: $PASSED passed, $FAILED failed"
 [[ $FAILED -eq 0 ]]

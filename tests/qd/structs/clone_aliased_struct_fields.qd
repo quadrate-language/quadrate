@@ -1,0 +1,79 @@
+// Test: a struct field whose type names its struct through an alias -- behind a
+// pointer (`*Pt`), or as a generic struct with its arguments (`SBox` is `Box<str>`) --
+// holds a reference as a field spelled with the struct's own name does. The copy
+// `clone` makes takes one of its own, so storing over the copy's field leaves the
+// original's alone, and a value read out of a field outlives the struct it was in.
+struct Point {
+	x: i64
+	y: i64
+}
+
+type Pt = Point
+
+struct Box<T> {
+	v: T
+	n: i64
+}
+
+type SBox = Box<str>
+
+struct ByPointer {
+	p: *Pt
+}
+
+struct ByGeneric {
+	b: SBox
+}
+
+def from_pointer(i:i64 -- p:Point) {
+	Point {
+		x = i
+		y = i
+	} -> p
+	ByPointer {
+		p = p
+	} -> h
+	h <<p
+}
+
+def from_generic(i:i64 -- b:Box<str>) {
+	Box<str> { v = "kept" n = i } -> x
+	ByGeneric {
+		b = x
+	} -> h
+	h <<b
+}
+
+fn main() {
+	ByPointer {
+		p = Point { x = 5 y = 6 }
+	} -> a
+	a clone -> b
+	b Point { x = 7 y = 8 } >>p drop
+	a <<p <<x print nl          // 5
+	b <<p <<x print nl          // 7
+
+	Box<str> { v = "one" n = 1 } -> one
+	Box<str> { v = "two" n = 2 } -> two
+	ByGeneric {
+		b = one
+	} -> c
+	c clone -> d
+	d two >>b drop
+	c <<b <<v print nl          // one
+	d <<b <<v print nl          // two
+
+	// The struct each was read from is gone; a new one would take its memory
+	11 from_pointer -> p
+	Point {
+		x = 12
+		y = 12
+	} -> q
+	p <<x print nl              // 11
+	q <<x print nl              // 12
+	13 from_generic -> g
+	Box<str> { v = "new" n = 14 } -> h
+	g <<n print nl              // 13
+	g <<v print nl              // kept
+	h <<n print nl              // 14
+}

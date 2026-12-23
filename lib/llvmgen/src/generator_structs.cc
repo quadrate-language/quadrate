@@ -333,14 +333,8 @@ namespace Qd {
 			// Check if this struct has any fields that need cleanup
 			bool needsDestructor = false;
 			for (const auto& field : layout.fields) {
-				// Check for struct type (Inner) or pointer to struct (*Inner)
-				std::string baseTypeName = field.typeName;
-				if (!baseTypeName.empty() && baseTypeName[0] == '*') {
-					baseTypeName = baseTypeName.substr(1);
-				}
 				if (field.typeName == "str" || field.isTypeParam || isArrayType(field.typeName) ||
-						isFnType(field.typeName) ||
-						(looksLikeStructType(baseTypeName) && isKnownStruct(baseTypeName))) {
+						isFnType(field.typeName) || holdsStruct(field.typeName)) {
 					needsDestructor = true;
 					break;
 				}
@@ -369,13 +363,8 @@ namespace Qd {
 
 			// Release nested struct fields first (call qd_struct_release)
 			for (const auto& field : layout.fields) {
-				// Check for struct type (Inner) or pointer to struct (*Inner)
-				std::string baseTypeName = field.typeName;
-				if (!baseTypeName.empty() && baseTypeName[0] == '*') {
-					baseTypeName = baseTypeName.substr(1);
-				}
 				// A function value is a counted struct as well
-				if ((looksLikeStructType(baseTypeName) && isKnownStruct(baseTypeName)) || isFnType(field.typeName)) {
+				if (holdsStruct(field.typeName) || isFnType(field.typeName)) {
 					// Nested struct field
 					auto fieldOffset = builder->getInt64(field.offset);
 					auto fieldBytePtr =
@@ -504,14 +493,10 @@ namespace Qd {
 			// back. Without this the copy and the original share a field whose count says one
 			// owner, and whichever dies first takes it with it.
 			for (const auto& field : layout.fields) {
-				std::string baseTypeName = field.typeName;
-				if (!baseTypeName.empty() && baseTypeName[0] == '*') {
-					baseTypeName = baseTypeName.substr(1);
-				}
 				auto fieldPtr = [&](const char* name) {
 					return builder->CreateGEP(builder->getInt8Ty(), dst, builder->getInt64(field.offset), name);
 				};
-				if ((looksLikeStructType(baseTypeName) && isKnownStruct(baseTypeName)) || isFnType(field.typeName)) {
+				if (holdsStruct(field.typeName) || isFnType(field.typeName)) {
 					llvm::Value* nested = builder->CreateLoad(ptrTy, fieldPtr("nested_field_ptr"), "nested_struct_ptr");
 					builder->CreateCall(retainStructFn, {nested});
 				} else if (field.typeName == "str") {
@@ -608,8 +593,7 @@ namespace Qd {
 				storeSlotValue(loadSlotValue(valuePtr, "d128_val"), bytePtr);
 			} else if (field.typeName == "ptr" || field.typeName == "str" ||
 					   field.typeName.find('*') != std::string::npos || isArrayType(field.typeName) ||
-					   isFnType(field.typeName) ||
-					   (looksLikeStructType(field.typeName) && isKnownStruct(field.typeName))) {
+					   isFnType(field.typeName) || holdsStruct(field.typeName)) {
 				// Pointer type (including ptr, str, raw pointers, arrays, and struct-typed fields)
 				llvm::Value* ptrValue = builder->CreateLoad(ptrTy, valuePtr, "ptr_val");
 				builder->CreateStore(ptrValue, bytePtr);
@@ -802,15 +786,16 @@ namespace Qd {
 			} else {
 				lastFieldAccessResultType.clear(); // Raw pointer/array, not a known struct type
 			}
-		} else if (looksLikeStructType(matchingField->typeName) && isKnownStruct(matchingField->typeName)) {
+		} else if (holdsStruct(matchingField->typeName)) {
 			// Struct-typed field - stored as pointer, push as PTR
 			llvm::Value* fieldPtr = bytePtr;
 			llvm::Value* ptrValue = builder->CreateLoad(ptrTy, fieldPtr, "field_value");
 			// Retain the struct pointer before pushing
 			builder->CreateCall(retainStructFn, {ptrValue});
 			builder->CreateCall(pushStructFn, {ctx, ptrValue});
-			// Track the struct type for chained field access
-			lastFieldAccessResultType = matchingField->typeName;
+			// Track the struct type for chained field access, by the name its layout has: an alias
+			// can bring type arguments here (`Box<str>`), and the layout is the bare `Box`
+			lastFieldAccessResultType = matchingField->typeName.substr(0, matchingField->typeName.find('<'));
 		} else if (matchingField->isTypeParam) {
 			// A generic field is a whole stack slot: pushed as one, with its own reference
 			builder->CreateCall(pushSlotFn, {ctx, bytePtr});
@@ -928,7 +913,7 @@ namespace Qd {
 			storeSlotValue(loadSlotValue(valuePtr, "d128_val"), bytePtr);
 		} else if (matchingField->typeName == "ptr" || matchingField->typeName == "str" ||
 				   matchingField->typeName.find('*') != std::string::npos || isArrayType(matchingField->typeName) ||
-				   (looksLikeStructType(matchingField->typeName) && isKnownStruct(matchingField->typeName))) {
+				   holdsStruct(matchingField->typeName)) {
 			llvm::Value* ptrValue = builder->CreateLoad(ptrTy, valuePtr, "ptr_val");
 			// A field of one of these types owns a reference: pushing the value onto the stack
 			// took one (generateFieldAccess and the identifier load both retain), the store
