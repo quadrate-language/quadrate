@@ -18,6 +18,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -50,7 +51,13 @@ const (
 	fmtTimeout        = 5 * time.Second
 	// How long to wait for the daemon to remove a timed-out container.
 	cleanupTimeout = 10 * time.Second
+	// Most output kept from one sandbox, stdout and stderr combined. It is held in
+	// this process, where the container's memory limit does not apply.
+	maxOutputBytes = 256 * 1024
 )
+
+// errOutputLimit reports that a sandbox was stopped for exceeding maxOutputBytes.
+var errOutputLimit = errors.New("output exceeded limit")
 
 // runSlots bounds how many sandboxes run at once; a full channel sheds load.
 var runSlots = make(chan struct{}, maxConcurrentRuns)
@@ -156,9 +163,41 @@ func handleRun(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, RunResponse{Output: output})
 }
 
+// outputLimit is a byte budget shared by a sandbox's stdout and stderr.
+type outputLimit struct {
+	mu        sync.Mutex
+	remaining int
+	exceeded  func() // called when output is dropped; must be safe to call repeatedly
+}
+
+// limitedWriter passes writes to w until the shared budget is spent, then
+// discards the rest.
+type limitedWriter struct {
+	w     io.Writer
+	limit *outputLimit
+}
+
+func (lw limitedWriter) Write(p []byte) (int, error) {
+	l := lw.limit
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	keep := p
+	if len(p) > l.remaining {
+		keep = p[:l.remaining]
+		l.exceeded()
+	}
+	l.remaining -= len(keep)
+	if n, err := lw.w.Write(keep); err != nil {
+		return n, err
+	}
+	return len(p), nil
+}
+
 // runSandbox runs quadc with args in a fresh container, and returns only once the
 // container is gone (or removing it failed), so callers can hold a run slot for
-// the container's whole life. It returns context.DeadlineExceeded on timeout.
+// the container's whole life. It returns context.DeadlineExceeded on timeout, and
+// errOutputLimit if the run was stopped for writing more than maxOutputBytes, in
+// which case stdout and stderr hold the output up to that point.
 func runSandbox(limit time.Duration, stdin io.Reader, stdout, stderr io.Writer, dockerFlags, args []string) error {
 	name := "quadrate-playground-" + rand.Text()
 
@@ -166,6 +205,9 @@ func runSandbox(limit time.Duration, stdin io.Reader, stdout, stderr io.Writer, 
 		"--rm",
 		"--name", name,
 		"--network", "none",
+		// Output is read from the attached CLI; don't let the daemon also write
+		// it to disk.
+		"--log-driver", "none",
 		"--read-only",
 		"--security-opt", "no-new-privileges",
 		"--cap-drop", "ALL",
@@ -181,13 +223,17 @@ func runSandbox(limit time.Duration, stdin io.Reader, stdout, stderr io.Writer, 
 		"-s", "KILL", strconv.FormatFloat(limit.Seconds(), 'f', -1, 64), "quadc")
 	cmdArgs = append(cmdArgs, args...)
 
-	ctx, cancel := context.WithTimeout(context.Background(), limit)
+	parent, stop := context.WithCancelCause(context.Background())
+	defer stop(nil)
+	ctx, cancel := context.WithTimeout(parent, limit)
 	defer cancel()
+
+	budget := &outputLimit{remaining: maxOutputBytes, exceeded: func() { stop(errOutputLimit) }}
 
 	cmd := exec.CommandContext(ctx, "docker", cmdArgs...)
 	cmd.Stdin = stdin
-	cmd.Stdout = stdout
-	cmd.Stderr = stderr
+	cmd.Stdout = limitedWriter{stdout, budget}
+	cmd.Stderr = limitedWriter{stderr, budget}
 	// Don't wait forever on output pipes held open by a child of the killed CLI.
 	cmd.WaitDelay = time.Second
 
@@ -195,7 +241,7 @@ func runSandbox(limit time.Duration, stdin io.Reader, stdout, stderr io.Writer, 
 	if ctx.Err() != nil {
 		// Only the docker CLI was killed; the container belongs to the daemon.
 		removeContainer(name)
-		return ctx.Err()
+		return context.Cause(ctx)
 	}
 	return err
 }
@@ -253,6 +299,9 @@ func runCode(code string) (string, error) {
 
 	if errors.Is(err, context.DeadlineExceeded) {
 		return output, fmt.Errorf("execution timed out after %v", timeout)
+	}
+	if errors.Is(err, errOutputLimit) {
+		return output, fmt.Errorf("execution stopped: output truncated at %dKB", maxOutputBytes/1024)
 	}
 
 	if err != nil {
@@ -315,6 +364,11 @@ func handleFmt(w http.ResponseWriter, r *http.Request) {
 	)
 	if errors.Is(err, context.DeadlineExceeded) {
 		writeJSON(w, http.StatusOK, FmtResponse{Error: fmt.Sprintf("formatting timed out after %v", fmtTimeout)})
+		return
+	}
+	if errors.Is(err, errOutputLimit) {
+		// Never return partial code: the editor would replace the user's source.
+		writeJSON(w, http.StatusOK, FmtResponse{Error: fmt.Sprintf("formatted output exceeds %dKB limit", maxOutputBytes/1024)})
 		return
 	}
 	if err != nil {

@@ -3,7 +3,9 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -94,5 +96,57 @@ func TestRunSandboxNormalExit(t *testing.T) {
 	}
 	if len(names) != 2 {
 		t.Errorf("container names not unique: %v", names)
+	}
+}
+
+func TestRunSandboxStopsOnOutputLimit(t *testing.T) {
+	// Both streams share one budget, so write to each.
+	calls := fakeDocker(t, "yes err >&2 &\nexec yes out")
+	var stdout, stderr bytes.Buffer
+	start := time.Now()
+	err := runSandbox(20*time.Second, nil, &stdout, &stderr, nil, []string{"-r", "x.qd"})
+	if !errors.Is(err, errOutputLimit) {
+		t.Fatalf("err = %v, want errOutputLimit", err)
+	}
+	if d := time.Since(start); d > 10*time.Second {
+		t.Errorf("run took %v, want it stopped early", d)
+	}
+	if n := stdout.Len() + stderr.Len(); n != maxOutputBytes {
+		t.Errorf("kept %d bytes, want %d", n, maxOutputBytes)
+	}
+	got := calls()
+	if len(got) != 2 {
+		t.Fatalf("docker calls = %q, want run then rm", got)
+	}
+	if want := "rm -f " + containerName(t, got[0]); got[1] != want {
+		t.Errorf("cleanup call = %q, want %q", got[1], want)
+	}
+	if !strings.Contains(got[0], " --log-driver none ") {
+		t.Errorf("daemon logging not disabled in %q", got[0])
+	}
+}
+
+func TestRunSandboxAllowsOutputAtLimit(t *testing.T) {
+	fakeDocker(t, "cat")
+	var stdout, stderr bytes.Buffer
+	in := strings.Repeat("x", maxOutputBytes)
+	if err := runSandbox(10*time.Second, strings.NewReader(in), &stdout, &stderr, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if stdout.String() != in {
+		t.Errorf("kept %d bytes, want %d", stdout.Len(), len(in))
+	}
+}
+
+func TestHandleFmtRejectsTruncatedCode(t *testing.T) {
+	fakeDocker(t, "exec yes")
+	w := httptest.NewRecorder()
+	handleFmt(w, httptest.NewRequest("POST", "/fmt", strings.NewReader(`{"code":"x"}`)))
+	var resp FmtResponse
+	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if resp.Code != "" || !strings.Contains(resp.Error, "exceeds 256KB") {
+		t.Errorf("got %d bytes of code, error %q", len(resp.Code), resp.Error)
 	}
 }

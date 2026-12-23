@@ -37,6 +37,7 @@ All code runs in an isolated Docker container with:
 - 0.5 CPU limit
 - 32 process limit
 - Execution time limit, enforced both by the server and inside the container
+- 256KB output limit (stdout and stderr combined); the run is stopped when it is exceeded
 - No Linux capabilities
 - Unprivileged user
 
