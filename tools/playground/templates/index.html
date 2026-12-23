@@ -53,7 +53,7 @@
         header a .short {
             display: none;
         }
-        <<media (max-width: 480px) {
+        @media (max-width: 480px) {
             header a .full {
                 display: none;
             }
@@ -64,23 +64,28 @@
         main {
             display: flex;
             flex-direction: column;
-            height: calc(100vh - 60px);
+            min-height: calc(100vh - 60px); /* grows, so panels never run into the footer */
             padding: 1rem;
             gap: 1rem;
         }
-        <<media (min-width: 900px) {
+        .panel {
+            flex: 1 0 auto;
+            display: flex;
+            flex-direction: column;
+        }
+        @media (min-width: 900px) {
             main {
                 flex-direction: row;
             }
-        }
-        .panel {
-            flex: 1;
-            display: flex;
-            flex-direction: column;
-            min-height: 200px;
+            .panel {
+                flex: 1 1 0;
+                min-width: 0;
+            }
         }
         .panel-header {
             display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
             justify-content: space-between;
             align-items: center;
             padding: 0.5rem 1rem;
@@ -97,6 +102,7 @@
         }
         .editor-wrapper {
             flex: 1;
+            min-height: 200px;
             display: flex;
             background: #0f0f23;
             border-radius: 0 0 8px 8px;
@@ -174,6 +180,8 @@
 
         #output {
             flex: 1;
+            min-height: 200px;
+            contain: size; /* long output scrolls here instead of stretching the page */
             width: 100%;
             padding: 1rem;
             font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
@@ -192,6 +200,8 @@
         }
         .toolbar {
             display: flex;
+            flex-wrap: wrap;
+            align-items: center;
             gap: 0.5rem;
         }
         button {
@@ -249,26 +259,30 @@
             margin-bottom: 1rem;
             overflow: hidden;
         }
+        .quick-ref-title {
+            margin: 0;
+        }
         .quick-ref-header {
+            width: 100%;
             padding: 0.6rem 1rem;
             background: #0f3460;
-            cursor: pointer;
+            color: #7ec8e3;
+            font-family: inherit;
+            border-radius: 0;
             display: flex;
             justify-content: space-between;
             align-items: center;
-            user-select: none;
         }
         .quick-ref-header:hover {
             background: #1a4a7a;
         }
-        .quick-ref-header h3 {
-            margin: 0;
-            font-size: 0.85rem;
-            font-weight: 500;
-            color: #7ec8e3;
+        .quick-ref-header:focus-visible,
+        .quick-ref-content:focus-visible,
+        #output:focus-visible {
+            outline: 2px solid #7ec8e3;
+            outline-offset: -2px; /* .quick-ref clips anything drawn outside it */
         }
         .quick-ref-header .toggle {
-            color: #7ec8e3;
             font-size: 0.8rem;
         }
         .quick-ref-content {
@@ -284,7 +298,7 @@
         .quick-ref-content.open {
             display: block;
         }
-        <<media (max-width: 900px) {
+        @media (max-width: 900px) {
             .quick-ref-content {
                 max-height: 40vh;
             }
@@ -295,7 +309,7 @@
         .quick-ref-section:last-child {
             margin-bottom: 0;
         }
-        .quick-ref-section h4 {
+        .quick-ref-section h3 {
             margin: 0 0 0.5rem 0;
             font-size: 0.8rem;
             color: #BB9AF7;
@@ -335,7 +349,7 @@
             margin-right: 0.5rem;
             vertical-align: middle;
         }
-        <<keyframes spin {
+        @keyframes spin {
             to { transform: rotate(360deg); }
         }
         .keyboard-hint {
@@ -348,6 +362,14 @@
             padding: 0 1rem 0.5rem;
             background: #16213e;
             color: #aaa;
+        }
+        .visually-hidden {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            clip-path: inset(50%);
+            white-space: nowrap;
         }
         footer {
             background: #16213e;
@@ -368,7 +390,7 @@
             flex: 1;
             min-width: 250px;
         }
-        .footer-about h3 {
+        .footer-about h2 {
             margin: 0 0 0.5rem 0;
             font-size: 0.9rem;
             color: #7ec8e3;
@@ -403,13 +425,15 @@
     <main>
         <div class="panel">
             <div class="quick-ref">
-                <div class="quick-ref-header" onclick="toggleQuickRef()">
-                    <h3>Quick Reference</h3>
-                    <span class="toggle" id="quick-ref-toggle">Show</span>
-                </div>
-                <div class="quick-ref-content" id="quick-ref-content">
+                <h2 class="quick-ref-title">
+                    <button type="button" class="quick-ref-header" id="quick-ref-btn" aria-expanded="false" aria-controls="quick-ref-content" onclick="toggleQuickRef()">
+                        <span>Quick Reference</span>
+                        <span class="toggle" id="quick-ref-toggle" aria-hidden="true">Show</span>
+                    </button>
+                </h2>
+                <div class="quick-ref-content" id="quick-ref-content" role="region" aria-labelledby="quick-ref-btn" tabindex="0">
                     <div class="quick-ref-section">
-                        <h4>The Stack</h4>
+                        <h3>The Stack</h3>
                         <p>Quadrate is stack-based. Values are pushed onto a stack, and operations consume values from the stack.</p>
                         <div class="quick-ref-example">
                             <code>5 3 +</code>
@@ -421,7 +445,7 @@
                         </div>
                     </div>
                     <div class="quick-ref-section">
-                        <h4>Variables</h4>
+                        <h3>Variables</h3>
                         <p>Use <code>-></code> to store a value in a variable, then use the variable name to push it back.</p>
                         <div class="quick-ref-example">
                             <code>42 -> x</code>
@@ -433,7 +457,7 @@
                         </div>
                     </div>
                     <div class="quick-ref-section">
-                        <h4>Stack Operations</h4>
+                        <h3>Stack Operations</h3>
                         <div class="quick-ref-example">
                             <code>dup</code>
                             <span class="result">duplicate top: [a] → [a a]</span>
@@ -460,7 +484,7 @@
                         </div>
                     </div>
                     <div class="quick-ref-section">
-                        <h4>Math & Comparison</h4>
+                        <h3>Math & Comparison</h3>
                         <div class="quick-ref-example">
                             <code>+ - * / %</code>
                             <span class="result">arithmetic operators</span>
@@ -471,7 +495,7 @@
                         </div>
                     </div>
                     <div class="quick-ref-section">
-                        <h4>Control Flow</h4>
+                        <h3>Control Flow</h3>
                         <div class="quick-ref-example">
                             <code>condition if { ... }</code>
                             <span class="result">run block if true</span>
@@ -486,7 +510,7 @@
                         </div>
                     </div>
                     <div class="quick-ref-section">
-                        <h4>Functions</h4>
+                        <h3>Functions</h3>
                         <p>Define with inputs and outputs separated by <code>--</code>. The inputs stay on the stack; <code>def</code> binds them as locals.</p>
                         <div class="quick-ref-example">
                             <code>fn sum(a:i64 b:i64 -- i64)</code>
@@ -502,7 +526,7 @@
                         </div>
                     </div>
                     <div class="quick-ref-section">
-                        <h4>Structs & Fields</h4>
+                        <h3>Structs & Fields</h3>
                         <div class="quick-ref-example">
                             <code>struct Point { x:f64 y:f64 }</code>
                             <span class="result">define a struct</span>
@@ -529,7 +553,7 @@
                         </div>
                     </div>
                     <div class="quick-ref-section">
-                        <h4>Strings</h4>
+                        <h3>Strings</h3>
                         <div class="quick-ref-example">
                             <code>"Hello" print</code>
                             <span class="result">print a string</span>
@@ -544,7 +568,7 @@
                         </div>
                     </div>
                     <div class="quick-ref-section">
-                        <h4>Output</h4>
+                        <h3>Output</h3>
                         <div class="quick-ref-example">
                             <code>print</code>
                             <span class="result">print top of stack</span>
@@ -559,7 +583,7 @@
                         </div>
                     </div>
                     <div class="quick-ref-section">
-                        <h4>Error Handling</h4>
+                        <h3>Error Handling</h3>
                         <div class="quick-ref-example">
                             <code>def divide(i64 i64 -- i64)!</code>
                             <span class="result">fallible function (may fail)</span>
@@ -578,14 +602,14 @@
                         </div>
                     </div>
                     <div class="quick-ref-section">
-                        <h4>Switch</h4>
+                        <h3>Switch</h3>
                         <div class="quick-ref-example">
                             <code>x switch { 1 { "one" } 2 { "two" } }</code>
                             <span class="result">match value against cases</span>
                         </div>
                     </div>
                     <div class="quick-ref-section">
-                        <h4>Generics</h4>
+                        <h3>Generics</h3>
                         <div class="quick-ref-example">
                             <code>struct Box&lt;T&gt; { value:T }</code>
                             <span class="result">generic struct</span>
@@ -596,7 +620,7 @@
                         </div>
                     </div>
                     <div class="quick-ref-section">
-                        <h4>More Loops</h4>
+                        <h3>More Loops</h3>
                         <div class="quick-ref-example">
                             <code>loop { ... break }</code>
                             <span class="result">infinite loop, use break</span>
@@ -607,7 +631,7 @@
                         </div>
                     </div>
                     <div class="quick-ref-section">
-                        <h4>Types</h4>
+                        <h3>Types</h3>
                         <div class="quick-ref-example">
                             <code>i64</code>
                             <span class="result">integer (64-bit)</span>
@@ -634,7 +658,7 @@
                         </div>
                     </div>
                     <div class="quick-ref-section">
-                        <h4>Comments</h4>
+                        <h3>Comments</h3>
                         <div class="quick-ref-example">
                             <code>// single line comment</code>
                             <span class="result">ignored by compiler</span>
@@ -645,7 +669,7 @@
                         </div>
                     </div>
                     <div class="quick-ref-section">
-                        <h4>Common Patterns</h4>
+                        <h3>Common Patterns</h3>
                         <div class="quick-ref-example">
                             <code>dup *</code>
                             <span class="result">square a number</span>
@@ -716,14 +740,15 @@
                     <span class="keyboard-hint">Ctrl/Cmd+Enter</span>
                 </div>
             </div>
-            <div id="output"></div>
+            <div id="status" role="status" class="visually-hidden"></div>
+            <div id="output" role="region" aria-label="Program output" tabindex="0"></div>
         </div>
     </main>
 
     <footer>
         <div class="footer-content">
             <div class="footer-about">
-                <h3>About Quadrate</h3>
+                <h2>About Quadrate</h2>
                 <p>A stack-based programming language that compiles to native code via LLVM. Designed for simplicity and expressiveness.</p>
             </div>
             <div class="footer-links">
@@ -739,6 +764,16 @@
         const lineNumbers = document.getElementById('line-numbers');
         const output = document.getElementById('output');
         const runBtn = document.getElementById('run-btn');
+        const statusEl = document.getElementById('status');
+
+        // Tell screen readers how an action ended. Emptying the region first makes
+        // a repeated message count as a change, so it is announced again.
+        let statusTimer;
+        function announce(message) {
+            clearTimeout(statusTimer);
+            statusEl.textContent = '';
+            statusTimer = setTimeout(() => { statusEl.textContent = message; }, 100);
+        }
 
         let errorLines = new Set();
 
@@ -1000,7 +1035,7 @@ fn main() {
 
             functions: `// Functions take inputs and produce outputs
 // Signature: def name(inputs -- outputs)
-// The inputs stay on the stack; `def` binds them as local variables
+// The inputs stay on the stack; def binds them as local variables
 def double(x:i64 -- i64) {
 	x 2 *
 }
@@ -1181,7 +1216,7 @@ fn main() {
 }`,
 
             bubblesort: `// Bubble Sort using named parameters
-// Shows how `def` names make sorting logic clear
+// Shows how def names make sorting logic clear
 // Compare and order two values: return smaller first
 def order2(a:i64 b:i64 -- i64 i64) {
 	a b > if {
@@ -1242,12 +1277,13 @@ fn main() {
         function toggleQuickRef() {
             const content = document.getElementById('quick-ref-content');
             const toggle = document.getElementById('quick-ref-toggle');
-            const header = document.querySelector('.quick-ref-header');
-            content.classList.toggle('open');
-            toggle.textContent = content.classList.contains('open') ? 'Hide' : 'Show';
+            const header = document.getElementById('quick-ref-btn');
+            const open = content.classList.toggle('open');
+            header.setAttribute('aria-expanded', String(open));
+            toggle.textContent = open ? 'Hide' : 'Show';
 
             // On mobile, scroll the header into view when opening
-            if (content.classList.contains('open')) {
+            if (open) {
                 setTimeout(() => {
                     header.scrollIntoView({ behavior: 'smooth', block: 'start' });
                 }, 50);
@@ -1267,6 +1303,7 @@ fn main() {
             output.textContent = '';
             output.classList.remove('error');
             clearErrorHighlights();
+            announce('Output cleared');
         }
 
         async function runCode() {
@@ -1274,6 +1311,7 @@ fn main() {
             if (!code.trim()) {
                 output.textContent = 'No code to run';
                 output.classList.add('error');
+                announce('No code to run');
                 return;
             }
 
@@ -1309,9 +1347,11 @@ fn main() {
                 if (!result.output && !result.error) {
                     output.textContent = '(no output)';
                 }
+                announce(result.error ? 'Run failed, see output' : result.output ? 'Run finished' : 'Run finished, no output');
             } catch (err) {
                 output.textContent = 'Request failed: ' + err.message;
                 output.classList.add('error');
+                announce('Run failed, see output');
             } finally {
                 runBtn.disabled = false;
                 runBtn.innerHTML = 'Run';
@@ -1384,9 +1424,11 @@ fn main() {
                 const url = window.location.origin + window.location.pathname + '#' + hash;
                 await navigator.clipboard.writeText(url);
                 shareBtn.textContent = 'Copied!';
+                announce('Link copied');
                 history.replaceState(null, '', '#' + hash);
             } catch (err) {
                 shareBtn.textContent = 'Error';
+                announce('Could not copy link');
             }
             setTimeout(() => { shareBtn.textContent = 'Share'; }, 2000);
         }
@@ -1430,9 +1472,11 @@ fn main() {
                     output.textContent = result.error;
                     output.classList.add('error');
                 }
+                announce(result.error ? 'Format failed, see output' : 'Code formatted');
             } catch (err) {
                 output.textContent = 'Format failed: ' + err.message;
                 output.classList.add('error');
+                announce('Format failed, see output');
             } finally {
                 fmtBtn.disabled = false;
                 fmtBtn.textContent = 'Format';
