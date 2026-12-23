@@ -1150,6 +1150,18 @@ TEST(StatusConstantsAndTests) {
 	qd_interp_destroy(interp);
 }
 
+TEST(CombinatorsBesideLocalsNamedLikeBuiltins) {
+	qd_interp* interp = qd_interp_create(256);
+
+	// What lowering makes is the builtin, whatever locals there are
+	ASSERT(std::strcmp(top(emptied(interp), "4 -> len 5 -> nth 0 [1 2 3] fn { + } each"), "6") == 0,
+			"each beside locals named len and nth");
+	ASSERT(std::strcmp(top(emptied(interp), "4 -> len 0 [1 2 3] fn { + } each len +"), "10") == 0,
+			"a written len is still the local");
+
+	qd_interp_destroy(interp);
+}
+
 TEST(CombinatorsWithTheirFunctionValueInPlace) {
 	// Lowered before evaluation: a `fn { }` written in place is inlined, so these run without
 	// anonymous functions, which this tier does not interpret

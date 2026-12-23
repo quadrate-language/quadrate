@@ -152,6 +152,17 @@ namespace Qd {
 			return mStringOperands;
 		}
 
+		// Whether the name is never a local's. A local that shares a builtin's name is what the name
+		// means where the source writes it, but not in a node lowering made or one copied in from
+		// an `inline fn`: those keep their meaning whatever the function around them declares.
+		void setNeverLocal(bool neverLocal) {
+			mNeverLocal = neverLocal;
+		}
+
+		bool neverLocal() const {
+			return mNeverLocal;
+		}
+
 	private:
 		// Semantic validation setters (only accessible by SemanticValidator)
 		void setIsMethodCall(bool isMethod) {
@@ -198,6 +209,7 @@ namespace Qd {
 		bool mAbortOnError = false;
 		bool mPropagateOnError = false;
 		bool mCalleeFallible = false;
+		bool mNeverLocal = false;
 		std::string mResolvedType;
 		StringOperands mStringOperands = StringOperands::Unchecked;
 		std::vector<CastDirection> mParameterCasts;

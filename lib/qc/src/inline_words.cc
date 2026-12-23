@@ -86,7 +86,8 @@ namespace Qd {
 		}
 
 		// The names a body refers to, other than the hidden ones: in the caller these must mean
-		// what they meant in the word
+		// what they meant in the word. Instructions are left out, as Copier marks them never a
+		// local.
 		void collectNames(const IAstNode* node, Names& names) {
 			if (!node) {
 				return;
@@ -203,8 +204,13 @@ namespace Qd {
 				}
 				case IAstNode::Type::LITERAL:
 					return new AstNodeLiteral(*static_cast<const AstNodeLiteral*>(node));
-				case IAstNode::Type::INSTRUCTION:
-					return new AstNodeInstruction(*static_cast<const AstNodeInstruction*>(node));
+				case IAstNode::Type::INSTRUCTION: {
+					// A splicable body has no locals but hidden ones, so none of its instructions
+					// is a local's name, whatever the caller declares
+					auto* out = new AstNodeInstruction(*static_cast<const AstNodeInstruction*>(node));
+					out->setNeverLocal(true);
+					return out;
+				}
 				case IAstNode::Type::SCOPED_IDENTIFIER:
 					return new AstNodeScopedIdentifier(*static_cast<const AstNodeScopedIdentifier*>(node));
 				case IAstNode::Type::FIELD_ACCESS:

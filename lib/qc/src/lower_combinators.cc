@@ -176,8 +176,11 @@ namespace Qd {
 				return at(new AstNodeIdentifier(name));
 			}
 
+			// The builtin, also where the function has a local of its name
 			IAstNode* instr(const char* name) {
-				return at(new AstNodeInstruction(name));
+				auto* inst = at(new AstNodeInstruction(name));
+				inst->setNeverLocal(true);
+				return inst;
 			}
 
 			IAstNode* integer(const char* value) {

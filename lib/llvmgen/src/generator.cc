@@ -793,8 +793,9 @@ namespace Qd {
 			const std::string& name = inst->name();
 			// Skip the check if the instruction name is actually a local variable
 			// reference (the parser emits Instruction nodes for names like "len" even
-			// when they refer to locals) - generateInstruction resolves those first.
-			if (localNames.find(name) == localNames.end()) {
+			// when they refer to locals) - generateInstruction resolves those first, except
+			// in a node marked never a local.
+			if (inst->neverLocal() || localNames.find(name) == localNames.end()) {
 				// Allow-list, not a deny-list. An instruction with no compile-time-stack
 				// handler falls through to the runtime dispatcher, which reads the
 				// runtime stack while the values actually live in LLVM SSA values - a

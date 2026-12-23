@@ -177,6 +177,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A local named like a builtin changed what combinators and `inline fn` words did.** `4 -> len  [1 2 3] fn { print } each` read the local for the array's length, and `4 -> dup  3 sq` with `inline fn sq(x:i64 -- r:i64) { dup * }` gave 12. The builtins they are compiled to are now always the builtins; a name written in the function itself is still the local.
 - **A lambda captures a variable whose name is also a builtin's.** Inside a lambda the builtin ran instead, so `4 -> dup fn ( -- r:i64) { dup }` was a type error and `5 -> dup 7 fn { dup * } call` silently used the wrong value. A lambda captures a `for` iterator with such a name too.
 - **A lambda reads a global that the function around it has stored to.** `6 -> total fn { total }` stopped with an internal compiler error.
 - **Freeing a long chain of structs overflowed the stack.** Each link was released by a native call inside the last, so a program that parsed a flat JSON array of some 300,000 elements, 600 KB of text, crashed when it dropped it. A chain of any length is now freed in a loop.

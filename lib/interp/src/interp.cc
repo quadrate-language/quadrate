@@ -819,8 +819,9 @@ namespace {
 	}
 
 	bool evalInstruction(qd_interp* interp, const Qd::AstNodeInstruction* instruction) {
-		// A local that shares a builtin's name is the local, as it is in the compiled tier
-		{
+		// A local that shares a builtin's name is the local, as it is in the compiled tier, unless
+		// lowering made the instruction
+		if (!instruction->neverLocal()) {
 			const Frame& frame = interp->frames.back();
 			const auto local = frame.find(instruction->name());
 			if (local != frame.end()) {

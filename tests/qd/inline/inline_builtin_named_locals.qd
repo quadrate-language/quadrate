@@ -1,0 +1,24 @@
+// A builtin in a spliced `inline fn` is the builtin, though the caller has a local of its name
+inline fn sq(x:i64 -- r:i64) { dup * }
+inline fn fourth(x:i64 -- r:i64) { sq sq }
+inline fn total(a:[]i64 -- n:i64) { 0 swap fn { + } each }
+inline fn size(s:str -- n:i64) { len }
+
+fn native(n:i64 -- r:i64) {
+	-> n
+	4 -> dup
+	n sq dup +
+}
+
+fn main() {
+	4 -> dup
+	5 -> swap
+	6 -> len
+	3 sq print nl
+	2 fourth print nl
+	[1 2 3] total print nl
+	"abc" size print nl
+	3 native print nl
+	dup print swap print len print nl
+	0 2 1 for dup { 5 sq print dup print nl }
+}

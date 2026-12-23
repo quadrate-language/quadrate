@@ -1,0 +1,66 @@
+// What a combinator is lowered to is made of builtins, and stays so in a function that has
+// locals of their names. A name written in the source is still the local.
+fn over_array() {
+	4 -> len
+	5 -> nth
+	6 -> append
+	[1 2 3] fn { print " " print } each nl
+	[1 2 3] fn { 2 * } map fn { print " " print } each nl
+	[1 2 3 4] fn { 2 % 0 == } filter fn { print " " print } each nl
+	[1 2 3] 0 fn { + } fold print nl
+	len print nth print append print nl
+}
+
+fn searching() {
+	1 -> len
+	0 -> nth
+	7 -> not
+	[1 5 12] fn { 10 > } any print
+	[1 5 12] fn { 0 > } all print
+	[1 5 12] fn { 4 > } index print
+	"a=b=c" 2 fn { 61 == } scan print nl
+	len print nth print not print nl
+}
+
+fn called(q:fn(i64 -- i64) -- ) {
+	-> q
+	9 -> call
+	3 q apply print nl
+	3 4 q both print " " print print nl
+	call print nl
+}
+
+fn apply(n:i64 q:fn(i64 -- i64) -- r:i64) { call }
+
+fn shuffles() {
+	1 -> drop
+	2 -> swap
+	3 -> over
+	4 -> rot
+	10 20 30 drop2 print nl
+	10 20 tuck print print print nl
+	10 20 30 rrot print print print nl
+	10 20 30 40 rot4 print print print print nl
+	10 20 30 40 rrot4 print print print print nl
+	drop print swap print over print rot print nl
+}
+
+fn in_iterator() {
+	0 2 1 for len { [7 8] fn { print } each len print nl }
+}
+
+// A lambda captures the locals, and its combinators are still made of the builtins
+fn in_lambda() {
+	4 -> len
+	5 -> nth
+	fn { [1 2 3] fn { print } each len print nth print nl } call
+}
+
+fn main() {
+	over_array
+	searching
+	fn (x:i64 -- r:i64) { 1 + } called
+	shuffles
+	in_iterator
+	in_lambda
+}
