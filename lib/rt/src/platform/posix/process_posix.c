@@ -45,10 +45,6 @@ int process_platform_exec_wait_signal(const char* path, char* const argv[], int*
 	return -1;
 }
 
-int process_platform_exec_wait(const char* path, char* const argv[]) {
-	return process_platform_exec_wait_signal(path, argv, NULL);
-}
-
 int process_platform_exec_capture(const char* command, char* output, size_t output_size) {
 	if (!command || !output || output_size == 0) {
 		return -1;

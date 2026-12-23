@@ -42,14 +42,6 @@ tls_error_t tls_platform_init(void) {
 	return TLS_OK;
 }
 
-void tls_platform_cleanup(void) {
-	if (!g_initialized) {
-		return;
-	}
-	// OpenSSL 1.1.0+ handles cleanup automatically
-	g_initialized = false;
-}
-
 // Why the last operation on this thread failed, in OpenSSL's words
 static _Thread_local char g_detail[256];
 

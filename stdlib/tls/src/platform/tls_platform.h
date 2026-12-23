@@ -43,11 +43,6 @@ typedef enum {
 tls_error_t tls_platform_init(void);
 
 /**
- * @brief Cleanup TLS library (call once at shutdown)
- */
-void tls_platform_cleanup(void);
-
-/**
  * @brief Create TLS client connection
  * @param socket_fd Underlying TCP socket file descriptor
  * @param hostname Server hostname for SNI and verification

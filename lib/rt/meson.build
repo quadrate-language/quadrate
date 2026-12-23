@@ -11,17 +11,15 @@ qdrt_sources = files(
 		'src/qd_string.c',
 		'src/qd_struct.c',
 		'src/array.c',
-		'src/platform/mutex.c',
 )
 
 # Platform-specific implementations
 #
 # Only POSIX hosts are supported. A Windows port would need its own
 # process_platform (CreateProcess), dynlib_platform (LoadLibrary/GetProcAddress)
-# and exe_path_platform (GetModuleFileName) implementations, a mutex that does
-# not rely on C11 <threads.h>, and a branch below that selects them and drops
-# libdl. Until then, fail early with a clear message rather than on missing
-# POSIX headers or libdl.
+# and exe_path_platform (GetModuleFileName) implementations, and a branch below
+# that selects them and drops libdl. Until then, fail early with a clear message
+# rather than on missing POSIX headers or libdl.
 if host_machine.system() == 'windows'
     error('The Quadrate runtime (lib/rt) does not support Windows hosts yet: ' +
           'src/platform/ has no Windows process, dynlib or exe_path implementation.')
