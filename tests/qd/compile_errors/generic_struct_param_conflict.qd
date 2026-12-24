@@ -1,0 +1,12 @@
+// Test: two Box<T> parameters cannot take boxes of different types in the same call.
+struct Box<A> {
+	v: A
+}
+
+def latter<T>(a:Box<T> b:Box<T> -- r:T) {
+	a <<v drop b <<v
+}
+
+fn main() {
+	Box<i64> { v = 1 } Box<str> { v = "x" } latter print nl
+}

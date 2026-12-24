@@ -181,6 +181,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A generic function's `Box<T>` parameter refused a `Box<i64>`.** When the body read a field of the parameter, `def id<T>(x:Box<T> -- y:T)` took no box at all: the declared type was compared as written, type parameter included. It is now matched, and `T` bound, as for any other generic parameter.
 - **A struct field could not be declared `[]T`, `Box<f64>` or `fn(T -- T)`.** The first two were reported as unknown types in a program's own structs, though a module's could have them, and the third refused every function value given to it. The struct's type arguments now go into the whole of a field's type: `items:[]T` of an `Arr<i64>` is a `[]i64`, where it is written and where it is read.
 - **The error for passing a `Box { v = 1 }` to a parameter declared `Box<i64>` says what to write.** A generic struct built without type arguments has fields that take any value, so it is refused where arguments are declared; the error only named the two types, and now adds a hint to write `Box<i64>`.
 - **A `Pair<i64, i64> { ... }` was refused by a parameter declared `Pair<i64, i64>`.** With two or more type arguments, a struct constructed in place got a type spelled differently from the declared one, and the two did not compare equal.

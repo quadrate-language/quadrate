@@ -1,0 +1,43 @@
+// Test: a parameter declared Box<T> takes a Box of anything, and binds T from it.
+struct Box<A> {
+	v: A
+}
+
+struct Pair<A, B> {
+	first: A
+	second: B
+}
+
+def id<T>(x:Box<T> -- y:T) {
+	x <<v
+}
+
+def left<T, U>(p:Pair<T,U> -- r:T) {
+	p <<first
+}
+
+def ints<T>(p:Pair<T,i64> -- r:i64) {
+	p <<second
+}
+
+def latter<T>(a:Box<T> b:Box<T> -- r:T) {
+	a <<v drop b <<v
+}
+
+def nested<U>(x:Box<U> -- y:U) {
+	x id
+}
+
+def inner<T>(x:Box<Box<T>> -- y:T) {
+	x <<v id
+}
+
+fn main() {
+	Box<i64> { v = 1 } id 2 * print nl
+	Box<str> { v = "s" } id print nl
+	Pair<str, i64> { first = "l" second = 4 } left print nl
+	Pair<str, i64> { first = "l" second = 4 } ints print nl
+	Box<i64> { v = 5 } Box<i64> { v = 6 } latter print nl
+	Box<f64> { v = 1.5 } nested print nl
+	Box<Box<i64>> { v = Box<i64> { v = 7 } } inner 1 + print nl
+}

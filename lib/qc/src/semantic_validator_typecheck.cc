@@ -1794,9 +1794,24 @@ namespace Qd {
 					expectedStructType = pstIt->second;
 				}
 
-				// Validate struct type matches expectation
-				if (!expectedStructType.empty() && !actualStructType.empty() &&
-						actualStructType != expectedStructType) {
+				// Validate struct type matches expectation. The declared type may hold type parameters,
+				// `Box<T>`, which any argument fits here: whether the arguments agree on what T is
+				// belongs to bindCallTypeParams. Unifying lets a missing argument list pass, so that
+				// is compared on its own.
+				auto matches = [&]() {
+					if (actualStructType == expectedStructType) {
+						return true;
+					}
+					if (typeArgsOf(actualStructType).size() != typeArgsOf(expectedStructType).size()) {
+						return false;
+					}
+					std::map<std::string, std::string> scratch;
+					std::string why;
+					auto canon = [this](const std::string& n) { return canonicalStructName(n); };
+					return unifyTypeName(expectedStructType, actualStructType, sig.typeParams, scratch, mMergedModules,
+							canon, why, true);
+				};
+				if (!expectedStructType.empty() && !actualStructType.empty() && !matches()) {
 					std::string errorMsg = "Type error in function call '";
 					errorMsg += name;
 					errorMsg += "': Parameter ";
