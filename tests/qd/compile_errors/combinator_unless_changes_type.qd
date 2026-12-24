@@ -1,0 +1,4 @@
+// Test: `unless` may not run its function value, so it must leave the types it found
+fn main() {
+	5 0 fn { drop "five" } unless drop
+}

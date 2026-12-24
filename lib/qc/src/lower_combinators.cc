@@ -8,6 +8,8 @@
 //   x y p q bi_star    -> $y  P  $y Q
 //   x y z p q r tri_star -> $z -> $y  P  $y Q  $z R
 //   x y q both         -> $q -> $y -> $x  $x $q call  $y $q call
+//   c q when           -> if { Q }
+//   c q unless         -> not if { Q }
 //   n q times          -> $n  0 $n 1 for $i { Q }
 //   arr q each         -> $a  0 $a len 1 for $i { $a $i nth Q }
 //   arr q map          -> $a  [] -> $o  0 $a len 1 for $i { $o $a $i nth Q append -> $o }  $o
@@ -388,6 +390,18 @@ namespace Qd {
 					run(out, 0);
 					out.push_back(ident(y));
 					run(out, 0);
+				} else if (name == "when" || name == "unless") {
+					// The condition is on top once the function value is spliced in or bound
+					if (name == "unless") {
+						out.push_back(instr("not"));
+					}
+					std::vector<IAstNode*> body;
+					run(body, 0);
+					auto* test = at(new AstNodeIfStatement());
+					AstNodeBlock* then = makeBlock(std::move(body));
+					then->setParent(test);
+					test->setThenBody(then);
+					out.push_back(test);
 				} else if (name == "times") {
 					const std::string n = hidden("n");
 					out.push_back(local(n));

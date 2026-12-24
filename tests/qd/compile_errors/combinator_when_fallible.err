@@ -1,0 +1,1 @@
+Type error in 'when': the function value is fallible, and a combinator has nowhere to send its failure

@@ -1,0 +1,71 @@
+// when and unless: run a function value on a condition
+struct Point {
+	x: i64
+	y: i64
+}
+
+fn show(n:i64 -- ) {
+	print " " print
+}
+
+fn double(n:i64 -- r:i64) { 2 * }
+
+// The function value is a parameter, of any arity
+fn maybe<..a>(..a cond:i64 q:fn(..a -- ..a) -- ..a) { when }
+
+def scaled(n:i64 cond:i64 q:fn(i64 -- i64) -- r:i64) {
+	n cond q when  cond q unless
+}
+
+fn magnitude(n:i64 -- r:i64) { dup 0 < fn { neg } when }
+
+// A local of the name is the local
+fn named_like_them() {
+	7 -> when
+	8 -> unless
+	when unless + show nl                                        // 15
+}
+
+fn main() {
+	// Written in place, and inlined
+	5 1 fn { 2 * } when show 5 0 fn { 2 * } when show
+	5 1 fn { 2 * } unless show 5 0 fn { 2 * } unless show nl     // 10 5 5 10
+	// Any non-zero value is true
+	5 -3 fn { 2 * } when show 5 -3 fn { 2 * } unless show nl     // 10 5
+	-7 magnitude show 7 magnitude show nl                        // 7 7
+
+	// Several values under the condition, and none
+	1 2 3 1 fn { rot } when show show show nl                    // 1 3 2
+	1 2 3 0 fn { rot } when show show show nl                    // 3 2 1
+	1 fn { "ran" print nl } when                                 // ran
+	0 fn { "not printed" print nl } when
+
+	// Captured locals, and a body with a local of its own, which is called
+	100 -> k
+	5 1 fn { k + } when show 5 0 fn { k + } unless show nl       // 105 105
+	5 1 fn { -> v v v * k + } when show nl                       // 125
+	5 0 fn { -> v v v * k + } when show nl                       // 5
+
+	// Function values that are not written in place
+	fn { 1 + } -> inc
+	5 1 inc when show 5 0 inc when show 5 0 inc unless show nl   // 6 5 6
+	5 1 &double when show 5 1 &double unless show nl             // 10 5
+	5 1 fn (i64 -- i64) { 3 * } when show nl                     // 15
+	3 4 1 fn { swap } maybe show show nl                         // 3 4
+	5 1 inc scaled show 5 0 inc scaled show nl                   // 6 6
+
+	// Nested in each other, in other combinators and in loops
+	5 1 fn { 1 fn { 2 * } when 0 fn { 1 + } unless } when show nl   // 11
+	0 [1 2 3 4] fn { dup 2 % 0 == fn { 10 * } when + } each show nl // 64
+	[1 -2 3] fn { dup 0 < fn { neg } when } map fn { show } each nl // 1 2 3
+	5 9 fn { 1 fn { 2 * } when } dip show show nl                // 9 10
+	0 0 5 1 for i { i i 2 > fn { 100 + } when + } show nl        // 210
+	5 1 fn { 0 3 fn { 1 + } times + } when show nl               // 8
+
+	// Other types
+	"a" 1 fn { drop "b" } when print nl                          // b
+	1 2 Point 1 fn { drop 3 4 Point } when <<y show nl           // 4
+	[1 2] 1 fn { 3 append } when len show nl                     // 3
+
+	named_like_them
+}

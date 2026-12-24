@@ -1,5 +1,5 @@
-// Type checking for the combinators: dip, keep, bi, tri, bi_star, tri_star, both, times, each,
-// map, filter, fold.
+// Type checking for the combinators: dip, keep, bi, tri, bi_star, tri_star, both, when, unless,
+// times, each, map, filter, fold.
 //
 // A combinator is checked by doing what it does to the modelled stack. A function value it runs
 // is either written in place -- a `fn { }` immediately before it, whose body is then walked
@@ -53,6 +53,9 @@ namespace Qd {
 			}
 			if (name == "both" || name == "dip2" || name == "keep2") {
 				return "two values and a function value";
+			}
+			if (name == "when" || name == "unless") {
+				return "a condition and a function value";
 			}
 			if (name == "times") {
 				return "a count and a function value";
@@ -216,34 +219,40 @@ namespace Qd {
 		};
 
 		// A function value run on the stack it leaves, any number of times, has to leave it as it
-		// found it
+		// found it, and so has one that may not run at all
+		const bool conditional = name == "when" || name == "unless";
+		const std::string mustLeave = prefix + "the function value must leave the stack as it found it, since it " +
+									  (conditional ? "may not run" : "runs again on what it leaves") + ", but it ";
 		auto checkUnchanged = [&](const std::vector<StackValueType>& before,
 									  const std::vector<std::string>& beforeStructs) {
 			if (mHasUnpredictableStack) {
 				return;
 			}
+			// Two known struct, array or function types that do not fit each other
+			auto pointeeChanged = [&](size_t j) {
+				const std::string& was = beforeStructs[j];
+				const std::string& is = structTypeStack[j];
+				return !was.empty() && !is.empty() && !fieldTypesCompatible(was, is) && !fieldTypesCompatible(is, was);
+			};
 			// Whatever it did, the stack after is the one it found: that is what the combinator
 			// promises, and an error about the depth after it would only repeat this one
 			if (typeStack.size() != before.size()) {
 				const bool deeper = typeStack.size() > before.size();
 				const size_t by = deeper ? typeStack.size() - before.size() : before.size() - typeStack.size();
-				reportError(instr, (prefix +
-										   "the function value must leave the stack as it found it, since it runs "
-										   "again on what it leaves, but it leaves it " +
-										   std::to_string(by) + (deeper ? " deeper" : " shallower"))
-										   .c_str());
+				reportError(instr,
+						(mustLeave + "leaves it " + std::to_string(by) + (deeper ? " deeper" : " shallower")).c_str());
 				typeStack = before;
 				structTypeStack = beforeStructs;
 				return;
 			}
 			for (size_t j = 0; j < before.size(); j++) {
-				if (isOpen(before[j]) || isOpen(typeStack[j]) || before[j] == typeStack[j]) {
+				if (isOpen(before[j]) || isOpen(typeStack[j])) {
 					continue;
 				}
-				reportError(instr, (prefix +
-										   "the function value must leave the stack as it found it, since it runs "
-										   "again on what it leaves, but it turns a " +
-										   typeNameOf(before[j], beforeStructs[j]) + " into a " +
+				if (before[j] == typeStack[j] && !(conditional && pointeeChanged(j))) {
+					continue;
+				}
+				reportError(instr, (mustLeave + "turns a " + typeNameOf(before[j], beforeStructs[j]) + " into a " +
 										   typeNameOf(typeStack[j], structTypeStack[j]))
 										   .c_str());
 				typeStack = before;
@@ -334,6 +343,20 @@ namespace Qd {
 			run(quotations[0], typeStack, structTypeStack);
 			push(yType, yStruct);
 			run(quotations[0], typeStack, structTypeStack);
+		} else if (conditional) {
+			pop(xType, xStruct);
+			if (xType != StackValueType::INT && !isOpen(xType)) {
+				reportError(instr, (prefix + "expects an i64 condition, got " + typeNameOf(xType, xStruct)).c_str());
+			}
+			const auto before = typeStack;
+			const auto beforeStructs = structTypeStack;
+			run(quotations[0], typeStack, structTypeStack);
+			checkUnchanged(before, beforeStructs);
+			// It may not have run, so what is known of the stack is what was known before
+			if (!mHasUnpredictableStack) {
+				typeStack = before;
+				structTypeStack = beforeStructs;
+			}
 		} else if (name == "times") {
 			pop(xType, xStruct);
 			if (xType != StackValueType::INT && !isOpen(xType)) {

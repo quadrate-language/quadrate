@@ -1,0 +1,4 @@
+// Test: the condition of `when` is an i64
+fn main() {
+	5 "yes" fn { 1 + } when drop
+}

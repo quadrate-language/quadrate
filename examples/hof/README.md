@@ -1,7 +1,6 @@
 # Combinators
 
-Demonstrates the builtin combinators, the searching words among them, with function values written in place as `fn { }`, and
-`when`/`unless` from the `hof` module.
+Demonstrates the builtin combinators, the searching words among them, with function values written in place as `fn { }`.
 
 ## Run
 

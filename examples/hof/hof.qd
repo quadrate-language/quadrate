@@ -1,9 +1,8 @@
 /// Combinators
 ///
-/// The builtin combinators -- dip, keep, bi, tri, bi_star, tri_star, both, times, each, map,
-/// filter, fold and the searching words any, all, find, index -- with their function values
-/// written in place as `fn { }`, and `when`/`unless` from the hof module.
-use hof
+/// The builtin combinators -- dip, keep, bi, tri, bi_star, tri_star, both, when, unless, times,
+/// each, map, filter, fold and the searching words any, all, find, index -- with their function
+/// values written in place as `fn { }`.
 
 // The array the examples below work on: a word that leaves it, as a Forth constant would
 fn numbers( -- a:[]i64) { [1 2 3 4 5 6] }
@@ -58,11 +57,11 @@ fn main() {
 	// when/unless: run it on a condition
 	"when/unless - run it on a condition:" print nl
 	"  Double 5 when true: " print
-	5 1 fn { 2 * } hof::when print nl
+	5 1 fn { 2 * } when print nl
 	"  Double 5 when false: " print
-	5 0 fn { 2 * } hof::when print nl
+	5 0 fn { 2 * } when print nl
 	"  Double 5 unless false: " print
-	5 0 fn { 2 * } hof::unless print nl
+	5 0 fn { 2 * } unless print nl
 	nl
 
 	// times: run it n times

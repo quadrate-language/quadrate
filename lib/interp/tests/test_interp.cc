@@ -1198,6 +1198,16 @@ TEST(CombinatorsWithTheirFunctionValueInPlace) {
 	ASSERT(std::strcmp(top(emptied(interp), "3 4 fn { 1 + } fn { 2 * } bi_star -"), "-4") == 0, "bi_star");
 	ASSERT(std::strcmp(top(emptied(interp), "1 2 3 fn { 10 * } fn { 20 * } fn { 30 * } tri_star + +"), "140") == 0,
 			"tri_star");
+	ASSERT(std::strcmp(top(emptied(interp), "5 1 fn { 2 * } when"), "10") == 0, "when, true");
+	ASSERT(std::strcmp(top(emptied(interp), "5 0 fn { 2 * } when"), "5") == 0, "when, false");
+	ASSERT(std::strcmp(top(emptied(interp), "5 -1 fn { 2 * } when"), "10") == 0, "when, any non-zero");
+	ASSERT(std::strcmp(top(emptied(interp), "5 0 fn { 2 * } unless"), "10") == 0, "unless, false");
+	ASSERT(std::strcmp(top(emptied(interp), "5 2 fn { 2 * } unless"), "5") == 0, "unless, true");
+	ASSERT(std::strcmp(top(emptied(interp), "1 2 1 fn { swap } when"), "1") == 0, "when over two values");
+	ASSERT(std::strcmp(top(emptied(interp), "3 -> k 5 1 fn { k * } when"), "15") == 0, "when with a local");
+	ASSERT(std::strcmp(top(emptied(interp), "0 [1 2 3 4] fn { dup 2 % 0 == fn { 10 * } when + } each"), "64") == 0,
+			"when inside each");
+	ASSERT(std::strcmp(top(emptied(interp), "7 -> when when 1 +"), "8") == 0, "a local named when");
 	ASSERT(std::strcmp(top(emptied(interp), "1 2 3 drop2"), "1") == 0, "drop2");
 	ASSERT(std::strcmp(top(emptied(interp), "1 2 tuck drop drop"), "2") == 0, "tuck");
 	ASSERT(std::strcmp(top(emptied(interp), "1 2 3 rrot"), "2") == 0, "rrot");
@@ -1206,6 +1216,7 @@ TEST(CombinatorsWithTheirFunctionValueInPlace) {
 
 	// A function cannot take a builtin's name, here as in the compiled tier
 	ASSERT(!qd_interp_eval(emptied(interp), "def keep(x:i64 -- r:i64) { x }"), "a function named keep is refused");
+	ASSERT(!qd_interp_eval(emptied(interp), "def when(x:i64 -- r:i64) { x }"), "a function named when is refused");
 	// ... nor can a constant
 	ASSERT(!qd_interp_eval(emptied(interp), "const dup = 5"), "a constant named dup is refused");
 

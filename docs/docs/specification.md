@@ -1490,6 +1490,8 @@ values from the top of the stack and the values they work on from below them:
 | `bi_star` | `( ..a x y p q -- ..c )` | `p` on `x` and what is under it, then `q` on `y` pushed back |
 | `tri_star` | `( ..a x y z p q r -- ..d )` | `p` on `x`, `q` on `y` and `r` on `z`, as `bi_star` does |
 | `both` | `( ..a x y q -- ..c )` | `q` on `x`, then `q` on `y` |
+| `when` | `( ..a cond q -- ..a )` | `q` if `cond` is non-zero |
+| `unless` | `( ..a cond q -- ..a )` | `q` if `cond` is zero |
 | `times` | `( ..a n q -- ..a )` | `q` `n` times |
 | `each` | `( ..a arr q -- ..a )` | `q` with each element of `arr` pushed, in order |
 | `map` | `( arr q -- arr2 )` | `q` on each element alone; `arr2` holds what it leaves |
@@ -1501,15 +1503,16 @@ values from the top of the stack and the values they work on from below them:
 | `index` | `( arr q -- i )` | `q` on each element alone until one leaves a true flag; its position, or -1 |
 | `scan` | `( arr start q -- i )` | as `index`, from position `start` on; a negative `start` is 0 |
 
-A combinator MUST be type-checked by doing what it does to the modelled stack: a function value
-it runs on the stack (`dip`, `dip2`, `keep`, `keep2`, `bi`, `tri`, `bi_star`, `tri_star`, `both`, `times`,
-`each`) MAY take and leave
-any number of values, and its effect is applied where it runs. The function value of `times` and
-`each` runs again on what it leaves, so it MUST leave the stack as it found it, in depth and in
-types. That of `map`, `filter`, `any`, `all`, `find`, `index` and `scan` MUST take one value
-and leave one, a flag for all but `map`; `any`, `all`, `find`, `index` and `scan` MUST stop at
-the first element that decides the answer; that of `fold` MUST take two and leave one, of the
-accumulator's type. The start position of `scan` MUST be an `i64`.
+A combinator MUST be type-checked by doing what it does to the modelled stack: a function value it
+runs on the stack (`dip`, `dip2`, `keep`, `keep2`, `bi`, `tri`, `bi_star`, `tri_star`, `both`,
+`when`, `unless`, `times`, `each`) MAY take and leave any number of values, and its effect is
+applied where it runs. The function value of `times` and `each` runs again on what it leaves, and
+that of `when` and `unless` may not run at all, so it MUST leave the stack as it found it, in depth
+and in types. The condition of `when` and `unless` MUST be an `i64`. The function value of `map`,
+`filter`, `any`, `all`, `find`, `index` and `scan` MUST take one value and leave one, a flag for all
+but `map`; `any`, `all`, `find`, `index` and `scan` MUST stop at the first element that decides the
+answer; that of `fold` MUST take two and leave one, of the accumulator's type. The start position of
+`scan` MUST be an `i64`.
 
 `each`, `fold`, `any`, `all`, `find`, `index` and `scan` MUST also accept a `str` in place of the
 array. Its
@@ -1530,6 +1533,7 @@ type.
 
 ```quadrate
 10 20 fn { 1 + } dip              // 11 20
+5 1 fn { 2 * } when               // 10
 0 [1 2 3] fn { + } each           // 6
 [1 2 3 4] fn { 2 % 0 == } filter fn { dup * } map 0 fn { + } fold   // 20
 ```

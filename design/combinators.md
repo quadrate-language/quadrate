@@ -4,7 +4,8 @@ Status: **implemented**, 2026-11-01. See `CHANGELOG.md` for the shipped descript
 document is the reasoning behind it.
 
 `dip`, `keep`, `bi`, `tri`, `both`, `times`, `each`, `map`, `filter` and `fold` are builtin
-words. A `fn { }` written right before one is checked on the real stack and compiled inline.
+words, and so are the later `bi_star`, `tri_star`, `dip2`, `keep2`, the searching words, and `when`
+and `unless`. A `fn { }` written right before one is checked on the real stack and compiled inline.
 
 ```qd
 10 20 fn { 1 + } dip                         // 11 20
@@ -37,6 +38,8 @@ was cost, in three places:
 | `bi` | `( ..a x p q -- ..c )` | `bi` |
 | `tri` | `( ..a x p q r -- ..d )` | `tri` |
 | `both` | `( ..a x y q -- ..c )` | `bi@` |
+| `when` | `( ..a cond q -- ..a )` | `when` |
+| `unless` | `( ..a cond q -- ..a )` | `unless` |
 | `times` | `( ..a n q -- ..a )` | `times` |
 | `each` | `( ..a arr q -- ..a )` | `each` |
 | `map` | `( arr q -- arr2 )` | `map` |
@@ -110,8 +113,8 @@ qualified, and so may a method. qdos's calculator word `times`, multiplication, 
 
 - **The out-of-line path.** A function value from anywhere is still run by `call`, with the same
   checks as before.
-- **`hof`** keeps what is not built in: `when`, `unless`, `bi_star`, `fold_right`, `any`, `all`,
-  `find`.
+- **`hof`** keeps what is not built in: `fold_right`. `when`, `unless`, `bi_star`, `any`, `all` and
+  `find` stayed there at first, and became builtins later.
 
 ## Not in scope
 

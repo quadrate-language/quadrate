@@ -32,7 +32,7 @@ namespace Qd {
 			// before code generation, with a function value written in place inlined. `call` is the
 			// simplest, and runs one once.
 			"all", "any", "bi", "bi_star", "both", "call", "dip", "dip2", "each", "filter", "find", "fold", "index",
-			"keep", "keep2", "map", "scan", "times", "tri", "tri_star",
+			"keep", "keep2", "map", "scan", "times", "tri", "tri_star", "unless", "when",
 			// Arrays, and strings read as sequences of characters by len and nth. Creation is a
 			// literal -- `[10]i64`, `[]i64` -- not an instruction; see REMOVED_INSTRUCTIONS below.
 			"append", "len", "nth", "set",
@@ -223,6 +223,8 @@ namespace Qd {
 			{"times", 1, 1},
 			{"tri", 3, 1},
 			{"tri_star", 3, 3},
+			{"unless", 1, 1},
+			{"when", 1, 1},
 	};
 
 	inline const Combinator* findCombinator(const std::string& name) {

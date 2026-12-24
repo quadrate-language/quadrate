@@ -1,0 +1,5 @@
+// Test: the rule holds for a function value from a local, checked by its type
+fn main() {
+	fn (i64 -- i64 i64) { dup } -> f
+	5 1 f when drop
+}

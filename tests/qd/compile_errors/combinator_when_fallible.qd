@@ -1,0 +1,4 @@
+// Test: the function value of `when` may not be fallible
+fn main() {
+	5 1 def (x:i64 -- r:i64)! { x } when drop
+}

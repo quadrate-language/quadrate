@@ -42,14 +42,14 @@ test "times" {
 	1 4 fn (i64 -- i64) { 2 * } times 16 testing::assert_eq
 }
 
-test "hof::when" {
-	5 1 fn (i64 -- i64) { 10 + } hof::when 15 testing::assert_eq
-	5 0 fn (i64 -- i64) { 10 + } hof::when 5 testing::assert_eq
+test "when" {
+	5 1 fn (i64 -- i64) { 10 + } when 15 testing::assert_eq
+	5 0 fn (i64 -- i64) { 10 + } when 5 testing::assert_eq
 }
 
-test "hof::unless" {
-	5 0 fn (i64 -- i64) { 10 + } hof::unless 15 testing::assert_eq
-	5 1 fn (i64 -- i64) { 10 + } hof::unless 5 testing::assert_eq
+test "unless" {
+	5 0 fn (i64 -- i64) { 10 + } unless 15 testing::assert_eq
+	5 1 fn (i64 -- i64) { 10 + } unless 5 testing::assert_eq
 }
 
 // The combinators take function values of any arity: a stack variable, `..a`, is the part of
@@ -103,8 +103,8 @@ test "times over two values" {
 	b 89 testing::assert_eq
 }
 
-test "hof::when over two values" {
-	1 2 1 fn (i64 i64 -- i64 i64) { swap } hof::when
+test "when over two values" {
+	1 2 1 fn (i64 i64 -- i64 i64) { swap } when
 	-> b -> a
 	a 2 testing::assert_eq
 	b 1 testing::assert_eq

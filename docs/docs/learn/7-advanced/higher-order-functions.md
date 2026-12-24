@@ -2,8 +2,7 @@
 
 A **combinator** runs function values in a pattern that stack code keeps repeating: run this
 under the top value, run that and keep the value, run both of these on the same value. Quadrate
-has nineteen built in (plus `call`), and the `hof` module has a few more (`when`, `unless`,
-`fold_right`).
+has twenty-one built in (plus `call`), and the `hof` module has one more, `fold_right`.
 
 [Chapter 2](../2-stack/combinators.md) introduced `dip`, `keep`, `bi`, `times` and `each`, and
 [Arrays](../5-data-structures/arrays.md) added `map`, `filter` and `fold`. This page goes through
@@ -131,6 +130,24 @@ fn main() {
 }
 ```
 
+### when and unless
+
+Run a function value **on a condition**: `when` runs it if the flag on top is true (non-zero),
+`unless` if it is false (0).
+
+```qd
+fn main() {
+	5 1 fn { 2 * } when print nl  // 10
+	5 0 fn { 2 * } when print nl  // 5
+	5 0 fn { 2 * } unless print nl  // 10
+
+	-7 dup 0 < fn { neg } when print nl  // 7
+}
+```
+
+The function value may not run, so it must leave the stack as it found it. Where the two outcomes
+leave different things, use `if` and `else`.
+
 ### times
 
 Run a function value **n times**. Each run starts on what the last one left, so it must leave
@@ -257,15 +274,14 @@ fn main() {
 
 ## The `hof` module
 
-`hof` has the less common ones: `when` and `unless`, which run a function value on a condition,
-and `fold_right`.
+`hof` has the less common `fold_right`, which folds from the last element to the first. Its
+function value takes the element and then the accumulator:
 
 ```qd
 use hof
 
 fn main() {
-	5 1 fn { 2 * } hof::when print nl  // 10
-	5 0 fn { 2 * } hof::when print nl  // 5
+	[1 2 3] 0 fn { - } hof::fold_right print nl  // 2 (1 - (2 - (3 - 0)))
 }
 ```
 
@@ -323,6 +339,7 @@ where Factor's has a character a Quadrate name cannot:
 | `5 [ 2 * ] [ 3 + ] bi` | `5 fn { 2 * } fn { 3 + } bi` |
 | `3 4 [ sq ] bi@` | `3 4 fn { dup * } both` |
 | `3 4 [ 1 + ] [ 2 * ] bi*` | `3 4 fn { 1 + } fn { 2 * } bi_star` |
+| `5 t [ 2 * ] when` | `5 1 fn { 2 * } when` |
 | `{ 1 2 3 } 0 [ + ] reduce` | `[1 2 3] 0 fn { + } fold` |
 
 A function value used by a combinator cannot be fallible: the combinator would have nowhere to

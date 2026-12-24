@@ -1,0 +1,4 @@
+// Test: `when` may not turn an array into one of another type
+fn main() {
+	[1 2] 1 fn { drop ["a"] } when drop
+}

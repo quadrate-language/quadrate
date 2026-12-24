@@ -147,7 +147,9 @@ fn main() {
 }
 ```
 
-`dip`, `keep` and `bi` run each quotation once, so they have no such rule.
+`when` and `unless`, which run a quotation only if a flag is true or false, have the same rule,
+since the quotation may not run at all. `dip`, `keep` and `bi` run each quotation once, so they
+have no such rule.
 
 ## Both values, or two at a time
 

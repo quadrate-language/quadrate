@@ -872,6 +872,8 @@ Subtracts 1 from a number.
 | [`bi_star`](#bi_star) | `( ..a x y p q -- ..c )` | Runs p on x, with what is under x, then q on y: Factor's bi*. |
 | [`tri_star`](#tri_star) | `( ..a x y z p q r -- ..d )` | Runs p on x, q on y and r on z, as bi_star runs two. |
 | [`both`](#both) | `( ..a x y q -- ..c )` | Runs q on x, then on y. |
+| [`when`](#when) | `( ..a cond q -- ..a )` | Runs q if cond is non-zero; it must leave the stack as it found it. |
+| [`unless`](#unless) | `( ..a cond q -- ..a )` | Runs q if cond is zero, as when runs it if it is not. |
 | [`times`](#times) | `( ..a n q -- ..a )` | Runs q n times; it must leave the stack as it found it. |
 | [`each`](#each) | `( ..a arr q -- ..a )` | Runs q with each element, or character of a string, on top; it must leave the stack as it found it. |
 | [`map`](#map) | `( arr q -- arr2 )` | Returns a new array of what q leaves for each element. |
@@ -1028,6 +1030,38 @@ Runs q on x, then on y.
 
 ```qd
 3 4 fn { 10 * } both  // 30 40
+```
+
+
+---
+
+#### when
+
+Runs q if cond is non-zero; it must leave the stack as it found it.
+
+**Signature:** `( ..a cond q -- ..a )`
+
+**Example:**
+
+```qd
+5 1 fn { 2 * } when  // 10
+5 0 fn { 2 * } when  // 5
+```
+
+
+---
+
+#### unless
+
+Runs q if cond is zero, as when runs it if it is not.
+
+**Signature:** `( ..a cond q -- ..a )`
+
+**Example:**
+
+```qd
+5 0 fn { 2 * } unless  // 10
+5 1 fn { 2 * } unless  // 5
 ```
 
 
