@@ -1,7 +1,10 @@
 #include <cstring>
 #include <quadrate/qc/ast.h>
 #include <quadrate/qc/ast_node.h>
+#include <quadrate/qc/ast_node_identifier.h>
 #include <quadrate/qc/ast_node_instruction.h>
+#include <quadrate/qc/ast_node_loop.h>
+#include <quadrate/qc/ast_node_scoped.h>
 #include <quadrate/qc/ast_node_struct.h>
 #include <quadrate/qc/ast_node_struct_construction.h>
 #include <quadrate/qc/ast_node_type_alias.h>
@@ -836,6 +839,54 @@ TEST(QualifiedGenericAsFieldValue) {
 	}
 	for (const char* value : invalid) {
 		ASSERT(fails(value), value);
+	}
+}
+
+// A lone '=' was skipped without an error, and so was a '!' that no name takes.
+TEST(StrayEqualsAndBangAreErrors) {
+	auto fails = [](const std::string& body) {
+		Qd::Ast ast;
+		const std::string src = "fn f() { " + body + " }";
+		Qd::IAstNode* root = ast.generate(src.c_str(), false, nullptr);
+		return root == nullptr || ast.hasErrors();
+	};
+	for (const char* body : {"4 x = drop", "= 4", "4 x = = drop", "4 x === drop", "! 4", "[1 = 2]"}) {
+		ASSERT(fails(body), body);
+		ASSERT(fails(std::string("1 if { ") + body + " }"), body);
+	}
+	for (const char* body :
+			{"4 x == drop", "4 x== drop", "4 x != drop", "4 x!= drop", "4 m::x!= drop", "x!", "m::x?"}) {
+		ASSERT(!fails(body), body);
+		ASSERT(!fails(std::string("1 if { ") + body + " }"), body);
+	}
+}
+
+// `x!=` was read as `x!` and a stray '='.
+TEST(NotEqualsHardAgainstANameIsAComparison) {
+	for (const char* name : {"x", "m::x", "m::E::V"}) {
+		for (const bool nested : {false, true}) {
+			for (const bool compares : {false, true}) {
+				Qd::Ast ast;
+				const std::string body = std::string(name) + (compares ? "!=" : "!");
+				const std::string src = nested ? "fn f() { loop { " + body + " } }" : "fn f() { " + body + " }";
+				Qd::IAstNode* root = ast.generate(src.c_str(), false, nullptr);
+				ASSERT(root != nullptr && !ast.hasErrors(), src.c_str());
+				Qd::IAstNode* block = root->child(0)->child(0);
+				if (nested) {
+					block = static_cast<Qd::AstNodeLoopStatement*>(block->child(0))->body();
+				}
+				ASSERT(block->childCount() == (compares ? 2u : 1u), src.c_str());
+				Qd::IAstNode* node = block->child(0);
+				const bool aborts = node->type() == Qd::IAstNode::Type::IDENTIFIER
+											? static_cast<Qd::AstNodeIdentifier*>(node)->abortOnError()
+											: static_cast<Qd::AstNodeScopedIdentifier*>(node)->abortOnError();
+				ASSERT(aborts == !compares, src.c_str());
+				if (compares) {
+					ASSERT(block->child(1)->type() == Qd::IAstNode::Type::INSTRUCTION, src.c_str());
+					ASSERT(static_cast<Qd::AstNodeInstruction*>(block->child(1))->name() == "!=", src.c_str());
+				}
+			}
+		}
 	}
 }
 

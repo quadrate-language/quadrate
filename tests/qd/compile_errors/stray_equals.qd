@@ -1,0 +1,5 @@
+// Test: a single '=' is not a comparison, and is not skipped
+fn main() {
+	3 -> x
+	4 x = drop print nl
+}

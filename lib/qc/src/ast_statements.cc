@@ -151,15 +151,7 @@ namespace Qd {
 						AstNodeScopedIdentifier* scoped = new AstNodeScopedIdentifier(scope->name(), memberStr);
 						setNodePosition(scoped, scanner, src);
 						// scopeOwner auto-deletes old node
-						// Check for '!' or '?' suffix
-						char32_t nextToken = u8t_scanner_peek(scanner);
-						if (nextToken == '!') {
-							u8t_scanner_scan(scanner); // Consume the '!'
-							scoped->setAbortOnError(true);
-						} else if (nextToken == '?') {
-							u8t_scanner_scan(scanner); // Consume the '?'
-							scoped->setPropagateOnError(true);
-						}
+						parseErrorSuffix(scoped, scanner, src);
 						tempNodes.push_back(scoped);
 					} else {
 						// Same as above: the swallowed token is gone either way, so say so.

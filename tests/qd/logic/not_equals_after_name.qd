@@ -1,0 +1,12 @@
+// `!=` straight after a name is the comparison, not the abort suffix and a stray '='
+const LIMIT = 4
+
+fn main() {
+	3 -> x
+	4 x!= print nl
+	3 x!= print nl
+	4 LIMIT!= print nl
+	1 if {
+		4 x!= print nl
+	}
+}

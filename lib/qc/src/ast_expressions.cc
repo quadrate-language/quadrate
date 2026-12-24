@@ -46,15 +46,7 @@ namespace Qd {
 
 			AstNodeIdentifier* node = new AstNodeIdentifier(text);
 			setNodePosition(node, scanner, src);
-			// Check for '!' or '?' suffix
-			char32_t nextToken = u8t_scanner_peek(scanner);
-			if (nextToken == '!') {
-				u8t_scanner_scan(scanner); // Consume the '!'
-				node->setAbortOnError(true);
-			} else if (nextToken == '?') {
-				u8t_scanner_scan(scanner); // Consume the '?'
-				node->setPropagateOnError(true);
-			}
+			parseErrorSuffix(node, scanner, src);
 			return node;
 		}
 
@@ -169,6 +161,7 @@ namespace Qd {
 				setNodePosition(node, scanner, src);
 				return node;
 			}
+			errorReporter->reportError(scanner, "Unexpected '=': write '==' to compare, or '-> name' to bind a value");
 			return nullptr;
 		} else if (token == '!') {
 			// Check if next token is '=' for '!='
@@ -180,6 +173,8 @@ namespace Qd {
 				return node;
 			}
 			// '!' by itself is not a standalone operator - it must be used as a suffix
+			errorReporter->reportError(
+					scanner, "Unexpected '!': it goes straight after the name of a fallible function, as in 'f!'");
 			return nullptr;
 		} else if (token == '&') {
 			// Handle '&' as function pointer reference
@@ -486,15 +481,7 @@ namespace Qd {
 
 						AstNodeScopedIdentifier* scoped = new AstNodeScopedIdentifier(scopeName, memberStr);
 						setNodePosition(scoped, scanner, src);
-						// Check for '!' or '?' suffix
-						char32_t suffixToken = u8t_scanner_peek(scanner);
-						if (suffixToken == '!') {
-							u8t_scanner_scan(scanner); // Consume the '!'
-							scoped->setAbortOnError(true);
-						} else if (suffixToken == '?') {
-							u8t_scanner_scan(scanner); // Consume the '?'
-							scoped->setPropagateOnError(true);
-						}
+						parseErrorSuffix(scoped, scanner, src);
 						return scoped;
 					}
 					// `::` with nothing that can follow it. The token after has already been
@@ -535,15 +522,7 @@ namespace Qd {
 
 			AstNodeIdentifier* node = new AstNodeIdentifier(text);
 			setNodePosition(node, scanner, src);
-			// Check for '!' or '?' suffix
-			nextToken = u8t_scanner_peek(scanner);
-			if (nextToken == '!') {
-				u8t_scanner_scan(scanner); // Consume the '!'
-				node->setAbortOnError(true);
-			} else if (nextToken == '?') {
-				u8t_scanner_scan(scanner); // Consume the '?'
-				node->setPropagateOnError(true);
-			}
+			parseErrorSuffix(node, scanner, src);
 			return node;
 		}
 		if (token == '&') {
