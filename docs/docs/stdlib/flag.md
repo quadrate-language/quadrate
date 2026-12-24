@@ -128,6 +128,7 @@ Get float value of a flag. The whole value must be the number: "1.5x" is an erro
 | Error | Description |
 |-------|-------------|
 | `flag::ErrNotFound` | Flag not found |
+| `flag::ErrNoValue` | Flag exists but has no value |
 | `flag::ErrInvalidValue` | Value is not a number, or is too large for an f64 |
 
 **Example:**
@@ -155,6 +156,7 @@ Get integer value of a flag. The whole value must be the number: "12x" is an err
 | Error | Description |
 |-------|-------------|
 | `flag::ErrNotFound` | Flag not found |
+| `flag::ErrNoValue` | Flag exists but has no value |
 | `flag::ErrInvalidValue` | Value is not a decimal integer, or does not fit an i64 |
 
 **Example:**

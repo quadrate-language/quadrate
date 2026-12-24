@@ -66,7 +66,7 @@
       "description": "Get float value of a flag. The whole value must be the number: \"1.5x\" is an error, not 1.5.",
       "params": [{"name": "name", "type": "str", "description": "Flag name"}],
       "returns": [{"name": "value", "type": "f64", "description": "Flag value as float"}],
-      "errors": [{"code": "ErrNotFound", "description": "Flag not found"}, {"code": "ErrInvalidValue", "description": "Value is not a number, or is too large for an f64"}],
+      "errors": [{"code": "ErrNotFound", "description": "Flag not found"}, {"code": "ErrNoValue", "description": "Flag exists but has no value"}, {"code": "ErrInvalidValue", "description": "Value is not a number, or is too large for an f64"}],
       "examples": ["f \"--rate\" flag::float! -> rate"]
     },
     {
@@ -76,7 +76,7 @@
       "description": "Get integer value of a flag. The whole value must be the number: \"12x\" is an error, not 12.",
       "params": [{"name": "name", "type": "str", "description": "Flag name"}],
       "returns": [{"name": "value", "type": "i64", "description": "Flag value as integer"}],
-      "errors": [{"code": "ErrNotFound", "description": "Flag not found"}, {"code": "ErrInvalidValue", "description": "Value is not a decimal integer, or does not fit an i64"}],
+      "errors": [{"code": "ErrNotFound", "description": "Flag not found"}, {"code": "ErrNoValue", "description": "Flag exists but has no value"}, {"code": "ErrInvalidValue", "description": "Value is not a decimal integer, or does not fit an i64"}],
       "examples": ["f \"--count\" flag::int! -> count"]
     },
     {

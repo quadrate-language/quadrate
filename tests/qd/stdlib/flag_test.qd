@@ -277,3 +277,20 @@ test "flag::int and flag::float report a missing flag" {
 	drop
 	float_code flag::ErrNotFound testing::assert_eq
 }
+
+test "flag::int and flag::float report a flag without a value" {
+	flag::Flag {
+		argc = 1
+		argv = "\n--count\n"
+	} -> f
+
+	f "--count" flag::string -> string_code
+	drop
+	string_code flag::ErrNoValue testing::assert_eq
+	f "--count" flag::int -> int_code
+	drop
+	int_code flag::ErrNoValue testing::assert_eq
+	f "--count" flag::float -> float_code
+	drop
+	float_code flag::ErrNoValue testing::assert_eq
+}

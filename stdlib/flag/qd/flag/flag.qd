@@ -116,18 +116,15 @@ pub def (f:Flag) string(name:str -- value:str)! {
 /// @param name str Flag name
 /// @return value i64 Flag value as integer
 /// @error ErrNotFound Flag not found
+/// @error ErrNoValue Flag exists but has no value
 /// @error ErrInvalidValue Value is not a decimal integer, or does not fit an i64
 /// @example f "--count" flag::int! -> count
 pub def (f:Flag) int(name:str -- value:i64)! {
-	f name string ok if {
-		-> text
-		text 10 strconv::parse_int ok if {
-			// The parsed value is the result
-		} else {
-			"flag value is not an integer: " name strings::concat " " strings::concat text strings::concat ErrInvalidValue panic
-		}
+	f name string? -> text
+	text 10 strconv::parse_int ok if {
+		// The parsed value is the result
 	} else {
-		"flag not found: " name strings::concat ErrNotFound panic
+		"flag value is not an integer: " name strings::concat " " strings::concat text strings::concat ErrInvalidValue panic
 	}
 }
 
@@ -135,18 +132,15 @@ pub def (f:Flag) int(name:str -- value:i64)! {
 /// @param name str Flag name
 /// @return value f64 Flag value as float
 /// @error ErrNotFound Flag not found
+/// @error ErrNoValue Flag exists but has no value
 /// @error ErrInvalidValue Value is not a number, or is too large for an f64
 /// @example f "--rate" flag::float! -> rate
 pub def (f:Flag) float(name:str -- value:f64)! {
-	f name string ok if {
-		-> text
-		text strconv::parse_float ok if {
-			// The parsed value is the result
-		} else {
-			"flag value is not a number: " name strings::concat " " strings::concat text strings::concat ErrInvalidValue panic
-		}
+	f name string? -> text
+	text strconv::parse_float ok if {
+		// The parsed value is the result
 	} else {
-		"flag not found: " name strings::concat ErrNotFound panic
+		"flag value is not a number: " name strings::concat " " strings::concat text strings::concat ErrInvalidValue panic
 	}
 }
 
