@@ -1,0 +1,10 @@
+pub enum Color {
+	Red
+	Green
+	Blue
+}
+
+pub struct Paint {
+	c: i64
+	n: i64
+}

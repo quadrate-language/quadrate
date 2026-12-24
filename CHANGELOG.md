@@ -181,6 +181,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A module's enum variant could not be written directly as a field value.** `S { n = en::Color::Green }` read only `en::Color` and refused `Green` as undefined. A `::` with no name after it, as in `en::Color::`, is now an error everywhere instead of swallowing the token that follows.
 - **A method on a concrete generic receiver could not use its fields.** In `fn (b:Box<i64>) twice( -- r:i64) { b <<v 2 * }` the receiver was a `Box` without its type arguments, so `*` was refused. It is now a `Box<i64>`, as a parameter declared so is, and calling the method on a `Box<str>`, or on a `Box` built without type arguments, is an error.
 - **A stray `=` was skipped without an error, and `x!=` was read as `x!`.** `4 x = drop` compiled as `4 x drop`, and `4 x!=` made no comparison. A lone `=`, or a `!` with no name to go with, is now an error, and `!=` straight after a name, plain or `mod::name`, is the comparison.
 - **`<=`, `>=`, `==` and `!=` did not work in a struct field value.** `S { n = x 3 <= }` compiled as `x 3 <`, silently, and `==` and `!=` were dropped. They are now read as they are anywhere else, and a token with no meaning there is an error instead of being skipped. In the same place, `n = 3 x ==` took `x` for a field name, `n = a b c / <` compared before it divided, and the `!` or `?` after a builtin such as `call!` was ignored.

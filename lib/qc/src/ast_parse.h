@@ -632,6 +632,24 @@ namespace Qd {
 		return true;
 	}
 
+	// Appends the `::Variant` of `module::Enum::Variant` to `member`, if one is written. The caller has
+	// just scanned `Enum`. A lone ':' is left for the caller.
+	inline void parseEnumVariantTail(u8t_scanner* scanner, ErrorReporter* errorReporter, std::string& member) {
+		if (scanner->_str[0] != ':' || scanner->_str[1] != ':') {
+			return;
+		}
+		u8t_scanner_scan(scanner); // Consume first ':'
+		u8t_scanner_scan(scanner); // Consume second ':'
+		if (u8t_scanner_scan(scanner) != U8T_IDENTIFIER) {
+			// The token is gone and cannot be pushed back, so it has to be reported
+			errorReporter->reportError(scanner, "Expected a name after '::'");
+			return;
+		}
+		size_t n;
+		member += "::";
+		member += u8t_scanner_token_text(scanner, &n);
+	}
+
 	// How deep one `fn(...)` type may sit in another. Every level is a stack frame here and in
 	// the readers downstream (unifyTypeName), so the cap is what keeps a pathological source a
 	// diagnostic rather than a crash, as with array types.

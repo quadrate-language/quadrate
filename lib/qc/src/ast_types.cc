@@ -455,8 +455,10 @@ namespace Qd {
 						} else if (hasTypeArgs) {
 							errorReporter->reportError(scanner, "Expected '{' after generic type arguments");
 						} else {
-							// Scoped identifier (function call or constant)
-							AstNodeScopedIdentifier* scoped = new AstNodeScopedIdentifier(identText, memberName);
+							// Scoped identifier (function call, constant or enum variant)
+							std::string scopedName = memberName;
+							parseEnumVariantTail(scanner, errorReporter, scopedName);
+							AstNodeScopedIdentifier* scoped = new AstNodeScopedIdentifier(identText, scopedName);
 							setNodePosition(scoped, scanner, src);
 							// Check for '!' or '?' suffix
 							parseErrorSuffix(scoped, scanner, src);

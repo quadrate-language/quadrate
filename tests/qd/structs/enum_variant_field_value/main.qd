@@ -1,0 +1,32 @@
+// Test: a module's enum variant written directly as a field value, `n = en::Color::Green`. Only
+// `en::Color` was read, and `Green` was taken for a name of its own.
+use en
+
+struct S {
+	n: i64
+	m: i64
+}
+
+struct Outer {
+	p: en::Paint
+	k: i64
+}
+
+fn main() {
+	S { n = en::Color::Green m = en::Color::Blue } -> a
+	a <<n print nl
+	a <<m print nl
+
+	// Inside an expression, and touching the closing brace
+	S { n = en::Color::Blue 10 * m = en::Color::Blue en::Color::Red !=} -> b
+	b <<n print nl
+	b <<m print nl
+
+	// In a nested construction
+	Outer {
+		p = en::Paint { c = en::Color::Blue n = 5 }
+		k = en::Color::Green
+	} -> o
+	o <<p <<c print nl
+	o <<k print nl
+}

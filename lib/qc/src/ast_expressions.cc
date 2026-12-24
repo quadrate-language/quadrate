@@ -464,20 +464,7 @@ namespace Qd {
 						std::string memberStr(memberName);
 
 						// Check for triple scope: module::Enum::Variant
-						char32_t peekColon3 = u8t_scanner_peek(scanner);
-						if (peekColon3 == ':') {
-							u8t_scanner_scan(scanner); // Consume first ':'
-							char32_t peekColon4 = u8t_scanner_peek(scanner);
-							if (peekColon4 == ':') {
-								u8t_scanner_scan(scanner); // Consume second ':'
-								char32_t thirdToken = u8t_scanner_scan(scanner);
-								if (thirdToken == U8T_IDENTIFIER) {
-									const char* variantName = u8t_scanner_token_text(scanner, n);
-									memberStr += "::";
-									memberStr += variantName;
-								}
-							}
-						}
+						parseEnumVariantTail(scanner, errorReporter, memberStr);
 
 						AstNodeScopedIdentifier* scoped = new AstNodeScopedIdentifier(scopeName, memberStr);
 						setNodePosition(scoped, scanner, src);

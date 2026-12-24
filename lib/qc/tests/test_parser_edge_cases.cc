@@ -923,6 +923,43 @@ TEST(OperatorsInAFieldValue) {
 	}
 }
 
+// `n = m::Color::Green` read only `m::Color`. A `::` with no name after it swallowed the token that
+// follows, in a field value and elsewhere.
+TEST(QualifiedEnumVariant) {
+	auto fails = [](const std::string& body) {
+		Qd::Ast ast;
+		Qd::IAstNode* root = ast.generate(("fn f() { " + body + " }").c_str(), false, nullptr);
+		return root == nullptr || ast.hasErrors();
+	};
+	for (const char* value : {"m::Color::Green", "m::Color::Green 1 +", "m::Color::Green m::Color::Red !="}) {
+		ASSERT(!fails(value), value);
+		ASSERT(!fails(std::string("H { a = ") + value + " b = 2 } -> h"), value);
+	}
+	for (const char* value : {"m::Color::", "m::Color::1"}) {
+		ASSERT(fails(std::string(value) + " }"), value);
+		ASSERT(fails(std::string("if { ") + value + " }"), value);
+		ASSERT(fails(std::string("H { a = ") + value + " } } -> h"), value);
+	}
+
+	Qd::Ast ast;
+	Qd::IAstNode* root = ast.generate("fn f() { H { a = m::Color::Green } -> h }", false, nullptr);
+	ASSERT(root != nullptr && !ast.hasErrors(), "parses");
+	const Qd::AstNodeScopedIdentifier* found = nullptr;
+	std::vector<const Qd::IAstNode*> pending = {root};
+	while (!pending.empty()) {
+		const Qd::IAstNode* node = pending.back();
+		pending.pop_back();
+		if (node->type() == Qd::IAstNode::Type::SCOPED_IDENTIFIER) {
+			found = static_cast<const Qd::AstNodeScopedIdentifier*>(node);
+		}
+		for (size_t i = 0; i < node->childCount(); i++) {
+			pending.push_back(node->child(i));
+		}
+	}
+	ASSERT(found != nullptr, "the field value is one scoped name");
+	ASSERT(found->scope() == "m" && found->name() == "Color::Green", "with all three parts");
+}
+
 TEST(DeeplyNestedTypeArgumentsAreAnError) {
 	for (const char* level : {"A<", "A<fn(", "fn(m::A<"}) {
 		std::string src = "def f(b:";
