@@ -444,6 +444,19 @@ inline std::vector<std::string> typeArgsOf(const std::string& t) {
 	return args;
 }
 
+// ["A", "[]B"] -> "<A,[]B>", "" for none: the spelling the parser gives a declared type
+// (parseTypeArgumentList), since type names are compared as strings.
+inline std::string typeArgListOf(const std::vector<std::string>& args) {
+	if (args.empty()) {
+		return "";
+	}
+	std::string list = "<";
+	for (size_t i = 0; i < args.size(); i++) {
+		list += (i > 0 ? "," : "") + args[i];
+	}
+	return list + ">";
+}
+
 // "fn(A B -- C D)" -> ins ["A","B"], outs ["C","D"]. Space-separated at top level.
 inline bool splitFnType(const std::string& t, std::vector<std::string>& ins, std::vector<std::string>& outs) {
 	if (t.size() < 5 || t.compare(0, 3, "fn(") != 0 || t.back() != ')') {

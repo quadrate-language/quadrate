@@ -181,6 +181,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A `Pair<i64, i64> { ... }` was refused by a parameter declared `Pair<i64, i64>`.** With two or more type arguments, a struct constructed in place got a type spelled differently from the declared one, and the two did not compare equal.
 - **`--` hard against a number lost the number.** `5 --2` was read as `5 --`, with the `2` dropped in silence, and `--2e` compiled where `-- 2e` is an error. `--2` is now `-- 2`, as quadfmt has always written it.
 - **A field of a parameter whose type has type arguments could not be read when another struct had the field.** With `use ct`, `p <<second` on a `p:Pair<i64, i64>` failed with "ambiguous field", though the parameter names its struct. Code generation looked the struct up with the type arguments still on the name, and found none.
 - **A type argument lost its `[]`, `fn(...)` or module.** `b:Box<[]i64>` was read as `Box<i64>` and `Box<mod::T>` as `Box<modT>`, and `quadfmt` wrote that back to the file. A type argument is now a whole type, in a declaration and in a construction (`Box<[]i64> { ... }` was refused), and anything else between `<` and `>` is an error, a missing comma included.

@@ -2708,15 +2708,7 @@ namespace Qd {
 
 		// An instantiated generic keeps its arguments (`Box<i64>`) so that its fields resolve
 		// to concrete types later
-		std::string typeArgSuffix;
-		if (!construct->typeArgs().empty()) {
-			// Spelled as the parser spells a declared type, with no space after the comma
-			typeArgSuffix = "<";
-			for (size_t ta = 0; ta < construct->typeArgs().size(); ta++) {
-				typeArgSuffix += (ta > 0 ? "," : "") + construct->typeArgs()[ta];
-			}
-			typeArgSuffix += ">";
-		}
+		const std::string typeArgSuffix = typeArgListOf(construct->typeArgs());
 		typeStack.push_back(StackValueType::PTR);
 		// The qualified name, which methods resolve by
 		structTypeStack.push_back((lookupKey.empty() ? qualifiedModuleStructName(name) : lookupKey) + typeArgSuffix);

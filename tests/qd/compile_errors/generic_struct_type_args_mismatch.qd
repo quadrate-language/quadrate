@@ -1,0 +1,9 @@
+struct Pair<A, B> { first:A second:B }
+
+def pair_sum(p:Pair<i64, i64> -- n:i64) {
+	p <<first p <<second +
+}
+
+fn main() {
+	Pair<i64, str> { first = 1 second = "x" } pair_sum print nl
+}

@@ -1,0 +1,29 @@
+// Test: a struct constructed with two or more type arguments is the type a parameter declares
+struct Pair<A, B> { first:A second:B }
+struct Triple<A, B, C> { a:A b:B c:C }
+
+def pair_sum(p:Pair<i64, i64> -- n:i64) {
+	p <<first p <<second +
+}
+
+def show(p:Pair<i64,str> -- ) {
+	p <<first print " " print p <<second print nl
+}
+
+def triple_sum(t:Triple<i64, i64, i64> -- n:i64) {
+	t <<a t <<b t <<c + +
+}
+
+def make(a:i64 b:i64 -- p:Pair<i64, i64>) {
+	Pair<i64, i64> { first = a second = b }
+}
+
+fn main() {
+	Pair<i64, i64> { first = 1 second = 2 } pair_sum print nl
+	Pair<i64,i64> { first = 3 second = 4 } pair_sum print nl
+	Pair<i64, i64> { first = 5 second = 6 } -> p
+	p pair_sum print nl
+	7 8 make pair_sum print nl
+	Pair<i64, str> { first = 9 second = "nine" } show
+	Triple<i64, i64, i64> { a = 1 b = 2 c = 3 } triple_sum print nl
+}
