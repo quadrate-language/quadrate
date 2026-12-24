@@ -1,0 +1,16 @@
+pub struct Point {
+	x: i64
+	y: i64
+}
+
+pub fn (p:Point) sum( -- n:i64) {
+	p <<x p <<y +
+}
+
+pub def (p:Point) add(o:Point -- r:Point) {
+	p <<x o <<x + p <<y o <<y + Point
+}
+
+pub def show(p:Point -- ) {
+	p <<x print nl
+}

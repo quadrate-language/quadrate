@@ -3431,7 +3431,7 @@ namespace Qd {
 				auto structFieldOrderIt = mStructFieldOrder.find(qualifiedName);
 				scoped->setParameterCasts(typeCheckPositionalConstruction(scoped, qualifiedName, qualifiedName,
 						structFieldOrderIt != mStructFieldOrder.end() ? &structFieldOrderIt->second : nullptr,
-						functionName, typeStack, structTypeStack));
+						qualifiedName, typeStack, structTypeStack));
 				return;
 			}
 		}

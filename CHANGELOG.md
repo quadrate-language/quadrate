@@ -181,6 +181,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`42 "h" ct::Pair` had the type `Pair`, not `ct::Pair`.** A module's struct built from values on the stack lost its module, so a parameter declared `ct::Pair<i64, str>` refused it as another struct, without the hint to write the type arguments. It now has the type `ct::Pair { ... }` has.
 - **A struct field could not be a pointer to a generic struct.** `next:*Node<T>` stopped at the `<` with "Expected ':' after field name", so a generic linked list could not be declared with `*`. The type after a `*` now takes type arguments as any other does.
 - **A generic function's `Box<T>` parameter refused a `Box<i64>`.** When the body read a field of the parameter, `def id<T>(x:Box<T> -- y:T)` took no box at all: the declared type was compared as written, type parameter included. It is now matched, and `T` bound, as for any other generic parameter.
 - **A struct field could not be declared `[]T`, `Box<f64>` or `fn(T -- T)`.** The first two were reported as unknown types in a program's own structs, though a module's could have them, and the third refused every function value given to it. The struct's type arguments now go into the whole of a field's type: `items:[]T` of an `Arr<i64>` is a `[]i64`, where it is written and where it is read.

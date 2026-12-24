@@ -1,0 +1,9 @@
+use ct
+
+def head(p:ct::Pair<i64,str> -- n:i64) {
+	p <<first
+}
+
+fn main() {
+	42 "h" ct::Pair head print nl
+}

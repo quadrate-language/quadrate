@@ -1,0 +1,33 @@
+// Test: `x y mod::Point` has the same type as `mod::Point { ... }`, the qualified one: what
+// takes, stores, returns or calls a method on one takes the other.
+use shp
+
+struct Holder {
+	p: shp::Point
+}
+
+def c(p:shp::Point -- ) {
+	p <<y print nl
+}
+
+fn mk( -- p:shp::Point) {
+	5 6 shp::Point
+}
+
+fn main() {
+	1 2 shp::Point c
+	3 4 shp::Point -> q
+	q c
+	q sum print nl
+	1 2 shp::Point sum print nl
+	1 2 shp::Point q add c
+	q shp::show
+	1 2 shp::Point shp::show
+	mk c
+	7 8 shp::Point Holder <<p c
+	Holder {
+		p = 7 9 shp::Point
+	} <<p c
+	[q] 0 nth c
+	q clone c
+}

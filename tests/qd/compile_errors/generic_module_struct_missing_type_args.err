@@ -1,0 +1,1 @@
+hint: write the type arguments where it is constructed or declared: 'ct::Pair<i64,str>'
