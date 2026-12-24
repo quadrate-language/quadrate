@@ -1,0 +1,8 @@
+// Test: an array default has the element type of its field.
+struct A {
+	xs:[]i64 = [1.5 2.5]
+}
+
+fn main() {
+	A {} <<xs print nl
+}

@@ -665,6 +665,8 @@ pub struct Crc32 {
 }
 ```
 
+A default value MUST leave exactly one value, of a type its field accepts in a struct construction.
+
 #### 3.6.3 Switch Behavior
 
 In switch statements, `null` matches the `0` case. There is no special `null` case:

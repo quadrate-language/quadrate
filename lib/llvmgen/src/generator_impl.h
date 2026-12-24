@@ -429,7 +429,8 @@ namespace Qd {
 			size_t offset;
 			size_t size;
 			bool isTypeParam = false;
-			std::vector<IAstNode*> defaultValue; // Default value expression nodes (not owned)
+			std::vector<IAstNode*> defaultValue;			 // Default value expression nodes (not owned)
+			CastDirection defaultCast = CastDirection::NONE; // What the default needs to fit the field
 		};
 
 		struct StructLayout {
@@ -742,6 +743,7 @@ namespace Qd {
 		void callArrayMake(const std::string& elemType, llvm::Value* ctx);
 		void generateFilledArray(llvm::Value* ctx, const std::function<void()>& emitElement);
 		void generateStructFilledArray(const std::string& structName, llvm::Value* ctx);
+		void generateFieldDefault(const StructLayout& layout, const FieldInfo& field, llvm::Value* ctx);
 		void generateArrayFilledArray(const std::string& elemType, llvm::Value* ctx);
 		bool isKnownStruct(const std::string& typeName);
 		size_t getTypeSize(const std::string& typeName);

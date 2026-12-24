@@ -1,0 +1,5 @@
+pub struct P {
+	x:f64 = 2
+	d:d128 = 3
+	name:str = "p"
+}

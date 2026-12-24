@@ -1,0 +1,10 @@
+use en
+
+pub struct Config {
+	xs:[]i64 = [en::Limit 2]
+	ys:[]i64
+}
+
+pub fn make( -- c:Config) {
+	Config { ys = [en::Color::Green 3] }
+}

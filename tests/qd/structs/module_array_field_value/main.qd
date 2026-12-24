@@ -1,0 +1,8 @@
+// Test: a module's struct takes arrays of names from another module, as a default and as a value
+use cfg
+
+fn main() {
+	cfg::make -> c
+	c <<xs print nl
+	c <<ys print nl
+}

@@ -1,0 +1,10 @@
+// Test: a constant named as a field default has the type of its field.
+const Limit = 5
+
+struct A {
+	n:str = Limit
+}
+
+fn main() {
+	A {} <<n print nl
+}

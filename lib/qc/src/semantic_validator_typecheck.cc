@@ -860,25 +860,22 @@ namespace Qd {
 			return;
 		}
 
-		// `xs:[]i64 = [1 2]` in a struct and `var xs = [1 2]`: array literals outside any body
-		auto checkInitializer = [this](IAstNode* value) {
-			if (!value || value->type() != IAstNode::Type::ARRAY_LITERAL) {
-				return;
+		if (node->type() == IAstNode::Type::STRUCT_DECLARATION) {
+			typeCheckFieldDefaults(static_cast<AstNodeStructDeclaration*>(node));
+			return;
+		}
+
+		// `var xs = [1 2]`: an array literal outside any body
+		if (node->type() == IAstNode::Type::GLOBAL_VAR_DECLARATION) {
+			IAstNode* value = static_cast<AstNodeGlobalVar*>(node)->initializerNode();
+			if (value && value->type() == IAstNode::Type::ARRAY_LITERAL) {
+				auto* literal = static_cast<AstNodeArrayLiteral*>(value);
+				if (literal->hasElementType()) {
+					typeCheckArraySize(literal, {});
+				} else {
+					typeCheckArrayElements(literal, {});
+				}
 			}
-			auto* literal = static_cast<AstNodeArrayLiteral*>(value);
-			if (literal->hasElementType()) {
-				typeCheckArraySize(literal, {});
-			} else {
-				typeCheckArrayElements(literal, {});
-			}
-		};
-		if (node->type() == IAstNode::Type::STRUCT_FIELD) {
-			for (const auto& value : static_cast<AstNodeStructField*>(node)->defaultValue()) {
-				checkInitializer(value.get());
-			}
-			checkStructDefaultCycle(static_cast<AstNodeStructField*>(node));
-		} else if (node->type() == IAstNode::Type::GLOBAL_VAR_DECLARATION) {
-			checkInitializer(static_cast<AstNodeGlobalVar*>(node)->initializerNode());
 		}
 
 		// A body that referenced a removed builtin has already been diagnosed. Its
@@ -2942,9 +2939,46 @@ namespace Qd {
 			}
 			return;
 		}
-		construct->setFieldCast(index,
-				checkFieldValue(construct, name, lookupKey + typeArgListOf(construct->typeArgs()), fieldName,
-						expectedType, valueTypes.back(), valueStructTypes.empty() ? "" : valueStructTypes.back()));
+		construct->setFieldCast(
+				index, checkFieldValue(construct, "struct construction '" + name + "'",
+							   lookupKey + typeArgListOf(construct->typeArgs()), fieldName, expectedType,
+							   valueTypes.back(), valueStructTypes.empty() ? "" : valueStructTypes.back()));
+	}
+
+	// `field:type = value` in a declaration: the default runs wherever the struct is built
+	// without the field, so it is held to what a value given there is
+	void SemanticValidator::typeCheckFieldDefaults(AstNodeStructDeclaration* structDecl) {
+		const auto* fieldTypes = lookupStructFieldTypes(structDecl->name());
+		const std::vector<std::string> enclosingTypeParams = std::move(mCurrentTypeParams);
+		mCurrentTypeParams = structDecl->typeParams();
+		for (const auto& field : structDecl->fields()) {
+			if (!field->hasDefaultValue()) {
+				continue;
+			}
+			std::vector<StackValueType> valueTypes;
+			std::vector<std::string> valueStructTypes;
+			const bool countable =
+					typeCheckExpression(field.get(), field->defaultValue(), {}, valueTypes, valueStructTypes);
+			checkStructDefaultCycle(field.get());
+			if (valueTypes.size() != 1) {
+				if (countable) {
+					const std::string errorMsg = "The default of field '" + field->name() + "' in struct '" +
+												 structDecl->name() + "' must be one value, but it leaves " +
+												 std::to_string(valueTypes.size());
+					reportError(field.get(), errorMsg.c_str());
+				}
+				continue;
+			}
+			if (fieldTypes == nullptr) {
+				continue;
+			}
+			if (auto it = fieldTypes->find(field->name()); it != fieldTypes->end()) {
+				field->setDefaultCast(checkFieldValue(field.get(), "struct declaration '" + structDecl->name() + "'",
+						structDecl->name(), field->name(), it->second, valueTypes.back(),
+						valueStructTypes.empty() ? "" : valueStructTypes.back()));
+			}
+		}
+		mCurrentTypeParams = enclosingTypeParams;
 	}
 
 	// The declared type of a field the struct under `structKey` has. Reports a field it
@@ -3006,9 +3040,18 @@ namespace Qd {
 		std::unordered_map<std::string, StackValueType> scope = localVariables;
 		const auto savedPendingSig = mPendingFnSignature;
 		const bool savedUnpredictable = mHasUnpredictableStack;
+		const bool savedUnresolvedElement = mUnresolvedArrayElement;
 		const size_t errorsBefore = mErrorCount;
 		mHasUnpredictableStack = false;
+		mUnresolvedArrayElement = false;
 		typeCheckBlock(&value, valueTypes, scope, valueStructTypes);
+		// `[en::Limit 2]` in a module whose own pass did not load `en`: a `[]any` only because
+		// the element's type is not known, so nothing is known of the array's either
+		if (mUnresolvedArrayElement && valueTypes.size() == 1 && valueStructTypes.size() == 1 &&
+				valueStructTypes.back().ends_with("[]any")) {
+			valueTypes.back() = StackValueType::UNKNOWN;
+		}
+		mUnresolvedArrayElement = savedUnresolvedElement;
 		const bool countable = !mHasUnpredictableStack && mErrorCount == errorsBefore;
 		mHasUnpredictableStack = mHasUnpredictableStack || savedUnpredictable;
 		mPendingFnSignature = savedPendingSig;
@@ -3107,6 +3150,9 @@ namespace Qd {
 				reportError(element.get(), message.c_str());
 			}
 
+			if (mHasUnpredictableStack || (types.size() == 1 && types.back() == StackValueType::UNKNOWN)) {
+				mUnresolvedArrayElement = true;
+			}
 			std::string name = arrayElementTypeName(element.get(), localVariables);
 			if (name.empty() && types.size() == 1 && !mHasUnpredictableStack) {
 				// A constant, an enum variant or a call. Of the pointers only a nested literal is
@@ -3136,8 +3182,9 @@ namespace Qd {
 	}
 
 	// A value stored into a field of a struct being built, by name or by position: an error
-	// when the field cannot hold it, and the cast the store needs
-	CastDirection SemanticValidator::checkFieldValue(const IAstNode* site, const std::string& writtenName,
+	// when the field cannot hold it, and the cast the store needs. `where` names the
+	// construction or declaration for a message.
+	CastDirection SemanticValidator::checkFieldValue(const IAstNode* site, const std::string& where,
 			const std::string& structType, const std::string& fieldName, StackValueType expectedType,
 			StackValueType actualType, const std::string& actualStructType) {
 		std::string expectedStructType = fieldStructType(typeBaseName(structType), fieldName);
@@ -3155,7 +3202,7 @@ namespace Qd {
 				actualType == StackValueType::ANY) {
 			return cast;
 		}
-		const std::string prefix = "struct construction '" + writtenName + "': Field '" + fieldName + "' ";
+		const std::string prefix = where + ": Field '" + fieldName + "' ";
 		if (actualType != expectedType) {
 			if (!isImplicitCastAllowed(actualType, expectedType)) {
 				std::string errorMsg =
@@ -3242,8 +3289,9 @@ namespace Qd {
 					if (fieldTypeIt == fieldTypes->end()) {
 						continue;
 					}
-					casts[fi] = checkFieldValue(site, writtenName, structKey, fieldName, fieldTypeIt->second,
-							typeStack[stackIdx], stackIdx < structTypeStack.size() ? structTypeStack[stackIdx] : "");
+					casts[fi] = checkFieldValue(site, "struct construction '" + writtenName + "'", structKey, fieldName,
+							fieldTypeIt->second, typeStack[stackIdx],
+							stackIdx < structTypeStack.size() ? structTypeStack[stackIdx] : "");
 				}
 			}
 			for (size_t fi = 0; fi < fieldCount && !typeStack.empty(); fi++) {

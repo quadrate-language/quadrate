@@ -1,0 +1,11 @@
+// Test: a function that leaves nothing is no field default.
+struct A {
+	n:i64 = f
+}
+
+fn f() {
+}
+
+fn main() {
+	A {} <<n print nl
+}

@@ -232,6 +232,7 @@ namespace Qd {
 				for (const auto& node : field->defaultValue()) {
 					fieldInfo.defaultValue.push_back(node.get());
 				}
+				fieldInfo.defaultCast = field->defaultCast();
 			}
 
 			// Add field to layout
@@ -974,6 +975,17 @@ namespace Qd {
 		builder->SetInsertPoint(doneBlock);
 	}
 
+	// Pushes a field's default, in the field's own representation
+	void LlvmGenerator::Impl::generateFieldDefault(
+			const StructLayout& layout, const FieldInfo& field, llvm::Value* ctx) {
+		for (IAstNode* node : field.defaultValue) {
+			generateNode(node, ctx);
+		}
+		if (field.defaultCast != CastDirection::NONE) {
+			generateCastInstructions({field.defaultCast}, layout.name + "." + field.name, false, ctx);
+		}
+	}
+
 	// `[n]T` for a struct T: n distinct `T {}`. Null slots are what makes field access on an
 	// unfilled one segfault, so the zero of a struct is a constructed one. The validator has
 	// already checked that every field has a default, which is what makes `Point {}` legal.
@@ -986,9 +998,7 @@ namespace Qd {
 		const StructLayout& layout = *layoutPtr;
 		generateFilledArray(ctx, [&] {
 			for (const auto& field : layout.fields) {
-				for (IAstNode* defaultNode : field.defaultValue) {
-					generateNode(defaultNode, ctx);
-				}
+				generateFieldDefault(layout, field, ctx);
 			}
 			generateStructConstruction(layout.name, ctx);
 		});

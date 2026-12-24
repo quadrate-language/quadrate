@@ -452,9 +452,10 @@ namespace Qd {
 				const std::unordered_map<std::string, StackValueType>& localVariables,
 				std::vector<StackValueType>& valueTypes, std::vector<std::string>& valueStructTypes);
 		std::string fieldStructType(const std::string& structKey, const std::string& fieldName) const;
-		CastDirection checkFieldValue(const IAstNode* site, const std::string& writtenName,
-				const std::string& structType, const std::string& fieldName, StackValueType expectedType,
-				StackValueType actualType, const std::string& actualStructType);
+		void typeCheckFieldDefaults(class AstNodeStructDeclaration* structDecl);
+		CastDirection checkFieldValue(const IAstNode* site, const std::string& where, const std::string& structType,
+				const std::string& fieldName, StackValueType expectedType, StackValueType actualType,
+				const std::string& actualStructType);
 		void checkMissingFields(class AstNodeStructConstruction* construct, const std::string& lookupKey,
 				const std::unordered_set<std::string>& providedFields);
 		// `x y Point`: one value per field in `fieldOrder` consumed and checked against the field
@@ -855,6 +856,9 @@ namespace Qd {
 		// When true, output validation is skipped (e.g., 'read' has dynamic stack effect,
 		// or unhandled instructions whose stack effects are unknown)
 		bool mHasUnpredictableStack;
+
+		// An array literal in the expression being checked has an element of unknown type
+		bool mUnresolvedArrayElement = false;
 
 		// Where each `break`/`continue`/`while`/`until` in the loop body being checked leaves the stack. A
 		// `loop` has no fall-through exit, so its breaks are what define the depth after it.

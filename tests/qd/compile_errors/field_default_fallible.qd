@@ -1,0 +1,12 @@
+// Test: a fallible function as a field default leaves its status as well.
+struct A {
+	n:i64 = f
+}
+
+fn f( -- r:i64)! {
+	"no" 7 panic
+}
+
+fn main() {
+	A {} <<n print nl
+}

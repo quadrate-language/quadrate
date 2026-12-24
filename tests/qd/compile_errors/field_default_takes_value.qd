@@ -1,0 +1,12 @@
+// Test: a field default has nothing on the stack to take.
+struct A {
+	n:i64 = inc
+}
+
+fn inc(x:i64 -- r:i64) {
+	1 +
+}
+
+fn main() {
+	A {} <<n print nl
+}

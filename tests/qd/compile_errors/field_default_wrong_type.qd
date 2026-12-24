@@ -1,0 +1,8 @@
+// Test: a field default has the type of its field.
+struct A {
+	n:i64 = "s"
+}
+
+fn main() {
+	A {} <<n print nl
+}

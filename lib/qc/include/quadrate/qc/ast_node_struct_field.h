@@ -2,6 +2,7 @@
 #define QD_QC_AST_NODE_STRUCT_FIELD_H
 
 #include "ast_node.h"
+#include "ast_types.h"
 #include <memory>
 #include <string>
 #include <vector>
@@ -80,10 +81,20 @@ namespace Qd {
 			}
 		}
 
+		// What the default needs to fit the field, set by the validator
+		CastDirection defaultCast() const {
+			return mDefaultCast;
+		}
+
+		void setDefaultCast(CastDirection cast) {
+			mDefaultCast = cast;
+		}
+
 	private:
 		std::string mName;
 		std::string mTypeName;
 		std::vector<std::unique_ptr<IAstNode>> mDefaultValue;
+		CastDirection mDefaultCast = CastDirection::NONE;
 		IAstNode* mParent;
 		size_t mLine;
 		size_t mColumn;

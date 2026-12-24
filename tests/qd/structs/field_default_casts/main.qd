@@ -1,0 +1,44 @@
+// Test: a field default is converted to its field's type, as a given value is
+use fd
+
+const Whole = 4
+
+struct Node {
+	x:f64 = 1
+	c:f64 = Whole
+	d:d128 = 7
+	n:i64 = five
+	on:bool = true
+	next:*Node = null
+	raw:ptr = null
+	xs:[]i64 = []i64
+	ys:[]i64 = [1 2]
+}
+
+struct Box<T> {
+	v:T = 9
+	n:f64 = 6
+}
+
+fn five( -- r:i64) {
+	5
+}
+
+fn main() {
+	Node {} -> a
+	a <<x 0.5 + print nl
+	a <<c 0.5 + print nl
+	a <<d print nl
+	a <<n print nl
+	a <<on print nl
+	a <<xs len print nl
+	a <<ys print nl
+	[2]Node 1 nth <<x 0.5 + print nl
+	fd::P {} -> p
+	p <<x 0.5 + print nl
+	p <<d print nl
+	p <<name print nl
+	Box<i64> {} -> b
+	b <<v print nl
+	b <<n 0.5 + print nl
+}

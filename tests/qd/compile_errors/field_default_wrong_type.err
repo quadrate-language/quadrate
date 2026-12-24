@@ -1,0 +1,1 @@
+Type error in struct declaration 'A': Field 'n' expects int, but got string
