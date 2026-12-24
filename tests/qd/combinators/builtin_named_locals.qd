@@ -56,6 +56,40 @@ fn in_lambda() {
 	fn { [1 2 3] fn { print } each len print nth print nl } call
 }
 
+// The name is the combinator or shuffle until the local is bound, and again where its scope ends
+fn before_the_local() {
+	5 fn { 1 + } keep print " " print print nl            // 5 6
+	10 20 tuck print " " print print " " print print nl   // 20 10 20
+	7 -> keep
+	8 -> tuck
+	keep print " " print tuck print nl                    // 7 8
+}
+
+fn outside_its_scope() {
+	1 if { 7 -> when when print nl } else { 5 1 fn { 2 * } when print nl }   // 7
+	5 1 fn { 2 * } when print nl                                             // 10
+	0 2 1 for i {
+		5 fn { i + } keep print " " print print " " print                    // 5 5, then 5 6
+		9 -> keep
+		keep print nl                                                        // 9
+	}
+	5 fn { 1 + } keep print " " print print nl                               // 5 6
+	0 2 1 for dip { dip print } nl                                           // 01
+	10 20 fn { 1 + } dip print " " print print nl                            // 20 11
+}
+
+// A lambda captures only what is bound where it is written
+fn lambda_before_the_local() {
+	fn { 5 fn { 1 + } keep + } call print nl   // 11
+	3 -> keep
+	fn { keep 1 + } call print nl              // 4
+	5 fn (keep:i64 -- r:i64) { fn { 1 + } keep + } call print nl   // 11
+}
+
+// A stack function's parameter names are not locals; a `def`'s are
+fn named_keep(keep:i64 -- r:i64) { fn { 1 + } keep + }
+def bound_keep(keep:i64 -- r:i64) { keep 1 + }
+
 fn main() {
 	over_array
 	searching
@@ -63,4 +97,8 @@ fn main() {
 	shuffles
 	in_iterator
 	in_lambda
+	before_the_local
+	outside_its_scope
+	lambda_before_the_local
+	5 named_keep print " " print 6 bound_keep print nl   // 11 7
 }

@@ -36,6 +36,7 @@
 //   rot4  -> -> $t  rot  $t swap          rrot4 -> swap  -> $t  rot rot  $t
 
 #include <atomic>
+#include <memory>
 #include <string>
 #include <unordered_set>
 #include <utility>
@@ -63,6 +64,7 @@ namespace Qd {
 
 	namespace {
 		using Names = std::unordered_set<std::string>;
+		using Nodes = std::unordered_set<const IAstNode*>;
 
 		// Whether this body can be spliced into the enclosing function as it is: nothing in it
 		// may mean something different there. A local would be a local of the enclosing
@@ -135,31 +137,103 @@ namespace Qd {
 
 		class Lowering {
 		public:
-			void lowerTree(IAstNode* node, const Names& declared) {
+			// Lowers what is under `node`. `scope` is what is bound where it stands, and is added to
+			// as the walk passes each `-> name`: a name is the local only from there to the end of
+			// its scope, and the builtin before and after, as the validator reads it.
+			void lowerTree(IAstNode* node, Names& scope) {
 				if (!node) {
 					return;
 				}
-				if (node->type() == IAstNode::Type::FUNCTION_DECLARATION ||
-						node->type() == IAstNode::Type::TEST_DECLARATION ||
-						node->type() == IAstNode::Type::ANONYMOUS_FUNCTION) {
-					// A lambda sees the names of the function around it, which it captures
-					Names inner = node->type() == IAstNode::Type::ANONYMOUS_FUNCTION ? declared : Names{};
-					collectDeclaredNames(node, inner);
+				switch (node->type()) {
+				case IAstNode::Type::FUNCTION_DECLARATION: {
+					const auto* function = static_cast<const AstNodeFunctionDeclaration*>(node);
+					Names inner;
+					if (function->hasReceiver()) {
+						inner.insert(function->receiverName());
+					}
+					bindParameters(function->inputParameters(), function->isStack(), inner);
+					lowerChildren(node, inner);
+					return;
+				}
+				case IAstNode::Type::TEST_DECLARATION: {
+					Names inner;
+					lowerChildren(node, inner);
+					return;
+				}
+				case IAstNode::Type::ANONYMOUS_FUNCTION: {
+					// A lambda sees the names bound around it so far, which it captures
+					const auto* lambda = static_cast<const AstNodeAnonymousFunction*>(node);
+					Names inner = scope;
+					bindParameters(lambda->inputParameters(), lambda->isStack(), inner);
+					lowerChildren(node, inner);
+					return;
+				}
+				case IAstNode::Type::LOCAL:
+					for (const std::string& name : static_cast<const AstNodeLocal*>(node)->names()) {
+						scope.insert(name);
+					}
+					return;
+				case IAstNode::Type::FOR_STATEMENT: {
+					Names inner = scope;
+					inner.insert(static_cast<const AstNodeForStatement*>(node)->iteratorName());
+					lowerChildren(node, inner);
+					return;
+				}
+				case IAstNode::Type::IF_STATEMENT:
+				case IAstNode::Type::LOOP_STATEMENT:
+				case IAstNode::Type::SWITCH_STATEMENT:
+				case IAstNode::Type::CASE_STATEMENT:
+				case IAstNode::Type::STRUCT_CONSTRUCTION:
+					// Each branch, body or field value is a scope of its own
 					for (size_t i = 0; i < node->childCount(); i++) {
+						Names inner = scope;
 						lowerTree(node->child(i), inner);
 					}
 					return;
+				case IAstNode::Type::BLOCK: {
+					Nodes locals;
+					for (size_t i = 0; i < node->childCount(); i++) {
+						IAstNode* child = node->child(i);
+						if (child && child->type() == IAstNode::Type::INSTRUCTION &&
+								scope.count(static_cast<const AstNodeInstruction*>(child)->name())) {
+							locals.insert(child);
+						}
+						lowerTree(child, scope);
+					}
+					lowerBlock(static_cast<AstNodeBlock*>(node), locals);
+					return;
 				}
-				for (size_t i = 0; i < node->childCount(); i++) {
-					lowerTree(node->child(i), declared);
-				}
-				if (node->type() == IAstNode::Type::BLOCK) {
-					lowerBlock(static_cast<AstNodeBlock*>(node), declared);
+				default:
+					lowerChildren(node, scope);
+					return;
 				}
 			}
 
 		private:
 			static std::atomic<size_t> sNextId;
+
+			void lowerChildren(IAstNode* node, Names& scope) {
+				for (size_t i = 0; i < node->childCount(); i++) {
+					lowerTree(node->child(i), scope);
+				}
+			}
+
+			// A `def`'s parameters are locals. A stack `fn`'s are only documentation, and hide a
+			// name bound around it.
+			static void bindParameters(
+					const std::vector<std::unique_ptr<IAstNode>>& parameters, bool isStack, Names& scope) {
+				for (const auto& node : parameters) {
+					const auto* parameter = static_cast<const AstNodeParameter*>(node.get());
+					if (!parameter->hasName()) {
+						continue;
+					}
+					if (isStack) {
+						scope.erase(parameter->name());
+					} else {
+						scope.insert(parameter->name());
+					}
+				}
+			}
 
 			size_t mLine = 0;
 			size_t mColumn = 0;
@@ -237,14 +311,15 @@ namespace Qd {
 				out.push_back(loop);
 			}
 
-			void lowerBlock(AstNodeBlock* block, const Names& declared) {
+			// `locals` are the instructions in the block that read a local of that name
+			void lowerBlock(AstNodeBlock* block, const Nodes& locals) {
 				for (size_t i = 0; i < block->childCount(); i++) {
 					IAstNode* child = block->child(i);
 					if (child->type() != IAstNode::Type::INSTRUCTION) {
 						continue;
 					}
 					auto* inst = static_cast<AstNodeInstruction*>(child);
-					if (inst->isMethodCall() || declared.count(inst->name())) {
+					if (inst->isMethodCall() || locals.count(inst)) {
 						continue;
 					}
 					if (const std::pair<const char*, const char*>* parts = derivedShuffle(inst->name())) {
@@ -537,7 +612,8 @@ namespace Qd {
 
 	void lowerCombinators(IAstNode* root) {
 		Lowering lowering;
-		lowering.lowerTree(root, {});
+		Names scope;
+		lowering.lowerTree(root, scope);
 	}
 
 } // namespace Qd

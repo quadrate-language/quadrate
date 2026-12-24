@@ -1158,6 +1158,8 @@ TEST(CombinatorsBesideLocalsNamedLikeBuiltins) {
 			"each beside locals named len and nth");
 	ASSERT(std::strcmp(top(emptied(interp), "4 -> len 0 [1 2 3] fn { + } each len +"), "10") == 0,
 			"a written len is still the local");
+	ASSERT(std::strcmp(top(emptied(interp), "5 fn { 1 + } keep + 7 -> keep keep +"), "18") == 0,
+			"keep is the combinator until a local takes its name");
 
 	qd_interp_destroy(interp);
 }

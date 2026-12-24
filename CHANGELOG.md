@@ -181,6 +181,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A combinator used before a local of its name failed to compile.** `5 fn { 1 + } keep ... 7 -> keep` ended in `Symbols not found: [ _qd_keep ]`, as did one after the block the local was bound in, or in a stack `fn` with a parameter of that name; `drop2`, `tuck`, `rrot`, `rot4` and `rrot4` too. The name is now the local only where the local is in scope.
 - **`quadrepl` refused a line starting with an anonymous function**: `fn { 3 * } -> t` and `def (x:i64 -- r:i64) { x 3 * } -> t` were taken for declarations and failed with "Expected function name after 'fn'".
 - **`docs/gen_docs.sh` stopped after the first module on macOS.** Its output order also followed the caller's locale, and a `;` in a parameter, return or error description split the row in two and could make the JSON invalid. The stdlib pages and `docs/api` are regenerated.
 - **`examples/links-api` ended when asked for `/links/abc`**: `parse_int!` aborted the server. An id that is not a number is a 404.
