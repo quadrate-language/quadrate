@@ -1,0 +1,45 @@
+// Test: a module's enum variant as a switch case value, `en::Color::Green { ... }`. Only
+// `en::Color` was read, and the second `::` was refused.
+use en
+
+enum Local {
+	A
+	B
+}
+
+def name(c:i64 -- s:str) {
+	c switch {
+		en::Color::Red { "red" }
+		en::Color::Green { "green" }
+		en::Color::Blue{ "blue" }
+		en::Limit { "limit" }
+		_ { "other" }
+	}
+}
+
+// Integers only
+def score(c:i64 -- r:i64) {
+	c switch {
+		en::Color::Red { 10 }
+		en::Color::Blue { 30 }
+		_ { 0 }
+	}
+}
+
+fn main() {
+	en::Color::Red name print nl
+	en::Color::Green name print nl
+	en::Color::Blue name print nl
+	9 name print nl
+	7 name print nl
+
+	en::Color::Blue score print nl
+	en::Color::Green score print nl
+
+	// Beside a two-part variant
+	1 switch {
+		Local::A { "a" print nl }
+		en::Color::Green { "g" print nl }
+		_ { "other" print nl }
+	}
+}

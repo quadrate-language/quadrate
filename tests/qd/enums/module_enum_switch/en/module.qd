@@ -1,0 +1,7 @@
+pub enum Color {
+	Red
+	Green
+	Blue
+}
+
+pub const Limit = 9

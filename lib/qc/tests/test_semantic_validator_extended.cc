@@ -1,6 +1,9 @@
 #include <cstring>
+#include <filesystem>
+#include <fstream>
 #include <quadrate/qc/ast.h>
 #include <quadrate/qc/semantic_validator.h>
+#include <random>
 #include <string>
 #include <unit-check/uc.h>
 #include <vector>
@@ -1036,6 +1039,29 @@ TEST(EnumSwitchTwoEnumsIsClean) {
 								  "def f(c:i64 -- ) { c switch { A::X { } B::P { } _ { } } }\n"
 								  "fn main() { A::X f }\n");
 	ASSERT(!hasError(w, "does not handle"), "arms from two enums should not be judged");
+}
+
+TEST(ModuleEnumSwitchIsJudged) {
+	// `en::Color::Red` names a variant of `en::Color`, as `Color::Red` does of `Color`
+	const std::filesystem::path dir =
+			std::filesystem::temp_directory_path() / ("qd_enum_switch_" + std::to_string(std::random_device{}()));
+	std::filesystem::create_directories(dir / "en");
+	std::ofstream(dir / "en" / "module.qd") << "pub enum Color { Red Green Blue }\n";
+	auto warnings = [&](const std::string& arms) {
+		Qd::Ast ast;
+		Qd::IAstNode* root =
+				ast.generate(("use en\ndef f(c:i64 -- ) { c switch { " + arms + " } }\nfn main() { 1 f }\n").c_str(),
+						false, nullptr);
+		Qd::SemanticValidator validator;
+		validator.setStoreErrors(true);
+		validator.validate(root, (dir / "main.qd").string().c_str(), false, /*werror=*/true);
+		return validator.getErrors();
+	};
+	auto missing = warnings("en::Color::Red { } en::Color::Green { }");
+	auto complete = warnings("en::Color::Red { } en::Color::Green { } en::Color::Blue { }");
+	std::filesystem::remove_all(dir);
+	ASSERT(hasError(missing, "switch on enum 'en::Color' does not handle Blue"), "should name the missing variant");
+	ASSERT(complete.empty(), "covering every variant should not warn");
 }
 
 TEST(NonEnumScopedArmsAreClean) {

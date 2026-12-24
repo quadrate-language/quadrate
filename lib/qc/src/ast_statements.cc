@@ -580,8 +580,9 @@ namespace Qd {
 						// This is a scoped identifier
 						char32_t nameToken = u8t_scanner_scan(scanner);
 						if (nameToken == U8T_IDENTIFIER) {
-							const char* nameText = u8t_scanner_token_text(scanner, &n);
-							caseValue.reset(new AstNodeScopedIdentifier(scopeName, nameText));
+							std::string memberStr(u8t_scanner_token_text(scanner, &n));
+							parseEnumVariantTail(scanner, errorReporter, memberStr); // module::Enum::Variant
+							caseValue.reset(new AstNodeScopedIdentifier(scopeName, memberStr));
 							setNodePosition(caseValue.get(), scanner, src);
 						}
 					}

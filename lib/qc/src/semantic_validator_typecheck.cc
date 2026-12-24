@@ -570,12 +570,16 @@ namespace Qd {
 				return; // a literal or constant arm: this is not a switch over one enum
 			}
 			auto* scoped = static_cast<AstNodeScopedIdentifier*>(label);
+			// `mod::Enum::Variant` is held as the scope `mod` and the name `Enum::Variant`
+			const std::string fullName = scoped->scope() + "::" + scoped->name();
+			const size_t variantSep = fullName.rfind("::");
+			const std::string labelEnum = fullName.substr(0, variantSep);
 			if (enumName.empty()) {
-				enumName = scoped->scope();
-			} else if (enumName != scoped->scope()) {
+				enumName = labelEnum;
+			} else if (enumName != labelEnum) {
 				return; // arms from two different enums
 			}
-			covered.insert(scoped->name());
+			covered.insert(fullName.substr(variantSep + 2));
 		}
 		if (enumName.empty()) {
 			return;

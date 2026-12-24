@@ -935,10 +935,12 @@ TEST(QualifiedEnumVariant) {
 		ASSERT(!fails(value), value);
 		ASSERT(!fails(std::string("H { a = ") + value + " b = 2 } -> h"), value);
 	}
+	ASSERT(!fails("1 switch { m::Color::Green { } m::Color::Red{ } m::Limit { } _ { } }"), "as a case value");
 	for (const char* value : {"m::Color::", "m::Color::1"}) {
 		ASSERT(fails(std::string(value) + " }"), value);
 		ASSERT(fails(std::string("if { ") + value + " }"), value);
 		ASSERT(fails(std::string("H { a = ") + value + " } } -> h"), value);
+		ASSERT(fails(std::string("1 switch { ") + value + " { } _ { } }"), value);
 	}
 
 	Qd::Ast ast;
