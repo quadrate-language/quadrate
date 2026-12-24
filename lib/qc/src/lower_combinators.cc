@@ -54,6 +54,7 @@
 #include <quadrate/qc/ast_node_literal.h>
 #include <quadrate/qc/ast_node_local.h>
 #include <quadrate/qc/ast_node_parameter.h>
+#include <quadrate/qc/ast_node_struct_construction.h>
 #include <quadrate/qc/instructions.h>
 #include <quadrate/qc/lower_combinators.h>
 
@@ -191,13 +192,29 @@ namespace Qd {
 				case IAstNode::Type::LOOP_STATEMENT:
 				case IAstNode::Type::SWITCH_STATEMENT:
 				case IAstNode::Type::CASE_STATEMENT:
-				case IAstNode::Type::STRUCT_CONSTRUCTION:
-					// Each branch, body or field value is a scope of its own
+					// Each branch or body is a scope of its own
 					for (size_t i = 0; i < node->childCount(); i++) {
 						Names inner = scope;
 						lowerTree(node->child(i), inner);
 					}
 					return;
+				case IAstNode::Type::STRUCT_CONSTRUCTION: {
+					auto* construct = static_cast<AstNodeStructConstruction*>(node);
+					for (size_t i = 0; i < construct->fieldInits().size(); i++) {
+						lowerExpression(construct, construct->fieldValueNodes(i), scope);
+					}
+					return;
+				}
+				case IAstNode::Type::ARRAY_LITERAL: {
+					auto* literal = static_cast<AstNodeArrayLiteral*>(node);
+					if (literal->hasElementType()) {
+						lowerExpression(literal, literal->elements(), scope);
+					} else {
+						// Each element leaves one value by itself, so none is a combinator
+						lowerChildren(node, scope);
+					}
+					return;
+				}
 				case IAstNode::Type::BLOCK: {
 					Names inner = scope;
 					lowerChildren(node, inner);
@@ -216,6 +233,21 @@ namespace Qd {
 			void lowerChildren(IAstNode* node, Names& scope) {
 				for (size_t i = 0; i < node->childCount(); i++) {
 					lowerTree(node->child(i), scope);
+				}
+			}
+
+			// An expression `owner` holds as a list of nodes, a field's value or an array's size,
+			// is lowered as a block is, with a scope of its own
+			void lowerExpression(IAstNode* owner, std::vector<std::unique_ptr<IAstNode>>& nodes, Names& scope) {
+				AstNodeBlock block;
+				for (auto& node : nodes) {
+					block.addChild(node.release());
+				}
+				nodes.clear();
+				lowerTree(&block, scope);
+				for (IAstNode* node : block.releaseChildren()) {
+					node->setParent(owner);
+					nodes.emplace_back(node);
 				}
 			}
 

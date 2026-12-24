@@ -1,0 +1,95 @@
+// Combinators and derived shuffles written directly in a struct field's value or in the size
+// of an array, which are lists of nodes rather than blocks
+
+struct P {
+	x: i64
+	y: i64
+}
+
+struct Line {
+	from: P
+	to: P
+}
+
+fn show(p:P -- ) {
+	-> p
+	p <<x print " " print p <<y print nl
+}
+
+fn combinators() {
+	P {
+		x = 5 fn { 1 + } keep +
+		y = 2
+	} show   // 11 2
+	P {
+		x = 1 2 fn { 10 * } dip +
+		y = 0 [1 2 3] fn { + } each
+	} show   // 12 6
+	P {
+		x = 5 1 fn { 2 * } when
+		y = 3 4 fn { dup * } both +
+	} show   // 10 25
+	3 -> n
+	P {
+		x = 5 fn { n + } keep +
+		y = 1 fn { -> v v n + } keep +
+	} show   // 13 5
+	fn { 1 + } -> q
+	P {
+		x = 5 q keep +
+		y = 0
+	} show   // 11 0
+}
+
+fn shuffles() {
+	P {
+		x = 1 2 tuck + +
+		y = 1 2 3 rrot - -
+	} show   // 5 4
+	P {
+		x = 1 2 3 4 rot4 - - -
+		y = 1 2 3 4 rrot4 - - -
+	} show   // 2 2
+	P {
+		x = 7 1 2 drop2
+		y = 0
+	} show   // 7 0
+}
+
+fn nested() {
+	Line {
+		from = P { x = 5 fn { 1 + } keep + y = 1 }
+		to = P { x = 2 y = 1 2 tuck + + }
+	} -> l
+	l <<from show   // 11 1
+	l <<to show   // 2 5
+	1 fn { drop P { x = 5 fn { 1 + } keep + y = 3 } show } call   // 11 3
+}
+
+// A local bound around the expression is the local in it, and the builtin once it has ended
+fn scopes() {
+	1 if {
+		7 -> keep
+		P {
+			x = keep 1 +
+			y = 5 keep +
+		} show   // 8 12
+	}
+	P {
+		x = 5 fn { 1 + } keep +
+		y = [1 2] len
+	} show   // 11 2
+}
+
+fn sizes() {
+	[1 2 tuck + +]i64 len print nl   // 5
+	[1 2 3 4 rrot4 - - -]i64 len print nl   // 2
+}
+
+fn main() {
+	combinators
+	shuffles
+	nested
+	scopes
+	sizes
+}

@@ -104,6 +104,11 @@ namespace Qd {
 			return mFieldInits;
 		}
 
+		// For a pass that rewrites a field's expression in place
+		std::vector<std::unique_ptr<IAstNode>>& fieldValueNodes(size_t index) {
+			return mFieldInits[index].valueNodes;
+		}
+
 		void setFieldCast(size_t index, CastDirection cast) {
 			mFieldInits[index].cast = cast;
 		}

@@ -74,6 +74,11 @@ namespace Qd {
 			return mElements;
 		}
 
+		// For a pass that rewrites the size expression in place
+		std::vector<std::unique_ptr<IAstNode>>& elements() {
+			return mElements;
+		}
+
 		// Set when a type name followed the ']' directly, making this the `[size]T` form. The
 		// nodes in elements() are then the size expression rather than the elements.
 		void setElementType(const std::string& type) {

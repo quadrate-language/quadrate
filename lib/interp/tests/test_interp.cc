@@ -831,6 +831,8 @@ TEST(ArrayLiterals) {
 	ASSERT(std::strcmp(top(emptied(interp), "[3]f64 0 nth"), "0") == 0, "a sized f64 literal is zero-filled");
 	ASSERT(std::strcmp(top(emptied(interp), "[]i64 len"), "0") == 0, "the size may be left out");
 	ASSERT(std::strcmp(top(emptied(interp), "5 -> n [n]i64 len"), "5") == 0, "the size may be an expression");
+	ASSERT(std::strcmp(top(emptied(interp), "[1 2 tuck + +]i64 len"), "5") == 0, "with a derived shuffle in it");
+	ASSERT(std::strcmp(top(emptied(interp), "[1 2 3 4 rrot4 - - -]i64 len"), "2") == 0, "and a four-deep one");
 	ASSERT(std::strcmp(top(emptied(interp), "[1.5 2.5] 0 nth"), "1.5") == 0, "a float array keeps its type");
 	ASSERT(std::strcmp(top(emptied(interp), "[\"a\" \"b\"] 1 nth"), "\"b\"") == 0, "a string array too");
 
