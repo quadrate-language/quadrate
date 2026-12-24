@@ -356,6 +356,31 @@ namespace Qd {
 		return bindings;
 	}
 
+	// A method declared on `Box<i64>` takes no `Box<str>`: its body reads the fields as i64. Nor a
+	// `Box` built without type arguments, whose fields may hold anything, as for a parameter.
+	void SemanticValidator::checkReceiverTypeArgs(const IAstNode* site, const std::string& name,
+			const FunctionSignature& sig, const std::string& receiverStructType) {
+		const std::vector<std::string> expected = typeArgsOf(sig.receiverTypeName);
+		const std::vector<std::string> actual = typeArgsOf(resolveTypeAliasChain(receiverStructType));
+		for (size_t idx = 0; idx < expected.size() && idx < sig.receiverTypeParams.size(); idx++) {
+			if (!sig.receiverTypeParams[idx].empty()) {
+				continue; // a type parameter, which takes any argument
+			}
+			if (idx < actual.size() && fieldTypesCompatible(expected[idx], actual[idx], {})) {
+				continue;
+			}
+			const std::string message = "Type error in method call '" + name + "': expects receiver of type '" +
+										sig.receiverTypeName + "' but got '" + receiverStructType + "'";
+			if (actual.empty()) {
+				const std::string hint = "write the type arguments where it is constructed or declared";
+				reportErrorWithHint(site, message.c_str(), hint.c_str());
+			} else {
+				reportError(site, message.c_str());
+			}
+			return;
+		}
+	}
+
 	CastDirection SemanticValidator::argumentCast(const IAstNode* site, const char* callKind, const std::string& callee,
 			size_t paramNumber, StackValueType expected, StackValueType& actual) {
 		// A parameter of type any, or a generic one, takes whatever it is given
@@ -888,9 +913,10 @@ namespace Qd {
 			// For methods, register the receiver as a local variable (it's implicitly bound)
 			if (func->hasReceiver()) {
 				const std::string& receiverName = func->receiverName();
-				const std::string& receiverType = func->receiverType();
 				localVariables[receiverName] = StackValueType::PTR;
-				mLocalVariableStructTypes[receiverName] = receiverType;
+				// With its type arguments: the fields of a `Box<i64>` are i64
+				mLocalVariableStructTypes[receiverName] =
+						func->receiverType() + typeArgListOf(func->receiverTypeParams());
 			}
 
 			// Type check the function body
@@ -2208,6 +2234,8 @@ namespace Qd {
 					argumentCast(call, "method call", name, j, sig.consumes[j], typeStack[receiverStackIdx + j]);
 		}
 		call->setParameterCasts(paramCasts);
+
+		checkReceiverTypeArgs(call, name, sig, receiverStructType);
 
 		// The receiver's type arguments bind the method's type parameters
 		applyCallEffect(call, sig, methodTypeBindings(sig, receiverStructType),
@@ -3571,11 +3599,13 @@ namespace Qd {
 		if (!typeStack.empty() && typeStack.back() == StackValueType::PTR && !structTypeStack.empty()) {
 			receiverStructType = structTypeStack.back();
 		}
-		if (!receiverStructType.empty() && receiverStructType != typeName) {
+		if (!receiverStructType.empty() && typeBaseName(receiverStructType) != typeName) {
 			std::string errorMsg = "Type error: Explicit method call '" + qualifiedName +
 								   "' expects receiver of type '" + typeName + "' but stack top is '" +
 								   receiverStructType + "'";
 			reportError(scoped, errorMsg.c_str());
+		} else if (!receiverStructType.empty()) {
+			checkReceiverTypeArgs(scoped, methodName, sig, receiverStructType);
 		}
 
 		checkFallibleCall(scoped, sig, true, methodName, node, i);
@@ -3658,6 +3688,7 @@ namespace Qd {
 
 			// Copied, since applying the call pops the slot it names
 			const std::string receiver = receiverStructType;
+			checkReceiverTypeArgs(scoped, methodName, sig, receiver);
 			applyCallEffect(scoped, sig, methodTypeBindings(sig, receiver),
 					topStructTypes(structTypeStack, sig.consumes.size()), typeStack, structTypeStack);
 

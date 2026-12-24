@@ -836,6 +836,7 @@ namespace Qd {
 				// Insert receiver as first consumed parameter
 				sig.consumes.insert(sig.consumes.begin(), StackValueType::PTR);
 				sig.receiverTypeParams = receiverTypeParamNames(func);
+				sig.receiverTypeName = func->receiverType() + typeArgListOf(func->receiverTypeParams());
 				// Track receiver struct type (shift other indices)
 				std::unordered_map<size_t, std::string> newParamStructTypes;
 				for (const auto& entry : sig.parameterStructTypes) {

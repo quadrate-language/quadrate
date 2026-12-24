@@ -1,0 +1,56 @@
+// Test: a method declared on `Box<i64>` uses the receiver's fields as i64.
+use bx
+use strings
+
+type Num = i64
+
+struct Box<T> {
+	v: T
+}
+
+struct Pair<A, B> {
+	a: A
+	b: B
+}
+
+fn (b:Box<i64>) twice( -- r:i64) {
+	b <<v 2 *
+}
+
+// Calls another method on the same receiver
+fn (b:Box<i64>) four_times( -- r:i64) {
+	b twice 2 *
+}
+
+fn (b:Box<Num>) thrice( -- r:i64) {
+	b <<v 3 *
+}
+
+fn (b:Box<f64>) half( -- r:f64) {
+	b <<v 2.0 /
+}
+
+fn (b:Box<str>) shout( -- r:str) {
+	b <<v "!" strings::concat
+}
+
+// One argument concrete, the other the method's own
+fn (p:Pair<i64, T>) next<T>( -- n:i64 t:T) {
+	p <<a 1 +
+	p <<b
+}
+
+fn main() {
+	Box<i64> { v = 4 } -> b
+	b twice print nl
+	b four_times print nl
+	b thrice print nl
+	Box<f64> { v = 5.0 } half print nl
+	Box<str> { v = "hey" } shout print nl
+
+	Pair<i64, str> { a = 6 b = "s" } next "t" strings::concat print nl
+	print nl
+
+	bx::Cell<i64> { v = 10 } twice print nl
+	bx::Cell<i64> { v = 11 } bx::twice print nl
+}

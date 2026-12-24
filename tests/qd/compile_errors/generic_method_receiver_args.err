@@ -1,0 +1,1 @@
+Type error in method call 'twice': expects receiver of type 'Box<i64>' but got 'Box<str>'

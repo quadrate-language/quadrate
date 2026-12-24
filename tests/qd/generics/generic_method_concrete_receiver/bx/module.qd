@@ -1,0 +1,7 @@
+pub struct Cell<A> {
+	v: A
+}
+
+pub fn (c:Cell<i64>) twice( -- r:i64) {
+	c <<v 2 *
+}

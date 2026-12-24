@@ -1,0 +1,12 @@
+// Built without type arguments, a Box may hold anything: refused by a method on `Box<i64>`.
+struct Box<T> {
+	v: T
+}
+
+fn (b:Box<i64>) twice( -- r:i64) {
+	b <<v 2 *
+}
+
+fn main() {
+	Box { v = 4 } twice print nl
+}

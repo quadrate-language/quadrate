@@ -1475,8 +1475,10 @@ namespace Qd {
 			sig.stackVariables = func->stackVariables();
 			sig.inputStackVariable = func->inputStackVariable();
 			sig.outputStackVariable = func->outputStackVariable();
-			for (const auto& tp : func->receiverTypeParams()) {
-				if (std::find(sig.typeParams.begin(), sig.typeParams.end(), tp) == sig.typeParams.end()) {
+			for (const auto& tp : receiverTypeParamNames(func)) {
+				// `Box<i64>` declares no type parameter
+				if (!tp.empty() &&
+						std::find(sig.typeParams.begin(), sig.typeParams.end(), tp) == sig.typeParams.end()) {
 					sig.typeParams.push_back(tp);
 				}
 			}
@@ -1487,6 +1489,7 @@ namespace Qd {
 				// Insert receiver at front of consumes (index 0)
 				sig.consumes.insert(sig.consumes.begin(), StackValueType::PTR);
 				sig.receiverTypeParams = receiverTypeParamNames(func);
+				sig.receiverTypeName = func->receiverType() + typeArgListOf(func->receiverTypeParams());
 
 				// Shift all existing parameterStructTypes indices by +1
 				std::unordered_map<size_t, std::string> newParamStructTypes;

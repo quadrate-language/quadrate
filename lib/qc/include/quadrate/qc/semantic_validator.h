@@ -68,6 +68,8 @@ namespace Qd {
 		// `fn (p:Pair<B, A>) ...`, whatever the struct calls them. Empty at the position of a
 		// concrete type, `Box<i64>`, which names nothing.
 		std::vector<std::string> receiverTypeParams;
+		// A method's receiver type as declared, type arguments included: `Box<i64>`, `Box<T>`
+		std::string receiverTypeName;
 		// The declared type of each parameter and result exactly as written -- `T`, `[]T`,
 		// `fn(T -- T)`, `Box<T>`, `i64` -- keyed by index. A call site binds the type parameters
 		// by unifying these against what is actually on the stack, then substitutes the bindings
@@ -148,6 +150,8 @@ namespace Qd {
 		std::map<std::string, std::string> methodTypeBindings(
 				const FunctionSignature& sig, const std::string& receiverStructType) const;
 		std::vector<std::string> receiverTypeParamNames(const class AstNodeFunctionDeclaration* func) const;
+		void checkReceiverTypeArgs(const IAstNode* site, const std::string& name, const FunctionSignature& sig,
+				const std::string& receiverStructType);
 		void pushCallResults(const FunctionSignature& sig, const std::map<std::string, std::string>& bindings,
 				const std::vector<std::string>& consumedStructTypes, std::vector<StackValueType>& typeStack,
 				std::vector<std::string>& structTypeStack);
