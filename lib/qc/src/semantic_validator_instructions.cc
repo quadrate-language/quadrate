@@ -17,6 +17,7 @@
 #include <quadrate/qc/instructions.h>
 #include <quadrate/qc/numeric_literal.h>
 #include <quadrate/qc/semantic_validator.h>
+#include <quadrate/qc/string_literal.h>
 
 namespace Qd {
 

@@ -37,6 +37,7 @@
 #include <quadrate/qc/instructions.h>
 #include <quadrate/qc/numeric_literal.h>
 #include <quadrate/qc/semantic_validator.h>
+#include <quadrate/qc/string_literal.h>
 #include <type_traits>
 #include <unordered_set>
 
@@ -589,9 +590,17 @@ namespace Qd {
 			// The scope is not a known enum -- a module constant, say.
 			return;
 		}
+		// Two variants may share a value, and then one arm handles both
+		std::unordered_set<std::string> coveredValues;
+		for (const std::string& variant : covered) {
+			if (const std::string* value = findScopedConstant(enumName, variant)) {
+				coveredValues.insert(*value);
+			}
+		}
 		std::vector<std::string> missing;
 		for (const std::string& variant : it->second) {
-			if (covered.find(variant) == covered.end()) {
+			const std::string* value = findScopedConstant(enumName, variant);
+			if (covered.count(variant) == 0 && (!value || coveredValues.count(*value) == 0)) {
 				missing.push_back(variant);
 			}
 		}

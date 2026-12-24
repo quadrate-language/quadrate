@@ -1,0 +1,6 @@
+pub const Busy = 1
+
+pub enum Color {
+	Red
+	Green
+}

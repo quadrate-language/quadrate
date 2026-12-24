@@ -181,6 +181,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The same `switch` case twice was accepted when the label was a name.** Two `Color::Green` arms, two arms of one constant, or `Color::Green` and `1` compiled, and the second arm never ran. Labels are now compared by value, so each is the error `1` twice already was, as are `16` and `0x10`, or `1` and `true`. The warning for an enum variant without an arm no longer asks for one whose value another arm handles.
 - **A module's enum variant could not be a switch case value.** `en::Color::Green { ... }` was refused with "Expected '{' after case value". A switch over such variants that misses one, with no `_` arm, now gets the same warning as one over a local enum.
 - **A module's enum variant could not be written directly as a field value.** `S { n = en::Color::Green }` read only `en::Color` and refused `Green` as undefined. A `::` with no name after it, as in `en::Color::`, is now an error everywhere instead of swallowing the token that follows.
 - **A method on a concrete generic receiver could not use its fields.** In `fn (b:Box<i64>) twice( -- r:i64) { b <<v 2 * }` the receiver was a `Box` without its type arguments, so `*` was refused. It is now a `Box<i64>`, as a parameter declared so is, and calling the method on a `Box<str>`, or on a `Box` built without type arguments, is an error.

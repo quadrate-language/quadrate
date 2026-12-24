@@ -368,6 +368,8 @@ namespace Qd {
 		void checkLoopControlRef(IAstNode* node, const std::unordered_set<std::string>& iteratorNames);
 		void checkStructFieldTypes(class AstNodeStructDeclaration* structDecl);
 		void checkSwitchCases(class AstNodeSwitchStatement* switchStmt);
+		const std::string* findLabelConstant(const IAstNode* label) const;
+		const std::string* findScopedConstant(const std::string& scope, const std::string& name) const;
 		bool checkIdentifierRef(class AstNodeIdentifier* ident, const std::unordered_set<std::string>& localVariables,
 				const std::unordered_set<std::string>& iteratorNames);
 		void checkFunctionPointerRef(class AstNodeFunctionPointerReference* funcPtr);

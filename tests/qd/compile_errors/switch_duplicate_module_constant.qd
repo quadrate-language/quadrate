@@ -1,0 +1,15 @@
+// Test: a module's constant used as a case label twice
+use switch_codes
+
+fn main() {
+	1 switch {
+		switch_codes::Busy {
+			"0" print nl
+		}
+		switch_codes::Busy {
+			"1" print nl
+		}
+		_ {
+		}
+	}
+}

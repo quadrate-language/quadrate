@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <quadrate/qc/ast_node_literal.h>
@@ -17,8 +18,9 @@
 
 // NOTE: This header is intended to be included inside namespace Qd {}
 // in semantic_validator implementation files. Nothing it includes may open a
-// namespace of its own -- <quadrate/qc/numeric_literal.h>, whose readers the
-// literal checks below use, is included by each of those files at the top.
+// namespace of its own -- <quadrate/qc/numeric_literal.h> and
+// <quadrate/qc/string_literal.h>, whose readers the literal checks below use, are included
+// by each of those files at the top.
 
 inline std::string integerLiteralProblem(const std::string& text) {
 	int64_t value = 0;
@@ -151,31 +153,47 @@ inline bool isReservedKeyword(const std::string& name) {
 	return RESERVED.find(name) != RESERVED.end();
 }
 
-// Serialize a case value for comparison
-inline std::string serializeCaseValue(IAstNode* node) {
-	if (!node) {
-		return "";
+// A number's or string's text as a key equal for equal values: `0x10` and `16` are one case
+// label. An int and a float never share one, since a switch does not match one with the other.
+// A d128 is compared as written, so `1.5d` and `1.50d` are not seen to be equal.
+inline std::string caseValueKey(const std::string& text) {
+	if (!text.empty() && text.front() == '"') {
+		return "string:" + decodeStringLiteral(text);
 	}
-
-	if (node->type() == IAstNode::Type::LITERAL) {
-		AstNodeLiteral* lit = static_cast<AstNodeLiteral*>(node);
-		switch (lit->literalType()) {
-		case AstNodeLiteral::LiteralType::INTEGER:
-			return "int:" + lit->value();
-		case AstNodeLiteral::LiteralType::FLOAT:
-			return "float:" + lit->value();
-		case AstNodeLiteral::LiteralType::D128:
-			return "d128:" + lit->value();
-		case AstNodeLiteral::LiteralType::STRING:
-			return "string:" + lit->value();
-		case AstNodeLiteral::LiteralType::NULL_PTR:
-			return "null:0";
-		case AstNodeLiteral::LiteralType::BOOL:
-			return "bool:" + lit->value();
+	if (isD128LiteralText(text)) {
+		return "d128:" + text;
+	}
+	if (isFloatLiteralText(text)) {
+		double value = 0.0;
+		if (readFloatLiteral(text, value) != std::errc()) {
+			return "float:" + text;
 		}
+		// Adding zero turns -0.0 into the 0.0 it equals; %a is exact
+		char exact[64];
+		std::snprintf(exact, sizeof(exact), "%a", value + 0.0);
+		return std::string("float:") + exact;
 	}
+	int64_t value = 0;
+	return "int:" + (parseIntegerLiteral(text, value) ? std::to_string(value) : text);
+}
 
-	return "node:" + std::to_string(reinterpret_cast<std::uintptr_t>(node));
+// A literal case label as a message shows it
+inline std::string literalCaseLabel(const AstNodeLiteral* lit) {
+	switch (lit->literalType()) {
+	case AstNodeLiteral::LiteralType::INTEGER:
+		return "int:" + lit->value();
+	case AstNodeLiteral::LiteralType::FLOAT:
+		return "float:" + lit->value();
+	case AstNodeLiteral::LiteralType::D128:
+		return "d128:" + lit->value();
+	case AstNodeLiteral::LiteralType::STRING:
+		return "string:" + lit->value();
+	case AstNodeLiteral::LiteralType::NULL_PTR:
+		return "null:0";
+	case AstNodeLiteral::LiteralType::BOOL:
+		return "bool:" + lit->value();
+	}
+	return lit->value();
 }
 
 // A stack value type's display name, for messages about the coarse stack types

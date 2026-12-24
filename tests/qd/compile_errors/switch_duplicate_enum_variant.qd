@@ -1,0 +1,18 @@
+// Test: an enum variant used as a case label twice
+enum Color {
+	Red
+	Green
+}
+
+fn main() {
+	1 switch {
+		Color::Green {
+			"0" print nl
+		}
+		Color::Green {
+			"1" print nl
+		}
+		_ {
+		}
+	}
+}

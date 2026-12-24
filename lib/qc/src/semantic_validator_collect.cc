@@ -35,6 +35,7 @@
 #include <quadrate/qc/module_resolver.h>
 #include <quadrate/qc/numeric_literal.h>
 #include <quadrate/qc/semantic_validator.h>
+#include <quadrate/qc/string_literal.h>
 #include <unordered_set>
 
 namespace Qd {
@@ -797,22 +798,74 @@ namespace Qd {
 			reportError(switchStmt, "Switch statement must have at least one case");
 		}
 
-		std::unordered_set<std::string> seenValues;
+		// Each value, and the label that first gave it
+		std::unordered_map<std::string, std::string> seenValues;
 		for (const auto* caseNode : switchStmt->cases()) {
-			if (!caseNode->isDefault() && caseNode->value()) {
-				// Get the case value as a string for comparison
-				// We need to serialize the AST node to compare values
-				std::string valueStr = serializeCaseValue(caseNode->value());
+			const IAstNode* label = caseNode->value();
+			if (caseNode->isDefault() || !label) {
+				continue;
+			}
 
-				if (seenValues.find(valueStr) != seenValues.end()) {
-					std::string errorMsg = "Duplicate case value '";
-					errorMsg += valueStr;
-					errorMsg += "' in switch statement";
-					reportError(caseNode, errorMsg.c_str());
+			std::string key;
+			std::string written;
+			if (label->type() == IAstNode::Type::LITERAL) {
+				const auto* lit = static_cast<const AstNodeLiteral*>(label);
+				written = literalCaseLabel(lit);
+				if (lit->literalType() == AstNodeLiteral::LiteralType::BOOL) {
+					key = caseValueKey(std::to_string(predefinedConstantValue(lit->value())));
+				} else if (lit->literalType() == AstNodeLiteral::LiteralType::NULL_PTR) {
+					key = written;
+				} else {
+					key = caseValueKey(lit->value());
 				}
-				seenValues.insert(valueStr);
+			} else if (const std::string* value = findLabelConstant(label)) {
+				key = caseValueKey(*value);
+				written = label->type() == IAstNode::Type::IDENTIFIER
+								  ? static_cast<const AstNodeIdentifier*>(label)->name()
+								  : static_cast<const AstNodeScopedIdentifier*>(label)->scope() +
+											"::" + static_cast<const AstNodeScopedIdentifier*>(label)->name();
+			} else {
+				continue; // names no constant, which is reported elsewhere
+			}
+
+			const auto [first, isNew] = seenValues.try_emplace(key, written);
+			if (!isNew) {
+				std::string errorMsg = "Duplicate case value '" + written + "' in switch statement";
+				if (first->second != written) {
+					errorMsg += ": it equals the earlier '" + first->second + "'";
+				}
+				reportError(caseNode, errorMsg.c_str());
 			}
 		}
+	}
+
+	// The value, as written, of the constant or enum variant a case label names; null if it
+	// names none
+	const std::string* SemanticValidator::findLabelConstant(const IAstNode* label) const {
+		if (label->type() == IAstNode::Type::IDENTIFIER) {
+			auto it = mConstantValues.find(static_cast<const AstNodeIdentifier*>(label)->name());
+			return it != mConstantValues.end() ? &it->second : nullptr;
+		}
+		if (label->type() == IAstNode::Type::SCOPED_IDENTIFIER) {
+			const auto* scoped = static_cast<const AstNodeScopedIdentifier*>(label);
+			return findScopedConstant(scoped->scope(), scoped->name());
+		}
+		return nullptr;
+	}
+
+	const std::string* SemanticValidator::findScopedConstant(const std::string& scope, const std::string& name) const {
+		const std::string qualifiedName = scope + "::" + name;
+		if (auto it = mConstantValues.find(qualifiedName); it != mConstantValues.end()) {
+			return &it->second;
+		}
+		// A module's own constant, qualified with a name that is also its `import` namespace
+		if (mImportedLibraries.count(scope)) {
+			if (auto it = mConstantValues.find(name); it != mConstantValues.end()) {
+				return &it->second;
+			}
+		}
+		auto it = mModuleConstantValues.find(qualifiedName);
+		return it != mModuleConstantValues.end() ? &it->second : nullptr;
 	}
 
 	// An identifier is a function call or a local variable reference. Returns true when it

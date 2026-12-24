@@ -1,0 +1,46 @@
+// Labels that look alike but differ in value or type are not duplicates, and one arm
+// handles every variant that shares its value
+enum Color {
+	Red
+	Green
+	Crimson = 0
+}
+
+const One = 1
+const Two = 2
+const OneF = 1.0
+
+def show(x:i64 -- ) {
+	x switch {
+		Color::Red {
+			"red" print nl
+		}
+		One {
+			"one" print nl
+		}
+		Two {
+			"two" print nl
+		}
+		OneF {
+			"float" print nl
+		}
+		_ {
+			"other" print nl
+		}
+	}
+}
+
+fn main() {
+	0 show
+	1 show
+	2 show
+	3 show
+	Color::Crimson switch {
+		Color::Red {
+			"red or crimson" print nl
+		}
+		Color::Green {
+			"green" print nl
+		}
+	}
+}

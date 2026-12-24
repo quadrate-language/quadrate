@@ -37,6 +37,7 @@
 #include <quadrate/qc/module_resolver.h>
 #include <quadrate/qc/numeric_literal.h>
 #include <quadrate/qc/semantic_validator.h>
+#include <quadrate/qc/string_literal.h>
 #include <sstream>
 #include <sys/stat.h>
 #include <unistd.h>

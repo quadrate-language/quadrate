@@ -1,0 +1,15 @@
+// Test: a constant used as a case label twice
+const One = 1
+
+fn main() {
+	1 switch {
+		One {
+			"0" print nl
+		}
+		One {
+			"1" print nl
+		}
+		_ {
+		}
+	}
+}
