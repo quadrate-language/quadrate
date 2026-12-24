@@ -202,6 +202,32 @@ fn main() {
         self.assert_passes(1, self.block("enum Color { Red Green }"),
                            self.block("Color::Green print nl  // 1", "<!-- doccheck: continues -->\n"))
 
+    def check_html(self, text):
+        with tempfile.TemporaryDirectory() as td:
+            path = os.path.join(td, "page.html")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text)
+            r = subprocess.run([sys.executable, CHECK_DOCS, "--quad", QUAD, "--run", path],
+                               capture_output=True, encoding="utf-8", cwd=ROOT)
+        return r.returncode, r.stdout + r.stderr
+
+    def test_playground_examples(self):
+        good = 'good: `fn main() {\n\t"a\\\\n" print  // "a\\\\n"\n}`,\n'
+        bad = "bad: `def f(n:i64) {\n}\nfn main() {\n}`,\n"
+        rc, out = self.check_html("<script>\nconst examples = {\n" + good + "};\n</script>\n")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("compiled and ran 1 block(s)", out)
+        self.assertIn("compared 1 documented", out)
+        rc, out = self.check_html("<script>\nconst examples = {\n" + good + bad + "};\n</script>\n")
+        self.assertEqual(rc, 1, out)
+        self.assertIn("page.html:6: FAIL", out)
+        self.assertIn("requires '--' separator", out)
+
+    def test_html_without_examples(self):
+        rc, out = self.check_html("<p>nothing</p>\n")
+        self.assertEqual(rc, 1, out)
+        self.assertIn("no `const examples", out)
+
     def test_skips_are_counted(self):
         out = self.assert_passes(
             0, self.block("x y +  // sum"),

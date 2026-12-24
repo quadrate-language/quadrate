@@ -568,7 +568,7 @@
                             <span class="result">write field x (returns struct)</span>
                         </div>
                         <div class="quick-ref-example">
-                            <code>P 5.0 &gt;&gt;x!</code>
+                            <code>P 5.0 &gt;&gt;x drop</code>
                             <span class="result">write field x (no return)</span>
                         </div>
                         <div class="quick-ref-example">
@@ -880,13 +880,12 @@
                     continue;
                 }
 
-                // Field operators: <<field and >>field (and >>field!)
+                // Field operators: <<field and >>field
                 if ((code[i] === '<' || code[i] === '>') && code[i + 1] === code[i]) {
                     const op = code[i];
                     if (i + 2 < code.length && /[a-zA-Z_]/.test(code[i + 2])) {
                         let end = i + 2;
                         while (end < code.length && /[a-zA-Z0-9_]/.test(code[end])) end++;
-                        if (end < code.length && code[end] === '!') end++; // include ! suffix
                         result += `<span class="hl-operator">${escapeHtml(code.slice(i, end))}</span>`;
                         i = end;
                         continue;
@@ -1092,7 +1091,7 @@ def double(x:i64 -- i64) {
 	x 2 *
 }
 
-def greet(name:str) {
+def greet(name:str -- ) {
 	"Hello, " print name print "!" print nl
 }
 
@@ -1240,14 +1239,14 @@ fn main() {
 
 	"Point p: " print P show nl
 
-	// Access individual fields with @
+	// Access individual fields with <<
 	"p.x = " print P <<x print nl
 	"p.y = " print P <<y print nl
 	nl
 
 	// Call method - Point goes on stack first
 	"Distance from origin: " print
-	P magnitude print nl  // 5.0 (3-4-5 triangle)
+	P magnitude print nl  // 5 (3-4-5 triangle)
 	nl
 
 	// Inline construction with method call
@@ -1255,7 +1254,7 @@ fn main() {
 	Point {
 		x = 5.0
 		y = 12.0
-	} magnitude print nl  // 13.0
+	} magnitude print nl  // 13
 
 	// Distance between two points
 	nl

@@ -43,8 +43,9 @@ from the repository root does the same.
 ## Examples are checked
 
 `make docscheck` compiles and runs the ```` ```qd ```` and ```` ```quadrate ```` blocks, and compares
-the results stated in their comments with what the code does. CI runs it. Write a result so that
-it is recognised as one:
+the results stated in their comments with what the code does. It does the same with the playground's
+example programs (`tools/playground/templates/index.html`). CI runs it. Write a result so that it is
+recognised as one:
 
 ```qd
 40 2 + print nl          // 42

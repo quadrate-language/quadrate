@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compile (and optionally run) the Quadrate code blocks embedded in the docs.
+"""Compile (and optionally run) the Quadrate code blocks embedded in the docs and the playground.
 
 Doc examples drift: they are written by hand, never executed, and rot silently whenever the
 language changes underneath them. Three separate rounds of "the doc example does not compile"
@@ -12,6 +12,9 @@ compilation unit already and are compiled with an empty `fn main` appended. Bare
 are not checked, because there is no sound way to synthesise the context they assume, unless the
 page supplies it (`page-context` below) or they document a result (see Documented results). So
 this gate is a floor, not a ceiling.
+
+In an .html page, the blocks are the entries of its `const examples = { name: `...`, }` table:
+the programs the playground offers.
 
 Markers, written either as a `//` comment on any line of the block, or -- to keep them out of
 the rendered page -- as an HTML comment on the line immediately before the opening fence:
@@ -118,8 +121,13 @@ PAGE_CONTEXT = re.compile(r"<!--\s*doccheck:\s*page-context[ \t]+(.*?)-->\s*$", 
 # wrapper's `fn main`. A reference page's examples say `v3 length`, not a Vec3 constructor and
 # then `length`; this is what lets them stay that short and still be compiled.
 PAGE_SETUP = re.compile(r"<!--\s*doccheck:\s*page-setup[ \t]+(.*?)-->\s*$", re.M)
+# The playground's example programs: a table of template literals, `name: `...`,`.
+EXAMPLES = re.compile(r"^[ \t]*const examples = \{\n(.*?)^[ \t]*\};", re.S | re.M)
+EXAMPLE = re.compile(r"^[ \t]*\w+: `((?:[^`\\]|\\.)*)`", re.S | re.M)
 # "Function 'main' declares 0 output(s) but body leaves 3 value(s) on the stack"
 LEFTOVER = re.compile(r"declares 0 output\(s\) but body leaves (\d+) value")
+
+PLAYGROUND = "tools/playground/templates/index.html"
 
 
 def page_context(path):
@@ -146,9 +154,24 @@ class Block:
     setup: str = ""      # page-setup
 
 
+def find_examples(path, src):
+    """Yield a Block for each program in the playground's table of examples."""
+    table = EXAMPLES.search(src)
+    examples = list(EXAMPLE.finditer(src, table.start(1), table.end(1))) if table else []
+    if not examples:   # moved or rewritten: say so, rather than check nothing
+        sys.exit(f"check_docs: no `const examples = {{ ... }}` table in {path}")
+    for m in examples:
+        body = re.sub(r"\\(.)", lambda e: ESCAPES.get(e.group(1), e.group(1)), m.group(1), flags=re.S)
+        line = src.count("\n", 0, m.start(1)) + 1
+        yield Block(path, line, body, line, set(MARKER.findall(body)))
+
+
 def find_blocks(path):
     """Yield a Block for each fenced Quadrate block on the page."""
     src = open(path, encoding="utf-8").read()
+    if path.endswith(".html"):
+        yield from find_examples(path, src)
+        return
     for m in FENCE.finditer(src):
         indent, body = m.group(1), m.group(3)
         if indent:  # strip the common indent of a nested fence (e.g. inside a list item)
@@ -917,7 +940,7 @@ def main():
             return out
         return [p]
 
-    paths = [q for p in (args.paths or ["docs/docs"]) for q in expand(p)]
+    paths = [q for p in (args.paths or ["docs/docs", PLAYGROUND]) for q in expand(p)]
     paths.sort()
 
     quad = os.path.abspath(args.quad)
