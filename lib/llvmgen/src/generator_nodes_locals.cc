@@ -6,10 +6,33 @@
 namespace Qd {
 
 	void LlvmGenerator::Impl::generateLocal(AstNodeLocal* local, llvm::Value* ctx) {
+		if (local->isWordEnd()) {
+			generateWordEnd(local);
+			return;
+		}
 		// Handle multiple assignment: -> a b c pops 3 values into a, b, c respectively
 		const std::vector<std::string>& names = local->names();
 		for (const std::string& name : names) {
 			generateLocalOne(name, local->line(), ctx);
+		}
+	}
+
+	// A spliced word's locals are released where a call would have returned, rather than held
+	// until the caller does. The slot is marked unset, so neither the caller's cleanup nor the
+	// next time round a loop releases it again. Integers, in native code or out of it, hold
+	// nothing.
+	void LlvmGenerator::Impl::generateWordEnd(AstNodeLocal* end) {
+		if (useCompileTimeStack || currentFunctionIsIntegerOnly) {
+			return;
+		}
+		for (const std::string& name : end->names()) {
+			auto it = localVariables.find(name);
+			if (it == localVariables.end()) {
+				continue;
+			}
+			emitSlotRelease(it->second, name + "_end");
+			builder->CreateStore(builder->getInt32(static_cast<uint32_t>(-1)),
+					builder->CreateStructGEP(stackElementTy, it->second, 1, name + "_end_type"));
 		}
 	}
 

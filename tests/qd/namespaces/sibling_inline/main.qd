@@ -4,4 +4,7 @@ fn main() {
 	1 based print nl
 	1 2 3 spread print nl
 	1 2 3 dup3 + + + + + print nl
+	5 -> a
+	3 4 squares a a squares + print nl
+	"x" "y" pick_first print 1 2 pick_first print a print nl
 }

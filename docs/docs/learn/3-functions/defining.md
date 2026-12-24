@@ -214,6 +214,8 @@ fn factorial(n:i64 -- result:i64) {
 
 The `inline` keyword requests the compiler to inline the function body at call sites, eliminating function call overhead. The compiler will inline in most cases, but may decline for recursive functions or indirect calls.
 
+An `inline fn` may be generic and may have locals: they stay its own, whatever names the caller uses. One that can fail, is a method, or has a `return`, a `defer`, an array literal, a struct construction, an interpolated string or a stored function value in its body is still a function to the compiler, and LLVM inlines it later instead.
+
 ```qd
 inline fn double(x:i64 -- result:i64) {
 	2 *

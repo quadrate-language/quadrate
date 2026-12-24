@@ -866,6 +866,9 @@ namespace Qd {
 		case IAstNode::Type::LOCAL: {
 			// The same for a store: `-> name` on a global that does not hold a number
 			auto* local = static_cast<AstNodeLocal*>(node);
+			if (local->isWordEnd() && local->nativeCaller() == AstNodeLocal::NativeCaller::None) {
+				return false;
+			}
 			for (const auto& n : local->names()) {
 				if (!isNativeGlobal(n, allowFloat)) {
 					return false;
@@ -1940,6 +1943,10 @@ namespace Qd {
 		const bool takesPtr = std::find(inputTypes.begin(), inputTypes.end(), NativeParamType::PTR) != inputTypes.end();
 		const bool takesStr = std::find(inputTypes.begin(), inputTypes.end(), NativeParamType::STR) != inputTypes.end();
 		if (takesPtr && bodyPrintsOrCasts(funcNode->body())) {
+			return nullptr;
+		}
+		// Nor is it compared as one where a spliced generic word left the type open
+		if ((takesPtr || takesStr) && bodyNeedsNumbers(funcNode->body())) {
 			return nullptr;
 		}
 		// `len` and `nth` read a string's in native code, so the only pointers there may be

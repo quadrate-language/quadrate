@@ -1,15 +1,30 @@
-// Test: a module's inline fn is spliced into a caller in another file when what its body names
-// can be named from there: its own functions and constants, qualified. One that reads a field
-// stays a call, and a caller's own `bump` and `Scale` do not change what the words mean.
+// Test: a module's inline fn is spliced into a caller in another file, where what its body names
+// is named qualified, and its locals have names of their own: a caller's `bump`, `Scale`, `n`,
+// `i` or `calls` does not change what the words mean, nor they what it does.
 use inl_mod
 
 const Scale = 1000
+var calls = 70
 
 fn bump(n:i64 -- m:i64) { 500 + }
 
 fn main() {
 	1 inl_mod::scaled print nl
 	1 inl_mod::twice_scaled print nl
-	inl_mod::Pair { a = 7 b = 8 } inl_mod::first print nl
+	inl_mod::Pair {
+		a = 7
+		b = 8
+	} inl_mod::first print nl
 	1 bump Scale + print nl
+	4 -> n
+	9 -> i
+	3 inl_mod::bumps n inl_mod::bumps print " " print print nl
+	1 inl_mod::counted 2 inl_mod::counted print print " " print inl_mod::seen print " " print calls print nl
+	inl_mod::Pair {
+		a = 7
+		b = 8
+	} inl_mod::total print nl
+	3 8 inl_mod::bigger print " " print 2.5 1.5 inl_mod::bigger print nl
+	[1 2 3] inl_mod::last print " " print ["a" "b"] inl_mod::last print nl
+	n print i print nl
 }

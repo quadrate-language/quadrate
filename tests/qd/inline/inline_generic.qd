@@ -1,0 +1,60 @@
+// A generic `inline fn` is spliced at every type it is called with
+use strings
+
+inline fn twice<T>(x:T -- a:T b:T) { dup }
+inline fn bigger<T>(x:T y:T -- z:T) { -> y -> x  x y > if { x } else { y } }
+inline fn clamp<T>(x:T lo:T hi:T -- y:T) { -> hi -> lo  lo bigger -> x  x hi > if { hi } else { x } }
+inline fn first<T>(a:[]T -- x:T) { 0 nth }
+inline fn last<T>(a:[]T -- x:T) { -> a  a a len 1 - nth }
+inline fn swapped<T, U>(x:T y:U -- y:U x:T) { -> y -> x  y x }
+inline fn same<T>(x:T y:T -- flag:i64) { == }
+
+// Stack variables: how many values `q` takes and leaves is the caller's
+inline fn under<..a, ..b, T>(..a x:T q:fn(..a -- ..b) -- ..b x:T) { -> q -> x  q call x }
+inline fn unless_zero<..a>(..a n:i64 q:fn(..a -- ..a) -- ..a) { -> q  0 != if { q call } }
+
+// A local holds an i64, then a value of the word's own type
+inline fn settle<T>(x:T -- y:T) { -> x  0 -> r  x -> r  r }
+inline fn settle_in<T>(x:T n:i64 -- y:T) { -> n -> x  0 0 n 1 for i { drop x } }
+
+struct Point {
+	x: i64
+	y: i64
+}
+
+// Named as the type parameters are
+struct T {
+	b: i64
+	a: i64
+}
+
+fn native_i(n:i64 -- r:i64) { 3 bigger 1 5 clamp }
+fn native_f(n:f64 -- r:f64) { 0.5 bigger 0.0 2.0 clamp }
+fn native_settle(n:f64 -- r:f64) { settle 3 settle_in }
+fn same_ptr(p:ptr q:ptr -- flag:i64) { same }
+
+fn main() {
+	9 -> x
+	"mine" -> y
+	1 twice + print " " print "ab" twice strings::concat print nl
+	3 8 bigger print " " print 2.5 1.5 bigger print nl
+	15 0 10 clamp print " " print -0.5 0.25 1.0 clamp print nl
+	[4 5 6] first print " " print ["p" "q"] first print " " print [1.5 2.5] last print nl
+	[Point { x = 1 y = 2 } Point { x = 3 y = 4 }] last <<y print nl
+	[Point { x = 5 y = 6 }] first -> p  p <<x print nl
+	T {
+		b = 1
+		a = 2
+	} -> t  [t] first <<a print nl
+	1 "one" swapped print " " print print nl
+	3 3 same print "a" "b" same print 1.5 1.5 same print nl
+	1 2 9 fn { + } under print " " print print nl
+	5 "top" fn { dup * } under print " " print print nl
+	4 1 fn { 10 * } unless_zero print " " print 4 0 fn { 10 * } unless_zero print nl
+	0 3 1 for i { ["a" "b"] last print i i swapped + print } nl
+	2 native_i print " " print 9 native_i print nl
+	0.25 native_f print " " print 7.5 native_f print nl
+	1.5 native_settle print nl
+	null null same_ptr print nl
+	x print " " print y print nl
+}

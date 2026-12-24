@@ -622,6 +622,7 @@ namespace Qd {
 		void generateModuleFunctionCall(
 				AstNodeScopedIdentifier* scopedIdent, const std::string& fullName, llvm::Value* ctx);
 		void generateLocal(AstNodeLocal* local, llvm::Value* ctx);
+		void generateWordEnd(AstNodeLocal* end);
 		void generateLocalOne(const std::string& name, size_t lineNum, llvm::Value* ctx);
 		llvm::AllocaInst* createCapturedSlot(const std::string& name);
 		void bindParameter(const std::string& name, llvm::Value* ctx);
@@ -761,6 +762,8 @@ namespace Qd {
 		/// `nth`, or one the validator found takes no string, and no global but a number touched
 		bool bodyStringSafe(IAstNode* node);
 		static bool bodyReadsElements(IAstNode* node);
+		/// Whether a spliced generic word in a body compares values that must be numbers in native code
+		static bool bodyNeedsNumbers(IAstNode* node);
 		llvm::Type* nativeValueType(NativeParamType type);
 		/// What a native version with these results returns: void, the one, or a struct of them
 		llvm::Type* nativeReturnType(const std::vector<NativeParamType>& outputTypes);

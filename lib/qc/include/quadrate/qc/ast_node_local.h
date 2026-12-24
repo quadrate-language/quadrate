@@ -22,6 +22,9 @@ namespace Qd {
 	 * This is useful for ignoring return values:
 	 *   json::get_string -> _ -> value   // discard found flag, keep value
 	 *   get_triple -> _ -> mid -> _      // keep only middle return value
+	 *
+	 * Splicing an `inline fn` (inline_words.h) closes each copy with a node of this type that
+	 * binds nothing: there the word's own locals, which are the caller's by then, end.
 	 */
 	class AstNodeLocal : public AstNodeBase<IAstNode::Type::LOCAL> {
 	public:
@@ -29,6 +32,29 @@ namespace Qd {
 		}
 
 		explicit AstNodeLocal(const std::vector<std::string>& names) : mNames(names) {
+		}
+
+		// What a caller with a spliced word in it may still have a native version of
+		enum class NativeCaller {
+			Any,	 // Whatever it could be without the word
+			Numbers, // One that takes no pointers: the word compares values of a type left open
+			None	 // None: the word may put a value where one of another type is or was
+		};
+
+		// The end of a spliced word: `names` are released, as they are when a called word returns
+		static AstNodeLocal* wordEnd(const std::vector<std::string>& names, NativeCaller nativeCaller) {
+			auto* end = new AstNodeLocal(names);
+			end->mWordEnd = true;
+			end->mNativeCaller = nativeCaller;
+			return end;
+		}
+
+		bool isWordEnd() const {
+			return mWordEnd;
+		}
+
+		NativeCaller nativeCaller() const {
+			return mNativeCaller;
 		}
 
 		// For backwards compatibility - returns first name
@@ -56,6 +82,8 @@ namespace Qd {
 
 	private:
 		std::vector<std::string> mNames;
+		bool mWordEnd = false;
+		NativeCaller mNativeCaller = NativeCaller::Any;
 	};
 
 } // namespace Qd

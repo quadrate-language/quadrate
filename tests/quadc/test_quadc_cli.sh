@@ -351,6 +351,44 @@ else
     pass "a word with no inputs has a native version, unless it reads a str global or constant"
 fi
 
+# An `inline fn` with locals, or a generic one, is spliced: nothing calls it, and a caller of
+# numbers has a native version. One whose types could meet as a T and an i64 costs the caller
+# that, as native code gives a local one type, and is spliced all the same.
+cat > spliced.qd << 'EOF'
+use strings
+inline fn w_locals(a:i64 b:i64 -- s:i64) { -> b -> a  0 0 a 1 for i { i b * + } }
+inline fn w_nested(n:i64 -- s:i64) { -> n  n n w_locals n n w_locals + }
+inline fn w_string(s:str -- t:str) { -> s  s s strings::concat }
+inline fn w_bigger<T>(x:T y:T -- z:T) { -> y -> x  x y > if { x } else { y } }
+inline fn w_last<T>(a:[]T -- x:T) { -> a  a a len 1 - nth }
+inline fn w_under<..a, ..b, T>(..a x:T q:fn(..a -- ..b) -- ..b x:T) { -> q -> x  q call x }
+inline fn w_mixes<T>(x:T -- y:T) { -> x  0 -> r  x -> r  r }
+inline fn w_same<T>(x:T y:T -- flag:i64) { == }
+fn numbers(n:i64 -- s:i64) { w_nested 7 w_bigger }
+fn floats(n:f64 -- s:f64) { 0.5 w_bigger }
+fn mixing(n:f64 -- s:f64) { w_mixes }
+fn pointers(p:ptr q:ptr -- flag:i64) { w_same }
+fn main() {
+	3 numbers print 2.5 floats print 1.5 mixing print null null pointers print nl
+	0 2 1 for i { "a" w_string print [i 5] w_last print 1 2 9 fn { + } w_under print print } nl
+}
+EOF
+# The calls of a `w_` word, but for those in the words' own functions, which nothing calls
+calls_of_words() { awk '/^define .*_w_/ { word = 1 } !word && /call .*_w_[a-z]/ { print } /^}/ { word = 0 }'; }
+if ! output=$("$QUADC" --dump-ir spliced.qd -o spliced 2>&1); then
+    fail "inline words with locals or type parameters did not compile" "$output"
+elif [[ -n "$(calls_of_words <<< "$output")" ]]; then
+    fail "an inline word with locals or type parameters was called, not spliced" "$(calls_of_words <<< "$output")"
+elif ! grep -q 'numbers_native' <<< "$output" || ! grep -q 'floats_native' <<< "$output"; then
+    fail "a function of numbers lost its native version to a spliced word"
+elif grep -q 'mixing_native' <<< "$output" || grep -q 'pointers_native' <<< "$output"; then
+    fail "a function has a native version though a spliced word leaves its types open"
+elif [[ "$(./spliced)" != $'182.51.51\naa593aa593' ]]; then
+    fail "spliced inline words gave the wrong output" "$(./spliced)"
+else
+    pass "inline words with locals or type parameters are spliced, and keep native versions"
+fi
+
 # Integer overflow wraps at every optimisation level: LLVM may not assume it never happens
 cat > wrap.qd << 'EOF'
 def add(x:i64 -- r:i64) { x 1 + x < }

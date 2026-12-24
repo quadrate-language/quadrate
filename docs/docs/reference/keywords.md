@@ -95,9 +95,12 @@ fn main() {
 
 Requests the compiler to inline a function at call sites, eliminating function call overhead. Can be combined with `pub`.
 
-A direct call by name is replaced by the body. A plain stack `fn` (not fallible, generic or a
-method, with no locals, `return` or `defer`) is spliced into the caller before code generation,
-so a word factored into smaller words costs what it would written out in one piece. Any other
+A direct call by name is replaced by the body. A stack `fn`, generic or with locals of its own
+included, is spliced into the caller before code generation, so a word factored into smaller words
+costs what it would written out in one piece. Its locals stay its own, whatever names the caller
+uses. Not spliced are a fallible `fn`, a method, a `def`, and a body with a `return`, a `defer`, an
+array literal, a struct construction, an interpolated string, or a function value that is not
+written in place for a combinator. Any such
 `inline` function is marked for LLVM to inline. A recursive call, or a call through a function
 value with `call`, is not inlined. Best suited for small wrapper functions where the call
 overhead would dominate the function body.

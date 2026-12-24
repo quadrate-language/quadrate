@@ -14,5 +14,20 @@ pub inline fn scaled(n:i64 -- m:i64) { bump Scale * }
 // Another inline word of the module, spliced in turn
 pub inline fn twice_scaled(n:i64 -- m:i64) { scaled scaled }
 
-// A field is resolved relative to the module, so this one stays a call
+// A field, of a struct of the module
 pub inline fn first(p:Pair -- a:i64) { <<a }
+
+// Locals of its own, one of them an iterator; `n` and `i` are the caller's too
+pub inline fn bumps(n:i64 -- s:i64) { -> n  0 0 n 1 for i { i bump + } Scale + }
+
+// A store to the module's global, from the caller
+var calls = 0
+pub inline fn counted(n:i64 -- m:i64) { -> n  calls 1 + -> calls  n bump }
+pub fn seen( -- n:i64) { calls }
+
+// Fields read through a local
+pub inline fn total(p:Pair -- s:i64) { -> p  p <<a p <<b + }
+
+// Generic
+pub inline fn bigger<T>(x:T y:T -- z:T) { -> y -> x  x y > if { x } else { y } }
+pub inline fn last<T>(a:[]T -- x:T) { -> a  a a len 1 - nth }

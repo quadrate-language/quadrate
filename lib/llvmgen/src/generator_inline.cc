@@ -573,6 +573,22 @@ namespace Qd {
 		return false;
 	}
 
+	bool LlvmGenerator::Impl::bodyNeedsNumbers(IAstNode* node) {
+		if (!node) {
+			return false;
+		}
+		if (node->type() == IAstNode::Type::LOCAL &&
+				static_cast<AstNodeLocal*>(node)->nativeCaller() == AstNodeLocal::NativeCaller::Numbers) {
+			return true;
+		}
+		for (auto* child : node->children()) {
+			if (bodyNeedsNumbers(child)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	bool LlvmGenerator::Impl::bodyReadsElements(IAstNode* node) {
 		if (!node) {
 			return false;

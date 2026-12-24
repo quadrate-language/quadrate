@@ -463,6 +463,26 @@ check_flat "lambda_early_return" 'fn main(--) {
 	acc print nl
 }' 400000 4096
 
+# The locals of an `inline fn` are its caller's once it is spliced. In a loop each round has to
+# release what the last one left in them, and the array has to go when the word ends.
+check_flat "spliced_locals" 'use strings
+struct P { name:str n:i64 }
+inline fn tag(s:str -- n:i64) { -> s  s "!" strings::concat -> t  t len s len + }
+inline fn last<T>(a:[]T -- x:T) { -> a  a a len 1 - nth }
+inline fn named(p:P -- n:i64) { -> p  p <<name -> s  s len p <<n + }
+inline fn sums(a:[]i64 -- n:i64) { -> a  a fn { 1 + } map -> b  0 0 b len 1 for i { b i nth + } }
+fn main(--) {
+	0 -> acc
+	0 @N@ 1 for i {
+		"abcdefgh" tag acc + -> acc
+		i cast<str> -> digits
+		[digits "xyz"] last drop
+		P { name = digits n = 1 } named acc + -> acc
+		[i i i] sums acc + -> acc
+	}
+	acc print nl
+}' 200000 4096
+
 echo ""
 echo "Memory tests: $PASSED passed, $FAILED failed"
 [[ $FAILED -eq 0 ]]

@@ -1,0 +1,111 @@
+// An `inline fn` that declares locals is spliced too: each copy has names of its own, so none
+// is the caller's, and none is another copy's
+use strings
+
+const Base = 100
+var total = 0
+
+inline fn sum_sq(a:i64 b:i64 -- s:i64) { -> b -> a  a a * b b * + }
+inline fn halves(n:i64 -- q:i64 r:i64) { -> n  n 2 / n 2 % }
+
+// Its local is named as main's is, and it changes it
+inline fn bump(n:i64 -- m:i64) { -> x  x 1 + -> x  x }
+
+// A named iterator
+inline fn triangle(n:i64 -- s:i64) { -> n  0 0 n 1 for i { i + } n + }
+
+// The iterator shadows a local of the word, which is itself again after the loop
+inline fn shadow(n:i64 -- s:i64) { -> i  0 0 3 1 for i { i + } i 10 * + }
+
+// The body assigns to its iterator's name
+inline fn reassign(n:i64 -- s:i64) { -> n  0 0 n 1 for i { i 2 * -> i  i + } }
+
+// Names bound in one block and again in another
+inline fn blocks(n:i64 -- r:i64) { dup 0 > if { -> v  v 2 * } else { -> v  v neg } }
+
+// Words with locals in words with locals, their names all alike
+inline fn inner(n:i64 -- m:i64) { -> n  n 1 + }
+inline fn middle(n:i64 -- m:i64) { -> n  n inner n inner * }
+inline fn outer(n:i64 -- m:i64) { -> n  n middle n + }
+
+// A local with a builtin's name, and the builtin in the caller
+inline fn named(n:i64 -- m:i64) { -> len  len len + }
+
+// The builtin and a local of its name: left a call
+inline fn twice_len(a:[]i64 -- m:i64) { len -> len  len 2 * }
+
+// One local dropped, and a store to a global, which is no local
+inline fn count_in(a:i64 b:i64 -- ) { -> n -> _  total n + -> total }
+
+// A word that calls itself keeps that call
+inline fn fact(n:i64 -- f:i64) { -> n  n 1 <= if { 1 } else { n 1 - fact n * } }
+
+// Leaves its loop early
+inline fn first_over(a:[]i64 limit:i64 -- i:i64) {
+	-> limit -> a
+	-1 -> found
+	0 a len 1 for i {
+		a i nth limit > if { i -> found break }
+	}
+	found
+}
+
+inline fn pick_name(n:i64 -- s:str) { -> n  n switch { 0 { "zero" } 1 { "one" } _ { "many" } } }
+inline fn based(n:i64 -- m:i64) { -> n  n Base + }
+
+// Strings and arrays held in locals of the word, in a loop
+inline fn shout(s:str -- t:str) { strings::upper -> up  up "!" strings::concat }
+inline fn ends(a:[]str -- s:str) { -> a  a 0 nth a a len 1 - nth strings::concat }
+
+struct Pair {
+	name: str
+	n: i64
+}
+
+inline fn renamed(p:Pair s:str -- p:Pair) { -> s -> p  p s >>name }
+inline fn label(p:Pair -- s:str) { -> p  p <<name -> name  name p <<n cast<str> strings::concat }
+
+fn native_caller(n:i64 -- r:i64) {
+	-> n
+	7 -> x
+	n bump n bump + x +
+}
+
+test "spliced in a test" {
+	3 -> n  n bump -> m
+}
+
+fn main() {
+	1 -> a
+	2 -> b
+	3 -> x
+	4 -> i
+	3 4 sum_sq print nl
+	5 6 sum_sq 1 2 sum_sq print " " print print nl
+	9 halves print " " print print nl
+	10 bump bump x bump print " " print print nl
+	5 triangle i triangle print " " print print nl
+	7 shadow print nl
+	4 reassign print nl
+	6 blocks -6 blocks print " " print print nl
+	3 outer print nl
+	21 named [1 2 3] len print " " print print nl
+	[1 2 3] twice_len print nl
+	8 5 count_in 8 6 count_in total print nl
+	5 fact print nl
+	[1 5 12 40] 10 first_over [1 2] 10 first_over print " " print print nl
+	0 pick_name print " " print 5 pick_name print nl
+	1 based print nl
+	0 3 1 for i { i bump i triangle + print " " print } nl
+	0 3 1 for k { "ab" shout ["x" "y" "z"] ends strings::concat print " " print } nl
+	Pair {
+		name = "p"
+		n = 1
+	} -> p
+	0 2 1 for k { p "q" renamed label print " " print } nl
+	p label print nl
+	5 native_caller print nl
+	a print b print x print i print nl
+	7 -> Base
+	Base based print nl
+}
