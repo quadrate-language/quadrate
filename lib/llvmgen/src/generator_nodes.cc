@@ -515,6 +515,9 @@ namespace Qd {
 	}
 
 	const LlvmGenerator::Impl::GlobalVar* LlvmGenerator::Impl::findGlobalVar(const std::string& name) const {
+		if (inSeparateModule && name.find("::") == std::string::npos) {
+			return nullptr;
+		}
 		auto it = moduleGlobalVars.find(name);
 		return it != moduleGlobalVars.end() ? &it->second : nullptr;
 	}

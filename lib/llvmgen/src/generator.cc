@@ -2906,6 +2906,7 @@ namespace Qd {
 				continue;
 			}
 
+			inSeparateModule = mergedModules.count(moduleName) == 0;
 			for (auto* child : moduleRoot->children()) {
 				if (auto funcNode = dynamic_cast<AstNodeFunctionDeclaration*>(child)) {
 					// Track return struct type for module functions (same logic as main file)
@@ -2936,11 +2937,13 @@ namespace Qd {
 
 					// Declare the function (creates LLVM function and registers in userFunctions)
 					if (!declareFunction(funcNode, moduleName)) {
+						inSeparateModule = false;
 						return false;
 					}
 				}
 			}
 		}
+		inSeparateModule = false;
 		return true;
 	}
 
@@ -2955,6 +2958,7 @@ namespace Qd {
 
 			// Set current module name for struct lookups during code generation
 			currentModuleName = moduleName;
+			inSeparateModule = mergedModules.count(moduleName) == 0;
 
 			for (auto* child : moduleRoot->children()) {
 				if (auto funcNode = dynamic_cast<AstNodeFunctionDeclaration*>(child)) {
@@ -2973,6 +2977,7 @@ namespace Qd {
 					// Generate module function body with module name as prefix
 					if (!generateFunction(funcNode, false, moduleName)) {
 						currentModuleName = ""; // Reset on error
+						inSeparateModule = false;
 						return false;
 					}
 				}
@@ -2981,6 +2986,7 @@ namespace Qd {
 
 		// Reset module name for main file generation
 		currentModuleName = "";
+		inSeparateModule = false;
 
 		// Second pass: generate all user-defined functions from main file
 		for (auto* child : root->children()) {
@@ -3015,9 +3021,11 @@ namespace Qd {
 					continue;
 				}
 
+				inSeparateModule = mergedModules.count(moduleName) == 0;
 				for (auto* child : moduleRoot->children()) {
 					if (auto testNode = dynamic_cast<AstNodeTest*>(child)) {
 						if (!generateTest(testNode, moduleName)) {
+							inSeparateModule = false;
 							return false;
 						}
 						// Sanitize test name for function lookup
@@ -3034,6 +3042,8 @@ namespace Qd {
 					}
 				}
 			}
+
+			inSeparateModule = false;
 
 			// Generate test functions from main file
 			for (auto* child : root->children()) {

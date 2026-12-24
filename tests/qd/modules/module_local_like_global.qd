@@ -1,0 +1,34 @@
+// A local in a module's function is its own, whatever the program's globals are called. A bare
+// `-> count` in the module used to store to the program's `count`.
+use local_names
+
+var count = 5
+var ratio = 1.5
+var name = "program"
+var total = 1
+
+fn show() {
+	count print " " print ratio print " " print name print " " print total print nl
+}
+
+fn main() {
+	3 local_names::twice print nl
+	show
+	3 local_names::half print nl
+	show
+	3 4 local_names::sum print nl
+	show
+	"module" local_names::greet print nl
+	show
+	"hey" local_names::shout print nl
+	show
+	10 local_names::closure print nl
+	show
+	local_names::from_loop print nl
+	show
+	4 local_names::thrice print nl
+	show
+	1 local_names::add_total print nl
+	1 local_names::add_total print nl
+	show
+}

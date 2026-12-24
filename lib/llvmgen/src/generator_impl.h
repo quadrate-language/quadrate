@@ -318,6 +318,11 @@ namespace Qd {
 
 		std::map<std::string, GlobalVar> moduleGlobalVars;
 
+		// Whether what is being declared or generated belongs to a module that is not merged into
+		// the program. Its own globals are named qualified there (resolveNames), so a bare name is
+		// never a global: the program's may have the same one.
+		bool inSeparateModule = false;
+
 		// Module-level vars whose initializer allocates -- a struct construction or a
 		// string literal. Both need a runtime init sequence in `main`: a struct calls
 		// qd_struct_alloc and writes fields at runtime, and a refcounted string needs a

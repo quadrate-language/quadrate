@@ -1,0 +1,64 @@
+// Locals named like the globals of the program that uses it (module_local_like_global.qd)
+use strings
+use testing
+
+// This one is the module's own, and shared by its functions
+var total:i64 = 100
+
+// Numbers only: native code
+pub fn twice(n:i64 -- r:i64) {
+	-> count
+	count count +
+}
+
+pub fn half(n:i64 -- r:f64) {
+	cast<f64> 2.0 / -> ratio
+	ratio
+}
+
+// The program's `name` is a str and its `ratio` an f64; here they are i64s
+pub fn sum(a:i64 b:i64 -- r:i64) {
+	-> ratio -> name
+	name ratio +
+}
+
+// On the runtime stack
+pub fn greet(s:str -- r:str) {
+	-> name
+	"hello " name strings::concat
+}
+
+// A str where the program has an i64
+pub fn shout(s:str -- r:str) {
+	-> count
+	count "!" strings::concat
+}
+
+pub fn closure(n:i64 -- r:i64) {
+	-> count
+	fn (x:i64 -- y:i64) { count + } -> add
+	1 add call
+}
+
+pub fn from_loop( -- r:i64) {
+	0 -> acc
+	0 4 1 for count {
+		acc count + -> acc
+	}
+	acc
+}
+
+pub inline fn thrice(n:i64 -- r:i64) {
+	-> count
+	count count + count +
+}
+
+pub fn add_total(n:i64 -- r:i64) {
+	total + -> total
+	total
+}
+
+test "locals named like the program's globals" {
+	7 -> count
+	count 7 testing::assert_eq
+}
