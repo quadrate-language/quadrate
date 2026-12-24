@@ -249,7 +249,7 @@ namespace Qd {
 				if (isOpen(before[j]) || isOpen(typeStack[j])) {
 					continue;
 				}
-				if (before[j] == typeStack[j] && !(conditional && pointeeChanged(j))) {
+				if (before[j] == typeStack[j] && !pointeeChanged(j)) {
 					continue;
 				}
 				reportError(instr, (mustLeave + "turns a " + typeNameOf(before[j], beforeStructs[j]) + " into a " +

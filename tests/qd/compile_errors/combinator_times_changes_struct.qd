@@ -1,0 +1,5 @@
+// Test: `times` may not turn a struct into an array, which `<<x` would then read as a struct
+struct P { x:i64 }
+fn main() {
+	P { x = 1 } 1 fn { drop [7] } times <<x print nl
+}

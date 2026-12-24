@@ -1,0 +1,4 @@
+// Test: `each` may not turn an array under its elements into one of another type
+fn main() {
+	[1 2] [3 4] fn { drop drop ["a"] } each drop
+}
