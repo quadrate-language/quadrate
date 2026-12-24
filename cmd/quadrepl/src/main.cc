@@ -1092,6 +1092,32 @@ private:
 		}
 	}
 
+	// Whether a line opening with `fn` or `def` goes on to name a function, as `fn f(` and the
+	// method form `fn (p:Point) f(` do. `fn { }` and `fn (x:i64 -- r:i64) { }` are values.
+	static bool namesFunction(const std::string& line) {
+		size_t pos = line.compare(0, 2, "fn") == 0 ? 2 : 3;
+		auto skipSpace = [&] {
+			while (pos < line.size() && isspace(static_cast<unsigned char>(line[pos])) != 0) {
+				pos++;
+			}
+		};
+
+		skipSpace();
+		if (pos < line.size() && line[pos] == '(') {
+			size_t depth = 0;
+			for (; pos < line.size(); pos++) {
+				if (line[pos] == '(') {
+					depth++;
+				} else if (line[pos] == ')' && --depth == 0) {
+					pos++;
+					break;
+				}
+			}
+			skipSpace();
+		}
+		return pos < line.size() && isWordChar(line[pos]);
+	}
+
 	static const char* declarationKind(const std::string& line) {
 		static const std::pair<const char*, const char*> kinds[] = {
 				{"fn ", "Function"},
@@ -1105,6 +1131,10 @@ private:
 				{"type ", "Type alias"},
 				{"var ", "Global"},
 		};
+
+		if ((line.compare(0, 3, "fn ") == 0 || line.compare(0, 4, "def ") == 0) && !namesFunction(line)) {
+			return nullptr;
+		}
 
 		const std::string rest = line.compare(0, 4, "pub ") == 0 ? line.substr(4) : line;
 		for (const auto& [prefix, name] : kinds) {

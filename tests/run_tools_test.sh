@@ -449,6 +449,18 @@ out=$(repl 'struct Point { x:i64 y:i64 }\nPoint { x = 3 y = 4 } -> p\np <<x prin
 if [ "$(echo "$out" | tr '\n' ' ' | grep -c '3 4')" = "1" ]; then pass "a struct local keeps its type across lines"; else
     fail "a struct local keeps its type across lines" "$(echo "$out" | tr '\n' ' ')"; fi
 
+out=$(repl 'fn { 3 * } -> t\n5 t call print\n')
+if [ "$(echo "$out" | tail -1)" = "15" ]; then pass "a line can start with an anonymous fn { }"; else
+    fail "a line can start with an anonymous fn { }" "$(echo "$out" | tr '\n' ' ')"; fi
+
+out=$(repl 'def (x:i64 -- r:i64) { x 3 * } -> t\n5 t call print\n')
+if [ "$(echo "$out" | tail -1)" = "15" ]; then pass "a line can start with an anonymous def with a signature"; else
+    fail "a line can start with an anonymous def with a signature" "$(echo "$out" | tr '\n' ' ')"; fi
+
+out=$(repl 'struct Point { x:i64 y:i64 }\nfn (p:Point) sum( -- r:i64) { p <<x p <<y + }\nPoint { x = 3 y = 4 } sum print\n')
+if [ "$(echo "$out" | tail -1)" = "7" ]; then pass "a method declaration is kept"; else
+    fail "a method declaration is kept" "$(echo "$out" | tr '\n' ' ')"; fi
+
 echo ""
 echo "=== quadrepl :doc ==="
 
