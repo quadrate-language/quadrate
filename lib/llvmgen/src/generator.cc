@@ -635,6 +635,21 @@ namespace Qd {
 		// Start with functions called from main
 		std::set<std::string> worklist;
 
+		// main runs the initializer of every global, a module's included, before its own body
+		const auto collectGlobalInitializers = [&](IAstNode* root, const std::string& moduleName) {
+			for (auto* child : root->children()) {
+				if (auto* varNode = dynamic_cast<AstNodeGlobalVar*>(child)) {
+					collectCalledFunctions(varNode->initializerNode(), moduleName, worklist);
+				}
+			}
+		};
+		collectGlobalInitializers(mainRoot, mainModuleName);
+		for (const auto& [moduleName, moduleRoot] : moduleASTs) {
+			if (moduleRoot) {
+				collectGlobalInitializers(moduleRoot, moduleName);
+			}
+		}
+
 		// Collect direct calls from main file
 		for (auto* child : mainRoot->children()) {
 			if (auto funcNode = dynamic_cast<AstNodeFunctionDeclaration*>(child)) {

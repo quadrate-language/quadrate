@@ -1,0 +1,11 @@
+use en
+
+// Module functions called from nowhere but a global's initializer
+var g:[]i64 = [en::seven]
+var p = en::P { x = en::eight }
+
+fn main() {
+	g 0 nth print nl
+	p <<x print nl
+	en::first_own print nl
+}

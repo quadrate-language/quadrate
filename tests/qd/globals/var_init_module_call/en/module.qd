@@ -1,0 +1,30 @@
+pub struct P {
+	x: i64
+}
+
+fn base( -- r:i64) {
+	3
+}
+
+// Reached only through seven, which only a global's initializer calls
+fn four( -- r:i64) {
+	4
+}
+
+pub fn seven( -- r:i64) {
+	base four +
+}
+
+pub fn eight( -- r:i64) {
+	8
+}
+
+fn nine( -- r:i64) {
+	9
+}
+
+var own:[]i64 = [nine]
+
+pub fn first_own( -- r:i64) {
+	own 0 nth
+}
