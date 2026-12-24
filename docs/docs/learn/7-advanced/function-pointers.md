@@ -17,8 +17,8 @@ fn double(x:i64 -- result:i64) {
 }
 
 fn main() {
-	&double -> f
-	// f now holds double as a value of type fn(i64 -- i64)
+	&double -> F
+	// F now holds double as a value of type fn(i64 -- i64)
 }
 ```
 
@@ -156,13 +156,13 @@ same, since each is a line on top of `each`:
 
 ```qd
 fn map_ints(arr:[]i64 f:fn(i64 -- i64) -- result:[]i64) {
-	-> f
-	[]i64 swap fn { f call append } each
+	-> F
+	[]i64 swap fn { F call append } each
 }
 
 fn filter_ints(arr:[]i64 pred:fn(i64 -- i64) -- result:[]i64) {
-	-> pred
-	[]i64 swap fn { dup pred call if { append } else { drop } } each
+	-> Pred
+	[]i64 swap fn { dup Pred call if { append } else { drop } } each
 }
 
 fn main() {
@@ -210,14 +210,14 @@ fn main() {
 	Handler {
 		name = "greeter"
 		func = &greet
-	} -> h1
+	} -> H1
 	Handler {
 		name = "fareweller"
 		func = &farewell
-	} -> h2
+	} -> H2
 
-	"Alice" h1 <<func call
-	"Bob" h2 <<func call
+	"Alice" H1 <<func call
+	"Bob" H2 <<func call
 }
 ```
 

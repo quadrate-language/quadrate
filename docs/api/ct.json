@@ -1,6 +1,6 @@
 {
   "name": "ct",
-  "description": "Generic container types: Vec, Map, Set, Queue, Deque and Pair.  A container is created with a struct literal whose fields are all zero or null; there is no constructor function, and the first insertion allocates. A method that changes a container returns it, and that result must be used: chain the next call on it (`10 push! 20 push!`) or re-bind it (`v 10 push! -> v`). Call `release` on a Vec, Map, Set, Queue or Deque when done to free its memory.  Example:   use ct    fn main() {   \tct::Vec<i64> { data = null len = 0 cap = 0 }   \t10 push! 20 push!   \tdup 0 get! print nl                     // 10   \trelease    \tct::Map<i64> { keys = null values = null states = null len = 0 cap = 0 }   \t\"alice\" 42 insert!   \tdup \"alice\" get! print nl               // 42   \trelease    \tct::Set { keys = null states = null len = 0 cap = 0 }   \t\"alice\" add!   \tdup \"alice\" contains print nl           // 1   \trelease    \tct::Queue<i64> { data = null head = 0 tail = 0 len = 0 cap = 0 }   \t1 enqueue! 2 enqueue!   \tdequeue! swap print nl                  // 1   \trelease    \tct::Deque<i64> { data = null head = 0 tail = 0 len = 0 cap = 0 }   \t1 push_back! 0 push_front!   \tdup peek_front! print nl                // 0   \trelease    \tct::Pair<i64, str> { first = 42 second = \"hello\" }   \tunpack swap print \" \" print print nl    // \"42 hello\"   }",
+  "description": "Generic container types: Vec, Map, Set, Queue, Deque and Pair.  A container is created with a struct literal whose fields are all zero or null; there is no constructor function, and the first insertion allocates. A method that changes a container returns it, and that result must be used: chain the next call on it (`10 push! 20 push!`) or re-bind it (`V 10 push! -> V`). Call `release` on a Vec, Map, Set, Queue or Deque when done to free its memory.  Example:   use ct    fn main() {   \tct::Vec<i64> { data = null len = 0 cap = 0 }   \t10 push! 20 push!   \tdup 0 get! print nl                     // 10   \trelease    \tct::Map<i64> { keys = null values = null states = null len = 0 cap = 0 }   \t\"alice\" 42 insert!   \tdup \"alice\" get! print nl               // 42   \trelease    \tct::Set { keys = null states = null len = 0 cap = 0 }   \t\"alice\" add!   \tdup \"alice\" contains print nl           // 1   \trelease    \tct::Queue<i64> { data = null head = 0 tail = 0 len = 0 cap = 0 }   \t1 enqueue! 2 enqueue!   \tdequeue! swap print nl                  // 1   \trelease    \tct::Deque<i64> { data = null head = 0 tail = 0 len = 0 cap = 0 }   \t1 push_back! 0 push_front!   \tdup peek_front! print nl                // 0   \trelease    \tct::Pair<i64, str> { first = 42 second = \"hello\" }   \tunpack swap print \" \" print print nl    // \"42 hello\"   }",
   "constants": [
 
   ],
@@ -77,7 +77,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["s \"alice\" add! -> s  // re-bind the returned set"]
+      "examples": ["S \"alice\" add! -> S  // re-bind the returned set"]
     },
     {
       "name": "capacity",
@@ -87,7 +87,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["v capacity -> cap"]
+      "examples": ["V capacity -> Cap"]
     },
     {
       "name": "contains",
@@ -97,7 +97,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["s \"alice\" contains if { \"found!\" print nl }"]
+      "examples": ["S \"alice\" contains if { \"found!\" print nl }"]
     },
     {
       "name": "dequeue",
@@ -107,7 +107,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["q dequeue! -> val q2"]
+      "examples": ["Q dequeue! -> Val Q2"]
     },
     {
       "name": "enqueue",
@@ -117,7 +117,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["q 42 enqueue! -> q  // re-bind the returned queue"]
+      "examples": ["Q 42 enqueue! -> Q  // re-bind the returned queue"]
     },
     {
       "name": "first",
@@ -127,7 +127,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["p first -> a"]
+      "examples": ["P first -> A"]
     },
     {
       "name": "get",
@@ -137,7 +137,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["m \"alice\" get! -> age"]
+      "examples": ["M \"alice\" get! -> Age"]
     },
     {
       "name": "get",
@@ -147,7 +147,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["v 0 get! -> first"]
+      "examples": ["V 0 get! -> First"]
     },
     {
       "name": "has",
@@ -157,7 +157,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["m \"alice\" has if { \"found!\" print nl }"]
+      "examples": ["M \"alice\" has if { \"found!\" print nl }"]
     },
     {
       "name": "insert",
@@ -167,7 +167,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["m \"alice\" 42 insert! -> m  // re-bind the returned map"]
+      "examples": ["M \"alice\" 42 insert! -> M  // re-bind the returned map"]
     },
     {
       "name": "is_empty",
@@ -177,7 +177,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["d is_empty if { \"empty!\" print nl }"]
+      "examples": ["D is_empty if { \"empty!\" print nl }"]
     },
     {
       "name": "is_empty",
@@ -187,7 +187,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["m is_empty if { \"empty!\" print nl }"]
+      "examples": ["M is_empty if { \"empty!\" print nl }"]
     },
     {
       "name": "is_empty",
@@ -197,7 +197,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["q is_empty if { \"empty!\" print nl }"]
+      "examples": ["Q is_empty if { \"empty!\" print nl }"]
     },
     {
       "name": "is_empty",
@@ -207,7 +207,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["s is_empty if { \"empty!\" print nl }"]
+      "examples": ["S is_empty if { \"empty!\" print nl }"]
     },
     {
       "name": "is_empty",
@@ -217,7 +217,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["v is_empty if { \"empty!\" print nl }"]
+      "examples": ["V is_empty if { \"empty!\" print nl }"]
     },
     {
       "name": "length",
@@ -227,7 +227,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["d length -> n"]
+      "examples": ["D length -> N"]
     },
     {
       "name": "length",
@@ -237,7 +237,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["m length -> n"]
+      "examples": ["M length -> N"]
     },
     {
       "name": "length",
@@ -247,7 +247,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["q length -> n"]
+      "examples": ["Q length -> N"]
     },
     {
       "name": "length",
@@ -257,7 +257,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["s length -> n"]
+      "examples": ["S length -> N"]
     },
     {
       "name": "length",
@@ -267,7 +267,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["v length -> n"]
+      "examples": ["V length -> N"]
     },
     {
       "name": "peek",
@@ -277,7 +277,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["q peek! -> val"]
+      "examples": ["Q peek! -> Val"]
     },
     {
       "name": "peek_back",
@@ -287,7 +287,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["d peek_back! -> val"]
+      "examples": ["D peek_back! -> Val"]
     },
     {
       "name": "peek_front",
@@ -297,7 +297,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["d peek_front! -> val"]
+      "examples": ["D peek_front! -> Val"]
     },
     {
       "name": "pop",
@@ -307,7 +307,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["v pop! -> elem v2"]
+      "examples": ["V pop! -> Elem V2"]
     },
     {
       "name": "pop_back",
@@ -317,7 +317,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["d pop_back! -> val d2"]
+      "examples": ["D pop_back! -> Val D2"]
     },
     {
       "name": "pop_front",
@@ -327,7 +327,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["d pop_front! -> val d2"]
+      "examples": ["D pop_front! -> Val D2"]
     },
     {
       "name": "push",
@@ -337,7 +337,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["v 42 push! -> v  // re-bind the returned vector"]
+      "examples": ["V 42 push! -> V  // re-bind the returned vector"]
     },
     {
       "name": "push_back",
@@ -347,7 +347,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["d 42 push_back! -> d  // re-bind the returned deque"]
+      "examples": ["D 42 push_back! -> D  // re-bind the returned deque"]
     },
     {
       "name": "push_front",
@@ -357,7 +357,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["d 42 push_front! -> d  // re-bind the returned deque"]
+      "examples": ["D 42 push_front! -> D  // re-bind the returned deque"]
     },
     {
       "name": "release",
@@ -367,7 +367,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["d release"]
+      "examples": ["D release"]
     },
     {
       "name": "release",
@@ -377,7 +377,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["m release"]
+      "examples": ["M release"]
     },
     {
       "name": "release",
@@ -387,7 +387,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["q release"]
+      "examples": ["Q release"]
     },
     {
       "name": "release",
@@ -397,7 +397,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["s release"]
+      "examples": ["S release"]
     },
     {
       "name": "release",
@@ -407,7 +407,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["v release"]
+      "examples": ["V release"]
     },
     {
       "name": "remove",
@@ -417,7 +417,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["m \"alice\" remove! -> m  // re-bind the returned map"]
+      "examples": ["M \"alice\" remove! -> M  // re-bind the returned map"]
     },
     {
       "name": "remove",
@@ -427,7 +427,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["s \"alice\" remove! -> s  // re-bind the returned set"]
+      "examples": ["S \"alice\" remove! -> S  // re-bind the returned set"]
     },
     {
       "name": "reset",
@@ -437,7 +437,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["v reset -> v  // re-bind the returned vector"]
+      "examples": ["V reset -> V  // re-bind the returned vector"]
     },
     {
       "name": "second",
@@ -447,7 +447,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["p second -> b"]
+      "examples": ["P second -> B"]
     },
     {
       "name": "set",
@@ -457,7 +457,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["v 0 100 set! -> v  // re-bind the returned vector"]
+      "examples": ["V 0 100 set! -> V  // re-bind the returned vector"]
     },
     {
       "name": "unpack",
@@ -467,7 +467,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["p unpack -> a b"]
+      "examples": ["P unpack -> A B"]
     }
   ]
 }

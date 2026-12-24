@@ -24,7 +24,7 @@
       "params": [{"name": "s", "type": "str", "description": "String to append"}],
       "returns": [{"name": "sb2", "type": "StringBuilder", "description": "Updated builder"}],
       "errors": [],
-      "examples": ["builder \"hello\" sb::append -> builder"]
+      "examples": ["Builder \"hello\" sb::append -> Builder"]
     },
     {
       "name": "append_char",
@@ -34,7 +34,7 @@
       "params": [{"name": "c", "type": "i64", "description": "Character code to append"}],
       "returns": [{"name": "sb2", "type": "StringBuilder", "description": "Updated builder"}],
       "errors": [],
-      "examples": ["builder 65 sb::append_char -> builder"]
+      "examples": ["Builder 65 sb::append_char -> Builder"]
     },
     {
       "name": "append_int",
@@ -44,7 +44,7 @@
       "params": [{"name": "n", "type": "i64", "description": "Integer to append"}],
       "returns": [{"name": "sb2", "type": "StringBuilder", "description": "Updated builder"}],
       "errors": [],
-      "examples": ["builder 42 sb::append_int -> builder"]
+      "examples": ["Builder 42 sb::append_int -> Builder"]
     },
     {
       "name": "append_value",
@@ -54,7 +54,7 @@
       "params": [{"name": "x", "type": "any", "description": "Value to append"}],
       "returns": [{"name": "sb2", "type": "StringBuilder", "description": "Updated builder"}],
       "errors": [],
-      "examples": ["builder 1.5 sb::append_value -> builder"]
+      "examples": ["Builder 1.5 sb::append_value -> Builder"]
     },
     {
       "name": "build",
@@ -64,7 +64,7 @@
       "params": [],
       "returns": [{"name": "s", "type": "str", "description": "Built string"}],
       "errors": [],
-      "examples": ["builder sb::build -> result"]
+      "examples": ["Builder sb::build -> Result"]
     },
     {
       "name": "capacity",
@@ -74,7 +74,7 @@
       "params": [],
       "returns": [{"name": "cap", "type": "i64", "description": "Current buffer capacity"}],
       "errors": [],
-      "examples": ["builder sb::capacity -> cap"]
+      "examples": ["Builder sb::capacity -> Cap"]
     },
     {
       "name": "finish",
@@ -84,7 +84,7 @@
       "params": [],
       "returns": [{"name": "s", "type": "str", "description": "Built string"}],
       "errors": [],
-      "examples": ["builder sb::finish -> result"]
+      "examples": ["Builder sb::finish -> Result"]
     },
     {
       "name": "free",
@@ -94,7 +94,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["builder sb::free"]
+      "examples": ["Builder sb::free"]
     },
     {
       "name": "is_empty",
@@ -104,7 +104,7 @@
       "params": [],
       "returns": [{"name": "empty", "type": "i64", "description": "1 if empty, 0 otherwise"}],
       "errors": [],
-      "examples": ["builder sb::is_empty -> empty"]
+      "examples": ["Builder sb::is_empty -> Empty"]
     },
     {
       "name": "len",
@@ -114,7 +114,7 @@
       "params": [],
       "returns": [{"name": "sblen", "type": "i64", "description": "Current content length in bytes"}],
       "errors": [],
-      "examples": ["builder sb::len -> sblen"]
+      "examples": ["Builder sb::len -> Sblen"]
     },
     {
       "name": "new",
@@ -124,7 +124,7 @@
       "params": [],
       "returns": [{"name": "sb", "type": "StringBuilder", "description": "New empty builder"}],
       "errors": [],
-      "examples": ["sb::new -> builder"]
+      "examples": ["sb::new -> Builder"]
     },
     {
       "name": "newline",
@@ -134,7 +134,7 @@
       "params": [],
       "returns": [{"name": "sb2", "type": "StringBuilder", "description": "Updated builder"}],
       "errors": [],
-      "examples": ["builder sb::newline -> builder"]
+      "examples": ["Builder sb::newline -> Builder"]
     },
     {
       "name": "space",
@@ -144,7 +144,7 @@
       "params": [],
       "returns": [{"name": "sb2", "type": "StringBuilder", "description": "Updated builder"}],
       "errors": [],
-      "examples": ["builder sb::space -> builder"]
+      "examples": ["Builder sb::space -> Builder"]
     },
     {
       "name": "with_capacity",
@@ -154,7 +154,7 @@
       "params": [{"name": "capacity", "type": "i64", "description": "Initial buffer size"}],
       "returns": [{"name": "sb", "type": "StringBuilder", "description": "New empty builder"}],
       "errors": [],
-      "examples": ["1024 sb::with_capacity -> builder"]
+      "examples": ["1024 sb::with_capacity -> Builder"]
     }
   ]
 }

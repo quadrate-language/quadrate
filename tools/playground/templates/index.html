@@ -472,12 +472,12 @@
                         <h3>Variables</h3>
                         <p>Use <code>-></code> to store a value in a variable, then use the variable name to push it back.</p>
                         <div class="quick-ref-example">
-                            <code>42 -> x</code>
-                            <span class="result">store 42 in x</span>
+                            <code>42 -> X</code>
+                            <span class="result">store 42 in X</span>
                         </div>
                         <div class="quick-ref-example">
-                            <code>x x *</code>
-                            <span class="result">push x twice, multiply → 1764</span>
+                            <code>X X *</code>
+                            <span class="result">push X twice, multiply → 1764</span>
                         </div>
                     </div>
                     <div class="quick-ref-section">
@@ -560,15 +560,15 @@
                             <span class="result">create an instance</span>
                         </div>
                         <div class="quick-ref-example">
-                            <code>p &lt;&lt;x</code>
-                            <span class="result">read field x from p</span>
+                            <code>P &lt;&lt;x</code>
+                            <span class="result">read field x from P</span>
                         </div>
                         <div class="quick-ref-example">
-                            <code>p 5.0 &gt;&gt;x -> p</code>
+                            <code>P 5.0 &gt;&gt;x -> P</code>
                             <span class="result">write field x (returns struct)</span>
                         </div>
                         <div class="quick-ref-example">
-                            <code>p 5.0 &gt;&gt;x!</code>
+                            <code>P 5.0 &gt;&gt;x!</code>
                             <span class="result">write field x (no return)</span>
                         </div>
                         <div class="quick-ref-example">
@@ -583,7 +583,7 @@
                             <span class="result">print a string</span>
                         </div>
                         <div class="quick-ref-example">
-                            <code>$"Hello {name}!"</code>
+                            <code>$"Hello {Name}!"</code>
                             <span class="result">string interpolation</span>
                         </div>
                         <div class="quick-ref-example">
@@ -628,7 +628,7 @@
                     <div class="quick-ref-section">
                         <h3>Switch</h3>
                         <div class="quick-ref-example">
-                            <code>x switch { 1 { "one" } 2 { "two" } }</code>
+                            <code>X switch { 1 { "one" } 2 { "two" } }</code>
                             <span class="result">match value against cases</span>
                         </div>
                     </div>
@@ -639,7 +639,7 @@
                             <span class="result">generic struct</span>
                         </div>
                         <div class="quick-ref-example">
-                            <code>42 Box -> b</code>
+                            <code>42 Box -> B</code>
                             <span class="result">type inferred from value</span>
                         </div>
                     </div>
@@ -1011,32 +1011,32 @@ fn main() {
 // Use -> to store, then use the name to retrieve
 fn main() {
 	// Store a value
-	42 -> answer
-	"The answer is " print answer print nl
+	42 -> Answer
+	"The answer is " print Answer print nl
 
 	// Variables can be reassigned
-	10 -> x
-	x x * -> x
-	"10 squared is " print x print nl
+	10 -> X
+	X X * -> X
+	"10 squared is " print X print nl
 
 	// Use in calculations
-	5 -> width
-	3 -> height
-	width height * -> area
-	"Area: " print area print nl
+	5 -> Width
+	3 -> Height
+	Width Height * -> Area
+	"Area: " print Area print nl
 }`,
 
             conditionals: `// Conditionals use if/else with comparison operators
 fn main() {
-	10 -> x
+	10 -> X
 
 	// Simple if
-	x 5 > if {
+	X 5 > if {
 		"x is greater than 5" print nl
 	}
 
 	// If-else
-	x 2 % 0 == if {
+	X 2 % 0 == if {
 		"x is even" print nl
 	} else {
 		"x is odd" print nl
@@ -1076,11 +1076,11 @@ fn main() {
 
 	// Infinite loop with break
 	"Loop: " print
-	0 -> x
+	0 -> X
 	loop {
-		x 5 >= if { break }
-		x print " " print
-		x 1 + -> x
+		X 5 >= if { break }
+		X print " " print
+		X 1 + -> X
 	}
 	nl
 }`,
@@ -1136,11 +1136,11 @@ fn main() {
 
             factorial: `// Factorial: n! = n * (n-1) * ... * 1
 def factorial(n:i64 -- i64) {
-	1 -> result
+	1 -> Result
 	1 n 1 + 1 for i {
-		result i * -> result
+		Result i * -> Result
 	}
-	result
+	Result
 }
 
 fn main() {
@@ -1179,9 +1179,9 @@ fn main() {
 
 	// divmod returns 2 values
 	"17 divided by 5:" print nl
-	17 5 divmod -> rem -> quot
-	"  Quotient:  " print quot print nl
-	"  Remainder: " print rem print nl
+	17 5 divmod -> Rem -> Quot
+	"  Quotient:  " print Quot print nl
+	"  Remainder: " print Rem print nl
 	nl
 
 	// Named params make the swap clear
@@ -1192,9 +1192,9 @@ fn main() {
 
 	// minmax returns both bounds
 	"Min and max of 7, 3:" print nl
-	7 3 minmax -> max -> min
-	"  Min: " print min print nl
-	"  Max: " print max print nl
+	7 3 minmax -> Max -> Min
+	"  Min: " print Min print nl
+	"  Max: " print Max print nl
 }`,
 
             structs: `// Structs group related data together
@@ -1236,18 +1236,18 @@ fn main() {
 	Point {
 		x = 3.0
 		y = 4.0
-	} -> p
+	} -> P
 
-	"Point p: " print p show nl
+	"Point p: " print P show nl
 
 	// Access individual fields with @
-	"p.x = " print p <<x print nl
-	"p.y = " print p <<y print nl
+	"p.x = " print P <<x print nl
+	"p.y = " print P <<y print nl
 	nl
 
 	// Call method - Point goes on stack first
 	"Distance from origin: " print
-	p magnitude print nl  // 5.0 (3-4-5 triangle)
+	P magnitude print nl  // 5.0 (3-4-5 triangle)
 	nl
 
 	// Inline construction with method call
@@ -1262,9 +1262,9 @@ fn main() {
 	Point {
 		x = 0.0
 		y = 0.0
-	} -> origin
+	} -> Origin
 	"Distance from origin to p: " print
-	p origin distance_to print nl
+	P Origin distance_to print nl
 }`,
 
             bubblesort: `// Bubble Sort using named parameters
@@ -1281,15 +1281,15 @@ def order2(a:i64 b:i64 -- i64 i64) {
 // Sort 3 values using bubble sort passes
 def sort3(a:i64 b:i64 c:i64 -- i64 i64 i64) {
 	// Pass 1: order b and c
-	b c order2 -> c -> b
+	b c order2 -> C -> B
 
 	// Pass 2: order a and b
-	a b order2 -> b -> a
+	a B order2 -> B -> A
 
 	// Pass 3: order b and c again
-	b c order2 -> c -> b
+	B C order2 -> C -> B
 
-	a b c
+	A B C
 }
 
 fn main() {
@@ -1300,26 +1300,26 @@ fn main() {
 	// Sort 2 values
 	"Sort [5, 3]: " print
 	5 3 order2
-	-> b -> a
-	a print " " print b print nl
+	-> B -> A
+	A print " " print B print nl
 
 	// Sort 3 values
 	"Sort [7, 2, 9]: " print
 	7 2 9 sort3
-	-> c -> b -> a
-	a print " " print b print " " print c print nl
+	-> C -> B -> A
+	A print " " print B print " " print C print nl
 
 	// Reverse order
 	"Sort [9, 5, 1]: " print
 	9 5 1 sort3
-	-> c -> b -> a
-	a print " " print b print " " print c print nl
+	-> C -> B -> A
+	A print " " print B print " " print C print nl
 
 	// Already sorted
 	"Sort [1, 2, 3]: " print
 	1 2 3 sort3
-	-> c -> b -> a
-	a print " " print b print " " print c print nl
+	-> C -> B -> A
+	A print " " print B print " " print C print nl
 
 	nl
 	"Named params make the logic readable!" print nl

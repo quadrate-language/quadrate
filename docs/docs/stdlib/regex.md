@@ -36,7 +36,7 @@ Compile and test if pattern matches string.
 **Example:**
 
 ```qd
-"hello.*" "hello world" regex::is_match!  // result
+"hello.*" "hello world" regex::is_match!  // Result
 ```
 ## Regex
 
@@ -71,7 +71,7 @@ Compile a regex pattern.
 **Example:**
 
 ```qd
-"[0-9]+" regex::compile!  // re
+"[0-9]+" regex::compile!  // Re
 ```
 
 ### Methods
@@ -94,7 +94,7 @@ Find first match in string. Returns start and end (exclusive) indices. Returns -
 **Example:**
 
 ```qd
-"[0-9]+" regex::compile! "abc123def" regex::find  // start end
+"[0-9]+" regex::compile! "abc123def" regex::find  // Start End
 ```
 
 ---
@@ -118,7 +118,7 @@ Find all non-overlapping matches. Returns array of start/end pairs and count. Ca
 **Example:**
 
 ```qd
-"[0-9]+" regex::compile! "a1b22c333" -1 regex::find_all  // results count
+"[0-9]+" regex::compile! "a1b22c333" -1 regex::find_all  // Results Count
 ```
 
 ---
@@ -156,7 +156,7 @@ Count non-overlapping matches in string.
 **Example:**
 
 ```qd
-"[0-9]+" regex::compile! "a1b22c333" regex::match_count  // n
+"[0-9]+" regex::compile! "a1b22c333" regex::match_count  // N
 ```
 
 ---
@@ -193,6 +193,6 @@ Replace all matches with replacement string.
 **Example:**
 
 ```qd
-"[0-9]+" regex::compile! "abc123def456" "#" regex::replace  // result
+"[0-9]+" regex::compile! "abc123def456" "#" regex::replace  // Result
 ```
 

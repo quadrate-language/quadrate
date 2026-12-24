@@ -27,7 +27,7 @@
       "params": [],
       "returns": [{"name": "s", "type": "str", "description": "URI string"}],
       "errors": [],
-      "examples": ["\"https://example.com/p\" uri::parse uri::build -> url"]
+      "examples": ["\"https://example.com/p\" uri::parse uri::build -> Url"]
     },
     {
       "name": "decode",
@@ -37,7 +37,7 @@
       "params": [{"name": "s", "type": "str", "description": "Percent-encoded string"}],
       "returns": [{"name": "decoded", "type": "str", "description": "Decoded string"}],
       "errors": [],
-      "examples": ["\"hello%20world\" uri::decode -> decoded"]
+      "examples": ["\"hello%20world\" uri::decode -> Decoded"]
     },
     {
       "name": "encode",
@@ -47,7 +47,7 @@
       "params": [{"name": "s", "type": "str", "description": "String to encode"}],
       "returns": [{"name": "encoded", "type": "str", "description": "Percent-encoded string"}],
       "errors": [],
-      "examples": ["\"hello world\" uri::encode -> encoded"]
+      "examples": ["\"hello world\" uri::encode -> Encoded"]
     },
     {
       "name": "parse",
@@ -57,7 +57,7 @@
       "params": [{"name": "s", "type": "str", "description": "URI string to parse"}],
       "returns": [{"name": "u", "type": "Uri", "description": "Parsed URI struct"}],
       "errors": [],
-      "examples": ["\"https://example.com:8080/path?q=1#top\" uri::parse -> u"]
+      "examples": ["\"https://example.com:8080/path?q=1#top\" uri::parse -> U"]
     },
     {
       "name": "query_get",
@@ -67,7 +67,7 @@
       "params": [{"name": "query", "type": "str", "description": "Query string (without leading '?')"}, {"name": "key", "type": "str", "description": "Parameter name to find"}],
       "returns": [{"name": "value", "type": "str", "description": "Parameter value (empty if not found)"}],
       "errors": [],
-      "examples": ["\"foo=bar&x=1\" \"foo\" uri::query_get -> val"]
+      "examples": ["\"foo=bar&x=1\" \"foo\" uri::query_get -> Val"]
     },
     {
       "name": "query_has",
@@ -77,7 +77,7 @@
       "params": [{"name": "query", "type": "str", "description": "Query string (without leading '?')"}, {"name": "key", "type": "str", "description": "Parameter name to find"}],
       "returns": [{"name": "exists", "type": "i64", "description": "1 if exists, 0 otherwise"}],
       "errors": [],
-      "examples": ["\"foo=bar&x=1\" \"foo\" uri::query_has -> exists"]
+      "examples": ["\"foo=bar&x=1\" \"foo\" uri::query_has -> Exists"]
     }
   ]
 }

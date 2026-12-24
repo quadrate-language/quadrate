@@ -24,7 +24,7 @@ Decode a percent-encoded string.
 **Example:**
 
 ```qd
-"hello%20world" uri::decode  // decoded
+"hello%20world" uri::decode  // Decoded
 ```
 
 ---
@@ -46,7 +46,7 @@ Percent-encode a string for use in URIs.
 **Example:**
 
 ```qd
-"hello world" uri::encode  // encoded
+"hello world" uri::encode  // Encoded
 ```
 
 ---
@@ -69,7 +69,7 @@ Get a query parameter value by key.
 **Example:**
 
 ```qd
-"foo=bar&x=1" "foo" uri::query_get  // val
+"foo=bar&x=1" "foo" uri::query_get  // Val
 ```
 
 ---
@@ -92,7 +92,7 @@ Check if a query parameter exists.
 **Example:**
 
 ```qd
-"foo=bar&x=1" "foo" uri::query_has  // exists
+"foo=bar&x=1" "foo" uri::query_has  // Exists
 ```
 ## Uri
 
@@ -128,7 +128,7 @@ Parse a URI string into components.
 **Example:**
 
 ```qd
-"https://example.com:8080/path?q=1#top" uri::parse  // u
+"https://example.com:8080/path?q=1#top" uri::parse  // U
 ```
 
 ### Methods
@@ -146,6 +146,6 @@ Build a URI string from components.
 **Example:**
 
 ```qd
-"https://example.com/p" uri::parse uri::build  // url
+"https://example.com/p" uri::parse uri::build  // Url
 ```
 

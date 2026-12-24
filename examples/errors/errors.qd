@@ -59,8 +59,8 @@ fn main() {
 	}
 
 	// The status is a value like any other: it can be bound now and tested later.
-	7 0 division -> status drop
-	"status " print status print ", ok? " print status ok print nl
+	7 0 division -> Status drop
+	"status " print Status print ", ok? " print Status ok print nl
 
 	// 'switch' reads the status itself, so specific codes get arms of their own.
 	1 0 division switch {

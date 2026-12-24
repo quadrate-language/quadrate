@@ -23,7 +23,7 @@
       "params": [],
       "returns": [{"name": "e", "type": "Error", "description": "The error"}],
       "errors": [],
-      "examples": ["error::last -> failure"]
+      "examples": ["error::last -> Failure"]
     },
     {
       "name": "new",
@@ -33,7 +33,7 @@
       "params": [{"name": "msg", "type": "str", "description": "The message"}, {"name": "code", "type": "i64", "description": "The code"}],
       "returns": [{"name": "e", "type": "Error", "description": "The error"}],
       "errors": [],
-      "examples": ["\"disk full\" 5 error::new -> e"]
+      "examples": ["\"disk full\" 5 error::new -> E"]
     },
     {
       "name": "root",
@@ -43,17 +43,17 @@
       "params": [],
       "returns": [{"name": "r", "type": "Error", "description": "The root cause, or the error itself when it wrapped nothing"}],
       "errors": [],
-      "examples": ["e error::root <<code -> original_code"]
+      "examples": ["E error::root <<code -> OriginalCode"]
     },
     {
       "name": "wrap",
       "signature": "(e:Error) wrap(msg:str -- wrapped:Error)",
       "failable": false,
-      "description": "Wrap an error in context from the frame that caught it.  The wrapped error keeps the original's code, so a caller matching on it in a `switch` still matches; the message reads \"context: original\"; and `cause` holds the error wrapped. Re-raise the result with `panic`, which the compiler reads as diverging, so the arm needs nothing after it: `e <<message e <<code panic`.",
+      "description": "Wrap an error in context from the frame that caught it.  The wrapped error keeps the original's code, so a caller matching on it in a `switch` still matches; the message reads \"context: original\"; and `cause` holds the error wrapped. Re-raise the result with `panic`, which the compiler reads as diverging, so the arm needs nothing after it: `E <<message E <<code panic`.",
       "params": [{"name": "msg", "type": "str", "description": "The context to add"}],
       "returns": [{"name": "wrapped", "type": "Error", "description": "The wrapped error"}],
       "errors": [],
-      "examples": ["e \"cannot save the document\" error::wrap -> wrapped"]
+      "examples": ["E \"cannot save the document\" error::wrap -> Wrapped"]
     }
   ]
 }

@@ -81,8 +81,8 @@ fn divide(a:i64 b:i64 -- result:i64)! {
 }
 
 fn main() {
-	10 0 divide -> status -> q
-	status ok if { q print nl } else { "failed with code " print status print nl }
+	10 0 divide -> Status -> Q
+	Status ok if { Q print nl } else { "failed with code " print Status print nl }
 }
 ```
 
@@ -233,8 +233,8 @@ fn main() {
 		print nl
 	} else {
 		drop
-		err -> code -> msg
-		"Error: " print msg print " (code " print code print ")" print nl
+		err -> Code -> Msg
+		"Error: " print Msg print " (code " print Code print ")" print nl
 	}
 }
 ```
@@ -310,8 +310,8 @@ To inspect the error details, use `err` in the error branch:
 	}
 	_ {
 		drop
-		err -> code -> msg
-		"Error: " print msg print " (code " print code print ")" print nl
+		err -> Code -> Msg
+		"Error: " print Msg print " (code " print Code print ")" print nl
 	}
 }
 ```

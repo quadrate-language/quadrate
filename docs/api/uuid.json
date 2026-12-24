@@ -16,7 +16,7 @@
       "params": [{"name": "s", "type": "str", "description": "String to check"}],
       "returns": [{"name": "valid", "type": "i64", "description": "1 if valid format, 0 otherwise"}],
       "errors": [],
-      "examples": ["\"550e8400-e29b-41d4-a716-446655440000\" uuid::is_valid -> result"]
+      "examples": ["\"550e8400-e29b-41d4-a716-446655440000\" uuid::is_valid -> Result"]
     },
     {
       "name": "v4",
@@ -26,7 +26,7 @@
       "params": [],
       "returns": [{"name": "uuid", "type": "str", "description": "UUID string (36 chars)"}],
       "errors": [],
-      "examples": ["uuid::v4 -> id"]
+      "examples": ["uuid::v4 -> Id"]
     },
     {
       "name": "v4_seeded",
@@ -36,7 +36,7 @@
       "params": [{"name": "seed", "type": "i64", "description": "Seed value"}],
       "returns": [{"name": "uuid", "type": "str", "description": "UUID string (36 chars)"}],
       "errors": [],
-      "examples": ["12345 uuid::v4_seeded -> id"]
+      "examples": ["12345 uuid::v4_seeded -> Id"]
     }
   ]
 }

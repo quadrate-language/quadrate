@@ -101,22 +101,22 @@ Use `$"..."` to embed expressions in strings:
 
 ```qd
 fn main() {
-	"World" -> name
-	42 -> age
-	$"Hello, {name}!" print nl     // "Hello, World!"
-	$"Age: {age}" print nl         // "Age: 42"
-	10 20 + -> sum
-	$"Sum: {sum}" print nl         // "Sum: 30"
+	"World" -> Name
+	42 -> Age
+	$"Hello, {Name}!" print nl     // "Hello, World!"
+	$"Age: {Age}" print nl         // "Age: 42"
+	10 20 + -> Sum
+	$"Sum: {Sum}" print nl         // "Sum: 30"
 }
 ```
 
-Each `{...}` names a variable or constant, and its value is converted to a string whatever its type. It is a name, not an expression: compute `x + y` into a local first. The `sb` module is auto-imported when `$"..."` is used.
+Each `{...}` names a variable or constant, and its value is converted to a string whatever its type. It is a name, not an expression: compute `X + Y` into a local first. The `sb` module is auto-imported when `$"..."` is used.
 
 ### Choosing a string method
 
 | Method | Best for |
 |--------|----------|
-| `$"Hello {name}"` | Formatting with embedded values |
+| `$"Hello {Name}"` | Formatting with embedded values |
 | `"a" "b" strings::concat` | Simple two-string join |
 | `sb::new` / `append` / `finish` | Building strings in loops or incrementally |
 

@@ -6,11 +6,11 @@
 
 <!-- doccheck: page-context fn ascending(a:i64 b:i64 -- order:i64) { - } -->
 
-<!-- doccheck: page-setup [5 2 8 1] -> arr -->
+<!-- doccheck: page-setup [5 2 8 1] -> Arr -->
 
-<!-- doccheck: page-setup [5.0 2.0 8.0 1.0] -> farr -->
+<!-- doccheck: page-setup [5.0 2.0 8.0 1.0] -> Farr -->
 
-<!-- doccheck: page-setup ["b" "a" "c" "d"] -> strs -->
+<!-- doccheck: page-setup ["b" "a" "c" "d"] -> Strs -->
 
 Sorting algorithms for arrays.
 Every entry point takes a `[]T` -- `[]i64`, `[]f64` or `[]str` -- and nothing takes a count
@@ -33,7 +33,7 @@ Sort an array of i64 by a comparator (quicksort). The comparator returns a negat
 **Example:**
 
 ```qd
-arr &by_length sort::by
+Arr &by_length sort::by
 ```
 
 ---
@@ -51,7 +51,7 @@ Sort an array of f64 in ascending order (quicksort).
 **Example:**
 
 ```qd
-farr sort::floats
+Farr sort::floats
 ```
 
 ---
@@ -69,7 +69,7 @@ Sort an array of f64 in descending order (quicksort).
 **Example:**
 
 ```qd
-farr sort::floats_desc
+Farr sort::floats_desc
 ```
 
 ---
@@ -87,7 +87,7 @@ Sort an array of i64 in ascending order (quicksort).
 **Example:**
 
 ```qd
-arr sort::ints
+Arr sort::ints
 ```
 
 ---
@@ -105,7 +105,7 @@ Sort an array of i64 in descending order (quicksort).
 **Example:**
 
 ```qd
-arr sort::ints_desc
+Arr sort::ints_desc
 ```
 
 ---
@@ -127,7 +127,7 @@ Check if array of i64 is sorted in ascending order.
 **Example:**
 
 ```qd
-arr sort::is_sorted  // result
+Arr sort::is_sorted  // Result
 ```
 
 ---
@@ -150,7 +150,7 @@ Whether an array of i64 is sorted according to a comparator.
 **Example:**
 
 ```qd
-arr &by_length sort::is_sorted_by print nl
+Arr &by_length sort::is_sorted_by print nl
 ```
 
 ---
@@ -172,7 +172,7 @@ Check if array of f64 is sorted in ascending order.
 **Example:**
 
 ```qd
-farr sort::is_sorted_floats  // result
+Farr sort::is_sorted_floats  // Result
 ```
 
 ---
@@ -196,7 +196,7 @@ Find the index of the first element not ordered before `needle` (binary search l
 **Example:**
 
 ```qd
-arr 42 &ascending sort::lower_bound_by print nl
+Arr 42 &ascending sort::lower_bound_by print nl
 ```
 
 ---
@@ -218,7 +218,7 @@ Find maximum value in array.
 **Example:**
 
 ```qd
-arr sort::max  // val
+Arr sort::max  // Val
 ```
 
 ---
@@ -240,7 +240,7 @@ Find minimum value in array.
 **Example:**
 
 ```qd
-arr sort::min  // val
+Arr sort::min  // Val
 ```
 
 ---
@@ -258,7 +258,7 @@ Reverse an array in place.
 **Example:**
 
 ```qd
-arr sort::reverse
+Arr sort::reverse
 ```
 
 ---
@@ -281,7 +281,7 @@ Binary search for value in sorted array.
 **Example:**
 
 ```qd
-arr 42 sort::search  // idx
+Arr 42 sort::search  // Idx
 ```
 
 ---
@@ -299,7 +299,7 @@ Sort an array of strings in ascending alphabetical order.
 **Example:**
 
 ```qd
-strs sort::strings
+Strs sort::strings
 ```
 
 ---
@@ -317,7 +317,7 @@ Sort an array of strings in descending alphabetical order.
 **Example:**
 
 ```qd
-strs sort::strings_desc
+Strs sort::strings_desc
 ```
 
 ---
@@ -339,5 +339,5 @@ Remove adjacent duplicate i64 values in-place (array must be sorted).
 **Example:**
 
 ```qd
-arr sort::unique  // new_count
+Arr sort::unique  // NewCount
 ```

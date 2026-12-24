@@ -62,7 +62,7 @@
       "params": [{"name": "s", "type": "str", "description": "Input string"}],
       "returns": [{"name": "crc", "type": "i64", "description": "CRC32 checksum"}],
       "errors": [],
-      "examples": ["\"Hello\" crypto::crc32 -> crc"]
+      "examples": ["\"Hello\" crypto::crc32 -> Crc"]
     },
     {
       "name": "crc32_hex",
@@ -132,7 +132,7 @@
       "params": [{"name": "key", "type": "str", "description": "Secret key"}, {"name": "message", "type": "str", "description": "Message to authenticate"}],
       "returns": [{"name": "mac", "type": "str", "description": "64-character hex HMAC"}],
       "errors": [],
-      "examples": ["\"Jefe\" \"what do ya want for nothing?\" crypto::hmac_sha256! -> mac"]
+      "examples": ["\"Jefe\" \"what do ya want for nothing?\" crypto::hmac_sha256! -> Mac"]
     },
     {
       "name": "hmac_sha512",
@@ -142,7 +142,7 @@
       "params": [{"name": "key", "type": "str", "description": "Secret key"}, {"name": "message", "type": "str", "description": "Message to authenticate"}],
       "returns": [{"name": "mac", "type": "str", "description": "128-character hex HMAC"}],
       "errors": [],
-      "examples": ["\"Jefe\" \"what do ya want for nothing?\" crypto::hmac_sha512! -> mac"]
+      "examples": ["\"Jefe\" \"what do ya want for nothing?\" crypto::hmac_sha512! -> Mac"]
     },
     {
       "name": "md5",
@@ -152,7 +152,7 @@
       "params": [{"name": "s", "type": "str", "description": "Input string"}],
       "returns": [{"name": "hash", "type": "str", "description": "32-character hex string"}],
       "errors": [],
-      "examples": ["\"Hello\" crypto::md5! -> hash"]
+      "examples": ["\"Hello\" crypto::md5! -> Hash"]
     },
     {
       "name": "release",
@@ -202,7 +202,7 @@
       "params": [{"name": "s", "type": "str", "description": "Input string"}],
       "returns": [{"name": "hash", "type": "str", "description": "64-character hex string"}],
       "errors": [],
-      "examples": ["\"Hello\" crypto::sha256! -> hash"]
+      "examples": ["\"Hello\" crypto::sha256! -> Hash"]
     },
     {
       "name": "sha256_bytes",

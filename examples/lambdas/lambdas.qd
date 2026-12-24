@@ -2,16 +2,16 @@
 // Demonstrates first-class functions in Quadrate
 fn main() {
 	// Define an anonymous function and store it in a variable
-	fn (i64 -- i64) { 2 * } -> double
+	fn (i64 -- i64) { 2 * } -> Double
 
 	// Call it using the 'call' instruction
 	"5 doubled:" print nl
-	5 double call print nl
+	5 Double call print nl
 
 	// Reuse the same function multiple times
 	"Doubling 1 through 5:" print nl
 	1 6 1 for i {
-		i double call print nl
+		i Double call print nl
 	}
 
 	// Anonymous functions can be used inline without storing

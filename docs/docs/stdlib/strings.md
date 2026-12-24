@@ -321,7 +321,7 @@ Convert C string pointer to Quadrate string.
 **Example:**
 
 ```qd
-2 mem::alloc! -> p  65 p 0 mem::set_byte  0 p 1 mem::set_byte  p strings::from_ptr  // s
+2 mem::alloc! -> P  65 P 0 mem::set_byte  0 P 1 mem::set_byte  P strings::from_ptr  // S
 ```
 
 ---
@@ -595,7 +595,7 @@ Join array of strings with delimiter.
 **Example:**
 
 ```qd
-"usr,bin" "," strings::split! "/" strings::join!  // path
+"usr,bin" "," strings::split! "/" strings::join!  // Path
 ```
 
 ---

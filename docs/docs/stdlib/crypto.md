@@ -27,7 +27,7 @@ One-shot CRC32 of a string.
 **Example:**
 
 ```qd
-"Hello" crypto::crc32  // crc
+"Hello" crypto::crc32  // Crc
 ```
 
 ---
@@ -50,7 +50,7 @@ Compute HMAC-SHA256.
 **Example:**
 
 ```qd
-"Jefe" "what do ya want for nothing?" crypto::hmac_sha256!  // mac
+"Jefe" "what do ya want for nothing?" crypto::hmac_sha256!  // Mac
 ```
 
 ---
@@ -73,7 +73,7 @@ Compute HMAC-SHA512.
 **Example:**
 
 ```qd
-"Jefe" "what do ya want for nothing?" crypto::hmac_sha512!  // mac
+"Jefe" "what do ya want for nothing?" crypto::hmac_sha512!  // Mac
 ```
 
 ---
@@ -95,7 +95,7 @@ One-shot MD5 of a string. Note: MD5 is cryptographically broken. Use only for ch
 **Example:**
 
 ```qd
-"Hello" crypto::md5!  // hash
+"Hello" crypto::md5!  // Hash
 ```
 
 ---
@@ -117,7 +117,7 @@ One-shot SHA-256 of a string.
 **Example:**
 
 ```qd
-"Hello" crypto::sha256!  // hash
+"Hello" crypto::sha256!  // Hash
 ```
 
 ---

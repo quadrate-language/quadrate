@@ -2,17 +2,17 @@
 
 <!-- doccheck: page-context use time -->
 
-<!-- doccheck: page-setup 1700000000 -> ts1 -->
+<!-- doccheck: page-setup 1700000000 -> Ts1 -->
 
-<!-- doccheck: page-setup 1700086400 -> ts2 -->
+<!-- doccheck: page-setup 1700086400 -> Ts2 -->
 
-<!-- doccheck: page-setup 1700000000 -> start_ts -->
+<!-- doccheck: page-setup 1700000000 -> StartTs -->
 
-<!-- doccheck: page-setup 1700086400 -> end_ts -->
+<!-- doccheck: page-setup 1700086400 -> EndTs -->
 
-<!-- doccheck: page-setup 1700000000 -> start_time -->
+<!-- doccheck: page-setup 1700000000 -> StartTime -->
 
-<!-- doccheck: page-setup 1700086400 -> end_time -->
+<!-- doccheck: page-setup 1700086400 -> EndTime -->
 
 Time operations and duration constants.
 
@@ -162,7 +162,7 @@ Check if timestamp is after another.
 **Example:**
 
 ```qd
-ts1 ts2 time::after print
+Ts1 Ts2 time::after print
 ```
 
 ---
@@ -185,7 +185,7 @@ Check if timestamp is before another.
 **Example:**
 
 ```qd
-ts1 ts2 time::before print
+Ts1 Ts2 time::before print
 ```
 
 ---
@@ -257,7 +257,7 @@ Get number of full days between two timestamps.
 **Example:**
 
 ```qd
-end_ts start_ts time::days_between print
+EndTs StartTs time::days_between print
 ```
 
 ---
@@ -396,7 +396,7 @@ Get number of full hours between two timestamps.
 **Example:**
 
 ```qd
-end_ts start_ts time::hours_between print
+EndTs StartTs time::hours_between print
 ```
 
 ---
@@ -502,7 +502,7 @@ Get current time in microseconds since epoch.
 **Example:**
 
 ```qd
-time::micros  // us
+time::micros  // Us
 ```
 
 ---
@@ -520,7 +520,7 @@ Get current time in milliseconds since epoch.
 **Example:**
 
 ```qd
-time::millis  // ms
+time::millis  // Ms
 ```
 
 ---
@@ -582,7 +582,7 @@ Get current time in nanoseconds since epoch.
 **Example:**
 
 ```qd
-time::now  // start
+time::now  // Start
 ```
 
 ---
@@ -609,7 +609,7 @@ Parse string to timestamp using strptime format string. The whole input must mat
 **Example:**
 
 ```qd
-"2024-01-15" "%Y-%m-%d" time::parse!  // ts
+"2024-01-15" "%Y-%m-%d" time::parse!  // Ts
 ```
 
 ---
@@ -632,7 +632,7 @@ Check if two timestamps are on the same day.
 **Example:**
 
 ```qd
-ts1 ts2 time::same_day print
+Ts1 Ts2 time::same_day print
 ```
 
 ---
@@ -717,7 +717,7 @@ Get difference between two timestamps in seconds.
 **Example:**
 
 ```qd
-end_time start_time time::sub print
+EndTime StartTime time::sub print
 ```
 
 ---

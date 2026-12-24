@@ -12,32 +12,32 @@
 //
 // Create an empty vector with zero initialization:
 //
-//     Vec<i64> { data = null len = 0 cap = 0 } -> v
+//     Vec<i64> { data = null len = 0 cap = 0 } -> V
 //
 // ## Basic Operations
 //
 // Push elements (vector is returned, must be captured):
 //
-//     v 10 push! -> v
-//     v 20 push! -> v
+//     V 10 push! -> V
+//     V 20 push! -> V
 //
 // Get elements by index (0-indexed):
 //
-//     v 0 get! -> first_elem
+//     V 0 get! -> FirstElem
 //
 // Set elements by index:
 //
-//     v 0 100 set! -> v
+//     V 0 100 set! -> V
 //
 // Pop the last element:
 //
-//     v pop! -> v -> elem
+//     V pop! -> V -> Elem
 //
 // ## Memory Management
 //
 // Always call release when done to free memory:
 //
-//     v release
+//     V release
 
 use mem
 
@@ -54,7 +54,7 @@ pub struct Vec<T> {
 /// Push an element to the end of the vector.
 /// Automatically grows capacity when full (doubles size, starting at 8).
 /// Returns the updated vector which must be captured.
-/// @example v 42 push! -> v  // re-bind the returned vector
+/// @example V 42 push! -> V  // re-bind the returned vector
 pub def (v:Vec<T>) push<T>(elem:T -- v2:Vec<T>)! {
 	v <<len -> len
 	v <<cap -> cap
@@ -83,7 +83,7 @@ pub def (v:Vec<T>) push<T>(elem:T -- v2:Vec<T>)! {
 /// Pop and return the last element.
 /// Panics if the vector is empty.
 /// Returns both the element and the updated vector.
-/// @example v pop! -> elem v2
+/// @example V pop! -> Elem V2
 pub fn (v:Vec<T>) pop<T>( -- elem:T v2:Vec<T>)! {
 	v <<len -> len
 	v <<data -> data
@@ -102,7 +102,7 @@ pub fn (v:Vec<T>) pop<T>( -- elem:T v2:Vec<T>)! {
 
 /// Get element at index.
 /// Panics if index is out of bounds (< 0 or >= len).
-/// @example v 0 get! -> first
+/// @example V 0 get! -> First
 pub def (v:Vec<T>) get<T>(idx:i64 -- elem:T)! {
 	v <<len -> len
 	v <<data -> data
@@ -117,7 +117,7 @@ pub def (v:Vec<T>) get<T>(idx:i64 -- elem:T)! {
 /// Set element at index.
 /// Panics if index is out of bounds (< 0 or >= len).
 /// Returns the updated vector which must be captured.
-/// @example v 0 100 set! -> v  // re-bind the returned vector
+/// @example V 0 100 set! -> V  // re-bind the returned vector
 pub def (v:Vec<T>) set<T>(idx:i64 elem:T -- v2:Vec<T>)! {
 	v <<len -> len
 	v <<data -> data
@@ -132,7 +132,7 @@ pub def (v:Vec<T>) set<T>(idx:i64 elem:T -- v2:Vec<T>)! {
 }
 
 /// Get the number of elements in the vector.
-/// @example v length -> n
+/// @example V length -> N
 pub fn (v:Vec<T>) length<T>( -- n:i64) {
 	v <<len
 }
@@ -140,20 +140,20 @@ pub fn (v:Vec<T>) length<T>( -- n:i64) {
 /// Get the allocated capacity.
 /// Capacity is always >= length. The vector can hold
 /// up to 'capacity' elements before needing to reallocate.
-/// @example v capacity -> cap
+/// @example V capacity -> Cap
 pub fn (v:Vec<T>) capacity<T>( -- n:i64) {
 	v <<cap
 }
 
 /// Check if the vector is empty (length == 0).
-/// @example v is_empty if { "empty!" print nl }
+/// @example V is_empty if { "empty!" print nl }
 pub fn (v:Vec<T>) is_empty<T>( -- b:i64) {
 	v <<len 0 ==
 }
 
 /// Remove all elements, keeping allocated capacity.
 /// Useful for reusing a vector without reallocating.
-/// @example v reset -> v  // re-bind the returned vector
+/// @example V reset -> V  // re-bind the returned vector
 pub fn (v:Vec<T>) reset<T>( -- v2:Vec<T>) {
 	v <<len -> len
 	v <<data -> data
@@ -169,7 +169,7 @@ pub fn (v:Vec<T>) reset<T>( -- v2:Vec<T>) {
 /// IMPORTANT: Always call this when done with a vector
 /// to prevent memory leaks. After calling release,
 /// the vector should not be used.
-/// @example v release
+/// @example V release
 pub fn (v:Vec<T>) release<T>() {
 	v <<data -> data
 	v <<len -> len

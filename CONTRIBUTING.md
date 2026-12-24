@@ -72,10 +72,14 @@ Quadrate follows a consistent code style enforced by `.clang-format`:
 
 - **Indentation**: Tabs (width: 4)
 - **Brace style**: Attached (opening brace on same line)
-- **Naming conventions**:
+- **Naming conventions** (C/C++ code):
   - Classes/Namespaces: PascalCase (`Ast`, `Compiler`)
   - Functions/Variables: camelCase (`generate`, `tokenText`)
   - Constants: UPPER_SNAKE_CASE
+- **Naming conventions** (Quadrate code, see [the specification](docs/docs/specification.md#233-identifiers)):
+  - Structs, constants and variables (locals and `var` globals): PascalCase (`HttpRequest`, `MaxSize`, `FilePath`)
+  - Functions, function parameters and struct fields: snake_case (`read_file`, `max_retries`)
+  - Type parameters: single uppercase letters (`T`)
 - **Line length**: 120 characters maximum
 - **Pointer/Reference alignment**: Left (`int* ptr`, not `int *ptr`)
 

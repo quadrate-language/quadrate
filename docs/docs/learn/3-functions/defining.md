@@ -100,7 +100,7 @@ In a `def` every input must be named, since each one is bound. Naming an input i
 - **Plain `fn`** — the default: the body is a stack expression over its inputs, with
   [combinators](../2-stack/combinators.md) such as `keep` and `bi` where a value is used twice
 - **`fn` with `->`** — when a few inputs are needed by name: bind them at the top of the body,
-  top of stack first (`-> y2 -> x2` binds the last two inputs and leaves the rest on the stack)
+  top of stack first (`-> Y2 -> X2` binds the last two inputs and leaves the rest on the stack)
 - **`def`** — the exception: when all the inputs are used in an order the stack makes awkward,
   as in the formula above, and names read better than shuffling
 

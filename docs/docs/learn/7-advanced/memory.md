@@ -18,9 +18,9 @@ Use `mem::alloc` to allocate bytes:
 use mem
 
 fn main() {
-	1024 mem::alloc! -> buf  // Allocate 1024 bytes
+	1024 mem::alloc! -> Buf  // Allocate 1024 bytes
 	defer {
-		buf mem::free  // Free when function exits
+		Buf mem::free  // Free when function exits
 	}
 
 	// Use buffer...
@@ -72,22 +72,22 @@ Copy memory between buffers:
 use mem
 
 fn main() {
-	10 mem::alloc! -> src
-	10 mem::alloc! -> dst
+	10 mem::alloc! -> Src
+	10 mem::alloc! -> Dst
 	defer {
-		src mem::free dst mem::free
+		Src mem::free Dst mem::free
 	}
 
 	// Fill source
 	0 10 1 for i {
-		i src i mem::set_byte
+		i Src i mem::set_byte
 	}
 
 	// Copy to destination
-	dst src 10 mem::copy
+	Dst Src 10 mem::copy
 
 	// Verify
-	dst 5 mem::get_byte print nl  // 5
+	Dst 5 mem::get_byte print nl  // 5
 }
 ```
 
@@ -99,14 +99,14 @@ Fill memory with a value:
 use mem
 
 fn main() {
-	100 mem::alloc! -> buf
+	100 mem::alloc! -> Buf
 	defer {
-		buf mem::free
+		Buf mem::free
 	}
 
-	0 buf 100 mem::fill  // Zero all bytes
+	0 Buf 100 mem::fill  // Zero all bytes
 
-	buf 50 mem::get_byte print nl  // 0
+	Buf 50 mem::get_byte print nl  // 0
 }
 ```
 
@@ -143,12 +143,12 @@ struct StringBuffer {
 }
 
 fn sb_new(capacity:i64 -- sb:StringBuffer) {
-	-> capacity
-	capacity mem::alloc! -> data
+	-> Capacity
+	Capacity mem::alloc! -> Data
 	StringBuffer {
-		data = data
+		data = Data
 		len = 0
-		capacity = capacity
+		capacity = Capacity
 	}
 }
 
@@ -157,32 +157,32 @@ fn sb_free(sb:StringBuffer -- ) {
 }
 
 fn sb_append_byte(sb:StringBuffer byte:i64 -- ) {
-	-> byte -> sb
-	sb <<len sb <<capacity >= if {
+	-> Byte -> Sb
+	Sb <<len Sb <<capacity >= if {
 		// Need to grow
-		sb  sb <<data sb <<capacity 2 * mem::realloc!  >>data drop
-		sb  sb <<capacity 2 *  >>capacity drop
+		Sb  Sb <<data Sb <<capacity 2 * mem::realloc!  >>data drop
+		Sb  Sb <<capacity 2 *  >>capacity drop
 	}
-	byte sb <<data sb <<len mem::set_byte
-	sb  sb <<len 1 +  >>len drop
+	Byte Sb <<data Sb <<len mem::set_byte
+	Sb  Sb <<len 1 +  >>len drop
 }
 
 fn main() {
-	16 sb_new -> sb
+	16 sb_new -> Sb
 	defer {
-		sb sb_free
+		Sb sb_free
 	}
 
 	// Append "Hello"
-	sb 72 sb_append_byte   // H
-	sb 101 sb_append_byte  // e
-	sb 108 sb_append_byte  // l
-	sb 108 sb_append_byte  // l
-	sb 111 sb_append_byte  // o
+	Sb 72 sb_append_byte   // H
+	Sb 101 sb_append_byte  // e
+	Sb 108 sb_append_byte  // l
+	Sb 108 sb_append_byte  // l
+	Sb 111 sb_append_byte  // o
 
 	// Print length and contents
-	"len: " print sb <<len print nl
-	sb <<data sb <<len mem::to_string print nl  // "Hello"
+	"len: " print Sb <<len print nl
+	Sb <<data Sb <<len mem::to_string print nl  // "Hello"
 }
 ```
 
@@ -198,20 +198,20 @@ struct Pool {
 }
 
 fn pool_new(size:i64 -- pool:Pool) {
-	-> size
-	size mem::alloc! -> memory
+	-> Size
+	Size mem::alloc! -> Memory
 	Pool {
-		memory = memory
-		size = size
+		memory = Memory
+		size = Size
 		used = 0
 	}
 }
 
 fn pool_alloc(pool:Pool bytes:i64 -- offset:i64) {
-	-> bytes -> pool
-	pool <<used bytes + pool <<size <= if {
-		pool <<used
-		pool pool <<used bytes + >>used drop
+	-> Bytes -> MemPool
+	MemPool <<used Bytes + MemPool <<size <= if {
+		MemPool <<used
+		MemPool MemPool <<used Bytes + >>used drop
 	} else {
 		-1  // Out of memory
 	}
@@ -226,30 +226,30 @@ fn pool_free(pool:Pool -- ) {
 }
 
 fn main() {
-	1024 pool_new -> pool
+	1024 pool_new -> MemPool
 	defer {
-		pool pool_free
+		MemPool pool_free
 	}
 
 	// Allocate from pool (returns offset)
-	pool 100 pool_alloc -> off1
-	pool 200 pool_alloc -> off2
+	MemPool 100 pool_alloc -> Off1
+	MemPool 200 pool_alloc -> Off2
 
-	"off1: " print off1 print nl          // "off1: 0"
-	"off2: " print off2 print nl          // "off2: 100"
-	"pool used: " print pool <<used print nl  // "pool used: 300"
+	"off1: " print Off1 print nl          // "off1: 0"
+	"off2: " print Off2 print nl          // "off2: 100"
+	"pool used: " print MemPool <<used print nl  // "pool used: 300"
 
 	// Write to allocated regions
-	42 pool <<memory off1 mem::set_i64
-	99 pool <<memory off2 mem::set_i64
+	42 MemPool <<memory Off1 mem::set_i64
+	99 MemPool <<memory Off2 mem::set_i64
 
 	// Read back
-	pool <<memory off1 mem::get_i64 print nl  // 42
-	pool <<memory off2 mem::get_i64 print nl  // 99
+	MemPool <<memory Off1 mem::get_i64 print nl  // 42
+	MemPool <<memory Off2 mem::get_i64 print nl  // 99
 
 	// Reset pool for reuse
-	pool pool_reset
-	"after reset: " print pool <<used print nl  // "after reset: 0"
+	MemPool pool_reset
+	"after reset: " print MemPool <<used print nl  // "after reset: 0"
 }
 ```
 

@@ -2,9 +2,9 @@
 
 <!-- doccheck: page-context use net -->
 
-<!-- doccheck: page-setup 0 -> sock -->
+<!-- doccheck: page-setup 0 -> Sock -->
 
-<!-- doccheck: page-setup 0 -> server -->
+<!-- doccheck: page-setup 0 -> Server -->
 
 TCP network operations.
 Error codes: Ok=0 (success); error codes start at 2
@@ -45,7 +45,7 @@ Accept an incoming connection.
 **Example:**
 
 ```qd
-server net::accept!  // client
+Server net::accept!  // Client
 ```
 
 ---
@@ -63,7 +63,7 @@ Close socket and release resources.
 **Example:**
 
 ```qd
-sock net::close
+Sock net::close
 ```
 
 ---
@@ -91,7 +91,7 @@ Connect to a remote host, over IPv4 or IPv6.
 **Example:**
 
 ```qd
-"localhost" 8080 net::connect!  // sock
+"localhost" 8080 net::connect!  // Sock
 ```
 
 ---
@@ -118,7 +118,7 @@ Get the remote address and port of a connected socket.
 **Example:**
 
 ```qd
-sock net::get_peer_addr!  // addr port
+Sock net::get_peer_addr!  // Addr Port
 ```
 
 ---
@@ -145,7 +145,7 @@ Start listening for connections on a port.
 **Example:**
 
 ```qd
-8080 net::listen!  // server
+8080 net::listen!  // Server
 ```
 
 ---
@@ -171,7 +171,7 @@ Resolve a hostname to an IP address via DNS.
 **Example:**
 
 ```qd
-"example.com" net::lookup!  // ip
+"example.com" net::lookup!  // Ip
 ```
 
 ---
@@ -201,7 +201,7 @@ Receive data from socket. At the end of the stream, the data is "" and bytes_rea
 **Example:**
 
 ```qd
-sock 1024 net::receive!  // data n
+Sock 1024 net::receive!  // Data N
 ```
 
 ---
@@ -229,7 +229,7 @@ Send data over socket. All of it is sent, which may take several writes; a peer 
 **Example:**
 
 ```qd
-sock "Hello" net::send!  // n
+Sock "Hello" net::send!  // N
 ```
 
 ---
@@ -252,7 +252,7 @@ Enable or disable TCP keepalive on a socket.
 **Example:**
 
 ```qd
-sock 1 net::set_keepalive!
+Sock 1 net::set_keepalive!
 ```
 
 ---
@@ -275,7 +275,7 @@ Set send and receive timeout on a socket.
 **Example:**
 
 ```qd
-sock 5000 net::set_timeout!
+Sock 5000 net::set_timeout!
 ```
 
 ---
@@ -293,5 +293,5 @@ Shutdown socket for reading/writing.
 **Example:**
 
 ```qd
-sock net::shutdown
+Sock net::shutdown
 ```

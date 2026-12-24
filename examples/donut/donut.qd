@@ -58,12 +58,12 @@ fn shine(depth:f64 down:f64 across:f64 -- k:i64) { drop + neg 8.0 * cast<i64> cl
 // The point at ring angle phi (sp, cp) and tube angle theta (st, ct), drawn if it is on the
 // screen and nearer than what is there. Its normal is the same point on a ring of radius 0
 def speck(sp:f64 cp:f64 st:f64 ct:f64 t:Tilt z:[]f64 o:[]i64 -- ) {
-	ct 2.0 + -> h
-	cp h * sp h * st t rotate project cell -> q -> near
-	q 0 > if {
-		near z q nth > if {
-			z q near set
-			o q cp ct * sp ct * st t rotate shine set
+	ct 2.0 + -> H
+	cp H * sp H * st t rotate project cell -> Q -> Near
+	Q 0 > if {
+		Near z Q nth > if {
+			z Q Near set
+			o Q cp ct * sp ct * st t rotate shine set
 		}
 	}
 }
@@ -74,10 +74,10 @@ def ring(st:f64 ct:f64 t:Tilt z:[]f64 o:[]i64 -- ) {
 
 // A frame's output buffer: glyph numbers, 12 where there is no donut
 def torus(t:Tilt -- o:[]i64) {
-	[1760]f64 -> z  // Z-buffer
-	[1760]i64 fn { drop 12 } map -> o
-	0.0 90 fn { dup circle t z o ring 0.07 + } times drop
-	o
+	[1760]f64 -> Z  // Z-buffer
+	[1760]i64 fn { drop 12 } map -> O
+	0.0 90 fn { dup circle t Z O ring 0.07 + } times drop
+	O
 }
 
 fn main() {

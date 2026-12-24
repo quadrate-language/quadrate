@@ -26,13 +26,13 @@ handler that only wants `"id"` should keep using.
 use json
 
 fn main() {
-    "{\"name\": \"Alice\", \"tags\": [\"a\", \"b\"]}" json::parse! -> doc
+    "{\"name\": \"Alice\", \"tags\": [\"a\", \"b\"]}" json::parse! -> Doc
 
-    doc "name" json::get! json::as_str! print nl     // Alice
-    doc "tags" json::get! json::len print nl         // 2
-    doc "tags" json::get! 0 json::at! json::as_str! print nl  // a
+    Doc "name" json::get! json::as_str! print nl     // Alice
+    Doc "tags" json::get! json::len print nl         // 2
+    Doc "tags" json::get! 0 json::at! json::as_str! print nl  // a
 
-    doc 2 json::pretty print nl
+    Doc 2 json::pretty print nl
 }
 ```
 
@@ -43,11 +43,11 @@ Children are a linked list, so `first`/`next` walks them in linear time while
 `at` walks from the head on every call:
 
 ```qd
-doc json::first! -> c
+Doc json::first! -> C
 loop {
-    c json::name print ": " print c json::stringify print nl
-    c json::has_next 0 == if { break }
-    c json::next! -> c
+    C json::name print ": " print C json::stringify print nl
+    C json::has_next 0 == if { break }
+    C json::next! -> C
 }
 ```
 

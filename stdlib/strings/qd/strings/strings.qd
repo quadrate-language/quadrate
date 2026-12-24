@@ -150,7 +150,7 @@ import "libstrings.a" as "strings" {
 	/// Convert C string pointer to Quadrate string.
 	/// @param ptr ptr Pointer to null-terminated C string
 	/// @return str str Quadrate string
-	/// @example 2 mem::alloc! -> p  65 p 0 mem::set_byte  0 p 1 mem::set_byte  p strings::from_ptr -> s
+	/// @example 2 mem::alloc! -> P  65 P 0 mem::set_byte  0 P 1 mem::set_byte  P strings::from_ptr -> S
 	pub fn from_ptr(ptr:ptr -- str:str)
 
 	/// Join array of strings with delimiter.
@@ -158,7 +158,7 @@ import "libstrings.a" as "strings" {
 	/// @param delim str Delimiter string
 	/// @return result str Joined string
 	/// @error ErrAlloc Memory allocation failed
-	/// @example "usr,bin" "," strings::split! "/" strings::join! -> path
+	/// @example "usr,bin" "," strings::split! "/" strings::join! -> Path
 	pub fn join(parts:[]str delim:str -- result:str)!
 
 	/// Repeat string n times.

@@ -43,9 +43,9 @@ inline fn first(near:f64 far:f64 -- t:f64) { over past if { drop } else { nip du
 inline fn roots(hb:f64 sq:f64 -- near:f64 far:f64) { fn { neg } dip dup2 - rrot + }
 
 def hit(ox:f64 oy:f64 oz:f64 dx:f64 dy:f64 dz:f64 cx:f64 cy:f64 cz:f64 r:f64 -- t:f64) {
-	ox oy oz cx cy cz math::v3_sub -> ez -> ey -> ex
-	dx dy dz ex ey ez math::v3_dot
-	dup dup * ex ey ez math::v3_length_sq - r r * +  // hb, and the discriminant
+	ox oy oz cx cy cz math::v3_sub -> Ez -> Ey -> Ex
+	dx dy dz Ex Ey Ez math::v3_dot
+	dup dup * Ex Ey Ez math::v3_length_sq - r r * +  // hb, and the discriminant
 	dup 0.0 < if { drop2 -1.0 } else { math::sqrt roots first }
 }
 

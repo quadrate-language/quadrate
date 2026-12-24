@@ -1,6 +1,6 @@
 {
   "name": "log",
-  "description": "Logging module - structured logging with levels and rotation.  Provides: - Log levels: Debug, Info, Warn, Error - Structured key-value logging - Multiple outputs (stdout, files) - Log rotation (by size, daily, hourly) - Text and JSON formats  ## Example      use log      fn main() {         // Create logger         log::new! -> logger          // Basic logging         logger \"server started\" log::info         logger \"connection failed\" log::error          // Set minimum level         logger log::LevelWarn log::set_level          // Add file output with rotation         logger \"/var/log/app.log\" log::RotateDaily 0 7 log::add_file_rotate!          // Structured logging with key-value pairs         logger \"user login\" \"user\" \"alice\" \"ip\" \"192.168.1.1\" 2 log::info_kv          // JSON format         logger log::FormatJson log::set_format          // Cleanup         logger log::free     }",
+  "description": "Logging module - structured logging with levels and rotation.  Provides: - Log levels: Debug, Info, Warn, Error - Structured key-value logging - Multiple outputs (stdout, files) - Log rotation (by size, daily, hourly) - Text and JSON formats  ## Example      use log      fn main() {         // Create logger         log::new! -> Log          // Basic logging         Log \"server started\" log::info         Log \"connection failed\" log::error          // Set minimum level         Log log::LevelWarn log::set_level          // Add file output with rotation         Log \"/var/log/app.log\" log::RotateDaily 0 7 log::add_file_rotate!          // Structured logging with key-value pairs         Log \"user login\" \"user\" \"alice\" \"ip\" \"192.168.1.1\" 2 log::info_kv          // JSON format         Log log::FormatJson log::set_format          // Cleanup         Log log::free     }",
   "constants": [
     {
       "name": "ErrAlloc",
@@ -91,7 +91,7 @@
       "params": [{"name": "path", "type": "str", "description": "Log file path"}],
       "returns": [],
       "errors": [{"code": "ErrFile", "description": "Failed to open file"}],
-      "examples": ["logger \"/var/log/app.log\" log::add_file!"]
+      "examples": ["Log \"/var/log/app.log\" log::add_file!"]
     },
     {
       "name": "add_file_rotate",
@@ -101,7 +101,7 @@
       "params": [{"name": "path", "type": "str", "description": "Base log file path"}, {"name": "mode", "type": "i64", "description": "Rotation mode (RotateNone, RotateSize, RotateDaily, RotateHourly)"}, {"name": "max_size", "type": "i64", "description": "Max file size for RotateSize (bytes), 0 for time-based"}, {"name": "max_files", "type": "i64", "description": "Max rotated files to keep (0 = unlimited)"}],
       "returns": [],
       "errors": [{"code": "ErrFile", "description": "Failed to open file"}],
-      "examples": ["logger \"/var/log/app.log\" log::RotateDaily 0 7 log::add_file_rotate!"]
+      "examples": ["Log \"/var/log/app.log\" log::RotateDaily 0 7 log::add_file_rotate!"]
     },
     {
       "name": "check_rotate",
@@ -111,7 +111,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["logger log::check_rotate"]
+      "examples": ["Log log::check_rotate"]
     },
     {
       "name": "debug",
@@ -121,7 +121,7 @@
       "params": [{"name": "msg", "type": "str", "description": "Message to log"}],
       "returns": [],
       "errors": [],
-      "examples": ["logger \"processing item\" log::debug"]
+      "examples": ["Log \"processing item\" log::debug"]
     },
     {
       "name": "disable_stdout",
@@ -131,7 +131,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["logger log::disable_stdout"]
+      "examples": ["Log log::disable_stdout"]
     },
     {
       "name": "enable_stdout",
@@ -141,7 +141,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["logger log::enable_stdout"]
+      "examples": ["Log log::enable_stdout"]
     },
     {
       "name": "error",
@@ -151,7 +151,7 @@
       "params": [{"name": "msg", "type": "str", "description": "Message to log"}],
       "returns": [],
       "errors": [],
-      "examples": ["logger \"connection failed\" log::error"]
+      "examples": ["Log \"connection failed\" log::error"]
     },
     {
       "name": "flush",
@@ -161,7 +161,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["logger log::flush"]
+      "examples": ["Log log::flush"]
     },
     {
       "name": "free",
@@ -171,7 +171,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["logger log::free"]
+      "examples": ["Log log::free"]
     },
     {
       "name": "get_level",
@@ -181,7 +181,7 @@
       "params": [],
       "returns": [{"name": "level", "type": "i64", "description": "Current minimum level"}],
       "errors": [],
-      "examples": ["logger log::get_level -> level"]
+      "examples": ["Log log::get_level -> Level"]
     },
     {
       "name": "info",
@@ -191,7 +191,7 @@
       "params": [{"name": "msg", "type": "str", "description": "Message to log"}],
       "returns": [],
       "errors": [],
-      "examples": ["logger \"server started\" log::info"]
+      "examples": ["Log \"server started\" log::info"]
     },
     {
       "name": "log",
@@ -201,7 +201,7 @@
       "params": [{"name": "level", "type": "i64", "description": "Log level"}, {"name": "msg", "type": "str", "description": "Message to log"}],
       "returns": [],
       "errors": [],
-      "examples": ["logger log::LevelInfo \"custom message\" log::log"]
+      "examples": ["Log log::LevelInfo \"custom message\" log::log"]
     },
     {
       "name": "new",
@@ -211,7 +211,7 @@
       "params": [],
       "returns": [{"name": "logger", "type": "Logger", "description": "New logger handle"}],
       "errors": [],
-      "examples": ["log::new! -> logger"]
+      "examples": ["log::new! -> Log"]
     },
     {
       "name": "set_format",
@@ -221,7 +221,7 @@
       "params": [{"name": "format", "type": "i64", "description": "Format (FormatText or FormatJson)"}],
       "returns": [],
       "errors": [],
-      "examples": ["logger log::FormatJson log::set_format"]
+      "examples": ["Log log::FormatJson log::set_format"]
     },
     {
       "name": "set_level",
@@ -231,7 +231,7 @@
       "params": [{"name": "level", "type": "i64", "description": "Minimum level (LevelDebug, LevelInfo, LevelWarn, LevelError, LevelOff)"}],
       "returns": [],
       "errors": [],
-      "examples": ["logger log::LevelWarn log::set_level"]
+      "examples": ["Log log::LevelWarn log::set_level"]
     },
     {
       "name": "warn",
@@ -241,7 +241,7 @@
       "params": [{"name": "msg", "type": "str", "description": "Message to log"}],
       "returns": [],
       "errors": [],
-      "examples": ["logger \"connection timeout\" log::warn"]
+      "examples": ["Log \"connection timeout\" log::warn"]
     }
   ]
 }

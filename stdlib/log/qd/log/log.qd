@@ -13,29 +13,29 @@
 ///
 ///     fn main() {
 ///         // Create logger
-///         log::new! -> logger
+///         log::new! -> Log
 ///
 ///         // Basic logging
-///         logger "server started" log::info
-///         logger "connection failed" log::error
+///         Log "server started" log::info
+///         Log "connection failed" log::error
 ///
 ///         // Set minimum level
-///         logger log::LevelWarn log::set_level
+///         Log log::LevelWarn log::set_level
 ///
 ///         // Add file output with rotation
-///         logger "/var/log/app.log" log::RotateDaily 0 7 log::add_file_rotate!
+///         Log "/var/log/app.log" log::RotateDaily 0 7 log::add_file_rotate!
 ///
 ///         // Structured logging with key-value pairs
-///         logger "user login" "user" "alice" "ip" "192.168.1.1" 2 log::info_kv
+///         Log "user login" "user" "alice" "ip" "192.168.1.1" 2 log::info_kv
 ///
 ///         // JSON format
-///         logger log::FormatJson log::set_format
+///         Log log::FormatJson log::set_format
 ///
 ///         // Cleanup
-///         logger log::free
+///         Log log::free
 ///     }
 /// doccheck: page-context
-/// doccheck: page-setup log::new! -> logger
+/// doccheck: page-setup log::new! -> Log
 
 /// Log level: Debug (most verbose).
 pub const LevelDebug = 0
@@ -105,7 +105,7 @@ pub struct Logger {
 /// By default logs to stdout at Info level in text format.
 ///
 /// @return logger Logger New logger handle
-/// @example log::new! -> logger
+/// @example log::new! -> Log
 pub fn new( -- logger:Logger)! {
 	log::raw_new -> h
 	h 0 == if {
@@ -118,7 +118,7 @@ pub fn new( -- logger:Logger)! {
 
 /// Free logger resources.
 ///
-/// @example logger log::free
+/// @example Log log::free
 pub fn (logger:Logger) free() {
 	logger <<handle log::raw_free
 }
@@ -128,7 +128,7 @@ pub fn (logger:Logger) free() {
 /// Messages below this level are ignored.
 ///
 /// @param level i64 Minimum level (LevelDebug, LevelInfo, LevelWarn, LevelError, LevelOff)
-/// @example logger log::LevelWarn log::set_level
+/// @example Log log::LevelWarn log::set_level
 pub fn (logger:Logger) set_level(level:i64 -- ) {
 	logger <<handle log::raw_set_level
 }
@@ -136,7 +136,7 @@ pub fn (logger:Logger) set_level(level:i64 -- ) {
 /// Get current log level.
 ///
 /// @return level i64 Current minimum level
-/// @example logger log::get_level -> level
+/// @example Log log::get_level -> Level
 pub fn (logger:Logger) get_level( -- level:i64) {
 	logger <<handle log::raw_get_level
 }
@@ -144,21 +144,21 @@ pub fn (logger:Logger) get_level( -- level:i64) {
 /// Set output format.
 ///
 /// @param format i64 Format (FormatText or FormatJson)
-/// @example logger log::FormatJson log::set_format
+/// @example Log log::FormatJson log::set_format
 pub fn (logger:Logger) set_format(format:i64 -- ) {
 	logger <<handle log::raw_set_format
 }
 
 /// Enable stdout output (default).
 ///
-/// @example logger log::enable_stdout
+/// @example Log log::enable_stdout
 pub fn (logger:Logger) enable_stdout() {
 	logger <<handle log::raw_enable_stdout
 }
 
 /// Disable stdout output.
 ///
-/// @example logger log::disable_stdout
+/// @example Log log::disable_stdout
 pub fn (logger:Logger) disable_stdout() {
 	logger <<handle log::raw_disable_stdout
 }
@@ -167,7 +167,7 @@ pub fn (logger:Logger) disable_stdout() {
 ///
 /// @param path str Log file path
 /// @error ErrFile Failed to open file
-/// @example logger "/var/log/app.log" log::add_file!
+/// @example Log "/var/log/app.log" log::add_file!
 pub fn (logger:Logger) add_file(path:str -- )! {
 	logger <<handle log::raw_add_file -> err
 	err 0 != if {
@@ -182,7 +182,7 @@ pub fn (logger:Logger) add_file(path:str -- )! {
 /// @param max_size i64 Max file size for RotateSize (bytes), 0 for time-based
 /// @param max_files i64 Max rotated files to keep (0 = unlimited)
 /// @error ErrFile Failed to open file
-/// @example logger "/var/log/app.log" log::RotateDaily 0 7 log::add_file_rotate!
+/// @example Log "/var/log/app.log" log::RotateDaily 0 7 log::add_file_rotate!
 pub def (logger:Logger) add_file_rotate(path:str mode:i64 max_size:i64 max_files:i64 -- )! {
 	max_files max_size mode path logger <<handle log::raw_add_file_rotate -> err
 	err 0 != if {
@@ -193,7 +193,7 @@ pub def (logger:Logger) add_file_rotate(path:str mode:i64 max_size:i64 max_files
 /// Log a debug message.
 ///
 /// @param msg str Message to log
-/// @example logger "processing item" log::debug
+/// @example Log "processing item" log::debug
 pub fn (logger:Logger) debug(msg:str -- ) {
 	LevelDebug logger <<handle log::raw_log
 }
@@ -201,7 +201,7 @@ pub fn (logger:Logger) debug(msg:str -- ) {
 /// Log an info message.
 ///
 /// @param msg str Message to log
-/// @example logger "server started" log::info
+/// @example Log "server started" log::info
 pub fn (logger:Logger) info(msg:str -- ) {
 	LevelInfo logger <<handle log::raw_log
 }
@@ -209,7 +209,7 @@ pub fn (logger:Logger) info(msg:str -- ) {
 /// Log a warning message.
 ///
 /// @param msg str Message to log
-/// @example logger "connection timeout" log::warn
+/// @example Log "connection timeout" log::warn
 pub fn (logger:Logger) warn(msg:str -- ) {
 	LevelWarn logger <<handle log::raw_log
 }
@@ -217,7 +217,7 @@ pub fn (logger:Logger) warn(msg:str -- ) {
 /// Log an error message.
 ///
 /// @param msg str Message to log
-/// @example logger "connection failed" log::error
+/// @example Log "connection failed" log::error
 pub fn (logger:Logger) error(msg:str -- ) {
 	LevelError logger <<handle log::raw_log
 }
@@ -227,14 +227,14 @@ pub fn (logger:Logger) error(msg:str -- ) {
 ///
 /// @param level i64 Log level
 /// @param msg str Message to log
-/// @example logger log::LevelInfo "custom message" log::log
+/// @example Log log::LevelInfo "custom message" log::log
 pub fn (logger:Logger) log(level:i64 msg:str -- ) {
 	swap logger <<handle log::raw_log
 }
 
 /// Flush all outputs.
 ///
-/// @example logger log::flush
+/// @example Log log::flush
 pub fn (logger:Logger) flush() {
 	logger <<handle log::raw_flush
 }
@@ -243,7 +243,7 @@ pub fn (logger:Logger) flush() {
 ///
 /// Called automatically before each log, but can be called manually.
 ///
-/// @example logger log::check_rotate
+/// @example Log log::check_rotate
 pub fn (logger:Logger) check_rotate() {
 	logger <<handle log::raw_check_rotate
 }

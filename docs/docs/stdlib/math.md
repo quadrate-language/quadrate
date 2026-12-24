@@ -2,37 +2,37 @@
 
 <!-- doccheck: page-context use math -->
 
-<!-- doccheck: page-setup math::Vec2 { x = 3.0 y = 4.0 } -> v2 -->
+<!-- doccheck: page-setup math::Vec2 { x = 3.0 y = 4.0 } -> V2 -->
 
-<!-- doccheck: page-setup math::Vec2 { x = 1.0 y = 0.0 } -> other2 -->
+<!-- doccheck: page-setup math::Vec2 { x = 1.0 y = 0.0 } -> Other2 -->
 
-<!-- doccheck: page-setup math::Vec3 { x = 1.0 y = 2.0 z = 2.0 } -> v3 -->
+<!-- doccheck: page-setup math::Vec3 { x = 1.0 y = 2.0 z = 2.0 } -> V3 -->
 
-<!-- doccheck: page-setup math::Vec3 { x = 0.0 y = 1.0 z = 0.0 } -> other3 -->
+<!-- doccheck: page-setup math::Vec3 { x = 0.0 y = 1.0 z = 0.0 } -> Other3 -->
 
-<!-- doccheck: page-setup math::Vec4 { x = 1.0 y = 2.0 z = 2.0 w = 1.0 } -> v4 -->
+<!-- doccheck: page-setup math::Vec4 { x = 1.0 y = 2.0 z = 2.0 w = 1.0 } -> V4 -->
 
-<!-- doccheck: page-setup math::Vec4 { x = 0.0 y = 1.0 z = 0.0 w = 1.0 } -> other4 -->
+<!-- doccheck: page-setup math::Vec4 { x = 0.0 y = 1.0 z = 0.0 w = 1.0 } -> Other4 -->
 
-<!-- doccheck: page-setup math::quat_identity -> q -->
+<!-- doccheck: page-setup math::quat_identity -> Q -->
 
-<!-- doccheck: page-setup math::quat_identity -> other_q -->
+<!-- doccheck: page-setup math::quat_identity -> OtherQ -->
 
-<!-- doccheck: page-setup math::mat4_identity -> m -->
+<!-- doccheck: page-setup math::mat4_identity -> M -->
 
-<!-- doccheck: page-setup math::mat4_identity -> other_m -->
+<!-- doccheck: page-setup math::mat4_identity -> OtherM -->
 
-<!-- doccheck: page-setup math::Vec3 { x = 0.0 y = 1.0 z = 0.0 } -> axis -->
+<!-- doccheck: page-setup math::Vec3 { x = 0.0 y = 1.0 z = 0.0 } -> Axis -->
 
-<!-- doccheck: page-setup math::Vec3 { x = 0.0 y = 1.0 z = 0.0 } -> normal -->
+<!-- doccheck: page-setup math::Vec3 { x = 0.0 y = 1.0 z = 0.0 } -> Normal -->
 
-<!-- doccheck: page-setup math::Vec3 { x = 1.0 y = 0.0 z = 0.0 } -> point -->
+<!-- doccheck: page-setup math::Vec3 { x = 1.0 y = 0.0 z = 0.0 } -> Point -->
 
-<!-- doccheck: page-setup math::Vec3 { x = 0.0 y = 0.0 z = 5.0 } -> eye -->
+<!-- doccheck: page-setup math::Vec3 { x = 0.0 y = 0.0 z = 5.0 } -> Eye -->
 
-<!-- doccheck: page-setup math::Vec3 { x = 0.0 y = 0.0 z = 0.0 } -> target -->
+<!-- doccheck: page-setup math::Vec3 { x = 0.0 y = 0.0 z = 0.0 } -> Target -->
 
-<!-- doccheck: page-setup math::Vec3 { x = 0.0 y = 1.0 z = 0.0 } -> up -->
+<!-- doccheck: page-setup math::Vec3 { x = 0.0 y = 1.0 z = 0.0 } -> Up -->
 
 Mathematical functions and constants.
 
@@ -1374,7 +1374,7 @@ Create rotation matrix from quaternion.
 **Example:**
 
 ```qd
-other_q math::mat4_from_quat  // rot_mat
+OtherQ math::mat4_from_quat  // RotMat
 ```
 
 ---
@@ -1392,7 +1392,7 @@ Create identity Mat4.
 **Example:**
 
 ```qd
-math::mat4_identity  // m
+math::mat4_identity  // M
 ```
 
 ---
@@ -1416,7 +1416,7 @@ Create a look-at view matrix.
 **Example:**
 
 ```qd
-eye target up math::mat4_look_at  // view
+Eye Target Up math::mat4_look_at  // View
 ```
 
 ---
@@ -1443,7 +1443,7 @@ Create an orthographic projection matrix.
 **Example:**
 
 ```qd
--1.0 1.0 -1.0 1.0 0.1 100.0 math::mat4_orthographic  // proj
+-1.0 1.0 -1.0 1.0 0.1 100.0 math::mat4_orthographic  // Proj
 ```
 
 ---
@@ -1468,7 +1468,7 @@ Create a perspective projection matrix.
 **Example:**
 
 ```qd
-1.047 1.777 0.1 100.0 math::mat4_perspective  // proj
+1.047 1.777 0.1 100.0 math::mat4_perspective  // Proj
 ```
 
 ---
@@ -1490,7 +1490,7 @@ Create rotation Mat4 around X axis.
 **Example:**
 
 ```qd
-1.57 math::mat4_rotation_x  // m
+1.57 math::mat4_rotation_x  // M
 ```
 
 ---
@@ -1512,7 +1512,7 @@ Create rotation Mat4 around Y axis.
 **Example:**
 
 ```qd
-1.57 math::mat4_rotation_y  // m
+1.57 math::mat4_rotation_y  // M
 ```
 
 ---
@@ -1534,7 +1534,7 @@ Create rotation Mat4 around Z axis.
 **Example:**
 
 ```qd
-1.57 math::mat4_rotation_z  // m
+1.57 math::mat4_rotation_z  // M
 ```
 
 ---
@@ -1558,7 +1558,7 @@ Create scale Mat4.
 **Example:**
 
 ```qd
-1.0 1.0 1.0 math::mat4_scaling  // m
+1.0 1.0 1.0 math::mat4_scaling  // M
 ```
 
 ---
@@ -1582,7 +1582,7 @@ Create translation Mat4.
 **Example:**
 
 ```qd
-1.0 1.0 1.0 math::mat4_translation  // m
+1.0 1.0 1.0 math::mat4_translation  // M
 ```
 
 ---
@@ -1600,7 +1600,7 @@ Create zero Mat4.
 **Example:**
 
 ```qd
-math::mat4_zero  // m
+math::mat4_zero  // M
 ```
 
 ### Methods
@@ -1618,7 +1618,7 @@ Matrix determinant.
 **Example:**
 
 ```qd
-m determinant  // det
+M determinant  // Det
 ```
 
 ---
@@ -1636,7 +1636,7 @@ Matrix inverse.
 **Example:**
 
 ```qd
-m inverse  // m_inv
+M inverse  // MInv
 ```
 
 ---
@@ -1658,7 +1658,7 @@ Matrix multiplication.
 **Example:**
 
 ```qd
-m other_m mul  // product
+M OtherM mul  // Product
 ```
 
 ---
@@ -1680,7 +1680,7 @@ Transform a Vec3 point by this matrix (w=1).
 **Example:**
 
 ```qd
-m point transform_point  // transformed
+M Point transform_point  // Transformed
 ```
 
 ---
@@ -1702,7 +1702,7 @@ Transform a Vec4 by this matrix.
 **Example:**
 
 ```qd
-m other4 transform_vec4  // transformed
+M Other4 transform_vec4  // Transformed
 ```
 
 ---
@@ -1720,7 +1720,7 @@ Transpose this matrix.
 **Example:**
 
 ```qd
-m transpose  // m_t
+M transpose  // MT
 ```
 
 ## Quat
@@ -1756,7 +1756,7 @@ Create quaternion from axis and angle.
 **Example:**
 
 ```qd
-axis 1.57 math::quat_from_axis_angle  // q
+Axis 1.57 math::quat_from_axis_angle  // Q
 ```
 
 ---
@@ -1780,7 +1780,7 @@ Create quaternion from Euler angles (XYZ order).
 **Example:**
 
 ```qd
-0.0 1.57 0.0 math::quat_from_euler  // q
+0.0 1.57 0.0 math::quat_from_euler  // Q
 ```
 
 ---
@@ -1798,7 +1798,7 @@ Create identity quaternion (no rotation).
 **Example:**
 
 ```qd
-math::quat_identity  // q
+math::quat_identity  // Q
 ```
 
 ### Methods
@@ -1816,7 +1816,7 @@ Conjugate of this quaternion.
 **Example:**
 
 ```qd
-q conjugate  // q_conj
+Q conjugate  // QConj
 ```
 
 ---
@@ -1838,7 +1838,7 @@ Dot product with another quaternion.
 **Example:**
 
 ```qd
-q other_q dot  // d
+Q OtherQ dot  // D
 ```
 
 ---
@@ -1856,7 +1856,7 @@ Inverse of this quaternion.
 **Example:**
 
 ```qd
-q inverse  // q_inv
+Q inverse  // QInv
 ```
 
 ---
@@ -1874,7 +1874,7 @@ Length (magnitude) of this quaternion.
 **Example:**
 
 ```qd
-q length  // len
+Q length  // Len
 ```
 
 ---
@@ -1908,7 +1908,7 @@ Quaternion multiplication.
 **Example:**
 
 ```qd
-q other_q mul  // product
+Q OtherQ mul  // Product
 ```
 
 ---
@@ -1926,7 +1926,7 @@ Normalize this quaternion to unit length.
 **Example:**
 
 ```qd
-q normalize  // unit_q
+Q normalize  // UnitQ
 ```
 
 ---
@@ -1948,7 +1948,7 @@ Rotate a Vec3 by this quaternion.
 **Example:**
 
 ```qd
-q point rotate_vec3  // rotated
+Q Point rotate_vec3  // Rotated
 ```
 
 ---
@@ -1971,7 +1971,7 @@ Spherical linear interpolation to another quaternion.
 **Example:**
 
 ```qd
-q other_q 0.5 slerp  // mid
+Q OtherQ 0.5 slerp  // Mid
 ```
 
 ## Vec2
@@ -2039,7 +2039,7 @@ Create a Vec2 with all components set to one.
 **Example:**
 
 ```qd
-math::vec2_one  // v
+math::vec2_one  // V
 ```
 
 ---
@@ -2057,7 +2057,7 @@ Create a Vec2 with all components set to zero.
 **Example:**
 
 ```qd
-math::vec2_zero  // v
+math::vec2_zero  // V
 ```
 
 ### Methods
@@ -2079,7 +2079,7 @@ Add another Vec2 to this vector.
 **Example:**
 
 ```qd
-v2 other2 add  // sum
+V2 Other2 add  // Sum
 ```
 
 ---
@@ -2097,7 +2097,7 @@ Angle of this vector from positive X axis.
 **Example:**
 
 ```qd
-v2 angle  // a
+V2 angle  // A
 ```
 
 ---
@@ -2119,7 +2119,7 @@ Distance to another Vec2.
 **Example:**
 
 ```qd
-v2 other2 distance  // d
+V2 Other2 distance  // D
 ```
 
 ---
@@ -2141,7 +2141,7 @@ Dot product with another Vec2.
 **Example:**
 
 ```qd
-v2 other2 dot  // d
+V2 Other2 dot  // D
 ```
 
 ---
@@ -2159,7 +2159,7 @@ Length (magnitude) of this vector.
 **Example:**
 
 ```qd
-v2 length  // len
+V2 length  // Len
 ```
 
 ---
@@ -2177,7 +2177,7 @@ Squared length of this vector (avoids sqrt).
 **Example:**
 
 ```qd
-v2 length_sq  // len_sq
+V2 length_sq  // LenSq
 ```
 
 ---
@@ -2200,7 +2200,7 @@ Linear interpolation to another Vec2.
 **Example:**
 
 ```qd
-v2 other2 0.5 lerp  // mid
+V2 Other2 0.5 lerp  // Mid
 ```
 
 ---
@@ -2218,7 +2218,7 @@ Negate this vector.
 **Example:**
 
 ```qd
-v2 neg  // neg_v
+V2 neg  // NegV
 ```
 
 ---
@@ -2236,7 +2236,7 @@ Normalize this vector to unit length.
 **Example:**
 
 ```qd
-v2 normalize  // unit
+V2 normalize  // Unit
 ```
 
 ---
@@ -2254,7 +2254,7 @@ Get perpendicular vector (90° counterclockwise rotation).
 **Example:**
 
 ```qd
-v2 perpendicular  // perp
+V2 perpendicular  // Perp
 ```
 
 ---
@@ -2276,7 +2276,7 @@ Rotate this vector by an angle.
 **Example:**
 
 ```qd
-v2 1.57 rotate  // rotated
+V2 1.57 rotate  // Rotated
 ```
 
 ---
@@ -2298,7 +2298,7 @@ Multiply this vector by a scalar.
 **Example:**
 
 ```qd
-v2 2.0 scale  // scaled
+V2 2.0 scale  // Scaled
 ```
 
 ---
@@ -2320,7 +2320,7 @@ Subtract another Vec2 from this vector.
 **Example:**
 
 ```qd
-v2 other2 subtract  // diff
+V2 Other2 subtract  // Diff
 ```
 
 ## Vec3
@@ -2370,7 +2370,7 @@ Create a Vec3 with all components set to one.
 **Example:**
 
 ```qd
-math::vec3_one  // v
+math::vec3_one  // V
 ```
 
 ---
@@ -2388,7 +2388,7 @@ Unit vector along the X axis.
 **Example:**
 
 ```qd
-math::vec3_unit_x  // v
+math::vec3_unit_x  // V
 ```
 
 ---
@@ -2406,7 +2406,7 @@ Unit vector along the Y axis.
 **Example:**
 
 ```qd
-math::vec3_unit_y  // v
+math::vec3_unit_y  // V
 ```
 
 ---
@@ -2424,7 +2424,7 @@ Unit vector along the Z axis.
 **Example:**
 
 ```qd
-math::vec3_unit_z  // v
+math::vec3_unit_z  // V
 ```
 
 ---
@@ -2442,7 +2442,7 @@ Create a Vec3 with all components set to zero.
 **Example:**
 
 ```qd
-math::vec3_zero  // v
+math::vec3_zero  // V
 ```
 
 ### Methods
@@ -2464,7 +2464,7 @@ Add another Vec3 to this vector.
 **Example:**
 
 ```qd
-v3 other3 add  // sum
+V3 Other3 add  // Sum
 ```
 
 ---
@@ -2486,7 +2486,7 @@ Angle between this vector and another. 0 if either vector has zero length.
 **Example:**
 
 ```qd
-v3 other3 angle_between  // a
+V3 Other3 angle_between  // A
 ```
 
 ---
@@ -2508,7 +2508,7 @@ Cross product with another Vec3.
 **Example:**
 
 ```qd
-v3 other3 cross  // c
+V3 Other3 cross  // C
 ```
 
 ---
@@ -2530,7 +2530,7 @@ Distance to another Vec3.
 **Example:**
 
 ```qd
-v3 other3 distance  // d
+V3 Other3 distance  // D
 ```
 
 ---
@@ -2552,7 +2552,7 @@ Dot product with another Vec3.
 **Example:**
 
 ```qd
-v3 other3 dot  // d
+V3 Other3 dot  // D
 ```
 
 ---
@@ -2570,7 +2570,7 @@ Length (magnitude) of this vector.
 **Example:**
 
 ```qd
-v3 length  // len
+V3 length  // Len
 ```
 
 ---
@@ -2588,7 +2588,7 @@ Squared length of this vector (avoids sqrt).
 **Example:**
 
 ```qd
-v3 length_sq  // len_sq
+V3 length_sq  // LenSq
 ```
 
 ---
@@ -2611,7 +2611,7 @@ Linear interpolation to another Vec3.
 **Example:**
 
 ```qd
-v3 other3 0.5 lerp  // mid
+V3 Other3 0.5 lerp  // Mid
 ```
 
 ---
@@ -2629,7 +2629,7 @@ Negate this vector.
 **Example:**
 
 ```qd
-v3 neg  // neg_v
+V3 neg  // NegV
 ```
 
 ---
@@ -2647,7 +2647,7 @@ Normalize this vector to unit length.
 **Example:**
 
 ```qd
-v3 normalize  // unit
+V3 normalize  // Unit
 ```
 
 ---
@@ -2669,7 +2669,7 @@ Reflect this vector around a normal.
 **Example:**
 
 ```qd
-v3 normal reflect  // reflected
+V3 Normal reflect  // Reflected
 ```
 
 ---
@@ -2691,7 +2691,7 @@ Multiply this vector by a scalar.
 **Example:**
 
 ```qd
-v3 2.0 scale  // scaled
+V3 2.0 scale  // Scaled
 ```
 
 ---
@@ -2713,7 +2713,7 @@ Subtract another Vec3 from this vector.
 **Example:**
 
 ```qd
-v3 other3 subtract  // diff
+V3 Other3 subtract  // Diff
 ```
 
 ## Vec4
@@ -2744,7 +2744,7 @@ Create a Vec4 with all components set to one.
 **Example:**
 
 ```qd
-math::vec4_one  // v
+math::vec4_one  // V
 ```
 
 ---
@@ -2762,7 +2762,7 @@ Create a Vec4 with all components set to zero.
 **Example:**
 
 ```qd
-math::vec4_zero  // v
+math::vec4_zero  // V
 ```
 
 ### Methods
@@ -2784,7 +2784,7 @@ Add another Vec4 to this vector.
 **Example:**
 
 ```qd
-v4 other4 add  // sum
+V4 Other4 add  // Sum
 ```
 
 ---
@@ -2806,7 +2806,7 @@ Dot product with another Vec4.
 **Example:**
 
 ```qd
-v4 other4 dot  // d
+V4 Other4 dot  // D
 ```
 
 ---
@@ -2824,7 +2824,7 @@ Length (magnitude) of this vector.
 **Example:**
 
 ```qd
-v4 length  // len
+V4 length  // Len
 ```
 
 ---
@@ -2842,7 +2842,7 @@ Squared length of this vector (avoids sqrt).
 **Example:**
 
 ```qd
-v4 length_sq  // len_sq
+V4 length_sq  // LenSq
 ```
 
 ---
@@ -2865,7 +2865,7 @@ Linear interpolation to another Vec4.
 **Example:**
 
 ```qd
-v4 other4 0.5 lerp  // mid
+V4 Other4 0.5 lerp  // Mid
 ```
 
 ---
@@ -2883,7 +2883,7 @@ Negate this vector.
 **Example:**
 
 ```qd
-v4 neg  // neg_v
+V4 neg  // NegV
 ```
 
 ---
@@ -2901,7 +2901,7 @@ Normalize this vector to unit length.
 **Example:**
 
 ```qd
-v4 normalize  // unit
+V4 normalize  // Unit
 ```
 
 ---
@@ -2923,7 +2923,7 @@ Multiply this vector by a scalar.
 **Example:**
 
 ```qd
-v4 2.0 scale  // scaled
+V4 2.0 scale  // Scaled
 ```
 
 ---
@@ -2945,6 +2945,6 @@ Subtract another Vec4 from this vector.
 **Example:**
 
 ```qd
-v4 other4 subtract  // diff
+V4 Other4 subtract  // Diff
 ```
 

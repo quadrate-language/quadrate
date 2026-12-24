@@ -28,17 +28,17 @@ use os
 use strconv
 use strings
 
-const VERSION = "1.0.0"
+const Version = "1.0.0"
 
 // What the arguments asked for: the columns to print, 0-based, and the rest
-var columns = []i64
-var spec:str = ""
-var path:str = "-"
-var delim:i64 = 44
-var asked_help:i64 = 0
-var asked_version:i64 = 0
-var got_spec:i64 = 0
-var got_file:i64 = 0
+var Columns = []i64
+var Spec:str = ""
+var Path:str = "-"
+var Delim:i64 = 44
+var AskedHelp:i64 = 0
+var AskedVersion:i64 = 0
+var GotSpec:i64 = 0
+var GotFile:i64 = 0
 
 fn help() {
 	"Usage: csvcut [OPTION]... COLUMNS [FILE]" print nl
@@ -55,19 +55,19 @@ fn help() {
 	"      --version output version information and exit" print nl
 }
 
-fn version() { "csvcut (quadrate) " print VERSION print nl }
+fn version() { "csvcut (quadrate) " print Version print nl }
 
 // Arguments, as a fold whose value says what the next one is: an option or an operand (0),
 // the -d character (1), or an operand whatever it looks like, after `--` (2)
 
-fn operand(a:str -- ) { got_spec if { got_file if { drop } else { -> path 1 -> got_file } } else { -> spec 1 -> got_spec } }
-fn delimiter(a:str -- ) { dup len 0 > if { 0 strings::char_at -> delim } else { drop } }
+fn operand(a:str -- ) { GotSpec if { GotFile if { drop } else { -> Path 1 -> GotFile } } else { -> Spec 1 -> GotSpec } }
+fn delimiter(a:str -- ) { dup len 0 > if { 0 strings::char_at -> Delim } else { drop } }
 
 fn option(a:str -- mode:i64) {
 	dup switch {
-		"-h" { drop 1 -> asked_help 0 }
-		"--help" { drop 1 -> asked_help 0 }
-		"--version" { drop 1 -> asked_version 0 }
+		"-h" { drop 1 -> AskedHelp 0 }
+		"--help" { drop 1 -> AskedHelp 0 }
+		"--version" { drop 1 -> AskedVersion 0 }
 		"-d" { drop 1 }
 		"--" { drop 2 }
 		"-" { operand 0 }
@@ -88,7 +88,7 @@ fn digits(s:str -- yes:i64) { fn { 48 57 within } all }
 fn number(s:str -- n:i64) { 10 strconv::parse_int switch { Ok { } _ { drop 0 } } }
 fn column(part:str -- n:i64) { dup digits if { number } else { drop 0 } }
 fn columns_of(spec:str -- numbers:[]i64) { "," strings::split! fn { column } map }
-fn picked(i:i64 -- yes:i64) { 0 columns fn { pick == or } each nip }
+fn picked(i:i64 -- yes:i64) { 0 Columns fn { pick == or } each nip }
 
 // Scanning. The cursor is a string and a character index in it, s i, side by side on the stack.
 // A word that looks leaves them there; one that searches gives the index where it stopped, j
@@ -98,7 +98,7 @@ fn or_end(s:str j:i64 -- j:i64) { dup 0 < if { drop len } else { nip } }
 fn cut(s:str i:i64 j:i64 -- s:str j:i64 part:str) { pick pick pick strings::slice rot drop }
 
 fn to_quote(s:str i:i64 -- j:i64) { over swap fn { 34 == } scan or_end }
-fn to_delim(s:str i:i64 -- j:i64) { over swap fn { delim == } scan or_end }
+fn to_delim(s:str i:i64 -- j:i64) { over swap fn { Delim == } scan or_end }
 fn to_mark(s:str i:i64 -- j:i64) { over swap fn { dup 34 == swap 10 == or } scan or_end }
 
 // Fields. In quotes, "" is a quote and does not close the field
@@ -118,7 +118,7 @@ fn fields(row:str -- fields:[]str) {
 	0 []str
 	loop {
 		fn { field } dip swap append
-		fn { delim at } dip swap while
+		fn { Delim at } dip swap while
 		fn { 1 + } dip
 	}
 	nip nip
@@ -128,7 +128,7 @@ fn fields(row:str -- fields:[]str) {
 
 // Field n, after a delimiter if one has been printed before it
 fn cell(printed:i64 n:i64 field:str -- printed:i64 n:i64) {
-	over picked if { rot if { delim strings::from_char print } print 1 swap } else { drop } 1 +
+	over picked if { rot if { Delim strings::from_char print } print 1 swap } else { drop } 1 +
 }
 
 fn row(row:str -- ) { 0 0 rot fields fn { cell } each drop2 nl }
@@ -159,16 +159,16 @@ fn slurp(path:str -- text:str ok:i64) {
 }
 
 fn run() {
-	spec columns_of dup fn { 1 < } any if {
-		drop "csvcut: invalid column spec: " print spec print nl
+	Spec columns_of dup fn { 1 < } any if {
+		drop "csvcut: invalid column spec: " print Spec print nl
 		"COLUMNS is a comma-separated list of column numbers, from 1; ranges are not supported" print nl
 		1 os::exit
 	} else {
-		fn { 1 - } map -> columns
-		path slurp if {
+		fn { 1 - } map -> Columns
+		Path slurp if {
 			rows
 		} else {
-			drop "csvcut: " print path print ": cannot read file" print nl
+			drop "csvcut: " print Path print ": cannot read file" print nl
 			1 os::exit
 		}
 	}
@@ -176,13 +176,13 @@ fn run() {
 
 fn main() {
 	os::args 0 fn { argument } fold drop
-	asked_help if {
+	AskedHelp if {
 		help
 	} else {
-		asked_version if {
+		AskedVersion if {
 			version
 		} else {
-			spec len 0 == if {
+			Spec len 0 == if {
 				"csvcut: missing required COLUMNS argument" print nl
 				"Try 'csvcut --help' for more information." print nl
 				1 os::exit

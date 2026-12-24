@@ -2,24 +2,24 @@
 
 <!-- doccheck: page-context use ct -->
 
-<!-- doccheck: page-setup ct::Vec<i64> { data = null len = 0 cap = 0 } -> v -->
+<!-- doccheck: page-setup ct::Vec<i64> { data = null len = 0 cap = 0 } -> V -->
 
-<!-- doccheck: page-setup ct::Map<i64> { keys = null values = null states = null len = 0 cap = 0 } -> m -->
+<!-- doccheck: page-setup ct::Map<i64> { keys = null values = null states = null len = 0 cap = 0 } -> M -->
 
-<!-- doccheck: page-setup ct::Set { keys = null states = null len = 0 cap = 0 } -> s -->
+<!-- doccheck: page-setup ct::Set { keys = null states = null len = 0 cap = 0 } -> S -->
 
-<!-- doccheck: page-setup ct::Queue<i64> { data = null head = 0 tail = 0 len = 0 cap = 0 } -> q -->
+<!-- doccheck: page-setup ct::Queue<i64> { data = null head = 0 tail = 0 len = 0 cap = 0 } -> Q -->
 
-<!-- doccheck: page-setup ct::Deque<i64> { data = null head = 0 tail = 0 len = 0 cap = 0 } -> d -->
+<!-- doccheck: page-setup ct::Deque<i64> { data = null head = 0 tail = 0 len = 0 cap = 0 } -> D -->
 
-<!-- doccheck: page-setup ct::Pair<i64, str> { first = 42 second = "hello" } -> p -->
+<!-- doccheck: page-setup ct::Pair<i64, str> { first = 42 second = "hello" } -> P -->
 
 Generic container types: Vec, Map, Set, Queue, Deque and Pair.
 
 A container is created with a struct literal whose fields are all zero or null; there is no
 constructor function, and the first insertion allocates. A method that changes a container
 returns it, and that result must be used: chain the next call on it (`10 push! 20 push!`)
-or re-bind it (`v 10 push! -> v`). Call `release` on a Vec, Map, Set, Queue or Deque when
+or re-bind it (`V 10 push! -> V`). Call `release` on a Vec, Map, Set, Queue or Deque when
 done to free its memory.
 
 **Example:**
@@ -83,7 +83,7 @@ Check if the deque is empty.
 **Example:**
 
 ```qd
-d is_empty if { "empty!" print nl }
+D is_empty if { "empty!" print nl }
 ```
 
 ---
@@ -97,7 +97,7 @@ Get the number of elements.
 **Example:**
 
 ```qd
-d length  // n
+D length  // N
 ```
 
 ---
@@ -111,7 +111,7 @@ View the back element without removing it.
 **Example:**
 
 ```qd
-d peek_back!  // val
+D peek_back!  // Val
 ```
 
 ---
@@ -125,7 +125,7 @@ View the front element without removing it.
 **Example:**
 
 ```qd
-d peek_front!  // val
+D peek_front!  // Val
 ```
 
 ---
@@ -139,7 +139,7 @@ Remove and return the back element.
 **Example:**
 
 ```qd
-d pop_back!  // val d2
+D pop_back!  // Val D2
 ```
 
 ---
@@ -153,7 +153,7 @@ Remove and return the front element.
 **Example:**
 
 ```qd
-d pop_front!  // val d2
+D pop_front!  // Val D2
 ```
 
 ---
@@ -167,7 +167,7 @@ Push an element to the back.
 **Example:**
 
 ```qd
-d 42 push_back! -> d  // re-bind the returned deque
+D 42 push_back! -> D  // re-bind the returned deque
 ```
 
 ---
@@ -181,7 +181,7 @@ Push an element to the front.
 **Example:**
 
 ```qd
-d 42 push_front! -> d  // re-bind the returned deque
+D 42 push_front! -> D  // re-bind the returned deque
 ```
 
 ---
@@ -195,7 +195,7 @@ Free the deque's memory.
 **Example:**
 
 ```qd
-d release
+D release
 ```
 
 ## Map
@@ -224,7 +224,7 @@ Get the value for a key. Returns an error if the key is not found.
 **Example:**
 
 ```qd
-m "alice" get!  // age
+M "alice" get!  // Age
 ```
 
 ---
@@ -238,7 +238,7 @@ Check if a key exists in the map.
 **Example:**
 
 ```qd
-m "alice" has if { "found!" print nl }
+M "alice" has if { "found!" print nl }
 ```
 
 ---
@@ -252,7 +252,7 @@ Insert a key-value pair into the map. If the key already exists, the value is up
 **Example:**
 
 ```qd
-m "alice" 42 insert! -> m  // re-bind the returned map
+M "alice" 42 insert! -> M  // re-bind the returned map
 ```
 
 ---
@@ -266,7 +266,7 @@ Check if the map is empty.
 **Example:**
 
 ```qd
-m is_empty if { "empty!" print nl }
+M is_empty if { "empty!" print nl }
 ```
 
 ---
@@ -280,7 +280,7 @@ Get the number of entries in the map.
 **Example:**
 
 ```qd
-m length  // n
+M length  // N
 ```
 
 ---
@@ -294,7 +294,7 @@ Free the map's memory. IMPORTANT: Always call this when done with a map to preve
 **Example:**
 
 ```qd
-m release
+M release
 ```
 
 ---
@@ -308,7 +308,7 @@ Remove a key from the map. Returns error if the key is not found. Returns the up
 **Example:**
 
 ```qd
-m "alice" remove! -> m  // re-bind the returned map
+M "alice" remove! -> M  // re-bind the returned map
 ```
 
 ## Pair
@@ -333,7 +333,7 @@ Get the first element of a pair.
 **Example:**
 
 ```qd
-p first  // a
+P first  // A
 ```
 
 ---
@@ -347,7 +347,7 @@ Get the second element of a pair.
 **Example:**
 
 ```qd
-p second  // b
+P second  // B
 ```
 
 ---
@@ -361,7 +361,7 @@ Unpack a pair onto the stack. Returns both elements: first is deeper, second on 
 **Example:**
 
 ```qd
-p unpack  // a b
+P unpack  // A B
 ```
 
 ## Queue
@@ -389,7 +389,7 @@ Remove and return the front element. Returns error if queue is empty. Returns th
 **Example:**
 
 ```qd
-q dequeue!  // val q2
+Q dequeue!  // Val Q2
 ```
 
 ---
@@ -403,7 +403,7 @@ Add an element to the back of the queue. Returns the updated queue which must be
 **Example:**
 
 ```qd
-q 42 enqueue! -> q  // re-bind the returned queue
+Q 42 enqueue! -> Q  // re-bind the returned queue
 ```
 
 ---
@@ -417,7 +417,7 @@ Check if the queue is empty.
 **Example:**
 
 ```qd
-q is_empty if { "empty!" print nl }
+Q is_empty if { "empty!" print nl }
 ```
 
 ---
@@ -431,7 +431,7 @@ Get the number of elements in the queue.
 **Example:**
 
 ```qd
-q length  // n
+Q length  // N
 ```
 
 ---
@@ -445,7 +445,7 @@ View the front element without removing it. Returns error if queue is empty.
 **Example:**
 
 ```qd
-q peek!  // val
+Q peek!  // Val
 ```
 
 ---
@@ -459,7 +459,7 @@ Free the queue's memory.
 **Example:**
 
 ```qd
-q release
+Q release
 ```
 
 ## Set
@@ -487,7 +487,7 @@ Add an element to the set. If the element already exists, the set is unchanged. 
 **Example:**
 
 ```qd
-s "alice" add! -> s  // re-bind the returned set
+S "alice" add! -> S  // re-bind the returned set
 ```
 
 ---
@@ -501,7 +501,7 @@ Check if an element exists in the set.
 **Example:**
 
 ```qd
-s "alice" contains if { "found!" print nl }
+S "alice" contains if { "found!" print nl }
 ```
 
 ---
@@ -515,7 +515,7 @@ Check if the set is empty.
 **Example:**
 
 ```qd
-s is_empty if { "empty!" print nl }
+S is_empty if { "empty!" print nl }
 ```
 
 ---
@@ -529,7 +529,7 @@ Get the number of elements in the set.
 **Example:**
 
 ```qd
-s length  // n
+S length  // N
 ```
 
 ---
@@ -543,7 +543,7 @@ Free the set's memory. IMPORTANT: Always call this when done with a set to preve
 **Example:**
 
 ```qd
-s release
+S release
 ```
 
 ---
@@ -557,7 +557,7 @@ Remove an element from the set. Returns error if the element is not found. Retur
 **Example:**
 
 ```qd
-s "alice" remove! -> s  // re-bind the returned set
+S "alice" remove! -> S  // re-bind the returned set
 ```
 
 ## Vec
@@ -583,7 +583,7 @@ Get the allocated capacity. Capacity is always >= length. The vector can hold up
 **Example:**
 
 ```qd
-v capacity  // cap
+V capacity  // Cap
 ```
 
 ---
@@ -597,7 +597,7 @@ Get element at index. Panics if index is out of bounds (< 0 or >= len).
 **Example:**
 
 ```qd
-v 0 get!  // first
+V 0 get!  // First
 ```
 
 ---
@@ -611,7 +611,7 @@ Check if the vector is empty (length == 0).
 **Example:**
 
 ```qd
-v is_empty if { "empty!" print nl }
+V is_empty if { "empty!" print nl }
 ```
 
 ---
@@ -625,7 +625,7 @@ Get the number of elements in the vector.
 **Example:**
 
 ```qd
-v length  // n
+V length  // N
 ```
 
 ---
@@ -639,7 +639,7 @@ Pop and return the last element. Panics if the vector is empty. Returns both the
 **Example:**
 
 ```qd
-v pop!  // elem v2
+V pop!  // Elem V2
 ```
 
 ---
@@ -653,7 +653,7 @@ Push an element to the end of the vector. Automatically grows capacity when full
 **Example:**
 
 ```qd
-v 42 push! -> v  // re-bind the returned vector
+V 42 push! -> V  // re-bind the returned vector
 ```
 
 ---
@@ -667,7 +667,7 @@ Free the vector's memory. IMPORTANT: Always call this when done with a vector to
 **Example:**
 
 ```qd
-v release
+V release
 ```
 
 ---
@@ -681,7 +681,7 @@ Remove all elements, keeping allocated capacity. Useful for reusing a vector wit
 **Example:**
 
 ```qd
-v reset -> v  // re-bind the returned vector
+V reset -> V  // re-bind the returned vector
 ```
 
 ---
@@ -695,6 +695,6 @@ Set element at index. Panics if index is out of bounds (< 0 or >= len). Returns 
 **Example:**
 
 ```qd
-v 0 100 set! -> v  // re-bind the returned vector
+V 0 100 set! -> V  // re-bind the returned vector
 ```
 

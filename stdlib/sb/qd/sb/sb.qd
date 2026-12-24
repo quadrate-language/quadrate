@@ -1,7 +1,7 @@
 /// StringBuilder - Efficient string building.
 /// Avoids O(n²) cost of repeated strings::concat.
 /// doccheck: page-context
-/// doccheck: page-setup sb::new -> builder
+/// doccheck: page-setup sb::new -> Builder
 use bits
 use mem
 use strings
@@ -19,7 +19,7 @@ pub struct StringBuilder {
 
 /// Create a new StringBuilder with default capacity.
 /// @return sb StringBuilder New empty builder
-/// @example sb::new -> builder
+/// @example sb::new -> Builder
 pub fn new( -- sb:StringBuilder) {
 	64 -> cap
 	cap mem::alloc! -> buf
@@ -33,7 +33,7 @@ pub fn new( -- sb:StringBuilder) {
 /// Create a StringBuilder with specific initial capacity.
 /// @param capacity i64 Initial buffer size
 /// @return sb StringBuilder New empty builder
-/// @example 1024 sb::with_capacity -> builder
+/// @example 1024 sb::with_capacity -> Builder
 pub def with_capacity(capacity:i64 -- sb:StringBuilder) {
 	capacity 16 < if {
 		16 -> capacity
@@ -49,7 +49,7 @@ pub def with_capacity(capacity:i64 -- sb:StringBuilder) {
 /// Append a string to the builder.
 /// @param s str String to append
 /// @return sb2 StringBuilder Updated builder
-/// @example builder "hello" sb::append -> builder
+/// @example Builder "hello" sb::append -> Builder
 pub def (sb:StringBuilder) append(s:str -- sb2:StringBuilder) {
 	sb <<buf -> buf
 	sb <<len -> curlen
@@ -87,7 +87,7 @@ pub def (sb:StringBuilder) append(s:str -- sb2:StringBuilder) {
 /// Append a single character (by code point).
 /// @param c i64 Character code to append
 /// @return sb2 StringBuilder Updated builder
-/// @example builder 65 sb::append_char -> builder
+/// @example Builder 65 sb::append_char -> Builder
 pub def (sb:StringBuilder) append_char(c:i64 -- sb2:StringBuilder) {
 	sb <<buf -> buf
 	sb <<len -> curlen
@@ -140,7 +140,7 @@ pub def (sb:StringBuilder) append_char(c:i64 -- sb2:StringBuilder) {
 /// String interpolation uses this for a value that is neither a string nor an integer.
 /// @param x any Value to append
 /// @return sb2 StringBuilder Updated builder
-/// @example builder 1.5 sb::append_value -> builder
+/// @example Builder 1.5 sb::append_value -> Builder
 pub fn (sb:StringBuilder) append_value(x:any -- sb2:StringBuilder) {
 	cast<str> sb swap append
 }
@@ -148,7 +148,7 @@ pub fn (sb:StringBuilder) append_value(x:any -- sb2:StringBuilder) {
 /// Append an integer as string.
 /// @param n i64 Integer to append
 /// @return sb2 StringBuilder Updated builder
-/// @example builder 42 sb::append_int -> builder
+/// @example Builder 42 sb::append_int -> Builder
 pub def (sb:StringBuilder) append_int(n:i64 -- sb2:StringBuilder) {
 	// Handle negative. n itself stays negative: the smallest i64 has no positive counterpart
 	n 0 < if {
@@ -211,27 +211,27 @@ pub def (sb:StringBuilder) append_int(n:i64 -- sb2:StringBuilder) {
 /// Get current length of builder content, in bytes -- the size of its UTF-8 encoding,
 /// as strings::byte_len reports for a string.
 /// @return sblen i64 Current content length in bytes
-/// @example builder sb::len -> sblen
+/// @example Builder sb::len -> Sblen
 pub fn (sb:StringBuilder) len( -- sblen:i64) {
 	sb <<len
 }
 
 /// Build the final string (does not consume builder).
 /// @return s str Built string
-/// @example builder sb::build -> result
+/// @example Builder sb::build -> Result
 pub fn (sb:StringBuilder) build( -- s:str) {
 	sb <<buf sb <<len mem::to_string
 }
 
 /// Free the builder's resources.
-/// @example builder sb::free
+/// @example Builder sb::free
 pub fn (sb:StringBuilder) free() {
 	sb <<buf mem::free
 }
 
 /// Build string and free builder in one call.
 /// @return s str Built string
-/// @example builder sb::finish -> result
+/// @example Builder sb::finish -> Result
 pub fn (sb:StringBuilder) finish( -- s:str) {
 	sb <<buf sb <<len mem::to_string -> result
 	sb <<buf mem::free
@@ -240,28 +240,28 @@ pub fn (sb:StringBuilder) finish( -- s:str) {
 
 /// Get the current capacity of the builder.
 /// @return cap i64 Current buffer capacity
-/// @example builder sb::capacity -> cap
+/// @example Builder sb::capacity -> Cap
 pub fn (sb:StringBuilder) capacity( -- cap:i64) {
 	sb <<cap
 }
 
 /// Check if the builder is empty.
 /// @return empty i64 1 if empty, 0 otherwise
-/// @example builder sb::is_empty -> empty
+/// @example Builder sb::is_empty -> Empty
 pub fn (sb:StringBuilder) is_empty( -- empty:i64) {
 	sb <<len 0 ==
 }
 
 /// Append a newline character.
 /// @return sb2 StringBuilder Updated builder
-/// @example builder sb::newline -> builder
+/// @example Builder sb::newline -> Builder
 pub fn (sb:StringBuilder) newline( -- sb2:StringBuilder) {
 	sb unicode::newline append_char
 }
 
 /// Append a space character.
 /// @return sb2 StringBuilder Updated builder
-/// @example builder sb::space -> builder
+/// @example Builder sb::space -> Builder
 pub fn (sb:StringBuilder) space( -- sb2:StringBuilder) {
 	sb unicode::space append_char
 }

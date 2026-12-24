@@ -10,10 +10,26 @@ Pop a value and store it in a named variable:
 
 ```qd
 fn main() {
-	42 -> x     // Pop 42, store in x
-	x print nl  // Push x, print it
+	42 -> X     // Pop 42, store in X
+	X print nl  // Push X, print it
 }
 ```
+
+## Naming
+
+Variables are PascalCase by convention: `FilePath`, `LineCount`, and `X` for a single letter. The
+parameters in a signature stay lowercase, so the two are easy to tell apart:
+
+```qd
+fn double(x:i64 -- r:i64) {
+	-> X
+	X 2 *
+}
+```
+
+The convention is a recommendation, not something the compiler checks. One rule to remember with
+uppercase names: put a space before the `<` operator (`X Y <`), because `X<` starts a list of type
+arguments.
 
 ## The same function, with and without
 
@@ -32,8 +48,8 @@ of the stack comes off first, so the last input is bound first.
 
 ```qd
 fn diff_of_squares(x:i64 y:i64 -- result:i64) {
-	-> y -> x
-	x y - x y + *
+	-> Y -> X
+	X Y - X Y + *
 }
 ```
 
@@ -47,10 +63,10 @@ You can store multiple values:
 ```qd
 fn main() {
 	1 2 3
-	-> c -> b -> a  // a=1, b=2, c=3
-	a print nl
-	b print nl
-	c print nl
+	-> C -> B -> A  // A=1, B=2, C=3
+	A print nl
+	B print nl
+	C print nl
 }
 ```
 
@@ -60,12 +76,12 @@ Use variables like any other value:
 
 ```qd
 fn main() {
-	5 -> x
-	10 -> y
+	5 -> X
+	10 -> Y
 
-	x y + print nl      // 15
-	x y * print nl      // 50
-	x x * print nl      // 25 (x squared)
+	X Y + print nl      // 15
+	X Y * print nl      // 50
+	X X * print nl      // 25 (X squared)
 }
 ```
 
@@ -75,13 +91,13 @@ You can update a variable:
 
 ```qd
 fn main() {
-	0 -> count
+	0 -> Count
 
-	count print nl      // 0
-	count 1 + -> count  // increment
-	count print nl      // 1
-	count 1 + -> count
-	count print nl      // 2
+	Count print nl      // 0
+	Count 1 + -> Count  // increment
+	Count print nl      // 1
+	Count 1 + -> Count
+	Count print nl      // 2
 }
 ```
 
@@ -91,12 +107,12 @@ Variables are scoped to their function:
 
 ```qd
 fn foo() {
-	42 -> x
-	x print nl  // Works: x is in scope
+	42 -> X
+	X print nl  // Works: X is in scope
 }
 
 fn bar() {
-	// x is NOT available here
+	// X is NOT available here
 }
 ```
 
@@ -109,10 +125,10 @@ explains it properly. A variable defined inside a block is only visible within t
 ```qd
 fn main() {
 	true if {
-		42 -> x
-		x print nl  // Works: x is in scope
+		42 -> X
+		X print nl  // Works: X is in scope
 	}
-	// x is NOT available here - it's out of scope
+	// X is NOT available here - it's out of scope
 }
 ```
 
@@ -120,11 +136,11 @@ If you need a variable after the block, define it before:
 
 ```qd
 fn main() {
-	0 -> result
+	0 -> Result
 	true if {
-		42 -> result
+		42 -> Result
 	}
-	result print nl  // Works: result was defined outside the block
+	Result print nl  // Works: Result was defined outside the block
 }
 ```
 
@@ -137,10 +153,10 @@ be all shuffling, so names win:
 
 ```qd
 fn quadratic(a:f64 b:f64 c:f64 x:f64 -- result:f64) {
-	-> x -> c -> b -> a
-	a x dup * * -> ax2   // ax^2
-	b x * -> bx         // bx
-	ax2 bx + c +        // ax^2 + bx + c
+	-> X -> C -> B -> A
+	A X dup * * -> Ax2   // ax^2
+	B X * -> Bx         // bx
+	Ax2 Bx + C +        // ax^2 + bx + c
 }
 ```
 
@@ -151,8 +167,8 @@ be in the way under the array:
 
 ```qd
 fn main() {
-	10 -> factor
-	[1 2 3] fn { factor * print " " print } each nl  // 10 20 30
+	10 -> Factor
+	[1 2 3] fn { Factor * print " " print } each nl  // 10 20 30
 }
 ```
 
@@ -170,7 +186,7 @@ Reach for these in order:
 Locals are the right choice for:
 
 - a dense formula, like `quadratic` above, where the inputs are used in an order of their own
-- a value that a quotation needs, like `factor` above
+- a value that a quotation needs, like `Factor` above
 - a value that must still be reachable at the end of the function, such as a file to close
   (see [Defer](../7-advanced/defer.md))
 

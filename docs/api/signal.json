@@ -276,7 +276,7 @@
       "params": [],
       "returns": [{"name": "signum", "type": "i64", "description": "The signal that was received"}],
       "errors": [],
-      "examples": ["signal::wait -> sig"]
+      "examples": ["signal::wait -> Sig"]
     }
   ]
 }

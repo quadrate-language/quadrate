@@ -6,16 +6,16 @@
 //
 // ## Creating a Pair
 //
-//     ct::Pair<i64, str> { first = 42 second = "hello" } -> p
+//     ct::Pair<i64, str> { first = 42 second = "hello" } -> P
 //
 // ## Accessing Elements
 //
-//     p <<first -> key
-//     p <<second -> value
+//     P <<first -> Key
+//     P <<second -> Value
 //
 // ## Unpacking Both Elements
 //
-//     p unpack -> b -> a
+//     P unpack -> B -> A
 
 /// A pair of two values.
 /// @field first T The first element of type T
@@ -26,20 +26,20 @@ pub struct Pair<T, U> {
 }
 
 /// Get the first element of a pair.
-/// @example p first -> a
+/// @example P first -> A
 pub fn (p:Pair<T, U>) first<T, U>( -- a:T) {
 	p <<first
 }
 
 /// Get the second element of a pair.
-/// @example p second -> b
+/// @example P second -> B
 pub fn (p:Pair<T, U>) second<T, U>( -- b:U) {
 	p <<second
 }
 
 /// Unpack a pair onto the stack.
 /// Returns both elements: first is deeper, second on top.
-/// @example p unpack -> a b
+/// @example P unpack -> A B
 pub fn (p:Pair<T, U>) unpack<T, U>( -- a:T b:U) {
 	p <<first
 	p <<second

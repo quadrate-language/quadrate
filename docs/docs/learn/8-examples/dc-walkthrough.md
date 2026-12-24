@@ -39,8 +39,8 @@ because every operator works on them:
 
 <!-- doccheck: skip excerpt from examples/dc/dc.qd, shown piece by piece; the whole program is built by the example suite -->
 ```qd
-var cells:[]f64 = [1024]f64
-var depth:i64 = 0
+var Cells:[]f64 = [1024]f64
+var Depth:i64 = 0
 ```
 
 `[1024]f64` is an array of 1024 zeros. It never grows: a push onto a full
@@ -52,9 +52,9 @@ Every word that touches the stack is a line:
 
 <!-- doccheck: skip excerpt from examples/dc/dc.qd, shown piece by piece; the whole program is built by the example suite -->
 ```qd
-fn push(v:f64 -- ) { depth Capacity >= if { drop "dc: stack overflow" print nl } else { cells depth rot set depth 1 + -> depth } }
-fn pop( -- v:f64) { depth 0 <= if { "dc: stack empty" print nl 0.0 } else { depth 1 - -> depth cells depth nth } }
-fn top( -- v:f64) { cells depth 1 - nth }
+fn push(v:f64 -- ) { Depth Capacity >= if { drop "dc: stack overflow" print nl } else { Cells Depth rot set Depth 1 + -> Depth } }
+fn pop( -- v:f64) { Depth 0 <= if { "dc: stack empty" print nl 0.0 } else { Depth 1 - -> Depth Cells Depth nth } }
+fn top( -- v:f64) { Cells Depth 1 - nth }
 fn operands( -- a:f64 b:f64) { pop pop swap }
 ```
 
@@ -62,10 +62,10 @@ Read `push` from the left, watching Quadrate's stack:
 
 1. `v` is on the stack when `push` starts. A `fn` leaves its inputs there;
    the `v:f64` in the signature only documents it.
-2. `cells` pushes the array: `v arr`.
-3. `depth` pushes the index of the first free cell: `v arr i`.
+2. `Cells` pushes the array: `v arr`.
+3. `Depth` pushes the index of the first free cell: `v arr i`.
 4. `rot` brings `v` to the top: `arr i v`, which is what `set` takes.
-5. `depth 1 + -> depth` stores the new count. `->` into a global is an
+5. `Depth 1 + -> Depth` stores the new count. `->` into a global is an
    assignment, like Forth's `!`.
 
 `operands` pops the two values an operator works on. `b` comes off first,
@@ -75,7 +75,7 @@ Before an operator pops anything, it checks there is something to pop:
 
 <!-- doccheck: skip excerpt from examples/dc/dc.qd, shown piece by piece; the whole program is built by the example suite -->
 ```qd
-fn enough(n:i64 -- ok:i64) { depth swap >= dup not if { "dc: stack empty" print nl } }
+fn enough(n:i64 -- ok:i64) { Depth swap >= dup not if { "dc: stack empty" print nl } }
 fn nonzero(msg:str -- ok:i64) { top 0.0 != dup if { nip } else { swap print nl } }
 ```
 
@@ -244,8 +244,8 @@ fn argument(mode:i64 a:str -- mode:i64) {
 
 fn main() {
 	os::args 0 fn { argument } fold complete
-	files fn { evaluate_file } each
-	ran not if { repl }
+	Files fn { evaluate_file } each
+	Ran not if { repl }
 }
 ```
 

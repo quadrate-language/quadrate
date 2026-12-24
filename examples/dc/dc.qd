@@ -16,17 +16,17 @@ use unicode
 const Capacity = 1024
 
 // The calculator's stack: its cells, and how many are in use
-var cells:[]f64 = [1024]f64
-var depth:i64 = 0
+var Cells:[]f64 = [1024]f64
+var Depth:i64 = 0
 
-fn push(v:f64 -- ) { depth Capacity >= if { drop "dc: stack overflow" print nl } else { cells depth rot set depth 1 + -> depth } }
-fn pop( -- v:f64) { depth 0 <= if { "dc: stack empty" print nl 0.0 } else { depth 1 - -> depth cells depth nth } }
-fn top( -- v:f64) { cells depth 1 - nth }
-fn nth_down(i:i64 -- v:f64) { cells swap depth 1 - swap - nth }
+fn push(v:f64 -- ) { Depth Capacity >= if { drop "dc: stack overflow" print nl } else { Cells Depth rot set Depth 1 + -> Depth } }
+fn pop( -- v:f64) { Depth 0 <= if { "dc: stack empty" print nl 0.0 } else { Depth 1 - -> Depth Cells Depth nth } }
+fn top( -- v:f64) { Cells Depth 1 - nth }
+fn nth_down(i:i64 -- v:f64) { Cells swap Depth 1 - swap - nth }
 fn operands( -- a:f64 b:f64) { pop pop swap }
 
 // Whether there are n values to work on, saying so when there are not
-fn enough(n:i64 -- ok:i64) { depth swap >= dup not if { "dc: stack empty" print nl } }
+fn enough(n:i64 -- ok:i64) { Depth swap >= dup not if { "dc: stack empty" print nl } }
 
 // Whether the top value is fit to work on, saying msg when it is not
 fn nonzero(msg:str -- ok:i64) { top 0.0 != dup if { nip } else { swap print nl } }
@@ -54,7 +54,7 @@ fn power(a:f64 b:f64 -- r:f64) {
 }
 
 fn divmod(a:f64 b:f64 -- ) { dup2 / math::floor dup push * - push }
-fn show_all() { 0 depth fn { dup nth_down print nl 1 + } times drop }
+fn show_all() { 0 Depth fn { dup nth_down print nl 1 + } times drop }
 
 fn known(c:i64 -- yes:i64) {
 	switch {
@@ -68,9 +68,9 @@ fn known(c:i64 -- yes:i64) {
 		unicode::p { 1 enough if { top print nl } 1 }
 		unicode::n { 1 enough if { pop print } 1 }
 		unicode::f { show_all 1 }
-		unicode::z { depth cast<f64> push 1 }
+		unicode::z { Depth cast<f64> push 1 }
 		unicode::tilde { 2 enough if { "dc: divide by zero" nonzero if { operands divmod } } 1 }
-		unicode::c { 0 -> depth 1 }
+		unicode::c { 0 -> Depth 1 }
 		unicode::d { 1 enough if { top push } 1 }
 		unicode::r { 2 enough if { pop pop swap push push } 1 }
 		unicode::q { 0 os::exit 1 }
@@ -159,12 +159,12 @@ fn run_file(path:str -- ) {
 // expression of an -e (1), the file of an -f (2), or a file whatever it looks like, after
 // `--` (3). Expressions and the files of -f run as they come, and the other files after them
 
-var files = []str
-var ran:i64 = 0
+var Files = []str
+var Ran:i64 = 0
 
-fn operand(a:str -- ) { files swap append -> files }
-fn evaluate(expr:str -- ) { 1 -> ran script }
-fn evaluate_file(path:str -- ) { 1 -> ran run_file }
+fn operand(a:str -- ) { Files swap append -> Files }
+fn evaluate(expr:str -- ) { 1 -> Ran script }
+fn evaluate_file(path:str -- ) { 1 -> Ran run_file }
 
 // The VALUE of --name=VALUE
 fn value(a:str -- v:str) { dup "=" strings::index_of 1 + tail }
@@ -219,6 +219,6 @@ fn complete(mode:i64 -- ) {
 
 fn main() {
 	os::args 0 fn { argument } fold complete
-	files fn { evaluate_file } each
-	ran not if { repl }
+	Files fn { evaluate_file } each
+	Ran not if { repl }
 }

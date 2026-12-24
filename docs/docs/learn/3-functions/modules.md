@@ -49,8 +49,8 @@ struct Point {
 }
 
 fn point_add(a:Point b:Point -- c:Point) {
-	-> b -> a
-	Point { x = a <<x b <<x + y = a <<y b <<y + }
+	-> B -> A
+	Point { x = A <<x B <<x + y = A <<y B <<y + }
 }
 ```
 
@@ -213,7 +213,7 @@ pub fn public_function(x:i64 -- result:i64) {
 	helper 2 *
 }
 
-pub const PUBLIC_VALUE = 42
+pub const PublicValue = 42
 
 pub struct PublicStruct {
 	data:i64
@@ -224,7 +224,7 @@ fn helper(x:i64 -- y:i64) {
 	1 +
 }
 
-const PRIVATE_VALUE = 99
+const PrivateValue = 99
 
 struct PrivateStruct {
 	secret:i64

@@ -10,9 +10,9 @@ to one shape.
 
 ```qd
 pub stack fn dip<..a, ..b, T>(..a x:T q:fn(..a -- ..b) -- ..b x:T) {
-	-> q -> x
-	q call
-	x
+	-> Q -> X
+	Q call
+	X
 }
 
 fn main() {
@@ -158,17 +158,17 @@ pub stack fn apply<..a, ..b>(..a q:fn(..a -- ..b) -- ..b) {
 
 // run q on what is under x, then put x back
 pub stack fn dip<..a, ..b, T>(..a x:T q:fn(..a -- ..b) -- ..b x:T) {
-	-> q -> x  q call  x
+	-> Q -> X  Q call  X
 }
 
 // run q on x, and keep x
 pub stack fn keep<..a, ..b, T>(..a x:T q:fn(..a x:T -- ..b) -- ..b x:T) {
-	-> q -> x  x q call  x
+	-> Q -> X  X Q call  X
 }
 
 // run p on x, then q on x, each on what the last left
 pub stack fn bi<..a, ..b, ..c, T>(..a x:T p:fn(..a x:T -- ..b) q:fn(..b x:T -- ..c) -- ..c) {
-	-> q -> p -> x  x p call  x q call
+	-> Q -> P -> X  X P call  X Q call
 }
 
 // run q when the flag is set; either way the stack has one shape after
@@ -178,7 +178,7 @@ pub stack fn when<..a>(..a flag:bool q:fn(..a -- ..a) -- ..a) {
 
 // run q n times
 pub stack fn times<..a>(..a n:i64 q:fn(..a -- ..a) -- ..a) {
-	-> q -> n  0 n 1 for i { q call }
+	-> Q -> N  0 N 1 for i { Q call }
 }
 ```
 

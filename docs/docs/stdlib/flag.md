@@ -4,7 +4,7 @@
 
 <!-- doccheck: page-context use os -->
 
-<!-- doccheck: page-setup os::args flag::parse -> f -->
+<!-- doccheck: page-setup os::args flag::parse -> F -->
 
 Command-line flag parsing.
 Error codes: Ok=0 (success); error codes start at 2
@@ -47,7 +47,7 @@ Parse command-line arguments.
 **Example:**
 
 ```qd
-os::args flag::parse  // f
+os::args flag::parse  // F
 ```
 
 ### Methods
@@ -69,7 +69,7 @@ Check if a boolean flag exists.
 **Example:**
 
 ```qd
-f "--verbose" flag::boolean if { "verbose" print nl }
+F "--verbose" flag::boolean if { "verbose" print nl }
 ```
 
 ---
@@ -83,7 +83,7 @@ Free a Flag struct and its argv string.
 **Example:**
 
 ```qd
-f flag::destroy
+F flag::destroy
 ```
 
 ---
@@ -106,7 +106,7 @@ Check if a boolean flag is given in either of its spellings.
 **Example:**
 
 ```qd
-f "-v" "--verbose" flag::either if { "verbose" print nl }
+F "-v" "--verbose" flag::either if { "verbose" print nl }
 ```
 
 ---
@@ -134,7 +134,7 @@ Get float value of a flag. The whole value must be the number: "1.5x" is an erro
 **Example:**
 
 ```qd
-f "--rate" flag::float!  // rate
+F "--rate" flag::float!  // Rate
 ```
 
 ---
@@ -162,7 +162,7 @@ Get integer value of a flag. The whole value must be the number: "12x" is an err
 **Example:**
 
 ```qd
-f "--count" flag::int!  // count
+F "--count" flag::int!  // Count
 ```
 
 ---
@@ -209,6 +209,6 @@ Get string value of a flag.
 **Example:**
 
 ```qd
-f "--name" flag::string!  // name
+F "--name" flag::string!  // Name
 ```
 

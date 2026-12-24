@@ -116,10 +116,10 @@ struct. Two names for one struct see each other's writes:
 ```qd
 struct Counter { value:i64 }
 
-Counter { value = 1 } -> c
-c -> same
-same 10 >>value drop
-c <<value print nl  // 10 — written through `same`, visible through `c`
+Counter { value = 1 } -> C
+C -> Same
+Same 10 >>value drop
+C <<value print nl  // 10 — written through `Same`, visible through `C`
 ```
 
 `clone` is how you ask for an independent one:
@@ -127,26 +127,26 @@ c <<value print nl  // 10 — written through `same`, visible through `c`
 ```qd
 struct Counter { value:i64 }
 
-Counter { value = 10 } -> c
-c clone -> copy
-copy 99 >>value drop
-c <<value print nl     // 10 — untouched
-copy <<value print nl  // 99
+Counter { value = 10 } -> C
+C clone -> Copy
+Copy 99 >>value drop
+C <<value print nl     // 10 — untouched
+Copy <<value print nl  // 99
 ```
 
 The copy is shallow, and the word means exactly one thing: a new struct of the same type
 with the fields copied. What a field *points to* is shared, not copied. For a `str` field
 that is invisible, because a string is immutable and a shared one cannot be told from a
 copy. For an array or a nested struct it is visible, and deliberately so — a struct is a
-reference, so a field holding one behaves on `clone` the same way `c -> same` does:
+reference, so a field holding one behaves on `clone` the same way `C -> Same` does:
 
 ```qd
 struct Tally { counts:[]i64  name:str }
 
-Tally { counts = [0 0] name = "first" } -> t
-t clone -> u
-u <<counts 0 5 set
-t <<counts 0 nth print nl  // 5 — the array is shared
+Tally { counts = [0 0] name = "first" } -> T
+T clone -> U
+U <<counts 0 5 set
+T <<counts 0 nth print nl  // 5 — the array is shared
 ```
 
 To give the array its own copy, build one: `clone` never recurses, so there is no
@@ -161,23 +161,23 @@ struct Counter {
 fn main() {
 	Counter {
 		value = 0
-	} -> c
+	} -> C
 
-	c <<value print nl  // 0
+	C <<value print nl  // 0
 
 	// >>field drop for standalone mutation
-	c 10 >>value drop
-	c <<value print nl  // 10
+	C 10 >>value drop
+	C <<value print nl  // 10
 
 	// >>field with rebind
-	c c <<value ++ >>value -> c
-	c <<value print nl  // 11
+	C C <<value ++ >>value -> C
+	C <<value print nl  // 11
 }
 ```
 
 Chain writes during construction:
 ```qd
-Point { x = 0.0 y = 0.0 } 1.0 >>x 2.0 >>y -> p
+Point { x = 0.0 y = 0.0 } 1.0 >>x 2.0 >>y -> P
 ```
 
 ## Nested structs
@@ -271,23 +271,23 @@ fn (p:Point) magnitude( -- m:f64) {
 }
 
 fn (p:Point) move(dx:f64 dy:f64 -- ) {
-	-> dy -> dx
-	p p <<x dx + >>x drop
-	p p <<y dy + >>y drop
+	-> Dy -> Dx
+	p p <<x Dx + >>x drop
+	p p <<y Dy + >>y drop
 }
 
 fn main() {
-	Point { x = 3.0 y = 4.0 } -> pt
+	Point { x = 3.0 y = 4.0 } -> Pt
 
 	// Call method on struct - receiver is popped from stack
-	pt magnitude print nl  // 5
+	Pt magnitude print nl  // 5
 
 	// Methods can also work on inline struct construction
 	Point { x = 5.0 y = 12.0 } magnitude print nl  // 13
 
 	// Method with parameters
-	pt 1.0 1.0 move
-	pt <<x print nl  // 4
+	Pt 1.0 1.0 move
+	Pt <<x print nl  // 4
 }
 ```
 
@@ -327,9 +327,9 @@ struct Point {
 }
 
 fn point_distance(p1:Point p2:Point -- d:f64) {
-	-> p2 -> p1
-	p2 <<x p1 <<x - dup *
-	p2 <<y p1 <<y - dup *
+	-> P2 -> P1
+	P2 <<x P1 <<x - dup *
+	P2 <<y P1 <<y - dup *
 	+ math::sqrt
 }
 
@@ -406,14 +406,14 @@ struct Stack {
 }
 
 fn stack_new(capacity:i64 -- s:Stack) {
-	-> capacity
-	[capacity]i64 0 capacity Stack
+	-> Capacity
+	[Capacity]i64 0 Capacity Stack
 }
 
 fn stack_push(s:Stack value:i64 -- ) {
-	-> value -> s
-	s <<data s <<top value set
-	s s <<top 1 + >>top drop
+	-> Value -> S
+	S <<data S <<top Value set
+	S S <<top 1 + >>top drop
 }
 
 fn stack_pop(s:Stack -- value:i64) {
@@ -422,14 +422,14 @@ fn stack_pop(s:Stack -- value:i64) {
 }
 
 fn main() {
-	10 stack_new -> s
-	s 1 stack_push
-	s 2 stack_push
-	s 3 stack_push
+	10 stack_new -> S
+	S 1 stack_push
+	S 2 stack_push
+	S 3 stack_push
 
-	s stack_pop print nl  // 3
-	s stack_pop print nl  // 2
-	s stack_pop print nl  // 1
+	S stack_pop print nl  // 3
+	S stack_pop print nl  // 2
+	S stack_pop print nl  // 1
 }
 ```
 
@@ -444,8 +444,8 @@ struct Point {
 }
 
 fn points_equal(a:Point b:Point -- equal:i64) {
-	-> b -> a
-	a <<x b <<x == a <<y b <<y == and
+	-> B -> A
+	A <<x B <<x == A <<y B <<y == and
 }
 
 fn main() {

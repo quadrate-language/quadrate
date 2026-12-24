@@ -165,7 +165,7 @@
       "params": [{"name": "ptr", "type": "ptr", "description": "Pointer to null-terminated C string"}],
       "returns": [{"name": "str", "type": "str", "description": "Quadrate string"}],
       "errors": [],
-      "examples": ["2 mem::alloc! -> p  65 p 0 mem::set_byte  0 p 1 mem::set_byte  p strings::from_ptr -> s"]
+      "examples": ["2 mem::alloc! -> P  65 P 0 mem::set_byte  0 P 1 mem::set_byte  P strings::from_ptr -> S"]
     },
     {
       "name": "index_of",
@@ -285,7 +285,7 @@
       "params": [{"name": "parts", "type": "[]str", "description": "Array of strings"}, {"name": "delim", "type": "str", "description": "Delimiter string"}],
       "returns": [{"name": "result", "type": "str", "description": "Joined string"}],
       "errors": [{"code": "ErrAlloc", "description": "Memory allocation failed"}],
-      "examples": ["\"usr,bin\" \",\" strings::split! \"/\" strings::join! -> path"]
+      "examples": ["\"usr,bin\" \",\" strings::split! \"/\" strings::join! -> Path"]
     },
     {
       "name": "last_index_of",

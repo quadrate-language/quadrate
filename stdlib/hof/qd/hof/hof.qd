@@ -4,7 +4,7 @@
 /// `both`, `when`, `unless`, `times`, `each`, `map`, `filter`, `fold`, `find`, `any` and `all` --
 /// are builtins, and need no `use`. This module has the rest: `fold_right`.
 /// doccheck: page-context
-/// doccheck: page-setup [1 2 3] -> arr
+/// doccheck: page-setup [1 2 3] -> Arr
 
 /// Fold an array right to left: `f` runs on each element and the accumulator, last element
 /// first, as `fold` runs on the accumulator and each element first to last.
@@ -12,7 +12,7 @@
 /// @param acc A Initial accumulator
 /// @param f fn(T A -- A) Function value (elem acc -- acc)
 /// @return result A Final accumulator
-/// @example arr 0 fn { + } hof::fold_right  // sum of array
+/// @example Arr 0 fn { + } hof::fold_right  // sum of array
 pub def fold_right<T, A>(arr:[]T acc:A f:fn(T A -- A) -- result:A) {
 	arr len 1 - -1 -1 for i {
 		arr i nth acc f call -> acc

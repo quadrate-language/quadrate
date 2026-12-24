@@ -4,21 +4,21 @@ use io
 use os
 use strings
 
-const VERSION = "1.0.0"
+const Version = "1.0.0"
 
 // What the flags asked for, read once at startup
-var binary_mode:i64 = 0
-var tag_mode:i64 = 0
-var zero_mode:i64 = 0
-var check_mode:i64 = 0
-var quiet:i64 = 0
-var status_mode:i64 = 0
-var warn_mode:i64 = 0
-var ignore_missing:i64 = 0
-var strict:i64 = 0
+var BinaryMode:i64 = 0
+var TagMode:i64 = 0
+var ZeroMode:i64 = 0
+var CheckMode:i64 = 0
+var Quiet:i64 = 0
+var StatusMode:i64 = 0
+var WarnMode:i64 = 0
+var IgnoreMissing:i64 = 0
+var Strict:i64 = 0
 
 // Checksums that did not hold, over every file checked
-var failures:i64 = 0
+var Failures:i64 = 0
 
 fn help() {
 	"Usage: sha256sum [OPTION]... [FILE]..." print nl
@@ -46,7 +46,7 @@ fn help() {
 }
 
 fn version() {
-	"sha256sum (quadrate) " print VERSION print nl
+	"sha256sum (quadrate) " print Version print nl
 }
 
 // Where to read a file operand from: - is standard input
@@ -55,17 +55,17 @@ fn source(file:str -- path:str) { dup "-" strings::compare 0 == if { drop "/dev/
 // The SHA-256 of a file's bytes, and whether it could be read
 fn digest(file:str -- hash:str ok:i64) { source io::read_file switch { Ok { crypto::sha256! 1 } _ { drop "" 0 } } }
 
-fn miss() { failures 1 + -> failures }
-fn line_end() { zero_mode if { 0 strings::from_char print } else { nl } }
+fn miss() { Failures 1 + -> Failures }
+fn line_end() { ZeroMode if { 0 strings::from_char print } else { nl } }
 fn missing(path:str -- ) { "sha256sum: " print print ": No such file or directory" print nl }
 
 // Hashing
 
 fn show(path:str hash:str -- ) {
-	tag_mode if {
+	TagMode if {
 		"SHA256 (" print swap print ") = " print print
 	} else {
-		print binary_mode if { " *" } else { "  " } print print
+		print BinaryMode if { " *" } else { "  " } print print
 	}
 	line_end
 }
@@ -78,9 +78,9 @@ fn well_formed(line:str -- yes:i64) { dup len 67 >= if { 64 strings::char_at dup
 fn expected(line:str -- hash:str) { 0 64 strings::substring! }
 fn named(line:str -- file:str) { 66 over len 66 - strings::substring! }
 
-fn passed(file:str -- ) { status_mode quiet or if { drop } else { print ": OK" print nl } }
-fn failed(file:str -- ) { miss status_mode if { drop } else { print ": FAILED" print nl } }
-fn absent(file:str -- ) { ignore_missing if { drop } else { miss status_mode if { drop } else { missing } } }
+fn passed(file:str -- ) { StatusMode Quiet or if { drop } else { print ": OK" print nl } }
+fn failed(file:str -- ) { miss StatusMode if { drop } else { print ": FAILED" print nl } }
+fn absent(file:str -- ) { IgnoreMissing if { drop } else { miss StatusMode if { drop } else { missing } } }
 
 fn verify(line:str -- ) {
 	dup named swap expected
@@ -89,25 +89,25 @@ fn verify(line:str -- ) {
 
 // The n-th line that is not empty, of the checksum file at path, did not parse
 fn malformed(path:str n:i64 -- ) {
-	warn_mode status_mode not and if {
+	WarnMode StatusMode not and if {
 		"sha256sum: " print swap print ":" print print ": improperly formatted SHA256 checksum line" print nl
 	} else {
 		drop2
 	}
-	strict if { miss }
+	Strict if { miss }
 }
 
 fn check_line(path:str n:i64 line:str -- ) { dup well_formed if { nip nip verify } else { drop malformed } }
 
 // A file with no checksum in it verifies nothing, which is a failure and not a success
 fn no_checksums(path:str -- ) {
-	miss status_mode if { drop } else { "sha256sum: " print print ": no properly formatted checksum lines found" print nl }
+	miss StatusMode if { drop } else { "sha256sum: " print print ": no properly formatted checksum lines found" print nl }
 }
 
 fn check_file(path:str -- ) {
 	dup source io::read_file switch {
 		Ok { strings::lines! fn { len 0 > } filter dup fn { well_formed } any not if { over no_checksums } 1 swap fn { pick pick rot check_line 1 + } each drop2 }
-		_ { drop status_mode if { drop } else { missing } miss }
+		_ { drop StatusMode if { drop } else { missing } miss }
 	}
 }
 
@@ -135,16 +135,16 @@ fn refuse(arg:str -- ) {
 fn check_options() { os::args fn { unknown } find if { refuse } else { drop } }
 
 fn options(f:flag::Flag -- ) {
-	dup "-b" "--binary" flag::either -> binary_mode
-	dup "-t" "--text" flag::either if { 0 -> binary_mode }
-	dup "--tag" flag::boolean -> tag_mode
-	dup "-z" "--zero" flag::either -> zero_mode
-	dup "-c" "--check" flag::either -> check_mode
-	dup "-q" "--quiet" flag::either -> quiet
-	dup "--status" flag::boolean -> status_mode
-	dup "-w" "--warn" flag::either -> warn_mode
-	dup "--ignore-missing" flag::boolean -> ignore_missing
-	dup "--strict" flag::boolean -> strict
+	dup "-b" "--binary" flag::either -> BinaryMode
+	dup "-t" "--text" flag::either if { 0 -> BinaryMode }
+	dup "--tag" flag::boolean -> TagMode
+	dup "-z" "--zero" flag::either -> ZeroMode
+	dup "-c" "--check" flag::either -> CheckMode
+	dup "-q" "--quiet" flag::either -> Quiet
+	dup "--status" flag::boolean -> StatusMode
+	dup "-w" "--warn" flag::either -> WarnMode
+	dup "--ignore-missing" flag::boolean -> IgnoreMissing
+	dup "--strict" flag::boolean -> Strict
 	flag::destroy
 }
 
@@ -153,9 +153,9 @@ fn operand(arg:str -- yes:i64) { dup "-" strings::starts_with not swap "-" strin
 fn files( -- names:[]str) { os::args fn { operand } filter dup len 0 == if { drop ["-"] } }
 
 fn run() {
-	files check_mode if { fn { check_file } each } else { fn { hash_file } each }
-	check_mode failures 0 > and status_mode not and if {
-		"sha256sum: WARNING: " print failures print " computed checksum did NOT match" print nl
+	files CheckMode if { fn { check_file } each } else { fn { hash_file } each }
+	CheckMode Failures 0 > and StatusMode not and if {
+		"sha256sum: WARNING: " print Failures print " computed checksum did NOT match" print nl
 	}
 }
 
@@ -168,5 +168,5 @@ fn main() {
 		dup "--version" flag::boolean if { version flag::destroy } else { options run }
 	}
 	// A file that could not be read or did not match fails the run, as GNU sha256sum's does
-	failures 0 > if { 1 os::exit }
+	Failures 0 > if { 1 os::exit }
 }

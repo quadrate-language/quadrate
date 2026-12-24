@@ -5,9 +5,9 @@
 /// doccheck: page-context
 /// doccheck: page-context fn by_length(a:i64 b:i64 -- order:i64) { - }
 /// doccheck: page-context fn ascending(a:i64 b:i64 -- order:i64) { - }
-/// doccheck: page-setup [5 2 8 1] -> arr
-/// doccheck: page-setup [5.0 2.0 8.0 1.0] -> farr
-/// doccheck: page-setup ["b" "a" "c" "d"] -> strs
+/// doccheck: page-setup [5 2 8 1] -> Arr
+/// doccheck: page-setup [5.0 2.0 8.0 1.0] -> Farr
+/// doccheck: page-setup ["b" "a" "c" "d"] -> Strs
 use strings
 
 // --- Internal quicksort helpers ---
@@ -324,7 +324,7 @@ def qsort_f64_desc(arr:[]f64 lo:i64 hi:i64 -- ) {
 
 /// Sort an array of i64 in ascending order (quicksort).
 /// @param arr []i64 Array of i64 values
-/// @example arr sort::ints
+/// @example Arr sort::ints
 pub def ints(arr:[]i64 -- ) {
 	arr len -> count
 	count 2 < if {
@@ -424,7 +424,7 @@ def qsort_cmp(arr:[]i64 lo:i64 hi:i64 cmp:fn(i64 i64 -- i64) -- ) {
 /// key, by several fields, or in descending order are all just comparators. Not stable.
 /// @param arr []i64 Array of i64 values
 /// @param cmp fn(i64 i64 -- i64) Comparator (a b -- ordering)
-/// @example arr &by_length sort::by
+/// @example Arr &by_length sort::by
 pub def by(arr:[]i64 cmp:fn(i64 i64 -- i64) -- ) {
 	arr len -> count
 	count 2 < if {
@@ -437,7 +437,7 @@ pub def by(arr:[]i64 cmp:fn(i64 i64 -- i64) -- ) {
 /// @param arr []i64 Array of i64 values
 /// @param cmp fn(i64 i64 -- i64) Comparator (a b -- ordering)
 /// @return sorted i64 1 if sorted, 0 otherwise
-/// @example arr &by_length sort::is_sorted_by print nl
+/// @example Arr &by_length sort::is_sorted_by print nl
 pub def is_sorted_by(arr:[]i64 cmp:fn(i64 i64 -- i64) -- sorted:i64) {
 	arr len -> count
 	1 -> result
@@ -462,7 +462,7 @@ pub def is_sorted_by(arr:[]i64 cmp:fn(i64 i64 -- i64) -- sorted:i64) {
 /// @param needle i64 Value to locate
 /// @param cmp fn(i64 i64 -- i64) Comparator (a b -- ordering)
 /// @return idx i64 Index of the first element not ordered before `needle`
-/// @example arr 42 &ascending sort::lower_bound_by print nl
+/// @example Arr 42 &ascending sort::lower_bound_by print nl
 pub def lower_bound_by(arr:[]i64 needle:i64 cmp:fn(i64 i64 -- i64) -- idx:i64) {
 	arr len -> count
 	0 -> lo
@@ -481,7 +481,7 @@ pub def lower_bound_by(arr:[]i64 needle:i64 cmp:fn(i64 i64 -- i64) -- idx:i64) {
 
 /// Sort an array of i64 in descending order (quicksort).
 /// @param arr []i64 Array of i64 values
-/// @example arr sort::ints_desc
+/// @example Arr sort::ints_desc
 pub def ints_desc(arr:[]i64 -- ) {
 	arr len -> count
 	count 2 < if {
@@ -492,7 +492,7 @@ pub def ints_desc(arr:[]i64 -- ) {
 
 /// Sort an array of f64 in ascending order (quicksort).
 /// @param arr []f64 Array of f64 values
-/// @example farr sort::floats
+/// @example Farr sort::floats
 pub def floats(arr:[]f64 -- ) {
 	arr len -> count
 	count 2 < if {
@@ -503,7 +503,7 @@ pub def floats(arr:[]f64 -- ) {
 
 /// Sort an array of f64 in descending order (quicksort).
 /// @param arr []f64 Array of f64 values
-/// @example farr sort::floats_desc
+/// @example Farr sort::floats_desc
 pub def floats_desc(arr:[]f64 -- ) {
 	arr len -> count
 	count 2 < if {
@@ -515,7 +515,7 @@ pub def floats_desc(arr:[]f64 -- ) {
 /// Find minimum value in array.
 /// @param arr []i64 Array of i64 values (must not be empty)
 /// @return minval i64 Minimum value
-/// @example arr sort::min -> val
+/// @example Arr sort::min -> Val
 pub def min(arr:[]i64 -- minval:i64) {
 	arr len -> count
 	arr 0 nth -> result
@@ -532,7 +532,7 @@ pub def min(arr:[]i64 -- minval:i64) {
 /// Find maximum value in array.
 /// @param arr []i64 Array of i64 values (must not be empty)
 /// @return maxval i64 Maximum value
-/// @example arr sort::max -> val
+/// @example Arr sort::max -> Val
 pub def max(arr:[]i64 -- maxval:i64) {
 	arr len -> count
 	arr 0 nth -> result
@@ -549,7 +549,7 @@ pub def max(arr:[]i64 -- maxval:i64) {
 /// Check if array of i64 is sorted in ascending order.
 /// @param arr []i64 Array of i64 values
 /// @return sorted i64 1 if sorted, 0 otherwise
-/// @example arr sort::is_sorted -> result
+/// @example Arr sort::is_sorted -> Result
 pub def is_sorted(arr:[]i64 -- sorted:i64) {
 	arr len -> count
 	1 -> result
@@ -572,7 +572,7 @@ pub def is_sorted(arr:[]i64 -- sorted:i64) {
 /// Check if array of f64 is sorted in ascending order.
 /// @param arr []f64 Array of f64 values
 /// @return sorted i64 1 if sorted, 0 otherwise
-/// @example farr sort::is_sorted_floats -> result
+/// @example Farr sort::is_sorted_floats -> Result
 pub def is_sorted_floats(arr:[]f64 -- sorted:i64) {
 	arr len -> count
 	1 -> result
@@ -594,7 +594,7 @@ pub def is_sorted_floats(arr:[]f64 -- sorted:i64) {
 
 /// Reverse an array in place.
 /// @param arr []i64 Array of i64 values
-/// @example arr sort::reverse
+/// @example Arr sort::reverse
 pub def reverse(arr:[]i64 -- ) {
 	arr len -> count
 	0 -> left
@@ -616,7 +616,7 @@ pub def reverse(arr:[]i64 -- ) {
 /// @param arr []i64 Sorted array of i64 values
 /// @param needle i64 Value to find
 /// @return idx i64 Index if found, -1 otherwise
-/// @example arr 42 sort::search -> idx
+/// @example Arr 42 sort::search -> Idx
 pub def search(arr:[]i64 needle:i64 -- idx:i64) {
 	arr len -> count
 	0 -> left
@@ -644,7 +644,7 @@ pub def search(arr:[]i64 needle:i64 -- idx:i64) {
 /// Remove adjacent duplicate i64 values in-place (array must be sorted).
 /// @param arr []i64 Sorted array of i64 values
 /// @return new_count i64 Number of unique elements
-/// @example arr sort::unique -> new_count
+/// @example Arr sort::unique -> NewCount
 pub def unique(arr:[]i64 -- new_count:i64) {
 	arr len -> count
 	count 2 < if {
@@ -666,14 +666,14 @@ pub def unique(arr:[]i64 -- new_count:i64) {
 
 /// Sort an array of strings in ascending alphabetical order.
 /// @param arr []str Array of strings
-/// @example strs sort::strings
+/// @example Strs sort::strings
 pub def strings(arr:[]str -- ) {
 	arr strings::sort
 }
 
 /// Sort an array of strings in descending alphabetical order.
 /// @param arr []str Array of strings
-/// @example strs sort::strings_desc
+/// @example Strs sort::strings_desc
 pub def strings_desc(arr:[]str -- ) {
 	arr strings::sort_desc
 }

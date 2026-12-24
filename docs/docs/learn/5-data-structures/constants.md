@@ -58,52 +58,52 @@ const AppName = "MyApp"
 | Defined at | Top level | Inside functions | Top level |
 | Can change | No | Yes | Yes |
 | Scope | Global | Function | Global |
-| Syntax | `const Name = value` | `value -> name` | `var name = init` |
+| Syntax | `const Name = value` | `value -> Name` | `var Name = init` |
 
 ## Module-level `var`
 
 Use `var` when you need a mutable value that lives across function calls. The initializer is required; the `:type` annotation is optional — when you omit it, the type is inferred from the initializer (integer literal → `i64`, float literal → `f64`, string literal → `str`, or the shape of a referenced `const`'s value). `pub var` exports it.
 
 ```qd
-var counter = 0            // inferred i64
-pub var greeting = "hi"    // inferred str
-var port:i64 = 8080        // explicit type when the initializer is not enough
+var Counter = 0            // inferred i64
+pub var Greeting = "hi"    // inferred str
+var Port:i64 = 8080        // explicit type when the initializer is not enough
 
 fn bump() {
-	counter 1 + -> counter
+	Counter 1 + -> Counter
 }
 
 fn main() {
 	bump bump bump
-	counter print nl    // 3
+	Counter print nl    // 3
 }
 ```
 
-Write `:type` explicitly to force a specific type; inference only chooses between `i64`, `f64` and `str`, and `var p = null` makes a `ptr` that starts empty. A global is a 64-bit slot, so a sized integer type such as `u8` is rejected there.
+Write `:type` explicitly to force a specific type; inference only chooses between `i64`, `f64` and `str`, and `var P = null` makes a `ptr` that starts empty. A global is a 64-bit slot, so a sized integer type such as `u8` is rejected there.
 
 A global can also hold an array or a function value. Write its type, unless an array literal names its element type:
 
 ```qd
-var cells:[]f64 = [4]f64           // four zeros
-var seen = []i64                   // empty; the literal says []i64
-var show:fn(i64 --) = &plain
+var Cells:[]f64 = [4]f64           // four zeros
+var Seen = []i64                   // empty; the literal says []i64
+var Show:fn(i64 --) = &plain
 
 fn plain(n:i64 -- ) { print nl }
 fn loud(n:i64 -- ) { "!" print print nl }
 
 fn main() {
-	cells 1 2.5 set
-	seen 7 append -> seen
-	cells len print nl          // 4
-	seen 0 nth show call        // prints: 7
-	&loud -> show
-	seen 0 nth show call        // prints: !7
+	Cells 1 2.5 set
+	Seen 7 append -> Seen
+	Cells len print nl          // 4
+	Seen 0 nth Show call        // prints: 7
+	&loud -> Show
+	Seen 0 nth Show call        // prints: !7
 }
 ```
 
-Each is checked by its type: storing a `[]i64` in `cells`, or a function that takes two values in `show`, is a compile error.
+Each is checked by its type: storing a `[]i64` in `Cells`, or a function that takes two values in `Show`, is a compile error.
 
-Writes use the same `-> name` syntax as locals — if `name` matches a module-level `var`, the write always targets the global; locals never shadow globals. Pick a different name if you need a local.
+Writes use the same `-> Name` syntax as locals — if `Name` matches a module-level `var`, the write always targets the global; locals never shadow globals. Pick a different name if you need a local.
 
 ## Built-in constants
 
@@ -129,13 +129,23 @@ Node { value = 1 next = null }
 
 ## Naming convention
 
-Use PascalCase for constants:
+Use PascalCase for constants and variables, both locals and module-level `var`s:
 
 ```qd
 const MaxConnections = 100
 const DefaultTimeout = 30
 const ApiBaseUrl = "https://api.example.com"
+
+var OpenConnections = 0
+
+fn connect(max_wait:i64 -- ok:i64) {
+	-> MaxWait
+	OpenConnections 1 + -> OpenConnections
+	MaxWait DefaultTimeout <=
+}
 ```
+
+Function names, function parameters and struct fields are snake_case, and structs are PascalCase.
 
 ## Constants for configuration
 
@@ -218,11 +228,11 @@ fn has_write(flags:i64 -- result:i64) {
 }
 
 fn main() {
-	FlagRead FlagWrite bits::or -> permissions
-	permissions print nl            // 3
+	FlagRead FlagWrite bits::or -> Permissions
+	Permissions print nl            // 3
 
-	permissions has_read print nl   // 1
-	permissions has_write print nl  // 1
+	Permissions has_read print nl   // 1
+	Permissions has_write print nl  // 1
 	FlagRead has_write print nl     // 0
 }
 ```

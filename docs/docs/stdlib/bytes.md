@@ -4,15 +4,15 @@
 
 <!-- doccheck: page-context use mem -->
 
-<!-- doccheck: page-setup 16 mem::alloc! -> buf -->
+<!-- doccheck: page-setup 16 mem::alloc! -> Buf -->
 
-<!-- doccheck: page-setup 16 mem::alloc! -> buf1 -->
+<!-- doccheck: page-setup 16 mem::alloc! -> Buf1 -->
 
-<!-- doccheck: page-setup 16 mem::alloc! -> buf2 -->
+<!-- doccheck: page-setup 16 mem::alloc! -> Buf2 -->
 
-<!-- doccheck: page-setup 16 mem::alloc! -> dst -->
+<!-- doccheck: page-setup 16 mem::alloc! -> Dst -->
 
-<!-- doccheck: page-setup 16 mem::alloc! -> src -->
+<!-- doccheck: page-setup 16 mem::alloc! -> Src -->
 
 Byte array operations and endianness conversion.
 Provides functions for reading and writing multi-byte integers
@@ -41,7 +41,7 @@ Compare two byte buffers.
 **Example:**
 
 ```qd
-buf1 0 buf2 0 10 bytes::compare  // result
+Buf1 0 Buf2 0 10 bytes::compare  // Result
 ```
 
 ---
@@ -66,7 +66,7 @@ Check if a byte value exists in a buffer.
 **Example:**
 
 ```qd
-buf 0 10 0x41 bytes::contains  // found
+Buf 0 10 0x41 bytes::contains  // Found
 ```
 
 ---
@@ -88,7 +88,7 @@ Copy bytes from one buffer to another.
 **Example:**
 
 ```qd
-dst 0 src 0 10 bytes::copy
+Dst 0 Src 0 10 bytes::copy
 ```
 
 ---
@@ -113,7 +113,7 @@ Count occurrences of a byte value in a buffer.
 **Example:**
 
 ```qd
-buf 0 10 0x41 bytes::count  // n
+Buf 0 10 0x41 bytes::count  // N
 ```
 
 ---
@@ -139,7 +139,7 @@ Check if two byte buffers are equal.
 **Example:**
 
 ```qd
-buf1 0 buf2 0 10 bytes::equals  // result
+Buf1 0 Buf2 0 10 bytes::equals  // Result
 ```
 
 ---
@@ -160,7 +160,7 @@ Fill a buffer with a byte value.
 **Example:**
 
 ```qd
-0 buf 0 10 bytes::fill
+0 Buf 0 10 bytes::fill
 ```
 
 ---
@@ -185,7 +185,7 @@ Find the first occurrence of a byte value in a buffer.
 **Example:**
 
 ```qd
-buf 0 10 0x41 bytes::index_of  // idx
+Buf 0 10 0x41 bytes::index_of  // Idx
 ```
 
 ---
@@ -208,7 +208,7 @@ Read a 16-bit unsigned integer from memory in big-endian order.
 **Example:**
 
 ```qd
-buf 0 bytes::read_u16_be  // val
+Buf 0 bytes::read_u16_be  // Val
 ```
 
 ---
@@ -231,7 +231,7 @@ Read a 16-bit unsigned integer from memory in little-endian order.
 **Example:**
 
 ```qd
-buf 0 bytes::read_u16_le  // val
+Buf 0 bytes::read_u16_le  // Val
 ```
 
 ---
@@ -254,7 +254,7 @@ Read a 32-bit unsigned integer from memory in big-endian order.
 **Example:**
 
 ```qd
-buf 0 bytes::read_u32_be  // val
+Buf 0 bytes::read_u32_be  // Val
 ```
 
 ---
@@ -277,7 +277,7 @@ Read a 32-bit unsigned integer from memory in little-endian order.
 **Example:**
 
 ```qd
-buf 0 bytes::read_u32_le  // val
+Buf 0 bytes::read_u32_le  // Val
 ```
 
 ---
@@ -300,7 +300,7 @@ Read a 64-bit unsigned integer from memory in big-endian order.
 **Example:**
 
 ```qd
-buf 0 bytes::read_u64_be  // val
+Buf 0 bytes::read_u64_be  // Val
 ```
 
 ---
@@ -323,7 +323,7 @@ Read a 64-bit unsigned integer from memory in little-endian order.
 **Example:**
 
 ```qd
-buf 0 bytes::read_u64_le  // val
+Buf 0 bytes::read_u64_le  // Val
 ```
 
 ---
@@ -343,7 +343,7 @@ Reverse the byte order in a buffer region.
 **Example:**
 
 ```qd
-buf 0 10 bytes::reverse
+Buf 0 10 bytes::reverse
 ```
 
 ---
@@ -429,7 +429,7 @@ Write a 16-bit unsigned integer to memory in big-endian order.
 **Example:**
 
 ```qd
-buf 0 0x1234 bytes::write_u16_be
+Buf 0 0x1234 bytes::write_u16_be
 ```
 
 ---
@@ -449,7 +449,7 @@ Write a 16-bit unsigned integer to memory in little-endian order.
 **Example:**
 
 ```qd
-buf 0 0x1234 bytes::write_u16_le
+Buf 0 0x1234 bytes::write_u16_le
 ```
 
 ---
@@ -469,7 +469,7 @@ Write a 32-bit unsigned integer to memory in big-endian order.
 **Example:**
 
 ```qd
-buf 0 0x12345678 bytes::write_u32_be
+Buf 0 0x12345678 bytes::write_u32_be
 ```
 
 ---
@@ -489,7 +489,7 @@ Write a 32-bit unsigned integer to memory in little-endian order.
 **Example:**
 
 ```qd
-buf 0 0x12345678 bytes::write_u32_le
+Buf 0 0x12345678 bytes::write_u32_le
 ```
 
 ---
@@ -509,7 +509,7 @@ Write a 64-bit unsigned integer to memory in big-endian order.
 **Example:**
 
 ```qd
-buf 0 0x123456789ABCDEF0 bytes::write_u64_be
+Buf 0 0x123456789ABCDEF0 bytes::write_u64_be
 ```
 
 ---
@@ -529,7 +529,7 @@ Write a 64-bit unsigned integer to memory in little-endian order.
 **Example:**
 
 ```qd
-buf 0 0x123456789ABCDEF0 bytes::write_u64_le
+Buf 0 0x123456789ABCDEF0 bytes::write_u64_le
 ```
 
 ---
@@ -551,5 +551,5 @@ XOR two byte buffers, storing result in first buffer.
 **Example:**
 
 ```qd
-dst 0 src 0 10 bytes::xor
+Dst 0 Src 0 10 bytes::xor
 ```

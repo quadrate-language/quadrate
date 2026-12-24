@@ -22,7 +22,7 @@
       "params": [],
       "returns": [{"name": "rng2", "type": "Rng", "description": "Updated RNG state"}, {"name": "b", "type": "i64", "description": "Random boolean (0 or 1)"}],
       "errors": [],
-      "examples": ["rng rand::boolean -> rng b"]
+      "examples": ["Gen rand::boolean -> Gen B"]
     },
     {
       "name": "choice",
@@ -32,7 +32,7 @@
       "params": [{"name": "arr", "type": "ptr", "description": "Array of i64 values"}, {"name": "len", "type": "i64", "description": "Array length"}],
       "returns": [{"name": "rng2", "type": "Rng", "description": "Updated RNG state"}, {"name": "val", "type": "i64", "description": "Random element from array"}],
       "errors": [],
-      "examples": ["rng arr len rand::choice -> rng val"]
+      "examples": ["Gen Arr Len rand::choice -> Gen Val"]
     },
     {
       "name": "exponential",
@@ -42,7 +42,7 @@
       "params": [{"name": "lambda", "type": "f64", "description": "Rate parameter (1/mean)"}],
       "returns": [{"name": "rng2", "type": "Rng", "description": "Updated RNG state"}, {"name": "n", "type": "f64", "description": "Random value from Exp(lambda)"}],
       "errors": [],
-      "examples": ["rng 1.0 rand::exponential -> rng n"]
+      "examples": ["Gen 1.0 rand::exponential -> Gen N"]
     },
     {
       "name": "float",
@@ -52,7 +52,7 @@
       "params": [],
       "returns": [{"name": "rng2", "type": "Rng", "description": "Updated RNG state"}, {"name": "f", "type": "f64", "description": "Random float in [0.0, 1.0)"}],
       "errors": [],
-      "examples": ["rng rand::float -> rng f"]
+      "examples": ["Gen rand::float -> Gen F"]
     },
     {
       "name": "float_range",
@@ -62,7 +62,7 @@
       "params": [{"name": "min", "type": "f64", "description": "Lower bound (inclusive)"}, {"name": "max", "type": "f64", "description": "Upper bound (exclusive)"}],
       "returns": [{"name": "rng2", "type": "Rng", "description": "Updated RNG state"}, {"name": "f", "type": "f64", "description": "Random float in [min, max)"}],
       "errors": [],
-      "examples": ["rng 0.0 10.0 rand::float_range -> rng f"]
+      "examples": ["Gen 0.0 10.0 rand::float_range -> Gen F"]
     },
     {
       "name": "int",
@@ -72,7 +72,7 @@
       "params": [{"name": "max", "type": "i64", "description": "Upper bound (exclusive)"}],
       "returns": [{"name": "rng2", "type": "Rng", "description": "Updated RNG state"}, {"name": "n", "type": "i64", "description": "Random integer in [0, max)"}],
       "errors": [],
-      "examples": ["rng 100 rand::int -> rng n"]
+      "examples": ["Gen 100 rand::int -> Gen N"]
     },
     {
       "name": "new",
@@ -82,7 +82,7 @@
       "params": [],
       "returns": [{"name": "rng", "type": "Rng", "description": "New random number generator"}],
       "errors": [],
-      "examples": ["rand::new -> rng"]
+      "examples": ["rand::new -> Gen"]
     },
     {
       "name": "next",
@@ -92,7 +92,7 @@
       "params": [],
       "returns": [{"name": "rng2", "type": "Rng", "description": "Updated RNG state"}, {"name": "n", "type": "i64", "description": "Random 64-bit integer"}],
       "errors": [],
-      "examples": ["rng rand::next -> rng n"]
+      "examples": ["Gen rand::next -> Gen N"]
     },
     {
       "name": "normal",
@@ -102,7 +102,7 @@
       "params": [],
       "returns": [{"name": "rng2", "type": "Rng", "description": "Updated RNG state"}, {"name": "n", "type": "f64", "description": "Random value from N(0,1)"}],
       "errors": [],
-      "examples": ["rng rand::normal -> rng n"]
+      "examples": ["Gen rand::normal -> Gen N"]
     },
     {
       "name": "normal_params",
@@ -112,7 +112,7 @@
       "params": [{"name": "mean", "type": "f64", "description": "Distribution mean"}, {"name": "stddev", "type": "f64", "description": "Distribution standard deviation"}],
       "returns": [{"name": "rng2", "type": "Rng", "description": "Updated RNG state"}, {"name": "n", "type": "f64", "description": "Random value from N(mean, stddev)"}],
       "errors": [],
-      "examples": ["rng 100.0 15.0 rand::normal_params -> rng n"]
+      "examples": ["Gen 100.0 15.0 rand::normal_params -> Gen N"]
     },
     {
       "name": "range",
@@ -122,7 +122,7 @@
       "params": [{"name": "min", "type": "i64", "description": "Lower bound (inclusive)"}, {"name": "max", "type": "i64", "description": "Upper bound (exclusive)"}],
       "returns": [{"name": "rng2", "type": "Rng", "description": "Updated RNG state"}, {"name": "n", "type": "i64", "description": "Random integer in [min, max)"}],
       "errors": [],
-      "examples": ["rng 10 20 rand::range -> rng n"]
+      "examples": ["Gen 10 20 rand::range -> Gen N"]
     },
     {
       "name": "sample",
@@ -132,7 +132,7 @@
       "params": [{"name": "src", "type": "ptr", "description": "Source array of i64 values"}, {"name": "src_len", "type": "i64", "description": "Source array length"}, {"name": "dst", "type": "ptr", "description": "Destination array (must have space for n i64 values)"}, {"name": "n", "type": "i64", "description": "Number of elements to pick"}],
       "returns": [{"name": "rng2", "type": "Rng", "description": "Updated RNG state"}],
       "errors": [],
-      "examples": ["rng src 10 dst 3 rand::sample -> rng"]
+      "examples": ["Gen Src 10 Dst 3 rand::sample -> Gen"]
     },
     {
       "name": "secure",
@@ -142,7 +142,7 @@
       "params": [],
       "returns": [{"name": "rng", "type": "Rng", "description": "New random number generator"}],
       "errors": [],
-      "examples": ["rand::secure -> rng"]
+      "examples": ["rand::secure -> Gen"]
     },
     {
       "name": "secure_i64",
@@ -152,7 +152,7 @@
       "params": [],
       "returns": [{"name": "n", "type": "i64", "description": "Secure random 64-bit value"}],
       "errors": [],
-      "examples": ["rand::secure_i64 -> token"]
+      "examples": ["rand::secure_i64 -> Token"]
     },
     {
       "name": "shuffle",
@@ -162,7 +162,7 @@
       "params": [{"name": "arr", "type": "ptr", "description": "Array of i64 values"}, {"name": "len", "type": "i64", "description": "Array length"}],
       "returns": [{"name": "rng2", "type": "Rng", "description": "Updated RNG state"}],
       "errors": [],
-      "examples": ["rng arr len rand::shuffle -> rng"]
+      "examples": ["Gen Arr Len rand::shuffle -> Gen"]
     },
     {
       "name": "with_seed",
@@ -172,7 +172,7 @@
       "params": [{"name": "seed", "type": "i64", "description": "Initial seed value; 0, which the generator cannot use, is taken as 1"}],
       "returns": [{"name": "rng", "type": "Rng", "description": "New random number generator"}],
       "errors": [],
-      "examples": ["12345 rand::with_seed -> rng"]
+      "examples": ["12345 rand::with_seed -> Gen"]
     }
   ]
 }

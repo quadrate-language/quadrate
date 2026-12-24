@@ -43,17 +43,17 @@ use io
 use mem
 
 fn read_file(path:str -- content:str)! {
-	io::Read io::open? -> file
-	defer { file io::close }
+	io::Read io::open? -> File
+	defer { File io::close }
 
-	file 0 io::SeekEnd io::seek? -> size
-	file 0 io::SeekSet io::seek? drop
+	File 0 io::SeekEnd io::seek? -> Size
+	File 0 io::SeekSet io::seek? drop
 
-	size mem::alloc? -> buf
-	defer { buf mem::free }
+	Size mem::alloc? -> Buf
+	defer { Buf mem::free }
 
-	file buf size io::read? -> bytes_read
-	buf bytes_read mem::to_string
+	File Buf Size io::read? -> BytesRead
+	Buf BytesRead mem::to_string
 }
 
 fn main() {
@@ -71,13 +71,13 @@ use io
 use mem
 
 fn write_file(path:str content:str -- )! {
-	swap io::Write io::open? -> file
-	defer { file io::close }
+	swap io::Write io::open? -> File
+	defer { File io::close }
 
-	mem::from_string -> size -> buf
-	defer { buf mem::free }
+	mem::from_string -> Size -> Buf
+	defer { Buf mem::free }
 
-	file buf size io::write? drop
+	File Buf Size io::write? drop
 }
 
 fn main() {
@@ -169,21 +169,21 @@ use mem
 const BufferSize = 4096
 
 fn copy_file(src:str dst:str -- total:i64)! {
-	swap io::ReadBinary io::open? -> src_file
-	defer { src_file io::close }
+	swap io::ReadBinary io::open? -> SrcFile
+	defer { SrcFile io::close }
 
-	io::WriteBinary io::open? -> dst_file
-	defer { dst_file io::close }
+	io::WriteBinary io::open? -> DstFile
+	defer { DstFile io::close }
 
-	BufferSize mem::alloc? -> buf
-	defer { buf mem::free }
+	BufferSize mem::alloc? -> Buf
+	defer { Buf mem::free }
 
 	0
 	loop {
-		src_file buf BufferSize io::read? -> bytes_read
-		bytes_read 0 == if { break }
-		dst_file buf bytes_read io::write? drop
-		bytes_read +
+		SrcFile Buf BufferSize io::read? -> BytesRead
+		BytesRead 0 == if { break }
+		DstFile Buf BytesRead io::write? drop
+		BytesRead +
 	}
 }
 

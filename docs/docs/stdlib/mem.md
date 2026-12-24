@@ -2,19 +2,19 @@
 
 <!-- doccheck: page-context use mem -->
 
-<!-- doccheck: page-setup 1024 mem::alloc! -> buf -->
+<!-- doccheck: page-setup 1024 mem::alloc! -> Buf -->
 
-<!-- doccheck: page-setup 1024 mem::alloc! -> dst -->
+<!-- doccheck: page-setup 1024 mem::alloc! -> Dst -->
 
-<!-- doccheck: page-setup 1024 mem::alloc! -> src -->
+<!-- doccheck: page-setup 1024 mem::alloc! -> Src -->
 
-<!-- doccheck: page-setup 1024 mem::alloc! -> other_buf -->
+<!-- doccheck: page-setup 1024 mem::alloc! -> OtherBuf -->
 
-<!-- doccheck: page-setup 0 -> idx -->
+<!-- doccheck: page-setup 0 -> Idx -->
 
-<!-- doccheck: page-setup 4 -> len -->
+<!-- doccheck: page-setup 4 -> Len -->
 
-<!-- doccheck: page-setup 42 -> elem -->
+<!-- doccheck: page-setup 42 -> Elem -->
 
 Low-level memory allocation and manipulation.
 
@@ -60,7 +60,7 @@ Allocate memory.
 **Example:**
 
 ```qd
-1024 mem::alloc!  // buf
+1024 mem::alloc!  // Buf
 ```
 
 ---
@@ -107,7 +107,7 @@ Release what the slot holds and zero it.
 **Example:**
 
 ```qd
-buf idx mem::AnySize * mem::clear_any
+Buf Idx mem::AnySize * mem::clear_any
 ```
 
 ---
@@ -127,7 +127,7 @@ Copy bytes between memory regions.
 **Example:**
 
 ```qd
-dst src 100 mem::copy
+Dst Src 100 mem::copy
 ```
 
 ---
@@ -147,7 +147,7 @@ Fill memory region with byte value.
 **Example:**
 
 ```qd
-0xFF buf 1024 mem::fill
+0xFF Buf 1024 mem::fill
 ```
 
 ---
@@ -165,7 +165,7 @@ Free allocated memory.
 **Example:**
 
 ```qd
-buf mem::free
+Buf mem::free
 ```
 
 ---
@@ -188,7 +188,7 @@ Convert string to buffer.
 **Example:**
 
 ```qd
-"hello" mem::from_string  // buf len
+"hello" mem::from_string  // Buf Len
 ```
 
 ---
@@ -211,7 +211,7 @@ Read back a value stored by set_any, with the type it was stored as.
 **Example:**
 
 ```qd
-buf idx mem::AnySize * mem::get_any  // elem
+Buf Idx mem::AnySize * mem::get_any  // Elem
 ```
 
 ---
@@ -234,7 +234,7 @@ Get a byte at offset.
 **Example:**
 
 ```qd
-buf 0 mem::get_byte  // b
+Buf 0 mem::get_byte  // B
 ```
 
 ---
@@ -257,7 +257,7 @@ Get a 64-bit float at offset.
 **Example:**
 
 ```qd
-buf 0 mem::get_f64  // x
+Buf 0 mem::get_f64  // X
 ```
 
 ---
@@ -296,7 +296,7 @@ Get a 64-bit integer at offset.
 **Example:**
 
 ```qd
-buf 0 mem::get_i64  // n
+Buf 0 mem::get_i64  // N
 ```
 
 ---
@@ -331,7 +331,7 @@ Get a raw pointer at offset. Nothing is counted for it: a `ptr` is raw memory.
 **Example:**
 
 ```qd
-buf 0 mem::get_ptr  // p
+Buf 0 mem::get_ptr  // P
 ```
 
 ---
@@ -381,7 +381,7 @@ Check if pointer is not null.
 **Example:**
 
 ```qd
-buf mem::is_not_null print  // 1
+Buf mem::is_not_null print  // 1
 ```
 
 ---
@@ -403,7 +403,7 @@ Check if pointer is null.
 **Example:**
 
 ```qd
-buf mem::is_null print  // 0
+Buf mem::is_null print  // 0
 ```
 
 ---
@@ -448,7 +448,7 @@ Reallocate memory to new size.
 **Example:**
 
 ```qd
-buf 2048 mem::realloc!  // buf
+Buf 2048 mem::realloc!  // Buf
 ```
 
 ---
@@ -468,7 +468,7 @@ Store a value of any type, with its type, in the slot at offset.  The slot takes
 **Example:**
 
 ```qd
-elem buf idx mem::AnySize * mem::set_any
+Elem Buf Idx mem::AnySize * mem::set_any
 ```
 
 ---
@@ -488,7 +488,7 @@ Set a byte at offset.
 **Example:**
 
 ```qd
-65 buf 0 mem::set_byte
+65 Buf 0 mem::set_byte
 ```
 
 ---
@@ -508,7 +508,7 @@ Set a 64-bit float at offset.
 **Example:**
 
 ```qd
-3.14 buf 0 mem::set_f64
+3.14 Buf 0 mem::set_f64
 ```
 
 ---
@@ -544,7 +544,7 @@ Set a 64-bit integer at offset.
 **Example:**
 
 ```qd
-42 buf 0 mem::set_i64
+42 Buf 0 mem::set_i64
 ```
 
 ---
@@ -578,7 +578,7 @@ Set a raw pointer at offset. A struct, array or string is kept with set_any inst
 **Example:**
 
 ```qd
-other_buf buf 0 mem::set_ptr
+OtherBuf Buf 0 mem::set_ptr
 ```
 
 ---
@@ -625,7 +625,7 @@ Convert buffer to string.
 **Example:**
 
 ```qd
-buf len mem::to_string  // s
+Buf Len mem::to_string  // S
 ```
 
 ---
@@ -644,5 +644,5 @@ Zero out memory region.
 **Example:**
 
 ```qd
-buf 1024 mem::zero
+Buf 1024 mem::zero
 ```

@@ -7,23 +7,23 @@
 /// use crypto
 ///
 /// // One-shot
-/// "Hello" crc32 -> crc
-/// "Hello" crc32_hex -> hex
+/// "Hello" crc32 -> Crc
+/// "Hello" crc32_hex -> Hex
 ///
 /// // Streaming
-/// Crc32 {} -> c
-/// c "Hello" update -> c
-/// c " World" update -> c
-/// c value -> crc
-/// c release
+/// Crc32 {} -> C
+/// C "Hello" update -> C
+/// C " World" update -> C
+/// C value -> Crc
+/// C release
 
 use bits
 use mem
 use strings
 
 // CRC32 polynomial (reflected form of 0x04C11DB7)
-const CRC32_POLY = 3988292384
-const CRC32_INIT = 4294967295
+const Crc32Poly = 3988292384
+const Crc32Init = 4294967295
 
 /// CRC32 hasher state for streaming computation.
 /// @field state Current CRC state
@@ -38,7 +38,7 @@ fn crc32_make_entry(index:i64 -- entry:i64) {
 	-> crc
 	0 8 1 for j {
 		crc 1 bits::shr -> shifted
-		shifted CRC32_POLY bits::xor -> xored
+		shifted Crc32Poly bits::xor -> xored
 		crc 1 bits::and 1 == if {
 			xored -> crc
 		} else {
@@ -92,7 +92,7 @@ pub def (c:Crc32) update(data:str -- c2:Crc32) {
 /// @param c Crc32 The hasher state
 /// @return crc i64 Current CRC32 checksum
 pub fn (c:Crc32) value( -- crc:i64) {
-	c <<state CRC32_INIT bits::xor 32 bits::mask
+	c <<state Crc32Init bits::xor 32 bits::mask
 }
 
 /// Get CRC32 as 8-character hex string.
@@ -130,7 +130,7 @@ pub fn (c:Crc32) release() {
 /// One-shot CRC32 of a string.
 /// @param s str Input string
 /// @return crc i64 CRC32 checksum
-/// @example "Hello" crypto::crc32 -> crc
+/// @example "Hello" crypto::crc32 -> Crc
 pub fn crc32(s:str -- crc:i64) {
 	Crc32 {} swap update -> c
 	c value -> result

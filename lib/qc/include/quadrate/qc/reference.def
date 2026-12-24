@@ -19,11 +19,11 @@ KEYWORD(fn, "Declares a function with a stack signature. Its inputs stay on the 
 KEYWORD(pub, "Makes a function, constant, or struct visible to other modules.")
 
 /// Constant declaration keyword.
-/// @example const PI = 3.14159
+/// @example const Pi = 3.14159
 KEYWORD(const, "Declares a compile-time constant value.")
 
 /// Module-level mutable global variable. Type annotation is optional.
-/// @example var counter = 0    // inferred i64
+/// @example var Counter = 0    // inferred i64
 KEYWORD(var, "Declares a module-level mutable global (type annotation optional; inferred from initializer when omitted).")
 
 
@@ -69,7 +69,7 @@ KEYWORD(import, "Imports a C library, declaring its functions with Quadrate sign
 KEYWORD(if, "Executes a block if the top of stack is true (non-zero).")
 
 /// Alternative branch keyword.
-/// @example x 0 > if { "positive" } else { "non-positive" }
+/// @example X 0 > if { "positive" } else { "non-positive" }
 KEYWORD(else, "Provides an alternative block when the if condition is false.")
 
 /// Counted loop keyword.
@@ -89,7 +89,7 @@ KEYWORD(while, "Inside a loop: takes a flag and leaves the innermost loop when i
 KEYWORD(until, "Inside a loop: takes a flag and leaves the innermost loop when it is true (non-zero).")
 
 /// Loop exit keyword.
-/// @example loop { x 10 > if { break } }
+/// @example loop { X 10 > if { break } }
 KEYWORD(break, "Exits the innermost loop immediately.")
 
 /// Loop continuation keyword.
@@ -105,7 +105,7 @@ KEYWORD(return, "Exits the current function immediately.")
 KEYWORD(defer, "Schedules a block to run when the function exits, in LIFO order.")
 
 /// Multi-way branch keyword.
-/// @example x switch { 1 { "one" } 2 { "two" } _ { "other" } }
+/// @example X switch { 1 { "one" } 2 { "two" } _ { "other" } }
 KEYWORD(switch, "Branches based on matching the top of stack against case values.")
 
 /// Wildcard/default case in switch.
@@ -113,7 +113,7 @@ KEYWORD(switch, "Branches based on matching the top of stack against case values
 KEYWORD(_, "Provides a fallback block when no switch case matches.")
 
 /// Local variable binding.
-/// @example 42 -> x
+/// @example 42 -> X
 KEYWORD(->, "Pops a value from the stack and binds it to a local variable.")
 
 /// Boolean true literal.
@@ -133,7 +133,7 @@ KEYWORD(Ok, "Pushes 0, the status a fallible call leaves when it succeeded.")
 KEYWORD(Err, "Pushes 1, the generic error code a fallible call can panic with.")
 
 /// Null pointer literal.
-/// @example null -> p
+/// @example null -> P
 KEYWORD(null, "Pushes the null pointer.")
 
 /// Names the module an import declares its words in.
@@ -337,17 +337,17 @@ BUILTIN(nth, "( arr i -- elem )", "Returns the element at index i; in a string, 
 
 /// Set array element.
 /// @signature ( arr i x -- )
-/// @example arr 0 42 set
+/// @example Arr 0 42 set
 BUILTIN(set, "( arr i x -- )", "Stores x at index i.")
 
 /// Append to array.
 /// @signature ( arr x -- arr )
-/// @example arr 42 append -> arr
+/// @example Arr 42 append -> Arr
 BUILTIN(append, "( arr x -- arr )", "Appends x and returns the array, which may have moved.")
 
 /// Release a reference: an array or a struct is freed when it was the last one; raw memory is freed.
 /// @signature ( p -- )
-/// @example arr free
+/// @example Arr free
 BUILTIN(free, "( p -- )", "Releases an array's or a struct's reference, freeing it when it was the last; frees raw memory.")
 
 // ============================================================================
@@ -356,9 +356,9 @@ BUILTIN(free, "( p -- )", "Releases an array's or a struct's reference, freeing 
 
 /// Shallow-copy a struct or an array.
 /// @signature ( x -- x2 )
-/// @example p clone -> q
-/// @example q 42 >>x drop // p is untouched
-/// @example [1 2 3] clone -> b
+/// @example P clone -> Q
+/// @example Q 42 >>x drop // P is untouched
+/// @example [1 2 3] clone -> B
 BUILTIN(clone, "( x -- x2 )", "Returns a shallow copy of a struct or an array: what a field or an element refers to is shared.")
 
 // ============================================================================

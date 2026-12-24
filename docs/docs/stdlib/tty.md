@@ -28,7 +28,7 @@ Get terminal height in rows. Returns 0 if not a terminal.
 **Example:**
 
 ```qd
-tty::height  // rows
+tty::height  // Rows
 ```
 
 ---
@@ -101,7 +101,7 @@ Get terminal dimensions. Returns 0, 0 if not a terminal.
 **Example:**
 
 ```qd
-tty::size  // rows cols
+tty::size  // Rows Cols
 ```
 
 ---
@@ -119,5 +119,5 @@ Get terminal width in columns. Returns 0 if not a terminal.
 **Example:**
 
 ```qd
-tty::width  // cols
+tty::width  // Cols
 ```

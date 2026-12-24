@@ -19,23 +19,23 @@ use log
 
 fn main() {
     // Create logger
-    log::new! -> logger
+    log::new! -> Log
 
     // Basic logging
-    logger "server started" log::info
-    logger "connection failed" log::error
+    Log "server started" log::info
+    Log "connection failed" log::error
 
     // Set minimum level
-    logger log::LevelWarn log::set_level
+    Log log::LevelWarn log::set_level
 
     // Add file output with rotation
-    logger "/var/log/app.log" log::RotateDaily 0 7 log::add_file_rotate!
+    Log "/var/log/app.log" log::RotateDaily 0 7 log::add_file_rotate!
 
     // JSON format
-    logger log::FormatJson log::set_format
+    Log log::FormatJson log::set_format
 
     // Cleanup
-    logger log::free
+    Log log::free
 }
 ```
 

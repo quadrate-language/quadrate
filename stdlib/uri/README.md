@@ -23,18 +23,18 @@ fn main() {
     "hello%20world" uri::decode print nl  // "hello world"
 
     // Parse a URI
-    "https://example.com:8080/path?q=1#top" uri::parse -> u
-    u <<scheme print nl  // "https"
-    u <<host print nl    // "example.com"
-    u <<port print nl    // 8080
-    u <<path print nl    // "/path"
-    u <<query print nl   // "q=1"
+    "https://example.com:8080/path?q=1#top" uri::parse -> U
+    U <<scheme print nl  // "https"
+    U <<host print nl    // "example.com"
+    U <<port print nl    // 8080
+    U <<path print nl    // "/path"
+    U <<query print nl   // "q=1"
 
     // Query parameter access
     "foo=bar&x=1" "foo" uri::query_get print nl  // "bar"
 
     // Build a URI from components
-    u uri::build print nl
+    U uri::build print nl
 }
 ```
 

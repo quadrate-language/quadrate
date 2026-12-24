@@ -36,7 +36,7 @@ The command-line arguments, excluding the program name.
 **Example:**
 
 ```qd
-os::args len  // argc
+os::args len  // Argc
 ```
 
 ---
@@ -156,7 +156,7 @@ Get current working directory.
 **Example:**
 
 ```qd
-os::cwd!  // dir
+os::cwd!  // Dir
 ```
 
 ---
@@ -207,7 +207,7 @@ Execute a command and capture all output. Simpler alternative to os::popen when 
 **Example:**
 
 ```qd
-"echo hello" os::exec!  // stdout exitcode
+"echo hello" os::exec!  // Stdout Exitcode
 ```
 
 ---
@@ -269,7 +269,7 @@ Get environment variable value.
 **Example:**
 
 ```qd
-"HOME" os::getenv  // home
+"HOME" os::getenv  // Home
 ```
 
 ---
@@ -346,7 +346,7 @@ Match files using glob pattern. Supports * and ? in any part of the path, and **
 **Example:**
 
 ```qd
-"*.qd" os::glob!  // entries count
+"*.qd" os::glob!  // Entries Count
 ```
 
 ---
@@ -463,7 +463,7 @@ List directory contents.
 **Example:**
 
 ```qd
-"/tmp" os::list!  // entries count
+"/tmp" os::list!  // Entries Count
 ```
 
 ---
@@ -507,7 +507,7 @@ Create a unique temporary directory. Creates a directory in /tmp with a unique n
 **Example:**
 
 ```qd
-os::mktemp!  // tmpdir
+os::mktemp!  // Tmpdir
 ```
 
 ---
@@ -534,7 +534,7 @@ Execute a command and stream output line-by-line to a callback. The callback is 
 **Example:**
 
 ```qd
-"ls -la" fn (line:str -- ) { print nl } os::popen!  // code
+"ls -la" fn (line:str -- ) { print nl } os::popen!  // Code
 ```
 
 ---
@@ -579,7 +579,7 @@ Read the target of a symbolic link.
 **Example:**
 
 ```qd
-"/tmp/mylink" os::readlink!  // target
+"/tmp/mylink" os::readlink!  // Target
 ```
 
 ---
@@ -691,7 +691,7 @@ Execute a shell command. SECURITY: cmd is passed to the system shell (/bin/sh -c
 **Example:**
 
 ```qd
-"ls -la" os::system  // code
+"ls -la" os::system  // Code
 ```
 
 ---
@@ -731,7 +731,7 @@ Get a cryptographically secure random 64-bit value from the OS entropy pool (/de
 **Example:**
 
 ```qd
-os::urandom!  // n
+os::urandom!  // N
 ```
 
 ---

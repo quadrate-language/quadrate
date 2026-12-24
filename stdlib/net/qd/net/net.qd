@@ -1,8 +1,8 @@
 /// TCP network operations.
 /// Error codes: Ok=0 (success); error codes start at 2
 /// doccheck: page-context
-/// doccheck: page-setup 0 -> sock
-/// doccheck: page-setup 0 -> server
+/// doccheck: page-setup 0 -> Sock
+/// doccheck: page-setup 0 -> Server
 
 /// Error: Listen/bind failed.
 pub const ErrListen = 2
@@ -27,14 +27,14 @@ import "libnet.a" as "net" {
 	/// @return socket i64 Server socket descriptor
 	/// @error ErrListen Port may be in use or permission denied
 	/// @error ErrInvalidArg The port is not between 0 and 65535
-	/// @example 8080 net::listen! -> server
+	/// @example 8080 net::listen! -> Server
 	pub fn listen(port:i64 -- socket:i64)!
 
 	/// Accept an incoming connection.
 	/// @param server_socket i64 Server socket from listen
 	/// @return client_socket i64 Connected client socket
 	/// @error ErrAccept Failed to accept connection
-	/// @example server net::accept! -> client
+	/// @example Server net::accept! -> Client
 	pub fn accept(server_socket:i64 -- client_socket:i64)!
 
 	/// Connect to a remote host, over IPv4 or IPv6.
@@ -43,7 +43,7 @@ import "libnet.a" as "net" {
 	/// @return socket i64 Connected socket descriptor
 	/// @error ErrConnect Host not found, unreachable or refusing connections
 	/// @error ErrInvalidArg The port is not between 0 and 65535
-	/// @example "localhost" 8080 net::connect! -> sock
+	/// @example "localhost" 8080 net::connect! -> Sock
 	pub fn connect(host:str port:i64 -- socket:i64)!
 
 	/// Send data over socket. All of it is sent, which may take several writes; a peer that
@@ -53,7 +53,7 @@ import "libnet.a" as "net" {
 	/// @return bytes_sent i64 Number of bytes sent
 	/// @error ErrSend Failed to send data
 	/// @error ErrTimeout The timeout set with set_timeout ran out
-	/// @example sock "Hello" net::send! -> n
+	/// @example Sock "Hello" net::send! -> N
 	pub fn send(socket:i64 data:str -- bytes_sent:i64)!
 
 	/// Receive data from socket. At the end of the stream, the data is "" and bytes_read 0.
@@ -64,38 +64,38 @@ import "libnet.a" as "net" {
 	/// @error ErrReceive Failed to receive data
 	/// @error ErrTimeout The timeout set with set_timeout ran out
 	/// @error ErrInvalidArg max_bytes is out of range
-	/// @example sock 1024 net::receive! -> data n
+	/// @example Sock 1024 net::receive! -> Data N
 	pub fn receive(socket:i64 max_bytes:i64 -- data:str bytes_read:i64)!
 
 	/// Shutdown socket for reading/writing.
 	/// @param socket i64 Socket descriptor
-	/// @example sock net::shutdown
+	/// @example Sock net::shutdown
 	pub fn shutdown(socket:i64 -- )
 
 	/// Close socket and release resources.
 	/// @param socket i64 Socket descriptor
-	/// @example sock net::close
+	/// @example Sock net::close
 	pub fn close(socket:i64 -- )
 
 	/// Set send and receive timeout on a socket.
 	/// @param socket i64 Socket descriptor
 	/// @param ms i64 Timeout in milliseconds
 	/// @error ErrTimeout Failed to set timeout
-	/// @example sock 5000 net::set_timeout!
+	/// @example Sock 5000 net::set_timeout!
 	pub fn set_timeout(socket:i64 ms:i64 -- )!
 
 	/// Enable or disable TCP keepalive on a socket.
 	/// @param socket i64 Socket descriptor
 	/// @param enable i64 1 to enable, 0 to disable
 	/// @error ErrInvalidArg Failed to set keepalive
-	/// @example sock 1 net::set_keepalive!
+	/// @example Sock 1 net::set_keepalive!
 	pub fn set_keepalive(socket:i64 enable:i64 -- )!
 
 	/// Resolve a hostname to an IP address via DNS.
 	/// @param hostname str Hostname to resolve
 	/// @return ip str IP address string
 	/// @error ErrLookup DNS resolution failed
-	/// @example "example.com" net::lookup! -> ip
+	/// @example "example.com" net::lookup! -> Ip
 	pub fn lookup(hostname:str -- ip:str)!
 
 	/// Get the remote address and port of a connected socket.
@@ -103,6 +103,6 @@ import "libnet.a" as "net" {
 	/// @return addr str Remote IP address
 	/// @return port i64 Remote port number
 	/// @error ErrInvalidArg Failed to get peer address
-	/// @example sock net::get_peer_addr! -> addr port
+	/// @example Sock net::get_peer_addr! -> Addr Port
 	pub fn get_peer_addr(socket:i64 -- addr:str port:i64)!
 }

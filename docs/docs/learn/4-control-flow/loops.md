@@ -24,8 +24,8 @@ What is under the count is carried from one run to the next:
 
 ```qd
 fn power(base:i64 exponent:i64 -- result:i64) {
-	-> exponent -> base
-	1 exponent fn { base * } times
+	-> Exponent -> Base
+	1 Exponent fn { Base * } times
 }
 
 fn main() {
@@ -33,7 +33,7 @@ fn main() {
 }
 ```
 
-`base` is a local because the quotation needs it on every run, when the result is on top of the
+`Base` is a local because the quotation needs it on every run, when the result is on top of the
 stack.
 
 ## each - every element
@@ -76,8 +76,8 @@ quotation takes one element and leaves a flag. Both stop at the first element th
 
 ```qd
 fn contains(arr:[]i64 value:i64 -- found:i64) {
-	-> value
-	fn { value == } any
+	-> Value
+	fn { Value == } any
 }
 
 fn main() {

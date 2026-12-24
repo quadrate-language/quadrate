@@ -200,7 +200,7 @@
       "params": [{"name": "ts1", "type": "i64", "description": "First timestamp"}, {"name": "ts2", "type": "i64", "description": "Second timestamp"}],
       "returns": [{"name": "after", "type": "i64", "description": "1 if ts1 > ts2, 0 otherwise"}],
       "errors": [],
-      "examples": ["ts1 ts2 time::after print"]
+      "examples": ["Ts1 Ts2 time::after print"]
     },
     {
       "name": "before",
@@ -210,7 +210,7 @@
       "params": [{"name": "ts1", "type": "i64", "description": "First timestamp"}, {"name": "ts2", "type": "i64", "description": "Second timestamp"}],
       "returns": [{"name": "before", "type": "i64", "description": "1 if ts1 < ts2, 0 otherwise"}],
       "errors": [],
-      "examples": ["ts1 ts2 time::before print"]
+      "examples": ["Ts1 Ts2 time::before print"]
     },
     {
       "name": "date",
@@ -240,7 +240,7 @@
       "params": [{"name": "ts1", "type": "i64", "description": "First timestamp in seconds"}, {"name": "ts2", "type": "i64", "description": "Second timestamp in seconds"}],
       "returns": [{"name": "days", "type": "i64", "description": "Number of full days between timestamps (absolute)"}],
       "errors": [],
-      "examples": ["end_ts start_ts time::days_between print"]
+      "examples": ["EndTs StartTs time::days_between print"]
     },
     {
       "name": "days_in_month",
@@ -300,7 +300,7 @@
       "params": [{"name": "ts1", "type": "i64", "description": "First timestamp in seconds"}, {"name": "ts2", "type": "i64", "description": "Second timestamp in seconds"}],
       "returns": [{"name": "hours", "type": "i64", "description": "Number of full hours between timestamps (absolute)"}],
       "errors": [],
-      "examples": ["end_ts start_ts time::hours_between print"]
+      "examples": ["EndTs StartTs time::hours_between print"]
     },
     {
       "name": "iso_week",
@@ -350,7 +350,7 @@
       "params": [],
       "returns": [{"name": "microseconds", "type": "i64", "description": "Microseconds since 1970-01-01 00:00:00 UTC"}],
       "errors": [],
-      "examples": ["time::micros -> us"]
+      "examples": ["time::micros -> Us"]
     },
     {
       "name": "millis",
@@ -360,7 +360,7 @@
       "params": [],
       "returns": [{"name": "milliseconds", "type": "i64", "description": "Milliseconds since 1970-01-01 00:00:00 UTC"}],
       "errors": [],
-      "examples": ["time::millis -> ms"]
+      "examples": ["time::millis -> Ms"]
     },
     {
       "name": "minute",
@@ -390,7 +390,7 @@
       "params": [],
       "returns": [{"name": "nanoseconds", "type": "i64", "description": "Nanoseconds since 1970-01-01 00:00:00 UTC"}],
       "errors": [],
-      "examples": ["time::now -> start"]
+      "examples": ["time::now -> Start"]
     },
     {
       "name": "parse",
@@ -400,7 +400,7 @@
       "params": [{"name": "input", "type": "str", "description": "String to parse"}, {"name": "format", "type": "str", "description": "strptime format string"}],
       "returns": [{"name": "timestamp", "type": "i64", "description": "Unix timestamp in seconds"}],
       "errors": [{"code": "ErrParse", "description": "Parse failed or invalid format"}],
-      "examples": ["\"2024-01-15\" \"%Y-%m-%d\" time::parse! -> ts"]
+      "examples": ["\"2024-01-15\" \"%Y-%m-%d\" time::parse! -> Ts"]
     },
     {
       "name": "same_day",
@@ -410,7 +410,7 @@
       "params": [{"name": "ts1", "type": "i64", "description": "First timestamp"}, {"name": "ts2", "type": "i64", "description": "Second timestamp"}],
       "returns": [{"name": "same", "type": "i64", "description": "1 if same day, 0 otherwise"}],
       "errors": [],
-      "examples": ["ts1 ts2 time::same_day print"]
+      "examples": ["Ts1 Ts2 time::same_day print"]
     },
     {
       "name": "second",
@@ -450,7 +450,7 @@
       "params": [{"name": "ts1", "type": "i64", "description": "First timestamp"}, {"name": "ts2", "type": "i64", "description": "Second timestamp"}],
       "returns": [{"name": "diff", "type": "i64", "description": "ts1 - ts2 in seconds"}],
       "errors": [],
-      "examples": ["end_time start_time time::sub print"]
+      "examples": ["EndTime StartTime time::sub print"]
     },
     {
       "name": "unix",

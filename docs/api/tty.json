@@ -16,7 +16,7 @@
       "params": [],
       "returns": [{"name": "rows", "type": "i64", "description": "Terminal height"}],
       "errors": [],
-      "examples": ["tty::height -> rows"]
+      "examples": ["tty::height -> Rows"]
     },
     {
       "name": "is_stderr",
@@ -56,7 +56,7 @@
       "params": [],
       "returns": [{"name": "rows", "type": "i64", "description": "Terminal height in rows"}, {"name": "cols", "type": "i64", "description": "Terminal width in columns"}],
       "errors": [],
-      "examples": ["tty::size -> rows cols"]
+      "examples": ["tty::size -> Rows Cols"]
     },
     {
       "name": "width",
@@ -66,7 +66,7 @@
       "params": [],
       "returns": [{"name": "cols", "type": "i64", "description": "Terminal width"}],
       "errors": [],
-      "examples": ["tty::width -> cols"]
+      "examples": ["tty::width -> Cols"]
     }
   ]
 }

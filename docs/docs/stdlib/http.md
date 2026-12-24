@@ -2,15 +2,15 @@
 
 <!-- doccheck: page-context use http -->
 
-<!-- doccheck: page-setup http::engine -> e -->
+<!-- doccheck: page-setup http::engine -> E -->
 
-<!-- doccheck: page-setup e "/api" http::group -> api -->
+<!-- doccheck: page-setup E "/api" http::group -> Api -->
 
-<!-- doccheck: page-setup "http://example.com" http::new -> req -->
+<!-- doccheck: page-setup "http://example.com" http::new -> Req -->
 
-<!-- doccheck: page-setup http::Response { status = 200 headers = "" body = "" } -> resp -->
+<!-- doccheck: page-setup http::Response { status = 200 headers = "" body = "" } -> Resp -->
 
-<!-- doccheck: page-setup http::Ctx { method = "GET" path = "/" query = "" headers = "" body = "" params = "" _socket = 0 _responded = 0 } -> c -->
+<!-- doccheck: page-setup http::Ctx { method = "GET" path = "/" query = "" headers = "" body = "" params = "" _socket = 0 _responded = 0 } -> C -->
 
 HTTP module.
 Provides HTTP client and server functionality.
@@ -113,7 +113,7 @@ Abort request processing and send error response. Prevents further middleware/ha
 **Example:**
 
 ```qd
-c 401 "Unauthorized" http::abort
+C 401 "Unauthorized" http::abort
 ```
 
 ---
@@ -146,7 +146,7 @@ Set request body.
 **Example:**
 
 ```qd
-req "{\"key\":\"value\"}" http::body
+Req "{\"key\":\"value\"}" http::body
 ```
 
 ---
@@ -166,7 +166,7 @@ Set client certificate for mTLS (mutual TLS).
 **Example:**
 
 ```qd
-req "/path/client.crt" "/path/client.key" http::cert
+Req "/path/client.crt" "/path/client.key" http::cert
 ```
 
 ---
@@ -184,7 +184,7 @@ Close and free response.
 **Example:**
 
 ```qd
-resp http::close
+Resp http::close
 ```
 
 ---
@@ -216,7 +216,7 @@ Create new HTTP engine.
 **Example:**
 
 ```qd
-http::engine  // e
+http::engine  // E
 ```
 
 ---
@@ -234,7 +234,7 @@ Free engine resources. May be called while requests are still being handled: the
 **Example:**
 
 ```qd
-e http::free_engine
+E http::free_engine
 ```
 
 ---
@@ -252,7 +252,7 @@ Free request object (call after send).
 **Example:**
 
 ```qd
-req http::free_request
+Req http::free_request
 ```
 
 ---
@@ -272,7 +272,7 @@ Register GET route.   - :param for path parameters (e.g., "/users/:id")   - /* f
 **Example:**
 
 ```qd
-e "/" fn (c:http::Ctx -- ) { 200 "Hello" http::string } http::GET
+E "/" fn (c:http::Ctx -- ) { 200 "Hello" http::string } http::GET
 ```
 
 ---
@@ -295,7 +295,7 @@ Get header value by name.
 **Example:**
 
 ```qd
-c "Content-Type" http::get_header  // ct
+C "Content-Type" http::get_header  // Ct
 ```
 
 ---
@@ -318,7 +318,7 @@ Create route group with prefix.
 **Example:**
 
 ```qd
-e "/api" http::group  // api
+E "/api" http::group  // Api
 ```
 
 ---
@@ -346,7 +346,7 @@ Register GET on group.
 **Example:**
 
 ```qd
-api "/users" fn (c:http::Ctx -- ) { 200 "users" http::string } http::group_GET
+Api "/users" fn (c:http::Ctx -- ) { 200 "users" http::string } http::group_GET
 ```
 
 ---
@@ -381,7 +381,7 @@ Add middleware to group.
 **Example:**
 
 ```qd
-api fn (c:http::Ctx -- ) { "X-Group" "api" http::set_header } http::group_use
+Api fn (c:http::Ctx -- ) { "X-Group" "api" http::set_header } http::group_use
 ```
 
 ---
@@ -408,7 +408,7 @@ Start listening on the address if the engine is not yet, and handle a single req
 **Example:**
 
 ```qd
-e ":8080" http::handle_one!  // handled
+E ":8080" http::handle_one!  // Handled
 ```
 
 ---
@@ -428,7 +428,7 @@ Add request header. A line break in the name or value, or a colon in the name, i
 **Example:**
 
 ```qd
-req "Content-Type" "application/json" http::header
+Req "Content-Type" "application/json" http::header
 ```
 
 ---
@@ -448,7 +448,7 @@ Send HTML response (sets Content-Type: text/html).
 **Example:**
 
 ```qd
-c 200 "<h1>Hello</h1>" http::html
+C 200 "<h1>Hello</h1>" http::html
 ```
 
 ---
@@ -470,7 +470,7 @@ Check if response has already been sent.
 **Example:**
 
 ```qd
-c http::is_responded  // sent
+C http::is_responded  // Sent
 ```
 
 ---
@@ -490,7 +490,7 @@ Send JSON response (sets Content-Type: application/json).
 **Example:**
 
 ```qd
-c 200 "{\"ok\":true}" http::json
+C 200 "{\"ok\":true}" http::json
 ```
 
 ---
@@ -509,7 +509,7 @@ Set the most bytes to receive for the response, its status line and headers incl
 **Example:**
 
 ```qd
-req 1048576 http::max_response
+Req 1048576 http::max_response
 ```
 
 ---
@@ -528,7 +528,7 @@ Set request HTTP method. A method with a line break in it is a runtime error.
 **Example:**
 
 ```qd
-req "POST" http::method
+Req "POST" http::method
 ```
 
 ---
@@ -550,7 +550,7 @@ Create new HTTP request builder.
 **Example:**
 
 ```qd
-"https://example.com" http::new  // req
+"https://example.com" http::new  // Req
 ```
 
 ---
@@ -573,7 +573,7 @@ Get path parameter by name.
 **Example:**
 
 ```qd
-c "id" http::param  // id
+C "id" http::param  // Id
 ```
 
 ---
@@ -593,7 +593,7 @@ Register POST route.
 **Example:**
 
 ```qd
-e "/api/users" fn (c:http::Ctx -- ) { 200 "created" http::string } http::POST
+E "/api/users" fn (c:http::Ctx -- ) { 200 "created" http::string } http::POST
 ```
 
 ---
@@ -630,7 +630,7 @@ Get query parameter by name.
 **Example:**
 
 ```qd
-c "page" http::query_param  // page
+C "page" http::query_param  // Page
 ```
 
 ---
@@ -652,7 +652,7 @@ Get the raw request body as a string. Useful for reading JSON payloads in POST/P
 **Example:**
 
 ```qd
-c http::request_body  // json_payload
+C http::request_body  // JsonPayload
 ```
 
 ---
@@ -675,7 +675,7 @@ Start server (blocking). Each connection is handled in its own thread, up to 102
 **Example:**
 
 ```qd
-e ":8080" http::run!
+E ":8080" http::run!
 ```
 
 ---
@@ -695,7 +695,7 @@ Set response header. Must be called before sending response body. A line break i
 **Example:**
 
 ```qd
-c "X-Custom" "value" http::set_header
+C "X-Custom" "value" http::set_header
 ```
 
 ---
@@ -713,7 +713,7 @@ End the SSE stream. Marks the stream as complete. The connection will be closed 
 **Example:**
 
 ```qd
-c http::sse_end
+C http::sse_end
 ```
 
 ---
@@ -733,7 +733,7 @@ Send a named SSE event. The event is sent as "event: <name>\ndata: <content>\n\n
 **Example:**
 
 ```qd
-c "progress" "{\"percent\": 50}" http::sse_event
+C "progress" "{\"percent\": 50}" http::sse_event
 ```
 
 ---
@@ -752,7 +752,7 @@ Send a data-only SSE event. The data is sent as "data: <content>\n\n"; each line
 **Example:**
 
 ```qd
-c "{\"count\": 1}" http::sse_send
+C "{\"count\": 1}" http::sse_send
 ```
 
 ---
@@ -770,7 +770,7 @@ Start an SSE (Server-Sent Events) stream. Sends SSE headers and keeps the connec
 **Example:**
 
 ```qd
-c http::sse_start
+C http::sse_start
 ```
 
 ---
@@ -790,7 +790,7 @@ Serve files from a directory. Maps URL paths to filesystem paths. Use with a wil
 **Example:**
 
 ```qd
-e "/static/*" fn (c:http::Ctx -- ) { "/static" "./public" http::static } http::GET
+E "/static/*" fn (c:http::Ctx -- ) { "/static" "./public" http::static } http::GET
 ```
 
 ---
@@ -809,7 +809,7 @@ Serve a single file from the filesystem. Automatically detects MIME type from fi
 **Example:**
 
 ```qd
-c "/var/www/index.html" http::static_file
+C "/var/www/index.html" http::static_file
 ```
 
 ---
@@ -827,7 +827,7 @@ Stop the server: `run` returns, and `handle_one` stops listening. May be called 
 **Example:**
 
 ```qd
-e http::stop
+E http::stop
 ```
 
 ---
@@ -847,7 +847,7 @@ Send plain text response.
 **Example:**
 
 ```qd
-c 200 "Hello, World!" http::string
+C 200 "Hello, World!" http::string
 ```
 
 ---
@@ -866,7 +866,7 @@ Set the most time the whole request may take: connecting, the TLS handshake, sen
 **Example:**
 
 ```qd
-req 5000 http::timeout
+Req 5000 http::timeout
 ```
 
 ---
@@ -885,7 +885,7 @@ Add middleware to engine. Middleware runs before route handlers on every request
 **Example:**
 
 ```qd
-e fn (c:http::Ctx -- ) { "X-Server" "Quadrate" http::set_header } http::use
+E fn (c:http::Ctx -- ) { "X-Server" "Quadrate" http::set_header } http::use
 ```
 ## Ctx
 
@@ -935,7 +935,7 @@ Simple GET request. Fails as `send` does, with the default maximum of 64 MiB and
 **Example:**
 
 ```qd
-"https://example.com" http::get!  // resp
+"https://example.com" http::get!  // Resp
 ```
 
 ---
@@ -968,6 +968,6 @@ Execute HTTP request. A chunked response body is decoded, and interim responses 
 **Example:**
 
 ```qd
-req http::send! <<status print
+Req http::send! <<status print
 ```
 

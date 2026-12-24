@@ -373,7 +373,7 @@ than rolled back, which is what a user needs in order to see what went wrong.
 ### Coverage
 
 The interpreter handles built-in instructions, literals, control flow (`if`, `for`, `switch`),
-locals (`-> x`) and function values. A line may also be nothing but declarations, such as
+locals (`-> X`) and function values. A line may also be nothing but declarations, such as
 `def sq(x:i64 -- r:i64) { x x * }`; the function is then callable from later lines. A line that
 mixes declarations with code to run is an error, so define in one call and use in the next.
 
@@ -669,20 +669,20 @@ use engine
 // Called every frame
 fn update() {
     // Get current position
-    engine::self dup engine::get_pos -> y -> x
+    engine::self dup engine::get_pos -> Y -> X
 
     // Simple movement: move right over time
     engine::delta_time 100.0 * 0.0 engine::move
 
     // Log position every update
-    "Player position: " print x print ", " print y print nl
+    "Player position: " print X print ", " print Y print nl
 }
 
 fn take_damage(amount:i64 -- ) {
-    engine::self -> id
-    id swap engine::damage
+    engine::self -> Id
+    Id swap engine::damage
 
-    id engine::get_health dup 0 > if {
+    Id engine::get_health dup 0 > if {
         "Ouch! Health remaining: " print print nl
     } else {
         drop "Player defeated!" engine::log
@@ -701,27 +701,27 @@ fn step(delta:f64 len:f64 -- v:f64) {
 }
 
 fn update() {
-    engine::self -> id
+    engine::self -> Id
 
     // Get own position
-    id engine::get_pos -> my_y -> my_x
+    Id engine::get_pos -> MyY -> MyX
 
     // Get player position (assume player is entity 0)
-    0 engine::get_pos -> player_y -> player_x
+    0 engine::get_pos -> PlayerY -> PlayerX
 
     // Calculate distance to player
-    my_x my_y player_x player_y engine::distance -> dist
+    MyX MyY PlayerX PlayerY engine::distance -> Dist
 
     // If close enough, attack!
-    dist 50.0 < if {
+    Dist 50.0 < if {
         "Enemy attacks player!" engine::log
         0 10 engine::damage
     } else {
         // Move toward player, normalized and scaled by speed
-        dist 0.001 + -> len  // Avoid divide by zero
-        id
-        player_x my_x - len step
-        player_y my_y - len step
+        Dist 0.001 + -> Len  // Avoid divide by zero
+        Id
+        PlayerX MyX - Len step
+        PlayerY MyY - Len step
         engine::move
     }
 }

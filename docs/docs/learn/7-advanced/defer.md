@@ -33,17 +33,17 @@ use io
 use mem
 
 fn process_file(path:str -- )! {
-	io::Read io::open? -> file
+	io::Read io::open? -> File
 	defer {
 		// Runs even if the read fails
-		file io::close
+		File io::close
 	}
 
-	64 mem::alloc? -> buf
-	defer { buf mem::free }
+	64 mem::alloc? -> Buf
+	defer { Buf mem::free }
 
 	// Even if this fails, the file is closed and the buffer freed
-	file buf 64 io::read? drop
+	File Buf 64 io::read? drop
 }
 ```
 
@@ -77,9 +77,9 @@ Use defer to manage resources:
 use mem
 
 fn with_buffer() {
-	1024 mem::alloc! -> buf
+	1024 mem::alloc! -> Buf
 	defer {
-		buf mem::free
+		Buf mem::free
 	}
 
 	// Use buffer...
@@ -94,14 +94,14 @@ use io
 use mem
 
 fn copy_file(src:str dst:str -- )! {
-	swap io::Read io::open? -> src_file
-	defer { src_file io::close }
+	swap io::Read io::open? -> SrcFile
+	defer { SrcFile io::close }
 
-	io::Write io::open? -> dst_file
-	defer { dst_file io::close }
+	io::Write io::open? -> DstFile
+	defer { DstFile io::close }
 
-	4096 mem::alloc? -> buf
-	defer { buf mem::free }
+	4096 mem::alloc? -> Buf
+	defer { Buf mem::free }
 
 	// Copy data...
 }
@@ -115,15 +115,15 @@ A defer reads variables when it runs, not when it is declared:
 
 ```qd
 fn main() {
-	0 -> x
+	0 -> X
 
 	defer {
-		"x = " print x print nl
+		"x = " print X print nl
 	}
 
-	42 -> x  // Changes x
+	42 -> X  // Changes X
 
-	// Defer uses x's value at time of execution (42)
+	// Defer uses X's value at time of execution (42)
 }
 // Output: x = 42
 ```
@@ -152,10 +152,10 @@ fn transaction()! {
 
 ```qd
 fn traced_operation(name:str -- ) {
-	-> name
-	"Entering " print name print nl
+	-> Name
+	"Entering " print Name print nl
 	defer {
-		"Exiting " print name print nl
+		"Exiting " print Name print nl
 	}
 
 	// Do work...
@@ -182,9 +182,9 @@ Unlike try/finally in other languages, defer is simpler:
 
 // Quadrate:
 fn example() {
-	"file.txt" open_file -> file
+	"file.txt" open_file -> File
 	defer {
-		file close_file
+		File close_file
 	}
 	// ... use file
 }

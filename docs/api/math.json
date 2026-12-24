@@ -153,7 +153,7 @@
       "params": [{"name": "other", "type": "Vec2", "description": "Vector to add"}],
       "returns": [{"name": "result", "type": "Vec2", "description": "Sum of vectors"}],
       "errors": [],
-      "examples": ["v2 other2 add -> sum"]
+      "examples": ["V2 Other2 add -> Sum"]
     },
     {
       "name": "add",
@@ -163,7 +163,7 @@
       "params": [{"name": "other", "type": "Vec3", "description": "Vector to add"}],
       "returns": [{"name": "result", "type": "Vec3", "description": "Sum of vectors"}],
       "errors": [],
-      "examples": ["v3 other3 add -> sum"]
+      "examples": ["V3 Other3 add -> Sum"]
     },
     {
       "name": "add",
@@ -173,7 +173,7 @@
       "params": [{"name": "other", "type": "Vec4", "description": "Vector to add"}],
       "returns": [{"name": "result", "type": "Vec4", "description": "Sum of vectors"}],
       "errors": [],
-      "examples": ["v4 other4 add -> sum"]
+      "examples": ["V4 Other4 add -> Sum"]
     },
     {
       "name": "angle",
@@ -183,7 +183,7 @@
       "params": [],
       "returns": [{"name": "result", "type": "f64", "description": "Angle in radians [-π, π]"}],
       "errors": [],
-      "examples": ["v2 angle -> a"]
+      "examples": ["V2 angle -> A"]
     },
     {
       "name": "angle_between",
@@ -193,7 +193,7 @@
       "params": [{"name": "other", "type": "Vec3", "description": "Other vector"}],
       "returns": [{"name": "result", "type": "f64", "description": "Angle in radians [0, π]"}],
       "errors": [],
-      "examples": ["v3 other3 angle_between -> a"]
+      "examples": ["V3 Other3 angle_between -> A"]
     },
     {
       "name": "asin",
@@ -343,7 +343,7 @@
       "params": [],
       "returns": [{"name": "result", "type": "Quat", "description": "Conjugate quaternion"}],
       "errors": [],
-      "examples": ["q conjugate -> q_conj"]
+      "examples": ["Q conjugate -> QConj"]
     },
     {
       "name": "cos",
@@ -373,7 +373,7 @@
       "params": [{"name": "other", "type": "Vec3", "description": "Other vector"}],
       "returns": [{"name": "result", "type": "Vec3", "description": "Cross product (v x other)"}],
       "errors": [],
-      "examples": ["v3 other3 cross -> c"]
+      "examples": ["V3 Other3 cross -> C"]
     },
     {
       "name": "cubic_hermite",
@@ -403,7 +403,7 @@
       "params": [],
       "returns": [{"name": "result", "type": "f64", "description": "Determinant of matrix"}],
       "errors": [],
-      "examples": ["m determinant -> det"]
+      "examples": ["M determinant -> Det"]
     },
     {
       "name": "distance",
@@ -413,7 +413,7 @@
       "params": [{"name": "other", "type": "Vec2", "description": "Other point"}],
       "returns": [{"name": "result", "type": "f64", "description": "Distance between points"}],
       "errors": [],
-      "examples": ["v2 other2 distance -> d"]
+      "examples": ["V2 Other2 distance -> D"]
     },
     {
       "name": "distance",
@@ -423,7 +423,7 @@
       "params": [{"name": "other", "type": "Vec3", "description": "Other point"}],
       "returns": [{"name": "result", "type": "f64", "description": "Distance between points"}],
       "errors": [],
-      "examples": ["v3 other3 distance -> d"]
+      "examples": ["V3 Other3 distance -> D"]
     },
     {
       "name": "dot",
@@ -433,7 +433,7 @@
       "params": [{"name": "other", "type": "Quat", "description": "Other quaternion"}],
       "returns": [{"name": "result", "type": "f64", "description": "Dot product"}],
       "errors": [],
-      "examples": ["q other_q dot -> d"]
+      "examples": ["Q OtherQ dot -> D"]
     },
     {
       "name": "dot",
@@ -443,7 +443,7 @@
       "params": [{"name": "other", "type": "Vec2", "description": "Other vector"}],
       "returns": [{"name": "result", "type": "f64", "description": "Dot product"}],
       "errors": [],
-      "examples": ["v2 other2 dot -> d"]
+      "examples": ["V2 Other2 dot -> D"]
     },
     {
       "name": "dot",
@@ -453,7 +453,7 @@
       "params": [{"name": "other", "type": "Vec3", "description": "Other vector"}],
       "returns": [{"name": "result", "type": "f64", "description": "Dot product"}],
       "errors": [],
-      "examples": ["v3 other3 dot -> d"]
+      "examples": ["V3 Other3 dot -> D"]
     },
     {
       "name": "dot",
@@ -463,7 +463,7 @@
       "params": [{"name": "other", "type": "Vec4", "description": "Other vector"}],
       "returns": [{"name": "result", "type": "f64", "description": "Dot product"}],
       "errors": [],
-      "examples": ["v4 other4 dot -> d"]
+      "examples": ["V4 Other4 dot -> D"]
     },
     {
       "name": "exp",
@@ -553,7 +553,7 @@
       "params": [],
       "returns": [{"name": "result", "type": "Mat4", "description": "Inverse matrix (returns identity if singular)"}],
       "errors": [],
-      "examples": ["m inverse -> m_inv"]
+      "examples": ["M inverse -> MInv"]
     },
     {
       "name": "inverse",
@@ -563,7 +563,7 @@
       "params": [],
       "returns": [{"name": "result", "type": "Quat", "description": "Inverse quaternion"}],
       "errors": [],
-      "examples": ["q inverse -> q_inv"]
+      "examples": ["Q inverse -> QInv"]
     },
     {
       "name": "inverse_lerp",
@@ -613,7 +613,7 @@
       "params": [],
       "returns": [{"name": "result", "type": "f64", "description": "Length of quaternion"}],
       "errors": [],
-      "examples": ["q length -> len"]
+      "examples": ["Q length -> Len"]
     },
     {
       "name": "length",
@@ -623,7 +623,7 @@
       "params": [],
       "returns": [{"name": "result", "type": "f64", "description": "Length of vector"}],
       "errors": [],
-      "examples": ["v2 length -> len"]
+      "examples": ["V2 length -> Len"]
     },
     {
       "name": "length",
@@ -633,7 +633,7 @@
       "params": [],
       "returns": [{"name": "result", "type": "f64", "description": "Length of vector"}],
       "errors": [],
-      "examples": ["v3 length -> len"]
+      "examples": ["V3 length -> Len"]
     },
     {
       "name": "length",
@@ -643,7 +643,7 @@
       "params": [],
       "returns": [{"name": "result", "type": "f64", "description": "Length of vector"}],
       "errors": [],
-      "examples": ["v4 length -> len"]
+      "examples": ["V4 length -> Len"]
     },
     {
       "name": "length_sq",
@@ -663,7 +663,7 @@
       "params": [],
       "returns": [{"name": "result", "type": "f64", "description": "Squared length of vector"}],
       "errors": [],
-      "examples": ["v2 length_sq -> len_sq"]
+      "examples": ["V2 length_sq -> LenSq"]
     },
     {
       "name": "length_sq",
@@ -673,7 +673,7 @@
       "params": [],
       "returns": [{"name": "result", "type": "f64", "description": "Squared length of vector"}],
       "errors": [],
-      "examples": ["v3 length_sq -> len_sq"]
+      "examples": ["V3 length_sq -> LenSq"]
     },
     {
       "name": "length_sq",
@@ -683,7 +683,7 @@
       "params": [],
       "returns": [{"name": "result", "type": "f64", "description": "Squared length of vector"}],
       "errors": [],
-      "examples": ["v4 length_sq -> len_sq"]
+      "examples": ["V4 length_sq -> LenSq"]
     },
     {
       "name": "lerp",
@@ -703,7 +703,7 @@
       "params": [{"name": "other", "type": "Vec2", "description": "End vector"}, {"name": "t", "type": "f64", "description": "Interpolation factor (0.0 to 1.0)"}],
       "returns": [{"name": "result", "type": "Vec2", "description": "Interpolated vector"}],
       "errors": [],
-      "examples": ["v2 other2 0.5 lerp -> mid"]
+      "examples": ["V2 Other2 0.5 lerp -> Mid"]
     },
     {
       "name": "lerp",
@@ -713,7 +713,7 @@
       "params": [{"name": "other", "type": "Vec3", "description": "End vector"}, {"name": "t", "type": "f64", "description": "Interpolation factor (0.0 to 1.0)"}],
       "returns": [{"name": "result", "type": "Vec3", "description": "Interpolated vector"}],
       "errors": [],
-      "examples": ["v3 other3 0.5 lerp -> mid"]
+      "examples": ["V3 Other3 0.5 lerp -> Mid"]
     },
     {
       "name": "lerp",
@@ -723,7 +723,7 @@
       "params": [{"name": "other", "type": "Vec4", "description": "End vector"}, {"name": "t", "type": "f64", "description": "Interpolation factor (0.0 to 1.0)"}],
       "returns": [{"name": "result", "type": "Vec4", "description": "Interpolated vector"}],
       "errors": [],
-      "examples": ["v4 other4 0.5 lerp -> mid"]
+      "examples": ["V4 Other4 0.5 lerp -> Mid"]
     },
     {
       "name": "ln",
@@ -773,7 +773,7 @@
       "params": [{"name": "q", "type": "Quat", "description": "Rotation quaternion"}],
       "returns": [{"name": "m", "type": "Mat4", "description": "Rotation matrix"}],
       "errors": [],
-      "examples": ["other_q math::mat4_from_quat -> rot_mat"]
+      "examples": ["OtherQ math::mat4_from_quat -> RotMat"]
     },
     {
       "name": "mat4_identity",
@@ -783,7 +783,7 @@
       "params": [],
       "returns": [{"name": "m", "type": "Mat4", "description": "Identity matrix"}],
       "errors": [],
-      "examples": ["math::mat4_identity -> m"]
+      "examples": ["math::mat4_identity -> M"]
     },
     {
       "name": "mat4_look_at",
@@ -793,7 +793,7 @@
       "params": [{"name": "eye", "type": "Vec3", "description": "Camera position"}, {"name": "target", "type": "Vec3", "description": "Point to look at"}, {"name": "up", "type": "Vec3", "description": "Up direction"}],
       "returns": [{"name": "m", "type": "Mat4", "description": "View matrix"}],
       "errors": [],
-      "examples": ["eye target up math::mat4_look_at -> view"]
+      "examples": ["Eye Target Up math::mat4_look_at -> View"]
     },
     {
       "name": "mat4_orthographic",
@@ -803,7 +803,7 @@
       "params": [{"name": "left", "type": "f64", "description": "Left clipping plane"}, {"name": "right", "type": "f64", "description": "Right clipping plane"}, {"name": "bottom", "type": "f64", "description": "Bottom clipping plane"}, {"name": "top", "type": "f64", "description": "Top clipping plane"}, {"name": "near", "type": "f64", "description": "Near clipping plane"}, {"name": "far", "type": "f64", "description": "Far clipping plane"}],
       "returns": [{"name": "m", "type": "Mat4", "description": "Orthographic projection matrix"}],
       "errors": [],
-      "examples": ["-1.0 1.0 -1.0 1.0 0.1 100.0 math::mat4_orthographic -> proj"]
+      "examples": ["-1.0 1.0 -1.0 1.0 0.1 100.0 math::mat4_orthographic -> Proj"]
     },
     {
       "name": "mat4_perspective",
@@ -813,7 +813,7 @@
       "params": [{"name": "fov", "type": "f64", "description": "Field of view in radians"}, {"name": "aspect", "type": "f64", "description": "Aspect ratio (width/height)"}, {"name": "near", "type": "f64", "description": "Near clipping plane"}, {"name": "far", "type": "f64", "description": "Far clipping plane"}],
       "returns": [{"name": "m", "type": "Mat4", "description": "Perspective projection matrix"}],
       "errors": [],
-      "examples": ["1.047 1.777 0.1 100.0 math::mat4_perspective -> proj"]
+      "examples": ["1.047 1.777 0.1 100.0 math::mat4_perspective -> Proj"]
     },
     {
       "name": "mat4_rotation_x",
@@ -823,7 +823,7 @@
       "params": [{"name": "angle", "type": "f64", "description": "Rotation angle in radians"}],
       "returns": [{"name": "m", "type": "Mat4", "description": "Rotation matrix"}],
       "errors": [],
-      "examples": ["1.57 math::mat4_rotation_x -> m"]
+      "examples": ["1.57 math::mat4_rotation_x -> M"]
     },
     {
       "name": "mat4_rotation_y",
@@ -833,7 +833,7 @@
       "params": [{"name": "angle", "type": "f64", "description": "Rotation angle in radians"}],
       "returns": [{"name": "m", "type": "Mat4", "description": "Rotation matrix"}],
       "errors": [],
-      "examples": ["1.57 math::mat4_rotation_y -> m"]
+      "examples": ["1.57 math::mat4_rotation_y -> M"]
     },
     {
       "name": "mat4_rotation_z",
@@ -843,7 +843,7 @@
       "params": [{"name": "angle", "type": "f64", "description": "Rotation angle in radians"}],
       "returns": [{"name": "m", "type": "Mat4", "description": "Rotation matrix"}],
       "errors": [],
-      "examples": ["1.57 math::mat4_rotation_z -> m"]
+      "examples": ["1.57 math::mat4_rotation_z -> M"]
     },
     {
       "name": "mat4_scaling",
@@ -853,7 +853,7 @@
       "params": [{"name": "sx_v", "type": "f64", "description": "X scale factor"}, {"name": "sy_v", "type": "f64", "description": "Y scale factor"}, {"name": "sz_v", "type": "f64", "description": "Z scale factor"}],
       "returns": [{"name": "m", "type": "Mat4", "description": "Scale matrix"}],
       "errors": [],
-      "examples": ["1.0 1.0 1.0 math::mat4_scaling -> m"]
+      "examples": ["1.0 1.0 1.0 math::mat4_scaling -> M"]
     },
     {
       "name": "mat4_translation",
@@ -863,7 +863,7 @@
       "params": [{"name": "x_v", "type": "f64", "description": "X translation"}, {"name": "y_v", "type": "f64", "description": "Y translation"}, {"name": "z_v", "type": "f64", "description": "Z translation"}],
       "returns": [{"name": "m", "type": "Mat4", "description": "Translation matrix"}],
       "errors": [],
-      "examples": ["1.0 1.0 1.0 math::mat4_translation -> m"]
+      "examples": ["1.0 1.0 1.0 math::mat4_translation -> M"]
     },
     {
       "name": "mat4_zero",
@@ -873,7 +873,7 @@
       "params": [],
       "returns": [{"name": "m", "type": "Mat4", "description": "Zero matrix"}],
       "errors": [],
-      "examples": ["math::mat4_zero -> m"]
+      "examples": ["math::mat4_zero -> M"]
     },
     {
       "name": "max",
@@ -903,7 +903,7 @@
       "params": [{"name": "other", "type": "Mat4", "description": "Matrix to multiply with"}],
       "returns": [{"name": "result", "type": "Mat4", "description": "Product of matrices (m * other)"}],
       "errors": [],
-      "examples": ["m other_m mul -> product"]
+      "examples": ["M OtherM mul -> Product"]
     },
     {
       "name": "mul",
@@ -913,7 +913,7 @@
       "params": [{"name": "other", "type": "Quat", "description": "Quaternion to multiply with"}],
       "returns": [{"name": "result", "type": "Quat", "description": "Product of this and other"}],
       "errors": [],
-      "examples": ["q other_q mul -> product"]
+      "examples": ["Q OtherQ mul -> Product"]
     },
     {
       "name": "nan",
@@ -933,7 +933,7 @@
       "params": [],
       "returns": [{"name": "result", "type": "Vec2", "description": "Negated vector"}],
       "errors": [],
-      "examples": ["v2 neg -> neg_v"]
+      "examples": ["V2 neg -> NegV"]
     },
     {
       "name": "neg",
@@ -943,7 +943,7 @@
       "params": [],
       "returns": [{"name": "result", "type": "Vec3", "description": "Negated vector"}],
       "errors": [],
-      "examples": ["v3 neg -> neg_v"]
+      "examples": ["V3 neg -> NegV"]
     },
     {
       "name": "neg",
@@ -953,7 +953,7 @@
       "params": [],
       "returns": [{"name": "result", "type": "Vec4", "description": "Negated vector"}],
       "errors": [],
-      "examples": ["v4 neg -> neg_v"]
+      "examples": ["V4 neg -> NegV"]
     },
     {
       "name": "normalize",
@@ -963,7 +963,7 @@
       "params": [],
       "returns": [{"name": "result", "type": "Quat", "description": "Unit quaternion"}],
       "errors": [],
-      "examples": ["q normalize -> unit_q"]
+      "examples": ["Q normalize -> UnitQ"]
     },
     {
       "name": "normalize",
@@ -973,7 +973,7 @@
       "params": [],
       "returns": [{"name": "result", "type": "Vec2", "description": "Unit vector in same direction"}],
       "errors": [],
-      "examples": ["v2 normalize -> unit"]
+      "examples": ["V2 normalize -> Unit"]
     },
     {
       "name": "normalize",
@@ -983,7 +983,7 @@
       "params": [],
       "returns": [{"name": "result", "type": "Vec3", "description": "Unit vector in same direction"}],
       "errors": [],
-      "examples": ["v3 normalize -> unit"]
+      "examples": ["V3 normalize -> Unit"]
     },
     {
       "name": "normalize",
@@ -993,7 +993,7 @@
       "params": [],
       "returns": [{"name": "result", "type": "Vec4", "description": "Unit vector in same direction"}],
       "errors": [],
-      "examples": ["v4 normalize -> unit"]
+      "examples": ["V4 normalize -> Unit"]
     },
     {
       "name": "perpendicular",
@@ -1003,7 +1003,7 @@
       "params": [],
       "returns": [{"name": "result", "type": "Vec2", "description": "Perpendicular vector"}],
       "errors": [],
-      "examples": ["v2 perpendicular -> perp"]
+      "examples": ["V2 perpendicular -> Perp"]
     },
     {
       "name": "pow",
@@ -1023,7 +1023,7 @@
       "params": [{"name": "axis", "type": "Vec3", "description": "Rotation axis (should be normalized)"}, {"name": "angle", "type": "f64", "description": "Rotation angle in radians"}],
       "returns": [{"name": "result", "type": "Quat", "description": "Rotation quaternion"}],
       "errors": [],
-      "examples": ["axis 1.57 math::quat_from_axis_angle -> q"]
+      "examples": ["Axis 1.57 math::quat_from_axis_angle -> Q"]
     },
     {
       "name": "quat_from_euler",
@@ -1033,7 +1033,7 @@
       "params": [{"name": "pitch", "type": "f64", "description": "Rotation around X axis (radians)"}, {"name": "yaw", "type": "f64", "description": "Rotation around Y axis (radians)"}, {"name": "roll", "type": "f64", "description": "Rotation around Z axis (radians)"}],
       "returns": [{"name": "result", "type": "Quat", "description": "Rotation quaternion"}],
       "errors": [],
-      "examples": ["0.0 1.57 0.0 math::quat_from_euler -> q"]
+      "examples": ["0.0 1.57 0.0 math::quat_from_euler -> Q"]
     },
     {
       "name": "quat_identity",
@@ -1043,7 +1043,7 @@
       "params": [],
       "returns": [{"name": "q", "type": "Quat", "description": "Identity quaternion"}],
       "errors": [],
-      "examples": ["math::quat_identity -> q"]
+      "examples": ["math::quat_identity -> Q"]
     },
     {
       "name": "rad_to_deg",
@@ -1063,7 +1063,7 @@
       "params": [{"name": "n", "type": "Vec3", "description": "Normal vector"}],
       "returns": [{"name": "result", "type": "Vec3", "description": "Reflected vector"}],
       "errors": [],
-      "examples": ["v3 normal reflect -> reflected"]
+      "examples": ["V3 Normal reflect -> Reflected"]
     },
     {
       "name": "remap",
@@ -1083,7 +1083,7 @@
       "params": [{"name": "angle", "type": "f64", "description": "Rotation angle in radians"}],
       "returns": [{"name": "result", "type": "Vec2", "description": "Rotated vector"}],
       "errors": [],
-      "examples": ["v2 1.57 rotate -> rotated"]
+      "examples": ["V2 1.57 rotate -> Rotated"]
     },
     {
       "name": "rotate_vec3",
@@ -1093,7 +1093,7 @@
       "params": [{"name": "v", "type": "Vec3", "description": "Vector to rotate"}],
       "returns": [{"name": "result", "type": "Vec3", "description": "Rotated vector"}],
       "errors": [],
-      "examples": ["q point rotate_vec3 -> rotated"]
+      "examples": ["Q Point rotate_vec3 -> Rotated"]
     },
     {
       "name": "round",
@@ -1113,7 +1113,7 @@
       "params": [{"name": "s", "type": "f64", "description": "Scalar multiplier"}],
       "returns": [{"name": "result", "type": "Vec2", "description": "Scaled vector"}],
       "errors": [],
-      "examples": ["v2 2.0 scale -> scaled"]
+      "examples": ["V2 2.0 scale -> Scaled"]
     },
     {
       "name": "scale",
@@ -1123,7 +1123,7 @@
       "params": [{"name": "s", "type": "f64", "description": "Scalar multiplier"}],
       "returns": [{"name": "result", "type": "Vec3", "description": "Scaled vector"}],
       "errors": [],
-      "examples": ["v3 2.0 scale -> scaled"]
+      "examples": ["V3 2.0 scale -> Scaled"]
     },
     {
       "name": "scale",
@@ -1133,7 +1133,7 @@
       "params": [{"name": "s", "type": "f64", "description": "Scalar multiplier"}],
       "returns": [{"name": "result", "type": "Vec4", "description": "Scaled vector"}],
       "errors": [],
-      "examples": ["v4 2.0 scale -> scaled"]
+      "examples": ["V4 2.0 scale -> Scaled"]
     },
     {
       "name": "sign",
@@ -1173,7 +1173,7 @@
       "params": [{"name": "other", "type": "Quat", "description": "End quaternion"}, {"name": "t", "type": "f64", "description": "Interpolation factor (0.0 to 1.0)"}],
       "returns": [{"name": "result", "type": "Quat", "description": "Interpolated quaternion"}],
       "errors": [],
-      "examples": ["q other_q 0.5 slerp -> mid"]
+      "examples": ["Q OtherQ 0.5 slerp -> Mid"]
     },
     {
       "name": "smootherstep",
@@ -1223,7 +1223,7 @@
       "params": [{"name": "other", "type": "Vec2", "description": "Vector to subtract"}],
       "returns": [{"name": "result", "type": "Vec2", "description": "Difference of vectors"}],
       "errors": [],
-      "examples": ["v2 other2 subtract -> diff"]
+      "examples": ["V2 Other2 subtract -> Diff"]
     },
     {
       "name": "subtract",
@@ -1233,7 +1233,7 @@
       "params": [{"name": "other", "type": "Vec3", "description": "Vector to subtract"}],
       "returns": [{"name": "result", "type": "Vec3", "description": "Difference of vectors"}],
       "errors": [],
-      "examples": ["v3 other3 subtract -> diff"]
+      "examples": ["V3 Other3 subtract -> Diff"]
     },
     {
       "name": "subtract",
@@ -1243,7 +1243,7 @@
       "params": [{"name": "other", "type": "Vec4", "description": "Vector to subtract"}],
       "returns": [{"name": "result", "type": "Vec4", "description": "Difference of vectors"}],
       "errors": [],
-      "examples": ["v4 other4 subtract -> diff"]
+      "examples": ["V4 Other4 subtract -> Diff"]
     },
     {
       "name": "tan",
@@ -1273,7 +1273,7 @@
       "params": [{"name": "v", "type": "Vec3", "description": "Point to transform"}],
       "returns": [{"name": "result", "type": "Vec3", "description": "Transformed point"}],
       "errors": [],
-      "examples": ["m point transform_point -> transformed"]
+      "examples": ["M Point transform_point -> Transformed"]
     },
     {
       "name": "transform_vec4",
@@ -1283,7 +1283,7 @@
       "params": [{"name": "v", "type": "Vec4", "description": "Vector to transform"}],
       "returns": [{"name": "result", "type": "Vec4", "description": "Transformed vector"}],
       "errors": [],
-      "examples": ["m other4 transform_vec4 -> transformed"]
+      "examples": ["M Other4 transform_vec4 -> Transformed"]
     },
     {
       "name": "transpose",
@@ -1293,7 +1293,7 @@
       "params": [],
       "returns": [{"name": "result", "type": "Mat4", "description": "Transposed matrix"}],
       "errors": [],
-      "examples": ["m transpose -> m_t"]
+      "examples": ["M transpose -> MT"]
     },
     {
       "name": "trunc",
@@ -1393,7 +1393,7 @@
       "params": [],
       "returns": [{"name": "v", "type": "Vec2", "description": "One vector (1, 1)"}],
       "errors": [],
-      "examples": ["math::vec2_one -> v"]
+      "examples": ["math::vec2_one -> V"]
     },
     {
       "name": "vec2_zero",
@@ -1403,7 +1403,7 @@
       "params": [],
       "returns": [{"name": "v", "type": "Vec2", "description": "Zero vector (0, 0)"}],
       "errors": [],
-      "examples": ["math::vec2_zero -> v"]
+      "examples": ["math::vec2_zero -> V"]
     },
     {
       "name": "vec3_one",
@@ -1413,7 +1413,7 @@
       "params": [],
       "returns": [{"name": "v", "type": "Vec3", "description": "One vector (1, 1, 1)"}],
       "errors": [],
-      "examples": ["math::vec3_one -> v"]
+      "examples": ["math::vec3_one -> V"]
     },
     {
       "name": "vec3_unit_x",
@@ -1423,7 +1423,7 @@
       "params": [],
       "returns": [{"name": "v", "type": "Vec3", "description": "Unit X vector (1, 0, 0)"}],
       "errors": [],
-      "examples": ["math::vec3_unit_x -> v"]
+      "examples": ["math::vec3_unit_x -> V"]
     },
     {
       "name": "vec3_unit_y",
@@ -1433,7 +1433,7 @@
       "params": [],
       "returns": [{"name": "v", "type": "Vec3", "description": "Unit Y vector (0, 1, 0)"}],
       "errors": [],
-      "examples": ["math::vec3_unit_y -> v"]
+      "examples": ["math::vec3_unit_y -> V"]
     },
     {
       "name": "vec3_unit_z",
@@ -1443,7 +1443,7 @@
       "params": [],
       "returns": [{"name": "v", "type": "Vec3", "description": "Unit Z vector (0, 0, 1)"}],
       "errors": [],
-      "examples": ["math::vec3_unit_z -> v"]
+      "examples": ["math::vec3_unit_z -> V"]
     },
     {
       "name": "vec3_zero",
@@ -1453,7 +1453,7 @@
       "params": [],
       "returns": [{"name": "v", "type": "Vec3", "description": "Zero vector (0, 0, 0)"}],
       "errors": [],
-      "examples": ["math::vec3_zero -> v"]
+      "examples": ["math::vec3_zero -> V"]
     },
     {
       "name": "vec4_one",
@@ -1463,7 +1463,7 @@
       "params": [],
       "returns": [{"name": "v", "type": "Vec4", "description": "One vector (1, 1, 1, 1)"}],
       "errors": [],
-      "examples": ["math::vec4_one -> v"]
+      "examples": ["math::vec4_one -> V"]
     },
     {
       "name": "vec4_zero",
@@ -1473,7 +1473,7 @@
       "params": [],
       "returns": [{"name": "v", "type": "Vec4", "description": "Zero vector (0, 0, 0, 0)"}],
       "errors": [],
-      "examples": ["math::vec4_zero -> v"]
+      "examples": ["math::vec4_zero -> V"]
     }
   ]
 }

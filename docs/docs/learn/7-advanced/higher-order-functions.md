@@ -21,10 +21,10 @@ Without combinators, that is what named locals are for:
 ```qd
 fn main() {
 	// Is n both positive and even?
-	6 -> n
-	n 0 > -> is_positive
-	n 2 % 0 == -> is_even
-	is_positive is_even and print nl  // 1
+	6 -> N
+	N 0 > -> IsPositive
+	N 2 % 0 == -> IsEven
+	IsPositive IsEven and print nl  // 1
 }
 ```
 
@@ -266,8 +266,8 @@ fn square(x:i64 -- r:i64) {
 }
 
 fn main() {
-	fn { 100 + } -> add100
-	1 2 add100 dip print " " print print nl  // 2 101
+	fn { 100 + } -> Add100
+	1 2 Add100 dip print " " print print nl  // 2 101
 	[1 2 3] &square map 2 nth print nl  // 9
 }
 ```

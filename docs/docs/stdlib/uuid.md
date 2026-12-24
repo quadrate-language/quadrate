@@ -24,7 +24,7 @@ Check if a string is a valid UUID format.
 **Example:**
 
 ```qd
-"550e8400-e29b-41d4-a716-446655440000" uuid::is_valid  // result
+"550e8400-e29b-41d4-a716-446655440000" uuid::is_valid  // Result
 ```
 
 ---
@@ -42,7 +42,7 @@ Generate a new random UUIDv4 string. The 122 random bits come from the OS entrop
 **Example:**
 
 ```qd
-uuid::v4  // id
+uuid::v4  // Id
 ```
 
 ---
@@ -64,5 +64,5 @@ Generate UUID with specific seed (for reproducibility). NOT secure: the output i
 **Example:**
 
 ```qd
-12345 uuid::v4_seeded  // id
+12345 uuid::v4_seeded  // Id
 ```

@@ -2,7 +2,7 @@
 
 <!-- doccheck: page-context use error -->
 
-<!-- doccheck: page-setup "disk full" 5 error::new -> e -->
+<!-- doccheck: page-setup "disk full" 5 error::new -> E -->
 
 Errors as values.
 
@@ -63,7 +63,7 @@ The error the last fallible call failed with, as one value.  Reading empties the
 **Example:**
 
 ```qd
-error::last  // failure
+error::last  // Failure
 ```
 
 ---
@@ -86,7 +86,7 @@ Build an error without raising one, for a function that returns a failure as a v
 **Example:**
 
 ```qd
-"disk full" 5 error::new  // e
+"disk full" 5 error::new  // E
 ```
 
 ### Methods
@@ -104,14 +104,14 @@ The error at the bottom of the cause chain -- the one that actually failed.
 **Example:**
 
 ```qd
-e error::root <<code  // original_code
+E error::root <<code  // OriginalCode
 ```
 
 ---
 
 #### `fn` wrap
 
-Wrap an error in context from the frame that caught it.  The wrapped error keeps the original's code, so a caller matching on it in a `switch` still matches; the message reads "context: original"; and `cause` holds the error wrapped. Re-raise the result with `panic`, which the compiler reads as diverging, so the arm needs nothing after it: `e <<message e <<code panic`.
+Wrap an error in context from the frame that caught it.  The wrapped error keeps the original's code, so a caller matching on it in a `switch` still matches; the message reads "context: original"; and `cause` holds the error wrapped. Re-raise the result with `panic`, which the compiler reads as diverging, so the arm needs nothing after it: `E <<message E <<code panic`.
 
 **Signature:** `(e:Error) wrap(msg:str -- wrapped:Error)`
 
@@ -126,6 +126,6 @@ Wrap an error in context from the frame that caught it.  The wrapped error keeps
 **Example:**
 
 ```qd
-e "cannot save the document" error::wrap  // wrapped
+E "cannot save the document" error::wrap  // Wrapped
 ```
 

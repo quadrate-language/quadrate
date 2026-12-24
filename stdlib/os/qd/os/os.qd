@@ -42,13 +42,13 @@ import "libos.a" as "os" {
 	/// command and validated inputs.
 	/// @param cmd str Command to execute
 	/// @return exitcode i64 Command exit status
-	/// @example "ls -la" os::system -> code
+	/// @example "ls -la" os::system -> Code
 	pub fn system(cmd:str -- exitcode:i64)
 
 	/// Get environment variable value.
 	/// @param name str Variable name
 	/// @return value str Variable value (empty if not set)
-	/// @example "HOME" os::getenv -> home
+	/// @example "HOME" os::getenv -> Home
 	pub fn getenv(name:str -- value:str)
 
 	/// Set environment variable.
@@ -105,12 +105,12 @@ import "libos.a" as "os" {
 	/// @error ErrNotFound File not found
 	/// @error ErrNotDirectory Path is not a directory
 	/// @error ErrPermission Permission denied
-	/// @example "/tmp" os::list! -> entries count
+	/// @example "/tmp" os::list! -> Entries Count
 	pub fn list(path:str -- entries:[]str count:i64)!
 
 	/// The command-line arguments, excluding the program name.
 	/// @return args []str Array of argument strings
-	/// @example os::args len -> argc
+	/// @example os::args len -> Argc
 	pub fn args( -- args:[]str)
 
 	/// The program name (argv[0]).
@@ -125,7 +125,7 @@ import "libos.a" as "os" {
 	/// @param callback fn(str --) Called with each line
 	/// @return exitcode i64 Command exit status
 	/// @error ErrIo Failed to execute command
-	/// @example "ls -la" fn (line:str -- ) { print nl } os::popen! -> code
+	/// @example "ls -la" fn (line:str -- ) { print nl } os::popen! -> Code
 	pub fn popen(cmd:str callback:fn(str --) -- exitcode:i64)!
 
 	/// Execute a command and capture all output.
@@ -135,7 +135,7 @@ import "libos.a" as "os" {
 	/// @return exitcode i64 Command exit status
 	/// @error ErrIo Failed to execute command
 	/// @error ErrOutOfMemory Out of memory
-	/// @example "echo hello" os::exec! -> stdout exitcode
+	/// @example "echo hello" os::exec! -> Stdout Exitcode
 	pub fn exec(cmd:str -- stdout:str exitcode:i64)!
 
 	/// Get the current process ID.
@@ -178,7 +178,7 @@ import "libos.a" as "os" {
 	/// @param pattern str Glob pattern
 	/// @return entries []str Array of matching paths
 	/// @return count i64 Number of matches
-	/// @example "*.qd" os::glob! -> entries count
+	/// @example "*.qd" os::glob! -> Entries Count
 	pub fn glob(pattern:str -- entries:[]str count:i64)!
 
 	/// Create a unique temporary directory.
@@ -186,13 +186,13 @@ import "libos.a" as "os" {
 	/// Caller is responsible for removing it when done (use os::rmdir).
 	/// @return path str Path to the created directory
 	/// @error ErrIo Failed to create directory
-	/// @example os::mktemp! -> tmpdir
+	/// @example os::mktemp! -> Tmpdir
 	pub fn mktemp( -- path:str)!
 
 	/// Get current working directory.
 	/// @return path str Current working directory path
 	/// @error ErrIo Failed to get directory
-	/// @example os::cwd! -> dir
+	/// @example os::cwd! -> Dir
 	pub fn cwd( -- path:str)!
 
 	/// Create a symbolic link.
@@ -208,7 +208,7 @@ import "libos.a" as "os" {
 	/// @return target str Path that the link points to
 	/// @error ErrNotFound Link not found
 	/// @error ErrInvalidArg Path is not a symbolic link
-	/// @example "/tmp/mylink" os::readlink! -> target
+	/// @example "/tmp/mylink" os::readlink! -> Target
 	pub fn readlink(path:str -- target:str)!
 
 	/// Check if path is a symbolic link.
@@ -251,7 +251,7 @@ import "libos.a" as "os" {
 	/// pool (/dev/urandom). Suitable for seeds, tokens, and nonces.
 	/// @return n i64 Secure random 64-bit value
 	/// @error ErrIo Failed to read from the entropy source
-	/// @example os::urandom! -> n
+	/// @example os::urandom! -> N
 	pub fn urandom( -- n:i64)!
 
 	/// Get the system hostname.

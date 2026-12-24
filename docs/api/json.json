@@ -161,7 +161,7 @@
       "params": [{"name": "v", "type": "Value", "description": "Boolean value"}],
       "returns": [{"name": "b", "type": "i64", "description": "0 or 1"}],
       "errors": [],
-      "examples": ["v json::as_bool! -> b"]
+      "examples": ["V json::as_bool! -> B"]
     },
     {
       "name": "as_float",
@@ -171,7 +171,7 @@
       "params": [{"name": "v", "type": "Value", "description": "Number value"}],
       "returns": [{"name": "f", "type": "f64", "description": "Floating point value"}],
       "errors": [],
-      "examples": ["v json::as_float! -> f"]
+      "examples": ["V json::as_float! -> F"]
     },
     {
       "name": "as_int",
@@ -181,7 +181,7 @@
       "params": [{"name": "v", "type": "Value", "description": "Number value"}],
       "returns": [{"name": "n", "type": "i64", "description": "Integer value"}],
       "errors": [],
-      "examples": ["v json::as_int! -> n"]
+      "examples": ["V json::as_int! -> N"]
     },
     {
       "name": "as_str",
@@ -191,7 +191,7 @@
       "params": [{"name": "v", "type": "Value", "description": "String value"}],
       "returns": [{"name": "s", "type": "str", "description": "String contents, with escapes already decoded"}],
       "errors": [],
-      "examples": ["v json::as_str! -> s"]
+      "examples": ["V json::as_str! -> S"]
     },
     {
       "name": "at",
@@ -201,7 +201,7 @@
       "params": [{"name": "v", "type": "Value", "description": "Array or object"}, {"name": "index", "type": "i64", "description": "Zero-based position"}],
       "returns": [{"name": "child", "type": "Value", "description": "Value at that position"}],
       "errors": [],
-      "examples": ["doc 0 json::at! -> first"]
+      "examples": ["Doc 0 json::at! -> First"]
     },
     {
       "name": "empty_arr",
@@ -261,7 +261,7 @@
       "params": [{"name": "v", "type": "Value", "description": "Array or object with at least one child"}],
       "returns": [{"name": "child", "type": "Value", "description": "First child"}],
       "errors": [],
-      "examples": ["doc json::first! -> c"]
+      "examples": ["Doc json::first! -> C"]
     },
     {
       "name": "get",
@@ -271,7 +271,7 @@
       "params": [{"name": "v", "type": "Value", "description": "Object"}, {"name": "key", "type": "str", "description": "Member name"}],
       "returns": [{"name": "child", "type": "Value", "description": "Member value"}],
       "errors": [],
-      "examples": ["doc \"name\" json::get! -> name_value"]
+      "examples": ["Doc \"name\" json::get! -> NameValue"]
     },
     {
       "name": "get_array",
@@ -341,7 +341,7 @@
       "params": [{"name": "v", "type": "Value", "description": "Object"}, {"name": "key", "type": "str", "description": "Member name"}],
       "returns": [{"name": "exists", "type": "i64", "description": "1 when the member is present"}],
       "errors": [],
-      "examples": ["doc \"name\" json::has -> exists"]
+      "examples": ["Doc \"name\" json::has -> Exists"]
     },
     {
       "name": "has_key",
@@ -361,7 +361,7 @@
       "params": [{"name": "v", "type": "Value", "description": "Child value"}],
       "returns": [{"name": "b", "type": "i64", "description": "1 when a sibling follows"}],
       "errors": [],
-      "examples": ["c json::has_next -> b"]
+      "examples": ["C json::has_next -> B"]
     },
     {
       "name": "is_array",
@@ -371,7 +371,7 @@
       "params": [{"name": "v", "type": "Value", "description": "Value to test"}],
       "returns": [{"name": "b", "type": "i64", "description": "1 when the value is an array"}],
       "errors": [],
-      "examples": ["v json::is_array -> b"]
+      "examples": ["V json::is_array -> B"]
     },
     {
       "name": "is_bool",
@@ -381,7 +381,7 @@
       "params": [{"name": "v", "type": "Value", "description": "Value to test"}],
       "returns": [{"name": "b", "type": "i64", "description": "1 when the value is a boolean"}],
       "errors": [],
-      "examples": ["v json::is_bool -> b"]
+      "examples": ["V json::is_bool -> B"]
     },
     {
       "name": "is_null",
@@ -391,7 +391,7 @@
       "params": [{"name": "v", "type": "Value", "description": "Value to test"}],
       "returns": [{"name": "b", "type": "i64", "description": "1 when the value is null"}],
       "errors": [],
-      "examples": ["v json::is_null -> b"]
+      "examples": ["V json::is_null -> B"]
     },
     {
       "name": "is_null_at",
@@ -411,7 +411,7 @@
       "params": [{"name": "v", "type": "Value", "description": "Value to test"}],
       "returns": [{"name": "b", "type": "i64", "description": "1 when the value is a number"}],
       "errors": [],
-      "examples": ["v json::is_number -> b"]
+      "examples": ["V json::is_number -> B"]
     },
     {
       "name": "is_object",
@@ -421,7 +421,7 @@
       "params": [{"name": "v", "type": "Value", "description": "Value to test"}],
       "returns": [{"name": "b", "type": "i64", "description": "1 when the value is an object"}],
       "errors": [],
-      "examples": ["v json::is_object -> b"]
+      "examples": ["V json::is_object -> B"]
     },
     {
       "name": "is_string",
@@ -431,7 +431,7 @@
       "params": [{"name": "v", "type": "Value", "description": "Value to test"}],
       "returns": [{"name": "b", "type": "i64", "description": "1 when the value is a string"}],
       "errors": [],
-      "examples": ["v json::is_string -> b"]
+      "examples": ["V json::is_string -> B"]
     },
     {
       "name": "join",
@@ -491,7 +491,7 @@
       "params": [{"name": "v", "type": "Value", "description": "Value to measure"}],
       "returns": [{"name": "n", "type": "i64", "description": "Number of children"}],
       "errors": [],
-      "examples": ["v json::len -> n"]
+      "examples": ["V json::len -> N"]
     },
     {
       "name": "name",
@@ -501,7 +501,7 @@
       "params": [{"name": "v", "type": "Value", "description": "Member value"}],
       "returns": [{"name": "k", "type": "str", "description": "Member name"}],
       "errors": [],
-      "examples": ["v json::name -> k"]
+      "examples": ["V json::name -> K"]
     },
     {
       "name": "new_array",
@@ -511,7 +511,7 @@
       "params": [],
       "returns": [{"name": "v", "type": "Value", "description": "JSON array"}],
       "errors": [],
-      "examples": ["json::new_array -> v"]
+      "examples": ["json::new_array -> V"]
     },
     {
       "name": "new_bool",
@@ -521,7 +521,7 @@
       "params": [{"name": "b", "type": "i64", "description": "0 for false, anything else for true"}],
       "returns": [{"name": "v", "type": "Value", "description": "JSON boolean"}],
       "errors": [],
-      "examples": ["1 json::new_bool -> v"]
+      "examples": ["1 json::new_bool -> V"]
     },
     {
       "name": "new_float",
@@ -531,7 +531,7 @@
       "params": [{"name": "f", "type": "f64", "description": "Floating point value"}],
       "returns": [{"name": "v", "type": "Value", "description": "JSON number"}],
       "errors": [],
-      "examples": ["1.5 json::new_float -> v"]
+      "examples": ["1.5 json::new_float -> V"]
     },
     {
       "name": "new_int",
@@ -541,7 +541,7 @@
       "params": [{"name": "n", "type": "i64", "description": "Integer value"}],
       "returns": [{"name": "v", "type": "Value", "description": "JSON number"}],
       "errors": [],
-      "examples": ["42 json::new_int -> v"]
+      "examples": ["42 json::new_int -> V"]
     },
     {
       "name": "new_null",
@@ -551,7 +551,7 @@
       "params": [],
       "returns": [{"name": "v", "type": "Value", "description": "JSON null"}],
       "errors": [],
-      "examples": ["json::new_null -> v"]
+      "examples": ["json::new_null -> V"]
     },
     {
       "name": "new_object",
@@ -561,7 +561,7 @@
       "params": [],
       "returns": [{"name": "v", "type": "Value", "description": "JSON object"}],
       "errors": [],
-      "examples": ["json::new_object -> v"]
+      "examples": ["json::new_object -> V"]
     },
     {
       "name": "new_string",
@@ -571,7 +571,7 @@
       "params": [{"name": "s", "type": "str", "description": "String contents (unescaped)"}],
       "returns": [{"name": "v", "type": "Value", "description": "JSON string"}],
       "errors": [],
-      "examples": ["\"hello\" json::new_string -> v"]
+      "examples": ["\"hello\" json::new_string -> V"]
     },
     {
       "name": "next",
@@ -581,7 +581,7 @@
       "params": [{"name": "v", "type": "Value", "description": "Child value"}],
       "returns": [{"name": "sibling", "type": "Value", "description": "Next sibling"}],
       "errors": [],
-      "examples": ["c json::next! -> c"]
+      "examples": ["C json::next! -> C"]
     },
     {
       "name": "obj",
@@ -601,7 +601,7 @@
       "params": [{"name": "text", "type": "str", "description": "JSON document"}],
       "returns": [{"name": "v", "type": "Value", "description": "Parsed value"}],
       "errors": [],
-      "examples": ["\"{\\x22a\\x22:1}\" json::parse! -> doc"]
+      "examples": ["\"{\\x22a\\x22:1}\" json::parse! -> Doc"]
     },
     {
       "name": "pretty",
@@ -611,7 +611,7 @@
       "params": [{"name": "v", "type": "Value", "description": "Value to serialize"}, {"name": "width", "type": "i64", "description": "Spaces per nesting level"}],
       "returns": [{"name": "s", "type": "str", "description": "JSON text, one element or member to a line"}],
       "errors": [],
-      "examples": ["doc 2 json::pretty print"]
+      "examples": ["Doc 2 json::pretty print"]
     },
     {
       "name": "push",
@@ -621,7 +621,7 @@
       "params": [{"name": "v", "type": "Value", "description": "Array"}, {"name": "child", "type": "Value", "description": "Value to append"}],
       "returns": [{"name": "v2", "type": "Value", "description": "The same array"}],
       "errors": [],
-      "examples": ["arr 42 json::new_int json::push! -> arr"]
+      "examples": ["Arr 42 json::new_int json::push! -> Arr"]
     },
     {
       "name": "put",
@@ -631,7 +631,7 @@
       "params": [{"name": "v", "type": "Value", "description": "Object"}, {"name": "key", "type": "str", "description": "Member name"}, {"name": "child", "type": "Value", "description": "Member value"}],
       "returns": [{"name": "v2", "type": "Value", "description": "The same object"}],
       "errors": [],
-      "examples": ["obj \"n\" 1 json::new_int json::put! -> obj"]
+      "examples": ["Obj \"n\" 1 json::new_int json::put! -> Obj"]
     },
     {
       "name": "stringify",
@@ -641,7 +641,7 @@
       "params": [{"name": "v", "type": "Value", "description": "Value to serialize"}],
       "returns": [{"name": "s", "type": "str", "description": "JSON text with no space between tokens"}],
       "errors": [],
-      "examples": ["doc json::stringify print"]
+      "examples": ["Doc json::stringify print"]
     },
     {
       "name": "type_at",

@@ -24,7 +24,7 @@ Decode a base64 string. Characters outside the alphabet are never output: a grou
 **Example:**
 
 ```qd
-"SGVsbG8=" base64::decode  // text
+"SGVsbG8=" base64::decode  // Text
 ```
 
 ---
@@ -46,5 +46,5 @@ Encode a string to base64.
 **Example:**
 
 ```qd
-"Hello" base64::encode  // b64
+"Hello" base64::encode  // B64
 ```

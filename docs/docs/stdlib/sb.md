@@ -2,7 +2,7 @@
 
 <!-- doccheck: page-context use sb -->
 
-<!-- doccheck: page-setup sb::new -> builder -->
+<!-- doccheck: page-setup sb::new -> Builder -->
 
 StringBuilder - Efficient string building.
 Avoids O(n²) cost of repeated strings::concat.
@@ -34,7 +34,7 @@ Create a new StringBuilder with default capacity.
 **Example:**
 
 ```qd
-sb::new  // builder
+sb::new  // Builder
 ```
 
 ---
@@ -56,7 +56,7 @@ Create a StringBuilder with specific initial capacity.
 **Example:**
 
 ```qd
-1024 sb::with_capacity  // builder
+1024 sb::with_capacity  // Builder
 ```
 
 ### Methods
@@ -78,7 +78,7 @@ Append a string to the builder.
 **Example:**
 
 ```qd
-builder "hello" sb::append  // builder
+Builder "hello" sb::append  // Builder
 ```
 
 ---
@@ -100,7 +100,7 @@ Append a single character (by code point).
 **Example:**
 
 ```qd
-builder 65 sb::append_char  // builder
+Builder 65 sb::append_char  // Builder
 ```
 
 ---
@@ -122,7 +122,7 @@ Append an integer as string.
 **Example:**
 
 ```qd
-builder 42 sb::append_int  // builder
+Builder 42 sb::append_int  // Builder
 ```
 
 ---
@@ -144,7 +144,7 @@ Append any value, spelled as `cast<str>` spells it. String interpolation uses th
 **Example:**
 
 ```qd
-builder 1.5 sb::append_value  // builder
+Builder 1.5 sb::append_value  // Builder
 ```
 
 ---
@@ -162,7 +162,7 @@ Build the final string (does not consume builder).
 **Example:**
 
 ```qd
-builder sb::build  // result
+Builder sb::build  // Result
 ```
 
 ---
@@ -180,7 +180,7 @@ Get the current capacity of the builder.
 **Example:**
 
 ```qd
-builder sb::capacity  // cap
+Builder sb::capacity  // Cap
 ```
 
 ---
@@ -198,7 +198,7 @@ Build string and free builder in one call.
 **Example:**
 
 ```qd
-builder sb::finish  // result
+Builder sb::finish  // Result
 ```
 
 ---
@@ -212,7 +212,7 @@ Free the builder's resources.
 **Example:**
 
 ```qd
-builder sb::free
+Builder sb::free
 ```
 
 ---
@@ -230,7 +230,7 @@ Check if the builder is empty.
 **Example:**
 
 ```qd
-builder sb::is_empty  // empty
+Builder sb::is_empty  // Empty
 ```
 
 ---
@@ -248,7 +248,7 @@ Get current length of builder content, in bytes -- the size of its UTF-8 encodin
 **Example:**
 
 ```qd
-builder sb::len  // sblen
+Builder sb::len  // Sblen
 ```
 
 ---
@@ -266,7 +266,7 @@ Append a newline character.
 **Example:**
 
 ```qd
-builder sb::newline  // builder
+Builder sb::newline  // Builder
 ```
 
 ---
@@ -284,6 +284,6 @@ Append a space character.
 **Example:**
 
 ```qd
-builder sb::space  // builder
+Builder sb::space  // Builder
 ```
 

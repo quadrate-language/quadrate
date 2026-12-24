@@ -34,7 +34,7 @@ It is also barely load-bearing. Across the whole tree:
 | `makei`/`makef`/`makes`/`makep` in `examples/` | 2 |
 
 The stdlib's own array builders do not use it. `hof::map` and `hof::filter`
-(`stdlib/hof/qd/hof/hof.qd:173`, `:186`) both build their result with `[] -> out` and
+(`stdlib/hof/qd/hof/hof.qd:173`, `:186`) both build their result with `[] -> Out` and
 `append`. The single `make<T>` in the stdlib, `MAX_STATES make<State>`
 (`stdlib/regex/qd/regex/regex.qd:71`), preallocates 256 null slots that `add_state` then
 fills strictly in order — `re <<states n s set` with `n` equal to `re <<nstates`, incremented
@@ -53,7 +53,7 @@ Three smaller things the removal takes with it:
 - `make` with no type parameter passes the validator, which defaults its tracked type to
   `[]i64` (`lib/qc/src/semantic_validator_instructions.cc:985`), but codegen only handles
   `make` *with* a type parameter, so it emits a call to a `qd_make` that does not exist.
-  `3 make -> a` compiles clean and dies at link: `undefined reference to 'qd_make'`.
+  `3 make -> A` compiles clean and dies at link: `undefined reference to 'qd_make'`.
   `quadlint` says nothing. The comment at `lib/qc/src/ast_parse.h:338` records this same
   failure being fixed once for struct-field position; the cause is still there.
 - `make<[]i64>` is rejected by the parser — `parseInstructionTypeParam` accepts only an
@@ -141,8 +141,8 @@ zero value exists to solve: `make<Point>` gives null slots today, and reading a 
 one segfaults, with a diagnostic that names the wrong cause —
 
 ```qd
-3 make<Point> -> p
-p 0 nth <<x print nl
+3 make<Point> -> P
+P 0 nth <<x print nl
 // Fatal error: Segmentation fault (stack overflow from unbounded recursion?)
 ```
 
@@ -151,7 +151,7 @@ invented. Struct fields take defaults, and a construction may omit every field t
 
 ```qd
 struct Point { x:f64 = 0.0  y:f64 = 0.0 }
-Point {} -> p        // legal today; a fresh, distinct instance each time
+Point {} -> P        // legal today; a fresh, distinct instance each time
 ```
 
 So the definition is: **`[n]T` for a struct `T` is `n` × `T {}`**, and it is allowed exactly
@@ -291,7 +291,7 @@ reaches `findRemovedInstruction` and reports.
 - `tests/qd/arrays/` — 24 files use `make<T>`, 22 use a legacy spelling. The `make_generic_*`
   set becomes the `[size]T` set; `typed_make.qd` and the `make*_basic.qd` files are renamed to
   match their new subject. New tests needed for: `[n]T` with an expression size, the
-  adjacency rule in both directions (`[10]i64` versus `[10] i64`, `[]i64` versus `[] -> x`),
+  adjacency rule in both directions (`[10]i64` versus `[10] i64`, `[]i64` versus `[] -> X`),
   `[]T` with a type parameter, `[][]i64`, `[10]i64` rejected in type position, and each
   removed name reporting its rewrite.
 - `stdlib/regex/qd/regex/regex.qd:71` — the one stdlib migration.
@@ -303,7 +303,7 @@ reaches `findRemovedInstruction` and reports.
 1. **Does bare `[]` survive?** Yes, kept. `[]T` gives the typed empty array that `[]any` could
    not, but `[]` still reads well where the element type genuinely is not known yet, and the
    stdlib's generic builders use it. It stays `[]any`, with the same deferred error it always
-   had: `[] -> c  c 1 append -> c  c "x" append` compiles and dies at run time, because the
+   had: `[] -> C  C 1 append -> C  C "x" append` compiles and dies at run time, because the
    runtime adopts `int` from the first append. Migrating `hof` to `[]T`/`[]U` would be an
    improvement on its own terms and was not done here.
 
@@ -335,7 +335,7 @@ Two things found while reviewing this, both real, both independent of it, both f
 separately in TODO.md:
 
 - `[]T` satisfies a declared `ptr` parameter silently, so an array can be passed to the 41
-  stdlib functions that take a raw `arr:ptr count:i64` buffer. `[3 1 2] -> a  a a len
+  stdlib functions that take a raw `arr:ptr count:i64` buffer. `[3 1 2] -> A  A A len
   sort::ints` compiles clean and corrupts memory.
 - The two array worlds: `[]T` (`qd_array_t`, refcounted, bounds-checked, 7 stdlib functions)
   and raw `ptr` buffers (`mem::alloc` plus byte offsets, 41 stdlib functions).

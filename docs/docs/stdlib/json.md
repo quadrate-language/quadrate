@@ -2,15 +2,15 @@
 
 <!-- doccheck: page-context use json -->
 
-<!-- doccheck: page-setup "{\x22name\x22:\x22Ada\x22,\x22n\x22:1,\x22xs\x22:[1,2]}" json::parse! -> doc -->
+<!-- doccheck: page-setup "{\x22name\x22:\x22Ada\x22,\x22n\x22:1,\x22xs\x22:[1,2]}" json::parse! -> Doc -->
 
-<!-- doccheck: page-setup doc "n" json::get! -> v -->
+<!-- doccheck: page-setup Doc "n" json::get! -> V -->
 
-<!-- doccheck: page-setup doc json::first! -> c -->
+<!-- doccheck: page-setup Doc json::first! -> C -->
 
-<!-- doccheck: page-setup json::new_array -> arr -->
+<!-- doccheck: page-setup json::new_array -> Arr -->
 
-<!-- doccheck: page-setup json::new_object -> obj -->
+<!-- doccheck: page-setup json::new_object -> Obj -->
 
 JSON parsing and querying.
 
@@ -676,7 +676,7 @@ Create an empty array.
 **Example:**
 
 ```qd
-json::new_array  // v
+json::new_array  // V
 ```
 
 ---
@@ -698,7 +698,7 @@ Create a boolean value.
 **Example:**
 
 ```qd
-1 json::new_bool  // v
+1 json::new_bool  // V
 ```
 
 ---
@@ -720,7 +720,7 @@ Create a number from a float.
 **Example:**
 
 ```qd
-1.5 json::new_float  // v
+1.5 json::new_float  // V
 ```
 
 ---
@@ -742,7 +742,7 @@ Create a number from an integer.
 **Example:**
 
 ```qd
-42 json::new_int  // v
+42 json::new_int  // V
 ```
 
 ---
@@ -760,7 +760,7 @@ Create a null value.
 **Example:**
 
 ```qd
-json::new_null  // v
+json::new_null  // V
 ```
 
 ---
@@ -778,7 +778,7 @@ Create an empty object.
 **Example:**
 
 ```qd
-json::new_object  // v
+json::new_object  // V
 ```
 
 ---
@@ -800,7 +800,7 @@ Create a string value.
 **Example:**
 
 ```qd
-"hello" json::new_string  // v
+"hello" json::new_string  // V
 ```
 
 ---
@@ -822,7 +822,7 @@ Parse a JSON document into a Value tree.  The whole document is read once, so a 
 **Example:**
 
 ```qd
-"{\x22a\x22:1}" json::parse!  // doc
+"{\x22a\x22:1}" json::parse!  // Doc
 ```
 
 ### Methods
@@ -844,7 +844,7 @@ Read a boolean value.
 **Example:**
 
 ```qd
-v json::as_bool!  // b
+V json::as_bool!  // B
 ```
 
 ---
@@ -866,7 +866,7 @@ Read a number as a float.
 **Example:**
 
 ```qd
-v json::as_float!  // f
+V json::as_float!  // F
 ```
 
 ---
@@ -888,7 +888,7 @@ Read a number as an integer. A number written with a fraction or an exponent is 
 **Example:**
 
 ```qd
-v json::as_int!  // n
+V json::as_int!  // N
 ```
 
 ---
@@ -910,7 +910,7 @@ Read a string value.
 **Example:**
 
 ```qd
-v json::as_str!  // s
+V json::as_str!  // S
 ```
 
 ---
@@ -933,7 +933,7 @@ Read the element at an index. Works on an object too, where it reads the member 
 **Example:**
 
 ```qd
-doc 0 json::at!  // first
+Doc 0 json::at!  // First
 ```
 
 ---
@@ -955,7 +955,7 @@ Read the first child of an array or object.
 **Example:**
 
 ```qd
-doc json::first!  // c
+Doc json::first!  // C
 ```
 
 ---
@@ -978,7 +978,7 @@ Read an object member by name.
 **Example:**
 
 ```qd
-doc "name" json::get!  // name_value
+Doc "name" json::get!  // NameValue
 ```
 
 ---
@@ -1001,7 +1001,7 @@ Report whether an object has a member with this name.
 **Example:**
 
 ```qd
-doc "name" json::has  // exists
+Doc "name" json::has  // Exists
 ```
 
 ---
@@ -1023,7 +1023,7 @@ Report whether this value has a sibling after it.
 **Example:**
 
 ```qd
-c json::has_next  // b
+C json::has_next  // B
 ```
 
 ---
@@ -1045,7 +1045,7 @@ Report whether the value is an array.
 **Example:**
 
 ```qd
-v json::is_array  // b
+V json::is_array  // B
 ```
 
 ---
@@ -1067,7 +1067,7 @@ Report whether the value is a boolean.
 **Example:**
 
 ```qd
-v json::is_bool  // b
+V json::is_bool  // B
 ```
 
 ---
@@ -1089,7 +1089,7 @@ Report whether the value is JSON null.
 **Example:**
 
 ```qd
-v json::is_null  // b
+V json::is_null  // B
 ```
 
 ---
@@ -1111,7 +1111,7 @@ Report whether the value is a number.
 **Example:**
 
 ```qd
-v json::is_number  // b
+V json::is_number  // B
 ```
 
 ---
@@ -1133,7 +1133,7 @@ Report whether the value is an object.
 **Example:**
 
 ```qd
-v json::is_object  // b
+V json::is_object  // B
 ```
 
 ---
@@ -1155,7 +1155,7 @@ Report whether the value is a string.
 **Example:**
 
 ```qd
-v json::is_string  // b
+V json::is_string  // B
 ```
 
 ---
@@ -1177,7 +1177,7 @@ Count the elements of an array or the members of an object. Any other value has 
 **Example:**
 
 ```qd
-v json::len  // n
+V json::len  // N
 ```
 
 ---
@@ -1199,7 +1199,7 @@ Read the name this value carries as a member of an object. Empty for a value tha
 **Example:**
 
 ```qd
-v json::name  // k
+V json::name  // K
 ```
 
 ---
@@ -1221,7 +1221,7 @@ Read the sibling after this value. Walking `first` then `next` visits the childr
 **Example:**
 
 ```qd
-c json::next!  // c
+C json::next!  // C
 ```
 
 ---
@@ -1244,7 +1244,7 @@ Serialize a value to indented JSON text.
 **Example:**
 
 ```qd
-doc 2 json::pretty print
+Doc 2 json::pretty print
 ```
 
 ---
@@ -1267,7 +1267,7 @@ Append a value to an array. A value that was already stored in an array or objec
 **Example:**
 
 ```qd
-arr 42 json::new_int json::push!  // arr
+Arr 42 json::new_int json::push!  // Arr
 ```
 
 ---
@@ -1291,7 +1291,7 @@ Set an object member. Replaces the member of that name if there is one, keeping 
 **Example:**
 
 ```qd
-obj "n" 1 json::new_int json::put!  // obj
+Obj "n" 1 json::new_int json::put!  // Obj
 ```
 
 ---
@@ -1313,6 +1313,6 @@ Serialize a value to compact JSON text.
 **Example:**
 
 ```qd
-doc json::stringify print
+Doc json::stringify print
 ```
 

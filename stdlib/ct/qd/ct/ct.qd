@@ -3,7 +3,7 @@
 /// A container is created with a struct literal whose fields are all zero or null; there is no
 /// constructor function, and the first insertion allocates. A method that changes a container
 /// returns it, and that result must be used: chain the next call on it (`10 push! 20 push!`)
-/// or re-bind it (`v 10 push! -> v`). Call `release` on a Vec, Map, Set, Queue or Deque when
+/// or re-bind it (`V 10 push! -> V`). Call `release` on a Vec, Map, Set, Queue or Deque when
 /// done to free its memory.
 ///
 /// Example:
@@ -39,12 +39,12 @@
 ///   	unpack swap print " " print print nl    // "42 hello"
 ///   }
 /// doccheck: page-context
-/// doccheck: page-setup ct::Vec<i64> { data = null len = 0 cap = 0 } -> v
-/// doccheck: page-setup ct::Map<i64> { keys = null values = null states = null len = 0 cap = 0 } -> m
-/// doccheck: page-setup ct::Set { keys = null states = null len = 0 cap = 0 } -> s
-/// doccheck: page-setup ct::Queue<i64> { data = null head = 0 tail = 0 len = 0 cap = 0 } -> q
-/// doccheck: page-setup ct::Deque<i64> { data = null head = 0 tail = 0 len = 0 cap = 0 } -> d
-/// doccheck: page-setup ct::Pair<i64, str> { first = 42 second = "hello" } -> p
+/// doccheck: page-setup ct::Vec<i64> { data = null len = 0 cap = 0 } -> V
+/// doccheck: page-setup ct::Map<i64> { keys = null values = null states = null len = 0 cap = 0 } -> M
+/// doccheck: page-setup ct::Set { keys = null states = null len = 0 cap = 0 } -> S
+/// doccheck: page-setup ct::Queue<i64> { data = null head = 0 tail = 0 len = 0 cap = 0 } -> Q
+/// doccheck: page-setup ct::Deque<i64> { data = null head = 0 tail = 0 len = 0 cap = 0 } -> D
+/// doccheck: page-setup ct::Pair<i64, str> { first = 42 second = "hello" } -> P
 
 use deque.qd
 use hashmap.qd

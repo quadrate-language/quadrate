@@ -16,7 +16,7 @@
       "params": [{"name": "encoded", "type": "str", "description": "Base64-encoded string"}],
       "returns": [{"name": "decoded", "type": "str", "description": "Decoded string"}],
       "errors": [],
-      "examples": ["\"SGVsbG8=\" base64::decode -> text"]
+      "examples": ["\"SGVsbG8=\" base64::decode -> Text"]
     },
     {
       "name": "encode",
@@ -26,7 +26,7 @@
       "params": [{"name": "input", "type": "str", "description": "String to encode"}],
       "returns": [{"name": "encoded", "type": "str", "description": "Base64-encoded string"}],
       "errors": [],
-      "examples": ["\"Hello\" base64::encode -> b64"]
+      "examples": ["\"Hello\" base64::encode -> B64"]
     }
   ]
 }

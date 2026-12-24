@@ -5,11 +5,11 @@
 /// the text for a single key and allocates nothing, which is cheaper for exactly
 /// that -- one lookup, one document.
 /// doccheck: page-context
-/// doccheck: page-setup "{\x22name\x22:\x22Ada\x22,\x22n\x22:1,\x22xs\x22:[1,2]}" json::parse! -> doc
-/// doccheck: page-setup doc "n" json::get! -> v
-/// doccheck: page-setup doc json::first! -> c
-/// doccheck: page-setup json::new_array -> arr
-/// doccheck: page-setup json::new_object -> obj
+/// doccheck: page-setup "{\x22name\x22:\x22Ada\x22,\x22n\x22:1,\x22xs\x22:[1,2]}" json::parse! -> Doc
+/// doccheck: page-setup Doc "n" json::get! -> V
+/// doccheck: page-setup Doc json::first! -> C
+/// doccheck: page-setup json::new_array -> Arr
+/// doccheck: page-setup json::new_object -> Obj
 use bits
 use mem
 use strconv
@@ -790,7 +790,7 @@ def node(kind:i64 -- v:Value) {
 
 /// Create a null value.
 /// @return v Value JSON null
-/// @example json::new_null -> v
+/// @example json::new_null -> V
 pub fn new_null( -- v:Value) {
 	Null node
 }
@@ -798,7 +798,7 @@ pub fn new_null( -- v:Value) {
 /// Create a boolean value.
 /// @param b i64 0 for false, anything else for true
 /// @return v Value JSON boolean
-/// @example 1 json::new_bool -> v
+/// @example 1 json::new_bool -> V
 pub fn new_bool(b:i64 -- v:Value) {
 	Bool node swap 0 != >>inum
 }
@@ -806,7 +806,7 @@ pub fn new_bool(b:i64 -- v:Value) {
 /// Create a number from an integer.
 /// @param n i64 Integer value
 /// @return v Value JSON number
-/// @example 42 json::new_int -> v
+/// @example 42 json::new_int -> V
 pub fn new_int(n:i64 -- v:Value) {
 	Number node over >>inum swap cast<f64> >>num 1 >>isint
 }
@@ -814,7 +814,7 @@ pub fn new_int(n:i64 -- v:Value) {
 /// Create a number from a float.
 /// @param f f64 Floating point value
 /// @return v Value JSON number
-/// @example 1.5 json::new_float -> v
+/// @example 1.5 json::new_float -> V
 pub fn new_float(f:f64 -- v:Value) {
 	Number node over >>num swap cast<i64> >>inum
 }
@@ -822,21 +822,21 @@ pub fn new_float(f:f64 -- v:Value) {
 /// Create a string value.
 /// @param s str String contents (unescaped)
 /// @return v Value JSON string
-/// @example "hello" json::new_string -> v
+/// @example "hello" json::new_string -> V
 pub fn new_string(s:str -- v:Value) {
 	String node swap >>text
 }
 
 /// Create an empty array.
 /// @return v Value JSON array
-/// @example json::new_array -> v
+/// @example json::new_array -> V
 pub fn new_array( -- v:Value) {
 	Array node
 }
 
 /// Create an empty object.
 /// @return v Value JSON object
-/// @example json::new_object -> v
+/// @example json::new_object -> V
 pub fn new_object( -- v:Value) {
 	Object node
 }
@@ -848,7 +848,7 @@ pub fn new_object( -- v:Value) {
 /// Report whether the value is JSON null.
 /// @param v Value Value to test
 /// @return b i64 1 when the value is null
-/// @example v json::is_null -> b
+/// @example V json::is_null -> B
 pub fn (v:Value) is_null( -- b:i64) {
 	v <<kind Null ==
 }
@@ -856,7 +856,7 @@ pub fn (v:Value) is_null( -- b:i64) {
 /// Report whether the value is a boolean.
 /// @param v Value Value to test
 /// @return b i64 1 when the value is a boolean
-/// @example v json::is_bool -> b
+/// @example V json::is_bool -> B
 pub fn (v:Value) is_bool( -- b:i64) {
 	v <<kind Bool ==
 }
@@ -864,7 +864,7 @@ pub fn (v:Value) is_bool( -- b:i64) {
 /// Report whether the value is a number.
 /// @param v Value Value to test
 /// @return b i64 1 when the value is a number
-/// @example v json::is_number -> b
+/// @example V json::is_number -> B
 pub fn (v:Value) is_number( -- b:i64) {
 	v <<kind Number ==
 }
@@ -872,7 +872,7 @@ pub fn (v:Value) is_number( -- b:i64) {
 /// Report whether the value is a string.
 /// @param v Value Value to test
 /// @return b i64 1 when the value is a string
-/// @example v json::is_string -> b
+/// @example V json::is_string -> B
 pub fn (v:Value) is_string( -- b:i64) {
 	v <<kind String ==
 }
@@ -880,7 +880,7 @@ pub fn (v:Value) is_string( -- b:i64) {
 /// Report whether the value is an array.
 /// @param v Value Value to test
 /// @return b i64 1 when the value is an array
-/// @example v json::is_array -> b
+/// @example V json::is_array -> B
 pub fn (v:Value) is_array( -- b:i64) {
 	v <<kind Array ==
 }
@@ -888,7 +888,7 @@ pub fn (v:Value) is_array( -- b:i64) {
 /// Report whether the value is an object.
 /// @param v Value Value to test
 /// @return b i64 1 when the value is an object
-/// @example v json::is_object -> b
+/// @example V json::is_object -> B
 pub fn (v:Value) is_object( -- b:i64) {
 	v <<kind Object ==
 }
@@ -897,7 +897,7 @@ pub fn (v:Value) is_object( -- b:i64) {
 /// is truncated toward zero.
 /// @param v Value Number value
 /// @return n i64 Integer value
-/// @example v json::as_int! -> n
+/// @example V json::as_int! -> N
 pub fn (v:Value) as_int( -- n:i64)! {
 	v <<kind Number != if {
 		"json: value is not a number" ErrType panic
@@ -908,7 +908,7 @@ pub fn (v:Value) as_int( -- n:i64)! {
 /// Read a number as a float.
 /// @param v Value Number value
 /// @return f f64 Floating point value
-/// @example v json::as_float! -> f
+/// @example V json::as_float! -> F
 pub fn (v:Value) as_float( -- f:f64)! {
 	v <<kind Number != if {
 		"json: value is not a number" ErrType panic
@@ -919,7 +919,7 @@ pub fn (v:Value) as_float( -- f:f64)! {
 /// Read a string value.
 /// @param v Value String value
 /// @return s str String contents, with escapes already decoded
-/// @example v json::as_str! -> s
+/// @example V json::as_str! -> S
 pub fn (v:Value) as_str( -- s:str)! {
 	v <<kind String != if {
 		"json: value is not a string" ErrType panic
@@ -930,7 +930,7 @@ pub fn (v:Value) as_str( -- s:str)! {
 /// Read a boolean value.
 /// @param v Value Boolean value
 /// @return b i64 0 or 1
-/// @example v json::as_bool! -> b
+/// @example V json::as_bool! -> B
 pub fn (v:Value) as_bool( -- b:i64)! {
 	v <<kind Bool != if {
 		"json: value is not a boolean" ErrType panic
@@ -942,7 +942,7 @@ pub fn (v:Value) as_bool( -- b:i64)! {
 /// has no children and counts 0.
 /// @param v Value Value to measure
 /// @return n i64 Number of children
-/// @example v json::len -> n
+/// @example V json::len -> N
 pub fn (v:Value) len( -- n:i64) {
 	v <<count
 }
@@ -951,7 +951,7 @@ pub fn (v:Value) len( -- n:i64) {
 /// that is not a member.
 /// @param v Value Member value
 /// @return k str Member name
-/// @example v json::name -> k
+/// @example V json::name -> K
 pub fn (v:Value) name( -- k:str) {
 	v <<key
 }
@@ -961,7 +961,7 @@ pub fn (v:Value) name( -- k:str) {
 /// @param v Value Array or object
 /// @param index i64 Zero-based position
 /// @return child Value Value at that position
-/// @example doc 0 json::at! -> first
+/// @example Doc 0 json::at! -> First
 pub def (v:Value) at(index:i64 -- child:Value)! {
 	v <<kind Array != v <<kind Object != * if {
 		"json: value is not an array or object" ErrType panic
@@ -976,7 +976,7 @@ pub def (v:Value) at(index:i64 -- child:Value)! {
 /// @param v Value Object
 /// @param key str Member name
 /// @return child Value Member value
-/// @example doc "name" json::get! -> name_value
+/// @example Doc "name" json::get! -> NameValue
 pub def (v:Value) get(key:str -- child:Value)! {
 	v <<kind Object != if {
 		"json: value is not an object" ErrType panic
@@ -1003,7 +1003,7 @@ pub def (v:Value) get(key:str -- child:Value)! {
 /// @param v Value Object
 /// @param key str Member name
 /// @return exists i64 1 when the member is present
-/// @example doc "name" json::has -> exists
+/// @example Doc "name" json::has -> Exists
 pub def (v:Value) has(key:str -- exists:i64) {
 	v <<kind Object != if {
 		0
@@ -1027,7 +1027,7 @@ pub def (v:Value) has(key:str -- exists:i64) {
 /// Read the first child of an array or object.
 /// @param v Value Array or object with at least one child
 /// @return child Value First child
-/// @example doc json::first! -> c
+/// @example Doc json::first! -> C
 pub fn (v:Value) first( -- child:Value)! {
 	v <<head null == if {
 		"json: value has no children" ErrIndex panic
@@ -1038,7 +1038,7 @@ pub fn (v:Value) first( -- child:Value)! {
 /// Report whether this value has a sibling after it.
 /// @param v Value Child value
 /// @return b i64 1 when a sibling follows
-/// @example c json::has_next -> b
+/// @example C json::has_next -> B
 pub fn (v:Value) has_next( -- b:i64) {
 	v <<next null !=
 }
@@ -1048,7 +1048,7 @@ pub fn (v:Value) has_next( -- b:i64) {
 /// walks from the head on every call.
 /// @param v Value Child value
 /// @return sibling Value Next sibling
-/// @example c json::next! -> c
+/// @example C json::next! -> C
 pub fn (v:Value) next( -- sibling:Value)! {
 	v <<next null == if {
 		"json: value has no sibling" ErrIndex panic
@@ -1181,7 +1181,7 @@ def (child:Value) encloses(v:Value -- b:i64) {
 /// @param v Value Array
 /// @param child Value Value to append
 /// @return v2 Value The same array
-/// @example arr 42 json::new_int json::push! -> arr
+/// @example Arr 42 json::new_int json::push! -> Arr
 pub def (v:Value) push(child:Value -- v2:Value)! {
 	v <<kind Array != if {
 		"json: push on a value that is not an array" ErrType panic
@@ -1206,7 +1206,7 @@ pub def (v:Value) push(child:Value -- v2:Value)! {
 /// @param key str Member name
 /// @param child Value Member value
 /// @return v2 Value The same object
-/// @example obj "n" 1 json::new_int json::put! -> obj
+/// @example Obj "n" 1 json::new_int json::put! -> Obj
 pub def (v:Value) put(key:str child:Value -- v2:Value)! {
 	v <<kind Object != if {
 		"json: put on a value that is not an object" ErrType panic
@@ -1788,7 +1788,7 @@ fn (p:Parser) take_value( -- v:Value)! {
 ///
 /// @param text str JSON document
 /// @return v Value Parsed value
-/// @example "{\x22a\x22:1}" json::parse! -> doc
+/// @example "{\x22a\x22:1}" json::parse! -> Doc
 pub def parse(text:str -- v:Value)! {
 	text strings::byte_len -> n
 	Parser {
@@ -2080,7 +2080,7 @@ def (v:Value) write_pretty(b:Buf width:i64 depth:i64 -- ) {
 /// Serialize a value to compact JSON text.
 /// @param v Value Value to serialize
 /// @return s str JSON text with no space between tokens
-/// @example doc json::stringify print
+/// @example Doc json::stringify print
 pub fn (v:Value) stringify( -- s:str) {
 	buf_new -> b
 	v b write
@@ -2091,7 +2091,7 @@ pub fn (v:Value) stringify( -- s:str) {
 /// @param v Value Value to serialize
 /// @param width i64 Spaces per nesting level
 /// @return s str JSON text, one element or member to a line
-/// @example doc 2 json::pretty print
+/// @example Doc 2 json::pretty print
 pub def (v:Value) pretty(width:i64 -- s:str) {
 	buf_new -> b
 	v b width 0 write_pretty

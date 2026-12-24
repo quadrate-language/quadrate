@@ -65,7 +65,7 @@ pub struct Vec2 {
 Push field values with `field = expr` inside braces:
 
 ```qd
-Point { x = 3.0 y = 4.0 } -> p
+Point { x = 3.0 y = 4.0 } -> P
 ```
 
 All fields without defaults must be provided. Order does not matter.
@@ -79,7 +79,7 @@ Use `<<fieldname` to read a field value. The struct is consumed from the stack a
 **Syntax:** `struct <<field` → pushes field value
 
 ```qd
-p <<x print nl  // read x from p
+P <<x print nl  // read x from P
 ```
 
 ### Chained access
@@ -92,7 +92,7 @@ struct Line {
 	end:Point
 }
 
-line <<start <<x print nl  // read x from start point of line
+Edge <<start <<x print nl  // read x from start point of Edge
 ```
 
 ### Structs are not `ptr`
@@ -105,7 +105,7 @@ as `http::Ctx`:
 use http
 
 fn handler(c:http::Ctx -- ) {
-	<<body -> body
+	<<body -> Body
 }
 ```
 
@@ -119,10 +119,10 @@ Use `>>fieldname` to write a field value. The struct must be on the stack, follo
 
 ```qd
 // Chaining — struct stays on stack
-Point { x = 0.0 y = 0.0 } 1.0 >>x 2.0 >>y -> p
+Point { x = 0.0 y = 0.0 } 1.0 >>x 2.0 >>y -> P
 
 // Rebind after write
-p 5.0 >>x -> p
+P 5.0 >>x -> P
 ```
 
 Add `drop` when you don't need the struct back — for standalone mutations:
@@ -130,15 +130,15 @@ Add `drop` when you don't need the struct back — for standalone mutations:
 **Syntax:** `struct value >>field drop` — discards the struct after the write
 
 ```qd
-p 99 >>x drop           // mutate, don't push struct back
-s sz 1 + >>size drop    // common in imperative code
+P 99 >>x drop           // mutate, don't push struct back
+S Sz 1 + >>size drop    // common in imperative code
 ```
 
 ---
 
 ## Copying with clone
 
-A struct is a reference: `p -> q` gives a second name for the same struct, so a write
+A struct is a reference: `P -> Q` gives a second name for the same struct, so a write
 through one is seen through the other. `clone` makes a new struct of the same type with the
 fields copied. The copy is shallow: a field that holds a string, array or struct still
 points to the same one. An array is copied the same way, `[1 2 3] clone`.
@@ -152,11 +152,11 @@ struct Point {
 }
 
 fn main() {
-	Point { x = 1 y = 2 } -> p
-	p clone -> q
-	q 10 >>x drop
-	p <<x print nl  // 1
-	q <<x print nl  // 10
+	Point { x = 1 y = 2 } -> P
+	P clone -> Q
+	Q 10 >>x drop
+	P <<x print nl  // 1
+	Q <<x print nl  // 10
 }
 ```
 
@@ -191,7 +191,7 @@ fn main() {
 When a struct is on the stack and you call a function name, the compiler checks for a matching method on that struct type first:
 
 ```qd
-c area       // calls (c:Circle) area
+C area       // calls (c:Circle) area
 ```
 
 The struct is consumed from the stack as the receiver.
@@ -205,8 +205,8 @@ struct Point {
 }
 
 fn (p:Point) translate(dx:f64 dy:f64 -- result:Point) {
-	-> dy -> dx
-	p p <<x dx + >>x p <<y dy + >>y
+	-> Dy -> Dx
+	p p <<x Dx + >>x p <<y Dy + >>y
 }
 
 fn main() {

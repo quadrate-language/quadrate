@@ -1,6 +1,6 @@
 {
   "name": "thread",
-  "description": "Thread module - threading primitives using C11 threads.  Provides: - Thread: spawn, join, detach threads - Mutex: mutual exclusion locks - Channel: Go-style channels for thread communication - WaitGroup: wait for multiple threads to complete  ## Example      use thread      fn worker() {         \"Hello from thread!\" print nl     }      fn main() {         // Spawn and join a thread         &worker thread::spawn! join!          // Mutex for synchronization         thread::mutex_new! -> m         m lock!         m unlock!         m free          // Channel for communication         10 thread::chan_buffered! -> ch         ch 42 send!         ch recv! -> val         ch free          // WaitGroup to wait for multiple threads         thread::wg_new! -> wg         wg 2 add         wg done         wg done         wg wait!         wg free     }",
+  "description": "Thread module - threading primitives using C11 threads.  Provides: - Thread: spawn, join, detach threads - Mutex: mutual exclusion locks - Channel: Go-style channels for thread communication - WaitGroup: wait for multiple threads to complete  ## Example      use thread      fn worker() {         \"Hello from thread!\" print nl     }      fn main() {         // Spawn and join a thread         &worker thread::spawn! join!          // Mutex for synchronization         thread::mutex_new! -> M         M lock!         M unlock!         M free          // Channel for communication         10 thread::chan_buffered! -> Ch         Ch 42 send!         Ch recv! -> Val         Ch free          // WaitGroup to wait for multiple threads         thread::wg_new! -> Wg         Wg 2 add         Wg done         Wg done         Wg wait!         Wg free     }",
   "constants": [
     {
       "name": "ErrChannel",
@@ -98,7 +98,7 @@
       "params": [{"name": "n", "type": "i64", "description": "Number to add (usually 1 per thread)"}],
       "returns": [],
       "errors": [],
-      "examples": ["wg 2 add"]
+      "examples": ["Wg 2 add"]
     },
     {
       "name": "barrier_new",
@@ -108,7 +108,7 @@
       "params": [{"name": "n", "type": "i64", "description": "Number of threads that must reach the barrier"}],
       "returns": [{"name": "b", "type": "Barrier", "description": "New Barrier handle"}],
       "errors": [{"code": "ErrCreate", "description": "Failed to create Barrier"}],
-      "examples": ["4 thread::barrier_new! -> b"]
+      "examples": ["4 thread::barrier_new! -> B"]
     },
     {
       "name": "cap",
@@ -118,7 +118,7 @@
       "params": [],
       "returns": [{"name": "c", "type": "i64", "description": "Buffer capacity (0 for unbuffered)"}],
       "errors": [],
-      "examples": ["ch cap -> c"]
+      "examples": ["Ch cap -> C"]
     },
     {
       "name": "chan_buffered",
@@ -128,7 +128,7 @@
       "params": [{"name": "capacity", "type": "i64", "description": "Buffer size"}],
       "returns": [{"name": "ch", "type": "Channel", "description": "New channel handle"}],
       "errors": [{"code": "ErrChannel", "description": "Failed to create channel"}],
-      "examples": ["10 thread::chan_buffered! -> ch"]
+      "examples": ["10 thread::chan_buffered! -> Ch"]
     },
     {
       "name": "chan_new",
@@ -138,7 +138,7 @@
       "params": [],
       "returns": [{"name": "ch", "type": "Channel", "description": "New channel handle"}],
       "errors": [{"code": "ErrChannel", "description": "Failed to create channel"}],
-      "examples": ["thread::chan_new! -> ch"]
+      "examples": ["thread::chan_new! -> Ch"]
     },
     {
       "name": "close",
@@ -148,7 +148,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["ch close"]
+      "examples": ["Ch close"]
     },
     {
       "name": "cpu_count",
@@ -158,7 +158,7 @@
       "params": [],
       "returns": [{"name": "count", "type": "i64", "description": "Number of CPUs"}],
       "errors": [],
-      "examples": ["thread::cpu_count -> n"]
+      "examples": ["thread::cpu_count -> N"]
     },
     {
       "name": "detach",
@@ -168,7 +168,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["t detach!"]
+      "examples": ["T detach!"]
     },
     {
       "name": "do",
@@ -178,7 +178,7 @@
       "params": [{"name": "func", "type": "fn(--)", "description": "Function to execute once"}],
       "returns": [],
       "errors": [],
-      "examples": ["o &init_stuff do"]
+      "examples": ["O &init_stuff do"]
     },
     {
       "name": "done",
@@ -188,7 +188,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["wg done"]
+      "examples": ["Wg done"]
     },
     {
       "name": "free",
@@ -198,7 +198,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["b free"]
+      "examples": ["B free"]
     },
     {
       "name": "free",
@@ -208,7 +208,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["ch free"]
+      "examples": ["Ch free"]
     },
     {
       "name": "free",
@@ -218,7 +218,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["m free"]
+      "examples": ["M free"]
     },
     {
       "name": "free",
@@ -228,7 +228,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["o free"]
+      "examples": ["O free"]
     },
     {
       "name": "free",
@@ -238,7 +238,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["rw free"]
+      "examples": ["Rw free"]
     },
     {
       "name": "free",
@@ -248,7 +248,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["wg free"]
+      "examples": ["Wg free"]
     },
     {
       "name": "is_alive",
@@ -258,7 +258,7 @@
       "params": [],
       "returns": [{"name": "alive", "type": "i64", "description": "1 if running, 0 if completed"}],
       "errors": [],
-      "examples": ["t is_alive -> running"]
+      "examples": ["T is_alive -> Running"]
     },
     {
       "name": "is_closed",
@@ -268,7 +268,7 @@
       "params": [],
       "returns": [{"name": "closed", "type": "i64", "description": "1 if closed, 0 if open"}],
       "errors": [],
-      "examples": ["ch is_closed -> done"]
+      "examples": ["Ch is_closed -> Done"]
     },
     {
       "name": "is_done",
@@ -278,7 +278,7 @@
       "params": [],
       "returns": [{"name": "done", "type": "i64", "description": "1 if executed, 0 if not yet"}],
       "errors": [],
-      "examples": ["o is_done -> executed"]
+      "examples": ["O is_done -> Executed"]
     },
     {
       "name": "join",
@@ -288,7 +288,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["t join!"]
+      "examples": ["T join!"]
     },
     {
       "name": "len",
@@ -298,7 +298,7 @@
       "params": [],
       "returns": [{"name": "n", "type": "i64", "description": "Number of buffered values"}],
       "errors": [],
-      "examples": ["ch len -> n"]
+      "examples": ["Ch len -> N"]
     },
     {
       "name": "lock",
@@ -308,7 +308,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["m lock!"]
+      "examples": ["M lock!"]
     },
     {
       "name": "mutex_new",
@@ -318,7 +318,7 @@
       "params": [],
       "returns": [{"name": "m", "type": "Mutex", "description": "New mutex handle"}],
       "errors": [{"code": "ErrMutex", "description": "Failed to create mutex"}],
-      "examples": ["thread::mutex_new! -> m"]
+      "examples": ["thread::mutex_new! -> M"]
     },
     {
       "name": "once_new",
@@ -328,7 +328,7 @@
       "params": [],
       "returns": [{"name": "o", "type": "Once", "description": "New Once handle"}],
       "errors": [{"code": "ErrCreate", "description": "Failed to create Once"}],
-      "examples": ["thread::once_new! -> o"]
+      "examples": ["thread::once_new! -> O"]
     },
     {
       "name": "read_lock",
@@ -338,7 +338,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["rw read_lock!"]
+      "examples": ["Rw read_lock!"]
     },
     {
       "name": "read_unlock",
@@ -348,7 +348,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["rw read_unlock!"]
+      "examples": ["Rw read_unlock!"]
     },
     {
       "name": "recv",
@@ -358,7 +358,7 @@
       "params": [],
       "returns": [{"name": "val", "type": "i64", "description": "Received value"}],
       "errors": [{"code": "ErrClosed", "description": "Channel closed with no values"}],
-      "examples": ["ch recv! -> val"]
+      "examples": ["Ch recv! -> Val"]
     },
     {
       "name": "rwlock_new",
@@ -368,7 +368,7 @@
       "params": [],
       "returns": [{"name": "rw", "type": "RwLock", "description": "New RwLock handle"}],
       "errors": [{"code": "ErrCreate", "description": "Failed to create RwLock"}],
-      "examples": ["thread::rwlock_new! -> rw"]
+      "examples": ["thread::rwlock_new! -> Rw"]
     },
     {
       "name": "self",
@@ -378,7 +378,7 @@
       "params": [],
       "returns": [{"name": "id", "type": "i64", "description": "Current thread ID"}],
       "errors": [],
-      "examples": ["thread::self -> id"]
+      "examples": ["thread::self -> Id"]
     },
     {
       "name": "send",
@@ -388,7 +388,7 @@
       "params": [{"name": "val", "type": "i64", "description": "Value to send"}],
       "returns": [],
       "errors": [{"code": "ErrClosed", "description": "The channel was closed before the value could be sent or received"}],
-      "examples": ["ch 42 send!"]
+      "examples": ["Ch 42 send!"]
     },
     {
       "name": "sleep",
@@ -408,7 +408,7 @@
       "params": [{"name": "func", "type": "fn(--)", "description": "The function to run (`&name` or a `fn { }`)"}],
       "returns": [{"name": "t", "type": "Thread", "description": "Thread handle"}],
       "errors": [{"code": "ErrCreate", "description": "Failed to create thread"}],
-      "examples": ["&worker thread::spawn! -> t"]
+      "examples": ["&worker thread::spawn! -> T"]
     },
     {
       "name": "try_lock",
@@ -418,7 +418,7 @@
       "params": [],
       "returns": [{"name": "success", "type": "i64", "description": "1 if locked, 0 if already held"}],
       "errors": [],
-      "examples": ["m try_lock -> got"]
+      "examples": ["M try_lock -> Got"]
     },
     {
       "name": "try_read",
@@ -428,7 +428,7 @@
       "params": [],
       "returns": [{"name": "success", "type": "i64", "description": "1 if acquired, 0 otherwise"}],
       "errors": [],
-      "examples": ["rw try_read -> got"]
+      "examples": ["Rw try_read -> Got"]
     },
     {
       "name": "try_recv",
@@ -438,7 +438,7 @@
       "params": [],
       "returns": [{"name": "val", "type": "i64", "description": "Received value (0 if failed)"}, {"name": "success", "type": "i64", "description": "1 if received, 0 if would block"}],
       "errors": [],
-      "examples": ["ch try_recv -> val success"]
+      "examples": ["Ch try_recv -> Val Success"]
     },
     {
       "name": "try_send",
@@ -448,7 +448,7 @@
       "params": [{"name": "val", "type": "i64", "description": "Value to send"}],
       "returns": [{"name": "success", "type": "i64", "description": "1 if sent, 0 if would block (on an unbuffered channel, unless a receiver is waiting)"}],
       "errors": [],
-      "examples": ["ch 42 try_send -> sent"]
+      "examples": ["Ch 42 try_send -> Sent"]
     },
     {
       "name": "try_write",
@@ -458,7 +458,7 @@
       "params": [],
       "returns": [{"name": "success", "type": "i64", "description": "1 if acquired, 0 otherwise"}],
       "errors": [],
-      "examples": ["rw try_write -> got"]
+      "examples": ["Rw try_write -> Got"]
     },
     {
       "name": "unlock",
@@ -468,7 +468,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["m unlock!"]
+      "examples": ["M unlock!"]
     },
     {
       "name": "wait",
@@ -478,7 +478,7 @@
       "params": [],
       "returns": [{"name": "is_serial", "type": "i64", "description": "1 for serial thread, 0 otherwise"}],
       "errors": [],
-      "examples": ["b wait -> serial"]
+      "examples": ["B wait -> Serial"]
     },
     {
       "name": "wait",
@@ -488,7 +488,7 @@
       "params": [],
       "returns": [],
       "errors": [{"code": "ErrCreate", "description": "Invalid WaitGroup"}],
-      "examples": ["wg wait!"]
+      "examples": ["Wg wait!"]
     },
     {
       "name": "wg_new",
@@ -498,7 +498,7 @@
       "params": [],
       "returns": [{"name": "wg", "type": "WaitGroup", "description": "New WaitGroup handle"}],
       "errors": [{"code": "ErrCreate", "description": "Failed to create WaitGroup"}],
-      "examples": ["thread::wg_new! -> wg"]
+      "examples": ["thread::wg_new! -> Wg"]
     },
     {
       "name": "write_lock",
@@ -508,7 +508,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["rw write_lock!"]
+      "examples": ["Rw write_lock!"]
     },
     {
       "name": "write_unlock",
@@ -518,7 +518,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["rw write_unlock!"]
+      "examples": ["Rw write_unlock!"]
     },
     {
       "name": "yield",

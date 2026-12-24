@@ -145,7 +145,7 @@
       "params": [{"name": "handle", "type": "ptr", "description": "File handle to close"}],
       "returns": [],
       "errors": [],
-      "examples": ["f io::close"]
+      "examples": ["F io::close"]
     },
     {
       "name": "eof",
@@ -155,7 +155,7 @@
       "params": [{"name": "handle", "type": "ptr", "description": "File handle"}],
       "returns": [{"name": "handle", "type": "ptr", "description": "File handle (unchanged)"}, {"name": "is_eof", "type": "i64", "description": "1 if at EOF, 0 otherwise"}],
       "errors": [],
-      "examples": ["f io::eof -> f at_end"]
+      "examples": ["F io::eof -> F AtEnd"]
     },
     {
       "name": "flush",
@@ -175,7 +175,7 @@
       "params": [{"name": "path", "type": "str", "description": "File path"}, {"name": "mode", "type": "str", "description": "Open mode (use io::Read, io::Write, etc.)"}],
       "returns": [{"name": "handle", "type": "ptr", "description": "File handle"}],
       "errors": [{"code": "ErrNotFound", "description": "The file or a directory on its path does not exist"}, {"code": "ErrPermission", "description": "Permission denied"}, {"code": "ErrInvalidArg", "description": "The mode is not one fopen accepts"}],
-      "examples": ["\"data.txt\" io::Read io::open! -> f"]
+      "examples": ["\"data.txt\" io::Read io::open! -> F"]
     },
     {
       "name": "read",
@@ -185,7 +185,7 @@
       "params": [{"name": "handle", "type": "ptr", "description": "File handle"}, {"name": "buffer", "type": "ptr", "description": "Pre-allocated buffer"}, {"name": "count", "type": "i64", "description": "Maximum bytes to read"}],
       "returns": [{"name": "bytes_read", "type": "i64", "description": "Actual bytes read"}],
       "errors": [{"code": "ErrInvalidHandle", "description": "Invalid or closed file handle"}, {"code": "ErrInvalidArg", "description": "Null buffer or negative count"}, {"code": "ErrRead", "description": "Read operation failed"}],
-      "examples": ["f buf 1024 io::read! -> n"]
+      "examples": ["F Buf 1024 io::read! -> N"]
     },
     {
       "name": "readline",
@@ -205,7 +205,7 @@
       "params": [{"name": "path", "type": "str", "description": "File path"}],
       "returns": [{"name": "contents", "type": "str", "description": "File contents as string"}],
       "errors": [{"code": "ErrNotFound", "description": "The file or a directory on its path does not exist"}, {"code": "ErrPermission", "description": "Permission denied"}, {"code": "ErrRead", "description": "Read operation failed"}],
-      "examples": ["\"/etc/hostname\" io::read_file! -> contents"]
+      "examples": ["\"/etc/hostname\" io::read_file! -> Contents"]
     },
     {
       "name": "seek",
@@ -215,7 +215,7 @@
       "params": [{"name": "handle", "type": "ptr", "description": "File handle"}, {"name": "offset", "type": "i64", "description": "Offset in bytes"}, {"name": "whence", "type": "i64", "description": "Reference point (SeekSet, SeekCur, SeekEnd)"}],
       "returns": [{"name": "position", "type": "i64", "description": "New position"}],
       "errors": [{"code": "ErrInvalidHandle", "description": "Invalid file handle"}, {"code": "ErrInvalidArg", "description": "Invalid whence value"}, {"code": "ErrSeek", "description": "Seek operation failed"}],
-      "examples": ["f 0 io::SeekSet io::seek! drop"]
+      "examples": ["F 0 io::SeekSet io::seek! drop"]
     },
     {
       "name": "stat_atime",
@@ -225,7 +225,7 @@
       "params": [{"name": "path", "type": "str", "description": "File path"}],
       "returns": [{"name": "atime", "type": "i64", "description": "Last access time as Unix timestamp"}],
       "errors": [{"code": "ErrNotFound", "description": "File not found"}, {"code": "ErrPermission", "description": "Permission denied"}, {"code": "ErrStat", "description": "Stat operation failed"}],
-      "examples": ["\"/etc/hostname\" io::stat_atime! -> atime"]
+      "examples": ["\"/etc/hostname\" io::stat_atime! -> Atime"]
     },
     {
       "name": "stat_mode",
@@ -235,7 +235,7 @@
       "params": [{"name": "path", "type": "str", "description": "File path"}],
       "returns": [{"name": "mode", "type": "i64", "description": "Unix permission mode (e.g., 0644)"}],
       "errors": [{"code": "ErrNotFound", "description": "File not found"}, {"code": "ErrPermission", "description": "Permission denied"}, {"code": "ErrStat", "description": "Stat operation failed"}],
-      "examples": ["\"/etc/hostname\" io::stat_mode! -> mode"]
+      "examples": ["\"/etc/hostname\" io::stat_mode! -> Mode"]
     },
     {
       "name": "stat_mtime",
@@ -245,7 +245,7 @@
       "params": [{"name": "path", "type": "str", "description": "File path"}],
       "returns": [{"name": "mtime", "type": "i64", "description": "Last modification time as Unix timestamp"}],
       "errors": [{"code": "ErrNotFound", "description": "File not found"}, {"code": "ErrPermission", "description": "Permission denied"}, {"code": "ErrStat", "description": "Stat operation failed"}],
-      "examples": ["\"/etc/hostname\" io::stat_mtime! -> mtime"]
+      "examples": ["\"/etc/hostname\" io::stat_mtime! -> Mtime"]
     },
     {
       "name": "stat_size",
@@ -255,7 +255,7 @@
       "params": [{"name": "path", "type": "str", "description": "File path"}],
       "returns": [{"name": "size", "type": "i64", "description": "File size in bytes"}],
       "errors": [{"code": "ErrNotFound", "description": "File not found"}, {"code": "ErrPermission", "description": "Permission denied"}, {"code": "ErrStat", "description": "Stat operation failed"}],
-      "examples": ["\"/etc/hostname\" io::stat_size! -> size"]
+      "examples": ["\"/etc/hostname\" io::stat_size! -> Size"]
     },
     {
       "name": "tell",
@@ -265,7 +265,7 @@
       "params": [{"name": "handle", "type": "ptr", "description": "File handle"}],
       "returns": [{"name": "position", "type": "i64", "description": "Current position"}],
       "errors": [{"code": "ErrInvalidHandle", "description": "Invalid file handle"}, {"code": "ErrSeek", "description": "Tell operation failed"}],
-      "examples": ["f io::tell! -> pos"]
+      "examples": ["F io::tell! -> Pos"]
     },
     {
       "name": "write",
@@ -275,7 +275,7 @@
       "params": [{"name": "handle", "type": "ptr", "description": "File handle"}, {"name": "buffer", "type": "ptr", "description": "Buffer containing data"}, {"name": "count", "type": "i64", "description": "Number of bytes to write"}],
       "returns": [{"name": "bytes_written", "type": "i64", "description": "Actual bytes written"}],
       "errors": [{"code": "ErrInvalidHandle", "description": "Invalid or closed file handle"}, {"code": "ErrInvalidArg", "description": "Null buffer or negative count"}, {"code": "ErrWrite", "description": "Write operation failed"}],
-      "examples": ["f buf len io::write! drop"]
+      "examples": ["F Buf Len io::write! drop"]
     },
     {
       "name": "write_file",

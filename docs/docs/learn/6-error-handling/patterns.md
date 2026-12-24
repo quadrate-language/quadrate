@@ -129,21 +129,21 @@ use io
 use mem
 
 fn read_file(path:str -- content:str)! {
-	io::Read io::open? -> file
+	io::Read io::open? -> File
 	defer {
 		// Always runs
-		file io::close
+		File io::close
 	}
 
-	4096 -> size
-	size mem::alloc? -> buf
+	4096 -> Size
+	Size mem::alloc? -> Buf
 	defer {
 		// Always runs
-		buf mem::free
+		Buf mem::free
 	}
 
-	file buf size io::read?
-	buf swap mem::to_string
+	File Buf Size io::read?
+	Buf swap mem::to_string
 }
 ```
 
@@ -179,9 +179,9 @@ fn file_close(f:File -- ) {
 fn with_file(path:str -- ) {
 	file_open switch {
 		Ok {
-			-> f  // bind file
+			-> F  // bind file
 			defer {
-				f file_close
+				F file_close
 			}
 			// Use file...
 		}

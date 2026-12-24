@@ -2,9 +2,9 @@
 /// Error codes: Ok=0 (success); error codes start at 2
 /// doccheck: page-context
 /// doccheck: page-context use mem
-/// doccheck: page-setup "/tmp/doccheck.txt" io::Read io::open! -> f
-/// doccheck: page-setup 1024 mem::alloc! -> buf
-/// doccheck: page-setup 16 -> len
+/// doccheck: page-setup "/tmp/doccheck.txt" io::Read io::open! -> F
+/// doccheck: page-setup 1024 mem::alloc! -> Buf
+/// doccheck: page-setup 16 -> Len
 
 /// Error: File not found.
 pub const ErrNotFound = 2
@@ -63,12 +63,12 @@ import "libio.a" as "io" {
 	/// @error ErrNotFound The file or a directory on its path does not exist
 	/// @error ErrPermission Permission denied
 	/// @error ErrInvalidArg The mode is not one fopen accepts
-	/// @example "data.txt" io::Read io::open! -> f
+	/// @example "data.txt" io::Read io::open! -> F
 	pub fn open(path:str mode:str -- handle:ptr)!
 
 	/// Close a file. Closing an invalid or already closed handle does nothing.
 	/// @param handle ptr File handle to close
-	/// @example f io::close
+	/// @example F io::close
 	pub fn close(handle:ptr -- )
 
 	/// Read bytes into buffer.
@@ -79,7 +79,7 @@ import "libio.a" as "io" {
 	/// @error ErrInvalidHandle Invalid or closed file handle
 	/// @error ErrInvalidArg Null buffer or negative count
 	/// @error ErrRead Read operation failed
-	/// @example f buf 1024 io::read! -> n
+	/// @example F Buf 1024 io::read! -> N
 	pub fn read(handle:ptr buffer:ptr count:i64 -- bytes_read:i64)!
 
 	/// Write bytes from buffer.
@@ -90,7 +90,7 @@ import "libio.a" as "io" {
 	/// @error ErrInvalidHandle Invalid or closed file handle
 	/// @error ErrInvalidArg Null buffer or negative count
 	/// @error ErrWrite Write operation failed
-	/// @example f buf len io::write! drop
+	/// @example F Buf Len io::write! drop
 	pub fn write(handle:ptr buffer:ptr count:i64 -- bytes_written:i64)!
 
 	/// Seek to position in file.
@@ -101,7 +101,7 @@ import "libio.a" as "io" {
 	/// @error ErrInvalidHandle Invalid file handle
 	/// @error ErrInvalidArg Invalid whence value
 	/// @error ErrSeek Seek operation failed
-	/// @example f 0 io::SeekSet io::seek! drop
+	/// @example F 0 io::SeekSet io::seek! drop
 	pub fn seek(handle:ptr offset:i64 whence:i64 -- position:i64)!
 
 	/// Get current position in file.
@@ -109,14 +109,14 @@ import "libio.a" as "io" {
 	/// @return position i64 Current position
 	/// @error ErrInvalidHandle Invalid file handle
 	/// @error ErrSeek Tell operation failed
-	/// @example f io::tell! -> pos
+	/// @example F io::tell! -> Pos
 	pub fn tell(handle:ptr -- position:i64)!
 
 	/// Check if at end of file. An invalid handle is never at the end.
 	/// @param handle ptr File handle
 	/// @return handle ptr File handle (unchanged)
 	/// @return is_eof i64 1 if at EOF, 0 otherwise
-	/// @example f io::eof -> f at_end
+	/// @example F io::eof -> F AtEnd
 	pub fn eof(handle:ptr -- handle:ptr is_eof:i64)
 
 	/// Read a line from stdin.
@@ -137,7 +137,7 @@ import "libio.a" as "io" {
 	/// @error ErrNotFound The file or a directory on its path does not exist
 	/// @error ErrPermission Permission denied
 	/// @error ErrRead Read operation failed
-	/// @example "/etc/hostname" io::read_file! -> contents
+	/// @example "/etc/hostname" io::read_file! -> Contents
 	pub fn read_file(path:str -- contents:str)!
 
 	/// Write string contents to file.
@@ -162,7 +162,7 @@ import "libio.a" as "io" {
 	/// @error ErrNotFound File not found
 	/// @error ErrPermission Permission denied
 	/// @error ErrStat Stat operation failed
-	/// @example "/etc/hostname" io::stat_size! -> size
+	/// @example "/etc/hostname" io::stat_size! -> Size
 	pub fn stat_size(path:str -- size:i64)!
 
 	/// Get file modification time.
@@ -171,7 +171,7 @@ import "libio.a" as "io" {
 	/// @error ErrNotFound File not found
 	/// @error ErrPermission Permission denied
 	/// @error ErrStat Stat operation failed
-	/// @example "/etc/hostname" io::stat_mtime! -> mtime
+	/// @example "/etc/hostname" io::stat_mtime! -> Mtime
 	pub fn stat_mtime(path:str -- mtime:i64)!
 
 	/// Get file access time.
@@ -180,7 +180,7 @@ import "libio.a" as "io" {
 	/// @error ErrNotFound File not found
 	/// @error ErrPermission Permission denied
 	/// @error ErrStat Stat operation failed
-	/// @example "/etc/hostname" io::stat_atime! -> atime
+	/// @example "/etc/hostname" io::stat_atime! -> Atime
 	pub fn stat_atime(path:str -- atime:i64)!
 
 	/// Get file permissions (Unix mode).
@@ -189,7 +189,7 @@ import "libio.a" as "io" {
 	/// @error ErrNotFound File not found
 	/// @error ErrPermission Permission denied
 	/// @error ErrStat Stat operation failed
-	/// @example "/etc/hostname" io::stat_mode! -> mode
+	/// @example "/etc/hostname" io::stat_mode! -> Mode
 	pub fn stat_mode(path:str -- mode:i64)!
 
 	/// Append string contents to a file.

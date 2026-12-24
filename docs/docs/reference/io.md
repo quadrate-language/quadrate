@@ -75,7 +75,7 @@ fn main() {
 ### Print multiple values
 
 ```qd
-"x = " print x print nl
+"x = " print X print nl
 ```
 
 ### String interpolation
@@ -83,12 +83,12 @@ fn main() {
 Use `$"..."` to embed values directly in strings:
 
 ```qd
-"World" -> name
-42 -> age
-$"Hello, {name}! Age: {age}" print nl
+"World" -> Name
+42 -> Age
+$"Hello, {Name}! Age: {Age}" print nl
 ```
 
-Each `{...}` names a local, global or constant (`{name}` or `{mod::Name}`), whose value is converted to a string automatically. It is a name, not an expression: compute the value into a local first. The `sb` module is auto-imported when `$"..."` is used.
+Each `{...}` names a local, global or constant (`{Name}` or `{mod::Name}`), whose value is converted to a string automatically. It is a name, not an expression: compute the value into a local first. The `sb` module is auto-imported when `$"..."` is used.
 
 ### Debug output
 

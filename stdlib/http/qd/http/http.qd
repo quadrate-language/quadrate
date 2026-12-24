@@ -2,11 +2,11 @@
 /// Provides HTTP client and server functionality.
 /// Error codes: Ok=0 (success); error codes start at 2
 /// doccheck: page-context
-/// doccheck: page-setup http::engine -> e
-/// doccheck: page-setup e "/api" http::group -> api
-/// doccheck: page-setup "http://example.com" http::new -> req
-/// doccheck: page-setup http::Response { status = 200 headers = "" body = "" } -> resp
-/// doccheck: page-setup http::Ctx { method = "GET" path = "/" query = "" headers = "" body = "" params = "" _socket = 0 _responded = 0 } -> c
+/// doccheck: page-setup http::engine -> E
+/// doccheck: page-setup E "/api" http::group -> Api
+/// doccheck: page-setup "http://example.com" http::new -> Req
+/// doccheck: page-setup http::Response { status = 200 headers = "" body = "" } -> Resp
+/// doccheck: page-setup http::Ctx { method = "GET" path = "/" query = "" headers = "" body = "" params = "" _socket = 0 _responded = 0 } -> C
 
 // HTTP Status Codes - 1xx Informational
 pub const StatusContinue = 100
@@ -152,13 +152,13 @@ import "libhttp.a" as "http" {
 	/// Create new HTTP request builder.
 	/// @param url str The request URL (http:// or https://)
 	/// @return req ptr Request object
-	/// @example "https://example.com" http::new -> req
+	/// @example "https://example.com" http::new -> Req
 	pub fn new(url:str -- req:ptr)
 
 	/// Set request HTTP method. A method with a line break in it is a runtime error.
 	/// @param req ptr Request object
 	/// @param method str HTTP method (GET, POST, PUT, DELETE, etc.)
-	/// @example req "POST" http::method
+	/// @example Req "POST" http::method
 	pub fn method(req:ptr method:str -- )
 
 	/// Add request header. A line break in the name or value, or a colon in the name,
@@ -166,20 +166,20 @@ import "libhttp.a" as "http" {
 	/// @param req ptr Request object
 	/// @param name str Header name
 	/// @param value str Header value
-	/// @example req "Content-Type" "application/json" http::header
+	/// @example Req "Content-Type" "application/json" http::header
 	pub fn header(req:ptr name:str value:str -- )
 
 	/// Set request body.
 	/// @param req ptr Request object
 	/// @param body str Request body content
-	/// @example req "{\"key\":\"value\"}" http::body
+	/// @example Req "{\"key\":\"value\"}" http::body
 	pub fn body(req:ptr body:str -- )
 
 	/// Set client certificate for mTLS (mutual TLS).
 	/// @param req ptr Request object
 	/// @param cert_path str Path to PEM client certificate file
 	/// @param key_path str Path to PEM client private key file
-	/// @example req "/path/client.crt" "/path/client.key" http::cert
+	/// @example Req "/path/client.crt" "/path/client.key" http::cert
 	pub fn cert(req:ptr cert_path:str key_path:str -- )
 
 	/// Set the most bytes to receive for the response, its status line and headers
@@ -187,7 +187,7 @@ import "libhttp.a" as "http" {
 	/// maximum below 1 is a runtime error.
 	/// @param req ptr Request object
 	/// @param bytes i64 Maximum response size in bytes
-	/// @example req 1048576 http::max_response
+	/// @example Req 1048576 http::max_response
 	pub fn max_response(req:ptr bytes:i64 -- )
 
 	/// Set the most time the whole request may take: connecting, the TLS handshake, sending
@@ -196,7 +196,7 @@ import "libhttp.a" as "http" {
 	/// the host name counts, but is not cut short. A timeout below 1 is a runtime error.
 	/// @param req ptr Request object
 	/// @param ms i64 Timeout in milliseconds
-	/// @example req 5000 http::timeout
+	/// @example Req 5000 http::timeout
 	pub fn timeout(req:ptr ms:i64 -- )
 
 	/// Execute HTTP request. A chunked response body is decoded, and interim responses such
@@ -213,24 +213,24 @@ import "libhttp.a" as "http" {
 	/// @error ErrReceive The connection failed before the response was complete
 	/// @error ErrParse The reply is not an HTTP response
 	/// @error ErrTooLarge The response is larger than the maximum, see `max_response`
-	/// @example req http::send! <<status print
+	/// @example Req http::send! <<status print
 	pub fn send(req:ptr -- resp:Response)!
 
 	/// Free request object (call after send).
 	/// @param req ptr Request object
-	/// @example req http::free_request
+	/// @example Req http::free_request
 	pub fn free_request(req:ptr -- )
 
 	/// Close and free response.
 	/// @param resp Response Response object
-	/// @example resp http::close
+	/// @example Resp http::close
 	pub fn close(resp:Response -- )
 
 	/// Simple GET request. Fails as `send` does, with the default maximum of 64 MiB
 	/// and the default timeout of 30 seconds.
 	/// @param url str The request URL
 	/// @return resp Response Response struct
-	/// @example "https://example.com" http::get! -> resp
+	/// @example "https://example.com" http::get! -> Resp
 	pub fn get(url:str -- resp:Response)!
 
 	// ============================================================
@@ -239,7 +239,7 @@ import "libhttp.a" as "http" {
 
 	/// Create new HTTP engine.
 	/// @return engine ptr Engine handle
-	/// @example http::engine -> e
+	/// @example http::engine -> E
 	pub fn engine( -- engine:ptr)
 
 	/// Register GET route.
@@ -248,14 +248,14 @@ import "libhttp.a" as "http" {
 	///   - :param for path parameters (e.g., "/users/:id")
 	///   - /* for wildcard suffix (e.g., "/static/*" matches /static/anything)
 	/// @param handler fn(Ctx --) Handler function receiving Ctx
-	/// @example e "/" fn (c:http::Ctx -- ) { 200 "Hello" http::string } http::GET
+	/// @example E "/" fn (c:http::Ctx -- ) { 200 "Hello" http::string } http::GET
 	pub fn GET(engine:ptr path:str handler:fn(Ctx --) -- )
 
 	/// Register POST route.
 	/// @param engine ptr Engine
 	/// @param path str Route path
 	/// @param handler fn(Ctx --) Handler function
-	/// @example e "/api/users" fn (c:http::Ctx -- ) { 200 "created" http::string } http::POST
+	/// @example E "/api/users" fn (c:http::Ctx -- ) { 200 "created" http::string } http::POST
 	pub fn POST(engine:ptr path:str handler:fn(Ctx --) -- )
 
 	/// Register PUT route.
@@ -280,7 +280,7 @@ import "libhttp.a" as "http" {
 	/// Middleware runs before route handlers on every request.
 	/// @param engine ptr Engine
 	/// @param middleware fn(Ctx --) Middleware function
-	/// @example e fn (c:http::Ctx -- ) { "X-Server" "Quadrate" http::set_header } http::use
+	/// @example E fn (c:http::Ctx -- ) { "X-Server" "Quadrate" http::set_header } http::use
 	pub fn use(engine:ptr middleware:fn(Ctx --) -- )
 
 	/// Start server (blocking).
@@ -289,7 +289,7 @@ import "libhttp.a" as "http" {
 	/// @param engine ptr Engine
 	/// @param addr str Address like ":8080" or "127.0.0.1:3000"
 	/// @error ErrBind Failed to bind to address
-	/// @example e ":8080" http::run!
+	/// @example E ":8080" http::run!
 	pub fn run(engine:ptr addr:str -- )!
 
 	/// Start listening on the address if the engine is not yet, and handle a single request if one is waiting: the non-blocking alternative to `run`, to call in a loop.
@@ -298,17 +298,17 @@ import "libhttp.a" as "http" {
 	/// @param addr str Address like ":8080" or "127.0.0.1:3000"
 	/// @return handled i64 1 if request was handled, 0 otherwise
 	/// @error ErrBind Failed to bind to address
-	/// @example e ":8080" http::handle_one! -> handled
+	/// @example E ":8080" http::handle_one! -> Handled
 	pub fn handle_one(engine:ptr addr:str -- handled:i64)!
 
 	/// Stop the server: `run` returns, and `handle_one` stops listening. May be called from a handler or another thread while `run` is running.
 	/// @param engine ptr Engine
-	/// @example e http::stop
+	/// @example E http::stop
 	pub fn stop(engine:ptr -- )
 
 	/// Free engine resources. May be called while requests are still being handled: they are finished, and the last one frees the engine.
 	/// @param engine ptr Engine
-	/// @example e http::free_engine
+	/// @example E http::free_engine
 	pub fn free_engine(engine:ptr -- )
 
 	// ============================================================
@@ -319,21 +319,21 @@ import "libhttp.a" as "http" {
 	/// @param c Ctx Context
 	/// @param name str Parameter name (e.g., "id" for route "/users/:id")
 	/// @return value str Parameter value
-	/// @example c "id" http::param -> id
+	/// @example C "id" http::param -> Id
 	pub fn param(c:Ctx name:str -- value:str)
 
 	/// Get query parameter by name.
 	/// @param c Ctx Context
 	/// @param name str Parameter name
 	/// @return value str Parameter value (empty if not found)
-	/// @example c "page" http::query_param -> page
+	/// @example C "page" http::query_param -> Page
 	pub fn query_param(c:Ctx name:str -- value:str)
 
 	/// Get header value by name.
 	/// @param c Ctx Context
 	/// @param name str Header name (case-insensitive)
 	/// @return value str Header value (empty if not found)
-	/// @example c "Content-Type" http::get_header -> ct
+	/// @example C "Content-Type" http::get_header -> Ct
 	pub fn get_header(c:Ctx name:str -- value:str)
 
 	/// Get the raw request body as a string.
@@ -342,28 +342,28 @@ import "libhttp.a" as "http" {
 	/// a larger request gets 413 before any handler runs.
 	/// @param c Ctx Context
 	/// @return body str Request body (empty if no body)
-	/// @example c http::request_body -> json_payload
+	/// @example C http::request_body -> JsonPayload
 	pub fn request_body(c:Ctx -- body:str)
 
 	/// Send plain text response.
 	/// @param c Ctx Context
 	/// @param status i64 HTTP status code
 	/// @param body str Response body
-	/// @example c 200 "Hello, World!" http::string
+	/// @example C 200 "Hello, World!" http::string
 	pub fn string(c:Ctx status:i64 body:str -- )
 
 	/// Send JSON response (sets Content-Type: application/json).
 	/// @param c Ctx Context
 	/// @param status i64 HTTP status code
 	/// @param body str JSON body
-	/// @example c 200 "{\"ok\":true}" http::json
+	/// @example C 200 "{\"ok\":true}" http::json
 	pub fn json(c:Ctx status:i64 body:str -- )
 
 	/// Send HTML response (sets Content-Type: text/html).
 	/// @param c Ctx Context
 	/// @param status i64 HTTP status code
 	/// @param body str HTML body
-	/// @example c 200 "<h1>Hello</h1>" http::html
+	/// @example C 200 "<h1>Hello</h1>" http::html
 	pub fn html(c:Ctx status:i64 body:str -- )
 
 	/// Set response header.
@@ -372,7 +372,7 @@ import "libhttp.a" as "http" {
 	/// @param c Ctx Context
 	/// @param name str Header name
 	/// @param value str Header value
-	/// @example c "X-Custom" "value" http::set_header
+	/// @example C "X-Custom" "value" http::set_header
 	pub fn set_header(c:Ctx name:str value:str -- )
 
 	/// Abort request processing and send error response.
@@ -380,13 +380,13 @@ import "libhttp.a" as "http" {
 	/// @param c Ctx Context
 	/// @param status i64 HTTP status code
 	/// @param body str Error message
-	/// @example c 401 "Unauthorized" http::abort
+	/// @example C 401 "Unauthorized" http::abort
 	pub fn abort(c:Ctx status:i64 body:str -- )
 
 	/// Check if response has already been sent.
 	/// @param c Ctx Context
 	/// @return sent i64 1 if sent, 0 otherwise
-	/// @example c http::is_responded -> sent
+	/// @example C http::is_responded -> Sent
 	pub fn is_responded(c:Ctx -- sent:i64)
 
 	// ============================================================
@@ -397,20 +397,20 @@ import "libhttp.a" as "http" {
 	/// @param engine ptr Engine
 	/// @param prefix str Path prefix (e.g., "/api")
 	/// @return group ptr Group handle
-	/// @example e "/api" http::group -> api
+	/// @example E "/api" http::group -> Api
 	pub fn group(engine:ptr prefix:str -- group:ptr)
 
 	/// Add middleware to group.
 	/// @param group ptr Group handle
 	/// @param middleware fn(Ctx --) Middleware function
-	/// @example api fn (c:http::Ctx -- ) { "X-Group" "api" http::set_header } http::group_use
+	/// @example Api fn (c:http::Ctx -- ) { "X-Group" "api" http::set_header } http::group_use
 	pub fn group_use(group:ptr middleware:fn(Ctx --) -- )
 
 	/// Register GET on group.
 	/// @param group ptr Group handle
 	/// @param path str Route path (relative to group prefix)
 	/// @param handler fn(Ctx --) Handler function
-	/// @example api "/users" fn (c:http::Ctx -- ) { 200 "users" http::string } http::group_GET
+	/// @example Api "/users" fn (c:http::Ctx -- ) { 200 "users" http::string } http::group_GET
 	pub fn group_GET(group:ptr path:str handler:fn(Ctx --) -- )
 
 	/// Register POST on group.
@@ -432,7 +432,7 @@ import "libhttp.a" as "http" {
 	/// Answers a conditional request for an unchanged file with 304.
 	/// @param c Ctx Context
 	/// @param filepath str Path to file on filesystem
-	/// @example c "/var/www/index.html" http::static_file
+	/// @example C "/var/www/index.html" http::static_file
 	pub fn static_file(c:Ctx filepath:str -- )
 
 	/// Serve files from a directory.
@@ -443,7 +443,7 @@ import "libhttp.a" as "http" {
 	/// @param c Ctx Context
 	/// @param prefix str URL prefix to strip (e.g., "/static")
 	/// @param fs_path str Filesystem directory path (e.g., "./public")
-	/// @example e "/static/*" fn (c:http::Ctx -- ) { "/static" "./public" http::static } http::GET
+	/// @example E "/static/*" fn (c:http::Ctx -- ) { "/static" "./public" http::static } http::GET
 	pub fn static(c:Ctx prefix:str fs_path:str -- )
 
 	// ============================================================
@@ -454,7 +454,7 @@ import "libhttp.a" as "http" {
 	/// Sends SSE headers and keeps the connection open for streaming events.
 	/// Must be called before sse_send or sse_event.
 	/// @param c Ctx Context
-	/// @example c http::sse_start
+	/// @example C http::sse_start
 	pub fn sse_start(c:Ctx -- )
 
 	/// Send a data-only SSE event.
@@ -462,7 +462,7 @@ import "libhttp.a" as "http" {
 	/// goes in its own "data:" field, so a line break cannot start a new event.
 	/// @param c Ctx Context
 	/// @param data str Event data (typically JSON)
-	/// @example c "{\"count\": 1}" http::sse_send
+	/// @example C "{\"count\": 1}" http::sse_send
 	pub fn sse_send(c:Ctx data:str -- )
 
 	/// Send a named SSE event.
@@ -472,13 +472,13 @@ import "libhttp.a" as "http" {
 	/// @param c Ctx Context
 	/// @param name str Event name
 	/// @param data str Event data (typically JSON)
-	/// @example c "progress" "{\"percent\": 50}" http::sse_event
+	/// @example C "progress" "{\"percent\": 50}" http::sse_event
 	pub fn sse_event(c:Ctx name:str data:str -- )
 
 	/// End the SSE stream.
 	/// Marks the stream as complete. The connection will be closed
 	/// after the handler returns.
 	/// @param c Ctx Context
-	/// @example c http::sse_end
+	/// @example C http::sse_end
 	pub fn sse_end(c:Ctx -- )
 }

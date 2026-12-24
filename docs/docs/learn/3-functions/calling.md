@@ -94,8 +94,8 @@ fn main() {
 	5 square dup print nl print nl  // 25, 25
 
 	// Store result
-	7 square -> sqd
-	sqd print nl  // 49
+	7 square -> Sqd
+	Sqd print nl  // 49
 }
 ```
 

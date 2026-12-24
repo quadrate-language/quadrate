@@ -60,27 +60,27 @@ fn main() {
 	// Create points using struct constructor. Each is used several times below, which is
 	// what a name is for.
 	"Creating points:" print nl
-	new_origin -> p1
-	3.0 4.0 new_point -> p2
-	6.0 8.0 new_point -> p3
+	new_origin -> P1
+	3.0 4.0 new_point -> P2
+	6.0 8.0 new_point -> P3
 
-	"  p1 (origin) = " print p1 print_point nl
-	"  p2 = " print p2 print_point nl
-	"  p3 = " print p3 print_point nl
+	"  p1 (origin) = " print P1 print_point nl
+	"  p2 = " print P2 print_point nl
+	"  p3 = " print P3 print_point nl
 	nl
 
 	// Access struct fields with <<fieldname syntax
 	"Field access:" print nl
-	"  p2.x = " print p2 <<x print nl
-	"  p2.y = " print p2 <<y print nl
+	"  p2.x = " print P2 <<x print nl
+	"  p2.y = " print P2 <<y print nl
 	nl
 
 	// Calculate distances using methods
 	"Distances (using methods):" print nl
-	"  p1 to origin: " print p1 distance_from_origin print nl
-	"  p2 to origin: " print p2 distance_from_origin print " (3-4-5 triangle)" print nl
-	"  p1 to p2: " print p2 p1 distance_to print nl
-	"  p2 to p3: " print p3 p2 distance_to print nl
+	"  p1 to origin: " print P1 distance_from_origin print nl
+	"  p2 to origin: " print P2 distance_from_origin print " (3-4-5 triangle)" print nl
+	"  p1 to p2: " print P2 P1 distance_to print nl
+	"  p2 to p3: " print P3 P2 distance_to print nl
 	nl
 
 	// Methods work on inline struct construction too

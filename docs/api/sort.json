@@ -16,7 +16,7 @@
       "params": [{"name": "arr", "type": "[]i64", "description": "Array of i64 values"}, {"name": "cmp", "type": "fn(i64 i64 -- i64)", "description": "Comparator (a b -- ordering)"}],
       "returns": [],
       "errors": [],
-      "examples": ["arr &by_length sort::by"]
+      "examples": ["Arr &by_length sort::by"]
     },
     {
       "name": "floats",
@@ -26,7 +26,7 @@
       "params": [{"name": "arr", "type": "[]f64", "description": "Array of f64 values"}],
       "returns": [],
       "errors": [],
-      "examples": ["farr sort::floats"]
+      "examples": ["Farr sort::floats"]
     },
     {
       "name": "floats_desc",
@@ -36,7 +36,7 @@
       "params": [{"name": "arr", "type": "[]f64", "description": "Array of f64 values"}],
       "returns": [],
       "errors": [],
-      "examples": ["farr sort::floats_desc"]
+      "examples": ["Farr sort::floats_desc"]
     },
     {
       "name": "ints",
@@ -46,7 +46,7 @@
       "params": [{"name": "arr", "type": "[]i64", "description": "Array of i64 values"}],
       "returns": [],
       "errors": [],
-      "examples": ["arr sort::ints"]
+      "examples": ["Arr sort::ints"]
     },
     {
       "name": "ints_desc",
@@ -56,7 +56,7 @@
       "params": [{"name": "arr", "type": "[]i64", "description": "Array of i64 values"}],
       "returns": [],
       "errors": [],
-      "examples": ["arr sort::ints_desc"]
+      "examples": ["Arr sort::ints_desc"]
     },
     {
       "name": "is_sorted",
@@ -66,7 +66,7 @@
       "params": [{"name": "arr", "type": "[]i64", "description": "Array of i64 values"}],
       "returns": [{"name": "sorted", "type": "i64", "description": "1 if sorted, 0 otherwise"}],
       "errors": [],
-      "examples": ["arr sort::is_sorted -> result"]
+      "examples": ["Arr sort::is_sorted -> Result"]
     },
     {
       "name": "is_sorted_by",
@@ -76,7 +76,7 @@
       "params": [{"name": "arr", "type": "[]i64", "description": "Array of i64 values"}, {"name": "cmp", "type": "fn(i64 i64 -- i64)", "description": "Comparator (a b -- ordering)"}],
       "returns": [{"name": "sorted", "type": "i64", "description": "1 if sorted, 0 otherwise"}],
       "errors": [],
-      "examples": ["arr &by_length sort::is_sorted_by print nl"]
+      "examples": ["Arr &by_length sort::is_sorted_by print nl"]
     },
     {
       "name": "is_sorted_floats",
@@ -86,7 +86,7 @@
       "params": [{"name": "arr", "type": "[]f64", "description": "Array of f64 values"}],
       "returns": [{"name": "sorted", "type": "i64", "description": "1 if sorted, 0 otherwise"}],
       "errors": [],
-      "examples": ["farr sort::is_sorted_floats -> result"]
+      "examples": ["Farr sort::is_sorted_floats -> Result"]
     },
     {
       "name": "lower_bound_by",
@@ -96,7 +96,7 @@
       "params": [{"name": "arr", "type": "[]i64", "description": "Array of i64 values, sorted by `cmp`"}, {"name": "needle", "type": "i64", "description": "Value to locate"}, {"name": "cmp", "type": "fn(i64 i64 -- i64)", "description": "Comparator (a b -- ordering)"}],
       "returns": [{"name": "idx", "type": "i64", "description": "Index of the first element not ordered before `needle`"}],
       "errors": [],
-      "examples": ["arr 42 &ascending sort::lower_bound_by print nl"]
+      "examples": ["Arr 42 &ascending sort::lower_bound_by print nl"]
     },
     {
       "name": "max",
@@ -106,7 +106,7 @@
       "params": [{"name": "arr", "type": "[]i64", "description": "Array of i64 values (must not be empty)"}],
       "returns": [{"name": "maxval", "type": "i64", "description": "Maximum value"}],
       "errors": [],
-      "examples": ["arr sort::max -> val"]
+      "examples": ["Arr sort::max -> Val"]
     },
     {
       "name": "min",
@@ -116,7 +116,7 @@
       "params": [{"name": "arr", "type": "[]i64", "description": "Array of i64 values (must not be empty)"}],
       "returns": [{"name": "minval", "type": "i64", "description": "Minimum value"}],
       "errors": [],
-      "examples": ["arr sort::min -> val"]
+      "examples": ["Arr sort::min -> Val"]
     },
     {
       "name": "reverse",
@@ -126,7 +126,7 @@
       "params": [{"name": "arr", "type": "[]i64", "description": "Array of i64 values"}],
       "returns": [],
       "errors": [],
-      "examples": ["arr sort::reverse"]
+      "examples": ["Arr sort::reverse"]
     },
     {
       "name": "search",
@@ -136,7 +136,7 @@
       "params": [{"name": "arr", "type": "[]i64", "description": "Sorted array of i64 values"}, {"name": "needle", "type": "i64", "description": "Value to find"}],
       "returns": [{"name": "idx", "type": "i64", "description": "Index if found, -1 otherwise"}],
       "errors": [],
-      "examples": ["arr 42 sort::search -> idx"]
+      "examples": ["Arr 42 sort::search -> Idx"]
     },
     {
       "name": "strings",
@@ -146,7 +146,7 @@
       "params": [{"name": "arr", "type": "[]str", "description": "Array of strings"}],
       "returns": [],
       "errors": [],
-      "examples": ["strs sort::strings"]
+      "examples": ["Strs sort::strings"]
     },
     {
       "name": "strings_desc",
@@ -156,7 +156,7 @@
       "params": [{"name": "arr", "type": "[]str", "description": "Array of strings"}],
       "returns": [],
       "errors": [],
-      "examples": ["strs sort::strings_desc"]
+      "examples": ["Strs sort::strings_desc"]
     },
     {
       "name": "unique",
@@ -166,7 +166,7 @@
       "params": [{"name": "arr", "type": "[]i64", "description": "Sorted array of i64 values"}],
       "returns": [{"name": "new_count", "type": "i64", "description": "Number of unique elements"}],
       "errors": [],
-      "examples": ["arr sort::unique -> new_count"]
+      "examples": ["Arr sort::unique -> NewCount"]
     }
   ]
 }

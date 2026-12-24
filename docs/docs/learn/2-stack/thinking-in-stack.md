@@ -41,8 +41,8 @@ int y = x * 2;
 The direct translation computes each value first, then binds it with `->`:
 
 ```qd
-42 -> x
-x 2 * -> y
+42 -> X
+X 2 * -> Y
 ```
 
 But most variables in other languages exist only to carry a value to the next
@@ -63,7 +63,7 @@ The condition is computed first, then `if` pops it and branches
 ([Conditionals](../4-control-flow/conditionals.md) has the details):
 
 ```qd
-x 10 > if {
+X 10 > if {
     "big" print nl
 } else {
     "small" print nl
@@ -80,7 +80,7 @@ result := clamp(value, 0, 100)
 Push args, then call:
 
 ```qd
-value 0 100 clamp
+Value 0 100 clamp
 ```
 
 ### Method calls
@@ -121,7 +121,7 @@ let color = if x > 0 { "positive" } else { "negative" };
 `if` can leave a value on the stack:
 
 ```qd
-x 0 > if { "positive" } else { "negative" }
+X 0 > if { "positive" } else { "negative" }
 ```
 
 ## Reading the stack
@@ -206,8 +206,8 @@ their own. That is where locals earn their place:
 use math
 
 fn distance(x1:f64 y1:f64 x2:f64 y2:f64 -- d:f64) {
-	-> y2 -> x2 -> y1 -> x1
-	x2 x1 -  y2 y1 -
+	-> Y2 -> X2 -> Y1 -> X1
+	X2 X1 -  Y2 Y1 -
 	fn { dup * } both + math::sqrt
 }
 ```

@@ -57,29 +57,29 @@ fn resource_cleanup() {
 
 	// Create resources. A defer block runs when the function exits, so it reaches what it
 	// cleans up by name: each resource is bound to one.
-	1 create_resource -> r1
+	1 create_resource -> R1
 	"  Created resource 1" print nl
 
 	// Register cleanup immediately after creation
 	defer {
-		r1 destroy_resource
+		R1 destroy_resource
 	}
 
-	2 create_resource -> r2
+	2 create_resource -> R2
 	"  Created resource 2" print nl
 	defer {
-		r2 destroy_resource
+		R2 destroy_resource
 	}
 
-	3 create_resource -> r3
+	3 create_resource -> R3
 	"  Created resource 3" print nl
 	defer {
-		r3 destroy_resource
+		R3 destroy_resource
 	}
 
 	// Do some work with resources
 	"  Working with resources..." print nl
-	"  new Resource IDs: " print r1 <<id print ", " print r2 <<id print ", " print r3 <<id print nl
+	"  new Resource IDs: " print R1 <<id print ", " print R2 <<id print ", " print R3 <<id print nl
 
 	"  Function ending, defers will clean up:" print nl
 	// Resources are automatically freed in reverse order (3, 2, 1)

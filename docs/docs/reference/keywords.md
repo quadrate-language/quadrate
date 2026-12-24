@@ -128,27 +128,27 @@ const Pi = 3.14159
 Declares a module-level mutable global variable. The initializer is required; the `:type` annotation is optional — when omitted, the type is inferred from the initializer. Reads use the bare name; writes use `->`. Unlike `const`, the value can change across function calls. Use `pub var` to export.
 
 ```qd
-var counter = 0           // inferred i64
-var ratio = 3.14          // inferred f64
-var label = "hello"       // inferred str
-pub var magic:i64 = 42    // explicit type still supported
+var Counter = 0           // inferred i64
+var Ratio = 3.14          // inferred f64
+var Label = "hello"       // inferred str
+pub var Magic:i64 = 42    // explicit type still supported
 
 fn bump() {
-	counter 1 + -> counter
+	Counter 1 + -> Counter
 }
 ```
 
-**Inference rules:** integer literal → `i64`, float literal → `f64`, string literal → `str`, const-reference → the const's type (derived from its value shape). Write `:type` explicitly when the inferred default isn't what you want (e.g. `var handle:ptr = null`).
+**Inference rules:** integer literal → `i64`, float literal → `f64`, string literal → `str`, const-reference → the const's type (derived from its value shape). Write `:type` explicitly when the inferred default isn't what you want (e.g. `var Handle:ptr = null`).
 
-Supported types: `i64`, `f64`, `d128`, `str`, `ptr`, any struct type, any array type and any function type. Sized integer types are rejected here — a global is a 64-bit slot, so the width would describe nothing (see [sized integer types](types.md#sized-integer-types)). Initializers accept a literal, a reference to a previously-declared `const`, a struct construction (`var p = Point { x = 1.0 y = 2.0 }`), an array literal (`var cells:[]f64 = [1024]f64`, or `var seen = []i64`, whose element type says the global's), or a function (`var show:fn(i64 --) = &plain`). An array or function global needs its type written unless the literal names its element type, and is checked against it: a store of another type is an error, and so is a function that takes or leaves something else. String, struct and array initializers run once before `main` and are stored as a reference-counted pointer in the global; a `str` global that has not been assigned reads as the empty string.
+Supported types: `i64`, `f64`, `d128`, `str`, `ptr`, any struct type, any array type and any function type. Sized integer types are rejected here — a global is a 64-bit slot, so the width would describe nothing (see [sized integer types](types.md#sized-integer-types)). Initializers accept a literal, a reference to a previously-declared `const`, a struct construction (`var P = Point { x = 1.0 y = 2.0 }`), an array literal (`var Cells:[]f64 = [1024]f64`, or `var Seen = []i64`, whose element type says the global's), or a function (`var Show:fn(i64 --) = &plain`). An array or function global needs its type written unless the literal names its element type, and is checked against it: a store of another type is an error, and so is a function that takes or leaves something else. String, struct and array initializers run once before `main` and are stored as a reference-counted pointer in the global; a `str` global that has not been assigned reads as the empty string.
 
 `pub var` exports the global, as `pub fn` exports a function. The symbol is `qd_global_<name>`, which is the name assembly writes — useful in `--freestanding` builds, where a value shared with an interrupt handler or a boot stub can live in Quadrate instead of a `.S` file:
 
 ```qd
-pub var tick_count:i64 = 0    // assembly refers to it as qd_global_tick_count
+pub var TickCount:i64 = 0    // assembly refers to it as qd_global_TickCount
 ```
 
-Without `pub` the global has internal linkage and is visible only inside the compiled module. A `-> name` assignment inside any function always writes to the matching module-level var — locals never shadow globals; pick a different name if you need a local.
+Without `pub` the global has internal linkage and is visible only inside the compiled module. A `-> Name` assignment inside any function always writes to the matching module-level var — locals never shadow globals; pick a different name if you need a local.
 
 
 ### struct
@@ -208,7 +208,7 @@ Executes a block if the top of stack is true (non-zero).
 Provides an alternative block when the if condition is false.
 
 ```qd
-x 0 > if {
+X 0 > if {
 	"positive"
 } else {
 	"non-positive"
@@ -271,7 +271,7 @@ Exits the innermost loop immediately.
 
 ```qd
 loop {
-	x 10 > if {
+	X 10 > if {
 		break
 	}
 }
@@ -356,7 +356,7 @@ Schedules a block to run when the function exits, in LIFO order.
 
 ```qd
 defer {
-	file io::close
+	File io::close
 }
 ```
 
@@ -431,18 +431,18 @@ Pushes 0 with pointer semantics. Used to represent the absence of a value in poi
 
 ```qd
 struct Node { value:i64 next:*Node }
-Node { value = 10 next = null } -> n
+Node { value = 10 next = null } -> N
 null 0 == if { "true" print nl }   // "true"
 ```
 
 ### String interpolation
 
-The `$"..."` syntax embeds values in strings. Each `{...}` names a local, global or constant (`{name}` or `{mod::Name}`), whose value is converted to a string. It is a name, not an expression: compute the value into a local first.
+The `$"..."` syntax embeds values in strings. Each `{...}` names a local, global or constant (`{Name}` or `{mod::Name}`), whose value is converted to a string. It is a name, not an expression: compute the value into a local first.
 
 ```qd
-"World" -> name
-42 -> age
-$"Hello, {name}! Age: {age}" print nl
+"World" -> Name
+42 -> Age
+$"Hello, {Name}! Age: {Age}" print nl
 ```
 
 Desugars to `sb::new` / `sb::append` / `sb::finish` calls. The `sb` module is auto-imported.
@@ -477,7 +477,7 @@ match that code.
 Pops a value from the stack and binds it to a local variable.
 
 ```qd
-42 -> x
+42 -> X
 ```
 
 ### true

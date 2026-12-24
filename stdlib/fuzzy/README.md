@@ -29,7 +29,7 @@ use fuzzy
 "rf" "read_file" fuzzy::score   // 200 (word boundary match)
 
 // Find best matches from a list
-"app" items 5 fuzzy::best -> count -> results
+"app" Items 5 fuzzy::best -> Count -> Results
 ```
 
 ## Functions

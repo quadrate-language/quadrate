@@ -10,7 +10,7 @@ int main(void) {
 			"use json\n"
 			"fn world() { \"Hello, World!\" print nl }\n"
 			"fn shout() { \"hello\" strings::upper print nl }\n"
-			"fn parse() { \"{\\\"name\\\":\\\"Alice\\\"}\" \"name\" json::get_string -> _ -> val val print nl }");
+			"fn parse() { \"{\\\"name\\\":\\\"Alice\\\"}\" \"name\" json::get_string -> _ -> Val Val print nl }");
 	qd_build(hello);
 	qd_execute(ctx, "123.34 print nl hello::world");
 	qd_execute(ctx, "hello::shout");

@@ -103,7 +103,7 @@ def is_scheme_char(c:i64 -- result:i64) {
 /// Percent-encode a string for use in URIs.
 /// @param s str String to encode
 /// @return encoded str Percent-encoded string
-/// @example "hello world" uri::encode -> encoded
+/// @example "hello world" uri::encode -> Encoded
 pub def encode(s:str -- encoded:str) {
 	// Bytes, not characters: a percent escape is one byte of the UTF-8 encoding, so "é" is
 	// %C3%A9. Walking characters wrote only the low byte of each, and "é" came out as %E9.
@@ -157,7 +157,7 @@ pub def encode(s:str -- encoded:str) {
 /// Decode a percent-encoded string.
 /// @param s str Percent-encoded string
 /// @return decoded str Decoded string
-/// @example "hello%20world" uri::decode -> decoded
+/// @example "hello%20world" uri::decode -> Decoded
 pub def decode(s:str -- decoded:str) {
 	// Bytes, not characters: a percent escape is one byte of the UTF-8 encoding, so "é" is
 	// %C3%A9. Walking characters wrote only the low byte of each, and "é" came out as %E9.
@@ -214,7 +214,7 @@ pub def decode(s:str -- decoded:str) {
 /// Parse a URI string into components.
 /// @param s str URI string to parse
 /// @return u Uri Parsed URI struct
-/// @example "https://example.com:8080/path?q=1#top" uri::parse -> u
+/// @example "https://example.com:8080/path?q=1#top" uri::parse -> U
 pub def parse(s:str -- u:Uri) {
 	s len -> slen
 
@@ -352,7 +352,7 @@ pub def parse(s:str -- u:Uri) {
 /// @param query str Query string (without leading '?')
 /// @param key str Parameter name to find
 /// @return value str Parameter value (empty if not found)
-/// @example "foo=bar&x=1" "foo" uri::query_get -> val
+/// @example "foo=bar&x=1" "foo" uri::query_get -> Val
 pub def query_get(query:str key:str -- value:str) {
 	query len -> qlen
 
@@ -395,7 +395,7 @@ pub def query_get(query:str key:str -- value:str) {
 /// @param query str Query string (without leading '?')
 /// @param key str Parameter name to find
 /// @return exists i64 1 if exists, 0 otherwise
-/// @example "foo=bar&x=1" "foo" uri::query_has -> exists
+/// @example "foo=bar&x=1" "foo" uri::query_has -> Exists
 pub def query_has(query:str key:str -- exists:i64) {
 	query len -> qlen
 
@@ -433,7 +433,7 @@ pub def query_has(query:str key:str -- exists:i64) {
 
 /// Build a URI string from components.
 /// @return s str URI string
-/// @example "https://example.com/p" uri::parse uri::build -> url
+/// @example "https://example.com/p" uri::parse uri::build -> Url
 pub fn (u:Uri) build( -- s:str) {
 	u <<scheme -> scheme
 	u <<host -> host

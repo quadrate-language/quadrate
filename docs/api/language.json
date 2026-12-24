@@ -130,11 +130,11 @@
       "name": "->",
       "category": "Variables",
       "description": "Pops a value from the stack and binds it to a local variable",
-      "syntax": "value -> varname",
+      "syntax": "value -> Name",
       "examples": [
-        "42 -> x",
-        "\"hello\" -> greeting",
-        "compute_result -> result"
+        "42 -> X",
+        "\"hello\" -> Greeting",
+        "compute_result -> Result"
       ]
     },
     {
@@ -161,7 +161,7 @@
       "description": "Wildcard/default case in switch statements",
       "syntax": "_ { default-block }",
       "examples": [
-        "x switch { 1 { \"one\" } _ { \"not one\" } }"
+        "X switch { 1 { \"one\" } _ { \"not one\" } }"
       ]
     },
     {
@@ -171,7 +171,7 @@
       "syntax": "expr as TypeName",
       "examples": [
         "c as http::Ctx @body",
-        "ptr_val as MyStruct -> typed_local"
+        "PtrVal as MyStruct -> TypedLocal"
       ]
     },
     {
@@ -180,33 +180,33 @@
       "description": "Exits the innermost loop immediately",
       "syntax": "break",
       "examples": [
-        "loop { x 10 > if { break } }",
-        "0 100 1 for i { i found if { break } }"
+        "loop { X 10 > if { break } }",
+        "0 100 1 for i { i Found if { break } }"
       ]
     },
     {
       "name": "const",
       "category": "Declaration",
       "description": "Declares a compile-time constant value",
-      "syntax": "const NAME = value",
+      "syntax": "const Name = value",
       "examples": [
-        "const PI = 3.14159",
-        "const MAX_SIZE = 1024",
-        "const GREETING = \"Hello\""
+        "const Pi = 3.14159",
+        "const MaxSize = 1024",
+        "const Greeting = \"Hello\""
       ]
     },
     {
       "name": "var",
       "category": "Declaration",
       "description": "Declares a module-level mutable global variable. Initializer is required; the :type annotation is optional — when omitted, the type is inferred from the initializer (int→i64, float→f64, string→str, from a referenced const's value shape, or from a struct construction's type). Struct constructions run once before main. Use pub var to export.",
-      "syntax": "[pub] var NAME [:type] = value",
+      "syntax": "[pub] var Name [:type] = value",
       "examples": [
-        "var counter = 0",
-        "var ratio = 3.14",
-        "var label = \"hello\"",
-        "pub var magic:i64 = 42",
-        "var port:u16 = 8080",
-        "var origin = Point { x = 0.0 y = 0.0 }"
+        "var Counter = 0",
+        "var Ratio = 3.14",
+        "var Label = \"hello\"",
+        "pub var Magic:i64 = 42",
+        "var Port:u16 = 8080",
+        "var Origin = Point { x = 0.0 y = 0.0 }"
       ]
     },
     {
@@ -236,8 +236,8 @@
       "description": "Provides an alternative block when the if condition is false",
       "syntax": "condition if { then-block } else { else-block }",
       "examples": [
-        "x 0 > if { \"positive\" } else { \"non-positive\" }",
-        "found if { value } else { -1 }"
+        "X 0 > if { \"positive\" } else { \"non-positive\" }",
+        "Found if { Value } else { -1 }"
       ]
     },
     {
@@ -269,7 +269,7 @@
       "syntax": "false",
       "examples": [
         "false if { } else { \"no\" print }",
-        "false -> done"
+        "false -> Done"
       ]
     },
     {
@@ -301,7 +301,7 @@
       "syntax": "condition if { then-block }",
       "examples": [
         "5 3 > if { \"yes\" print nl }",
-        "x 0 == if { \"zero\" print }",
+        "X 0 == if { \"zero\" print }",
         "valid if { process }"
       ]
     },
@@ -342,7 +342,7 @@
       "syntax": "loop { body }",
       "examples": [
         "loop { input process done if { break } }",
-        "0 -> count loop { count inc -> count count 10 > if { break } }"
+        "0 -> Count loop { Count inc -> Count Count 10 > if { break } }"
       ]
     },
     {
@@ -362,7 +362,7 @@
       "syntax": "pub fn/const/struct ...",
       "examples": [
         "pub fn greet() { \"Hello\" print nl }",
-        "pub const PI = 3.14159",
+        "pub const Pi = 3.14159",
         "pub struct Point { x:f64 y:f64 }"
       ]
     },
@@ -403,7 +403,7 @@
       "description": "Branches based on matching the top of stack against case values",
       "syntax": "value switch { case1 { block1 } case2 { block2 } _ { default } }",
       "examples": [
-        "x switch { 1 { \"one\" } 2 { \"two\" } _ { \"other\" } }",
+        "X switch { 1 { \"one\" } 2 { \"two\" } _ { \"other\" } }",
         "op switch { \"+\" { add } \"-\" { sub } \"*\" { mul } _ { \"unknown\" } }"
       ]
     },
@@ -423,7 +423,7 @@
       "syntax": "true",
       "examples": [
         "true if { \"yes\" print }",
-        "true -> flag"
+        "true -> Flag"
       ]
     },
     {
@@ -521,19 +521,19 @@
       "name": "<<",
       "category": "Field Access",
       "signature": "( s -- value )",
-      "description": "Reads a field: p <<x"
+      "description": "Reads a field: P <<x"
     },
     {
       "name": ">>",
       "category": "Field Access",
       "signature": "( s value -- s )",
-      "description": "Writes a field and leaves the struct: p 5 >>x"
+      "description": "Writes a field and leaves the struct: P 5 >>x"
     },
     {
       "name": "->",
       "category": "Binding",
       "signature": "( value -- )",
-      "description": "Binds the top value to a local: 5 -> x"
+      "description": "Binds the top value to a local: 5 -> X"
     }
   ],
   "syntax_patterns": [
@@ -570,9 +570,9 @@
       "pattern": "\"text {expression} more text\"",
       "description": "Embed expressions in strings with curly braces",
       "examples": [
-        "\"Hello, {name}!\"",
-        "\"Result: {x y +}\"",
-        "\"Count: {count}\""
+        "\"Hello, {Name}!\"",
+        "\"Result: {X Y +}\"",
+        "\"Count: {Count}\""
       ]
     },
     {
@@ -599,8 +599,8 @@
       "pattern": "value struct !field",
       "description": "Assigns a value to a struct field",
       "examples": [
-        "42 point !x",
-        "\"Bob\" person !name"
+        "42 Pt !x",
+        "\"Bob\" Employee !name"
       ]
     },
     {
@@ -618,7 +618,7 @@
       "pattern": "failable_call result !? { error_block } ok_block",
       "description": "Handle errors from failable functions",
       "examples": [
-        "\"file.txt\" io::read_file !? { \"Error\" print nl return } -> content"
+        "\"file.txt\" io::read_file !? { \"Error\" print nl return } -> Content"
       ]
     }
   ]

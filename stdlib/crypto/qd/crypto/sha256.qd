@@ -7,28 +7,28 @@
 /// use crypto
 ///
 /// // One-shot
-/// "Hello" sha256! -> hash
+/// "Hello" sha256! -> Hash
 ///
 /// // Streaming
-/// Sha256 {} -> h
-/// h "Hello" update! -> h
-/// h " World" update! -> h
-/// h finish! -> hash
-/// h release
+/// Sha256 {} -> H
+/// H "Hello" update! -> H
+/// H " World" update! -> H
+/// H finish! -> Hash
+/// H release
 
 use bits
 use mem
 use strings
 
 // SHA-256 initial hash values
-const SHA256_H0 = 1779033703
-const SHA256_H1 = 3144134277
-const SHA256_H2 = 1013904242
-const SHA256_H3 = 2773480762
-const SHA256_H4 = 1359893119
-const SHA256_H5 = 2600822924
-const SHA256_H6 = 528734635
-const SHA256_H7 = 1541459225
+const Sha256H0 = 1779033703
+const Sha256H1 = 3144134277
+const Sha256H2 = 1013904242
+const Sha256H3 = 2773480762
+const Sha256H4 = 1359893119
+const Sha256H5 = 2600822924
+const Sha256H6 = 528734635
+const Sha256H7 = 1541459225
 
 /// SHA-256 hasher state for streaming computation.
 /// @field h0-h7 Hash state (initialized to standard IV)
@@ -425,7 +425,7 @@ pub fn (h:Sha256) release() {
 /// One-shot SHA-256 of a string.
 /// @param s str Input string
 /// @return hash str 64-character hex string
-/// @example "Hello" crypto::sha256! -> hash
+/// @example "Hello" crypto::sha256! -> Hash
 pub fn sha256(s:str -- hash:str)! {
 	Sha256 {} swap update? -> h
 	h finish? -> result
@@ -439,14 +439,14 @@ pub fn sha256(s:str -- hash:str)! {
 /// @return hash str 64-character hex string (lowercase)
 pub def sha256_bytes(buf:ptr length:i64 -- hash:str)! {
 	// Initialize hash state
-	SHA256_H0 -> hh0
-	SHA256_H1 -> hh1
-	SHA256_H2 -> hh2
-	SHA256_H3 -> hh3
-	SHA256_H4 -> hh4
-	SHA256_H5 -> hh5
-	SHA256_H6 -> hh6
-	SHA256_H7 -> hh7
+	Sha256H0 -> hh0
+	Sha256H1 -> hh1
+	Sha256H2 -> hh2
+	Sha256H3 -> hh3
+	Sha256H4 -> hh4
+	Sha256H5 -> hh5
+	Sha256H6 -> hh6
+	Sha256H7 -> hh7
 
 	64 mem::alloc? -> block
 	defer { block mem::free }

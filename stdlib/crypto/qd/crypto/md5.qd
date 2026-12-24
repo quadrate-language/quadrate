@@ -8,24 +8,24 @@
 /// use crypto
 ///
 /// // One-shot
-/// "Hello" md5! -> hash
+/// "Hello" md5! -> Hash
 ///
 /// // Streaming
-/// Md5 {} -> h
-/// h "Hello" update! -> h
-/// h " World" update! -> h
-/// h finish! -> hash
-/// h release
+/// Md5 {} -> H
+/// H "Hello" update! -> H
+/// H " World" update! -> H
+/// H finish! -> Hash
+/// H release
 
 use bits
 use mem
 use strings
 
 // MD5 initial hash values (little-endian)
-const MD5_A = 1732584193
-const MD5_B = 4023233417
-const MD5_C = 2562383102
-const MD5_D = 271733878
+const Md5A = 1732584193
+const Md5B = 4023233417
+const Md5C = 2562383102
+const Md5D = 271733878
 
 /// MD5 hasher state for streaming computation.
 pub struct Md5 {
@@ -388,7 +388,7 @@ pub fn (h:Md5) release() {
 /// Note: MD5 is cryptographically broken. Use only for checksums, not security.
 /// @param s str Input string
 /// @return hash str 32-character hex string
-/// @example "Hello" crypto::md5! -> hash
+/// @example "Hello" crypto::md5! -> Hash
 pub fn md5(s:str -- hash:str)! {
 	Md5 {} swap update? -> h
 	h finish? -> result

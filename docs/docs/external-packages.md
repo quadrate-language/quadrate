@@ -60,26 +60,26 @@ use sqlite
 
 fn main() {
     // Open in-memory database
-    ":memory:" sqlite::open! -> db
+    ":memory:" sqlite::open! -> Db
 
     // Create table
     "CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, age INTEGER)"
-    db sqlite::exec!
+    Db sqlite::exec!
 
     // Insert data
     "INSERT INTO users (name, age) VALUES ('Alice', 30)"
-    db sqlite::exec!
+    Db sqlite::exec!
 
     // Query with prepared statement
-    "SELECT id, name, age FROM users" db sqlite::prepare! -> stmt
+    "SELECT id, name, age FROM users" Db sqlite::prepare! -> Stmt
 
-    stmt sqlite::step! 1 == if {
-        1 stmt sqlite::column_text print " is " print
-        2 stmt sqlite::column_int print " years old" print nl
+    Stmt sqlite::step! 1 == if {
+        1 Stmt sqlite::column_text print " is " print
+        2 Stmt sqlite::column_int print " years old" print nl
     }
 
-    stmt sqlite::finalize
-    db sqlite::close
+    Stmt sqlite::finalize
+    Db sqlite::close
 }
 ```
 

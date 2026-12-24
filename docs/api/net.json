@@ -55,7 +55,7 @@
       "params": [{"name": "server_socket", "type": "i64", "description": "Server socket from listen"}],
       "returns": [{"name": "client_socket", "type": "i64", "description": "Connected client socket"}],
       "errors": [{"code": "ErrAccept", "description": "Failed to accept connection"}],
-      "examples": ["server net::accept! -> client"]
+      "examples": ["Server net::accept! -> Client"]
     },
     {
       "name": "close",
@@ -65,7 +65,7 @@
       "params": [{"name": "socket", "type": "i64", "description": "Socket descriptor"}],
       "returns": [],
       "errors": [],
-      "examples": ["sock net::close"]
+      "examples": ["Sock net::close"]
     },
     {
       "name": "connect",
@@ -75,7 +75,7 @@
       "params": [{"name": "host", "type": "str", "description": "Hostname or IP address"}, {"name": "port", "type": "i64", "description": "Port number"}],
       "returns": [{"name": "socket", "type": "i64", "description": "Connected socket descriptor"}],
       "errors": [{"code": "ErrConnect", "description": "Host not found, unreachable or refusing connections"}, {"code": "ErrInvalidArg", "description": "The port is not between 0 and 65535"}],
-      "examples": ["\"localhost\" 8080 net::connect! -> sock"]
+      "examples": ["\"localhost\" 8080 net::connect! -> Sock"]
     },
     {
       "name": "get_peer_addr",
@@ -85,7 +85,7 @@
       "params": [{"name": "socket", "type": "i64", "description": "Socket descriptor"}],
       "returns": [{"name": "addr", "type": "str", "description": "Remote IP address"}, {"name": "port", "type": "i64", "description": "Remote port number"}],
       "errors": [{"code": "ErrInvalidArg", "description": "Failed to get peer address"}],
-      "examples": ["sock net::get_peer_addr! -> addr port"]
+      "examples": ["Sock net::get_peer_addr! -> Addr Port"]
     },
     {
       "name": "listen",
@@ -95,7 +95,7 @@
       "params": [{"name": "port", "type": "i64", "description": "Port number to listen on"}],
       "returns": [{"name": "socket", "type": "i64", "description": "Server socket descriptor"}],
       "errors": [{"code": "ErrListen", "description": "Port may be in use or permission denied"}, {"code": "ErrInvalidArg", "description": "The port is not between 0 and 65535"}],
-      "examples": ["8080 net::listen! -> server"]
+      "examples": ["8080 net::listen! -> Server"]
     },
     {
       "name": "lookup",
@@ -105,7 +105,7 @@
       "params": [{"name": "hostname", "type": "str", "description": "Hostname to resolve"}],
       "returns": [{"name": "ip", "type": "str", "description": "IP address string"}],
       "errors": [{"code": "ErrLookup", "description": "DNS resolution failed"}],
-      "examples": ["\"example.com\" net::lookup! -> ip"]
+      "examples": ["\"example.com\" net::lookup! -> Ip"]
     },
     {
       "name": "receive",
@@ -115,7 +115,7 @@
       "params": [{"name": "socket", "type": "i64", "description": "Socket descriptor"}, {"name": "max_bytes", "type": "i64", "description": "Maximum bytes to receive, from 1 to 1048576"}],
       "returns": [{"name": "data", "type": "str", "description": "Received data"}, {"name": "bytes_read", "type": "i64", "description": "Actual bytes received"}],
       "errors": [{"code": "ErrReceive", "description": "Failed to receive data"}, {"code": "ErrTimeout", "description": "The timeout set with set_timeout ran out"}, {"code": "ErrInvalidArg", "description": "max_bytes is out of range"}],
-      "examples": ["sock 1024 net::receive! -> data n"]
+      "examples": ["Sock 1024 net::receive! -> Data N"]
     },
     {
       "name": "send",
@@ -125,7 +125,7 @@
       "params": [{"name": "socket", "type": "i64", "description": "Socket descriptor"}, {"name": "data", "type": "str", "description": "Data to send"}],
       "returns": [{"name": "bytes_sent", "type": "i64", "description": "Number of bytes sent"}],
       "errors": [{"code": "ErrSend", "description": "Failed to send data"}, {"code": "ErrTimeout", "description": "The timeout set with set_timeout ran out"}],
-      "examples": ["sock \"Hello\" net::send! -> n"]
+      "examples": ["Sock \"Hello\" net::send! -> N"]
     },
     {
       "name": "set_keepalive",
@@ -135,7 +135,7 @@
       "params": [{"name": "socket", "type": "i64", "description": "Socket descriptor"}, {"name": "enable", "type": "i64", "description": "1 to enable, 0 to disable"}],
       "returns": [],
       "errors": [{"code": "ErrInvalidArg", "description": "Failed to set keepalive"}],
-      "examples": ["sock 1 net::set_keepalive!"]
+      "examples": ["Sock 1 net::set_keepalive!"]
     },
     {
       "name": "set_timeout",
@@ -145,7 +145,7 @@
       "params": [{"name": "socket", "type": "i64", "description": "Socket descriptor"}, {"name": "ms", "type": "i64", "description": "Timeout in milliseconds"}],
       "returns": [],
       "errors": [{"code": "ErrTimeout", "description": "Failed to set timeout"}],
-      "examples": ["sock 5000 net::set_timeout!"]
+      "examples": ["Sock 5000 net::set_timeout!"]
     },
     {
       "name": "shutdown",
@@ -155,7 +155,7 @@
       "params": [{"name": "socket", "type": "i64", "description": "Socket descriptor"}],
       "returns": [],
       "errors": [],
-      "examples": ["sock net::shutdown"]
+      "examples": ["Sock net::shutdown"]
     }
   ]
 }

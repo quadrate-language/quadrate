@@ -55,9 +55,9 @@ Write the type arguments to pass the struct to a function that declares them: `B
 `[N]T` makes an array of `N` elements of type `T`:
 
 ```qd
-[10]i64 -> ints      // Array of 10 integers
-[5]f64 -> floats     // Array of 5 floats
-[3]str -> strings    // Array of 3 strings
+[10]i64 -> Ints      // Array of 10 integers
+[5]f64 -> Floats     // Array of 5 floats
+[3]str -> Strings    // Array of 3 strings
 ```
 
 See [Arrays](../5-data-structures/arrays.md) for more on array operations.

@@ -6,19 +6,19 @@
 
 <!-- doccheck: page-context fn init_stuff() { } -->
 
-<!-- doccheck: page-setup thread::mutex_new! -> m -->
+<!-- doccheck: page-setup thread::mutex_new! -> M -->
 
-<!-- doccheck: page-setup thread::chan_new! -> ch -->
+<!-- doccheck: page-setup thread::chan_new! -> Ch -->
 
-<!-- doccheck: page-setup thread::wg_new! -> wg -->
+<!-- doccheck: page-setup thread::wg_new! -> Wg -->
 
-<!-- doccheck: page-setup thread::once_new! -> o -->
+<!-- doccheck: page-setup thread::once_new! -> O -->
 
-<!-- doccheck: page-setup 2 thread::barrier_new! -> b -->
+<!-- doccheck: page-setup 2 thread::barrier_new! -> B -->
 
-<!-- doccheck: page-setup thread::rwlock_new! -> rw -->
+<!-- doccheck: page-setup thread::rwlock_new! -> Rw -->
 
-<!-- doccheck: page-setup &worker thread::spawn! -> t -->
+<!-- doccheck: page-setup &worker thread::spawn! -> T -->
 
 Thread module - threading primitives using C11 threads.
 
@@ -41,24 +41,24 @@ Provides:
         &worker thread::spawn! join!
 
         // Mutex for synchronization
-        thread::mutex_new! -> m
-        m lock!
-        m unlock!
-        m free
+        thread::mutex_new! -> M
+        M lock!
+        M unlock!
+        M free
 
         // Channel for communication
-        10 thread::chan_buffered! -> ch
-        ch 42 send!
-        ch recv! -> val
-        ch free
+        10 thread::chan_buffered! -> Ch
+        Ch 42 send!
+        Ch recv! -> Val
+        Ch free
 
         // WaitGroup to wait for multiple threads
-        thread::wg_new! -> wg
-        wg 2 add
-        wg done
-        wg done
-        wg wait!
-        wg free
+        thread::wg_new! -> Wg
+        Wg 2 add
+        Wg done
+        Wg done
+        Wg wait!
+        Wg free
     }
 
 ## Constants
@@ -88,7 +88,7 @@ Get the number of online CPUs/cores. Useful for determining how many threads to 
 **Example:**
 
 ```qd
-thread::cpu_count  // n
+thread::cpu_count  // N
 ```
 
 ---
@@ -106,7 +106,7 @@ Get the current thread's ID. The ID is implementation-defined but can be used fo
 **Example:**
 
 ```qd
-thread::self  // id
+thread::self  // Id
 ```
 
 ---
@@ -173,7 +173,7 @@ Create a new Barrier for n threads.
 **Example:**
 
 ```qd
-4 thread::barrier_new!  // b
+4 thread::barrier_new!  // B
 ```
 
 ### Methods
@@ -187,7 +187,7 @@ Free the Barrier.
 **Example:**
 
 ```qd
-b free
+B free
 ```
 
 ---
@@ -205,7 +205,7 @@ Wait at the barrier until all threads arrive. Returns 1 for exactly one thread (
 **Example:**
 
 ```qd
-b wait  // serial
+B wait  // Serial
 ```
 
 ## Channel
@@ -241,7 +241,7 @@ Create a new buffered channel.
 **Example:**
 
 ```qd
-10 thread::chan_buffered!  // ch
+10 thread::chan_buffered!  // Ch
 ```
 
 ---
@@ -263,7 +263,7 @@ Create a new unbuffered (synchronous) channel.  A send on it waits until another
 **Example:**
 
 ```qd
-thread::chan_new!  // ch
+thread::chan_new!  // Ch
 ```
 
 ### Methods
@@ -281,7 +281,7 @@ Get channel capacity.
 **Example:**
 
 ```qd
-ch cap  // c
+Ch cap  // C
 ```
 
 ---
@@ -295,7 +295,7 @@ Close the channel.
 **Example:**
 
 ```qd
-ch close
+Ch close
 ```
 
 ---
@@ -309,7 +309,7 @@ Free the channel.
 **Example:**
 
 ```qd
-ch free
+Ch free
 ```
 
 ---
@@ -327,7 +327,7 @@ Check if the channel is closed.
 **Example:**
 
 ```qd
-ch is_closed  // done
+Ch is_closed  // Done
 ```
 
 ---
@@ -345,7 +345,7 @@ Get number of values in channel buffer.
 **Example:**
 
 ```qd
-ch len  // n
+Ch len  // N
 ```
 
 ---
@@ -367,7 +367,7 @@ Receive a value from the channel.
 **Example:**
 
 ```qd
-ch recv!  // val
+Ch recv!  // Val
 ```
 
 ---
@@ -389,7 +389,7 @@ Send a value on the channel.  Waits while a buffered channel is full. On an unbu
 **Example:**
 
 ```qd
-ch 42 send!
+Ch 42 send!
 ```
 
 ---
@@ -408,7 +408,7 @@ Try to receive without blocking.
 **Example:**
 
 ```qd
-ch try_recv  // val success
+Ch try_recv  // Val Success
 ```
 
 ---
@@ -430,7 +430,7 @@ Try to send without blocking.
 **Example:**
 
 ```qd
-ch 42 try_send  // sent
+Ch 42 try_send  // Sent
 ```
 
 ## Mutex
@@ -462,7 +462,7 @@ Create a new mutex.
 **Example:**
 
 ```qd
-thread::mutex_new!  // m
+thread::mutex_new!  // M
 ```
 
 ### Methods
@@ -476,7 +476,7 @@ Free the mutex.
 **Example:**
 
 ```qd
-m free
+M free
 ```
 
 ---
@@ -490,7 +490,7 @@ Lock the mutex.
 **Example:**
 
 ```qd
-m lock!
+M lock!
 ```
 
 ---
@@ -508,7 +508,7 @@ Try to lock the mutex without blocking.
 **Example:**
 
 ```qd
-m try_lock  // got
+M try_lock  // Got
 ```
 
 ---
@@ -522,7 +522,7 @@ Unlock the mutex.
 **Example:**
 
 ```qd
-m unlock!
+M unlock!
 ```
 
 ## Once
@@ -554,7 +554,7 @@ Create a new Once.
 **Example:**
 
 ```qd
-thread::once_new!  // o
+thread::once_new!  // O
 ```
 
 ### Methods
@@ -572,7 +572,7 @@ Execute the function exactly once. If multiple threads call this concurrently, o
 **Example:**
 
 ```qd
-o &init_stuff do
+O &init_stuff do
 ```
 
 ---
@@ -586,7 +586,7 @@ Free the Once.
 **Example:**
 
 ```qd
-o free
+O free
 ```
 
 ---
@@ -604,7 +604,7 @@ Check if the function has been executed.
 **Example:**
 
 ```qd
-o is_done  // executed
+O is_done  // Executed
 ```
 
 ## RwLock
@@ -636,7 +636,7 @@ Create a new RwLock.
 **Example:**
 
 ```qd
-thread::rwlock_new!  // rw
+thread::rwlock_new!  // Rw
 ```
 
 ### Methods
@@ -650,7 +650,7 @@ Free the RwLock.
 **Example:**
 
 ```qd
-rw free
+Rw free
 ```
 
 ---
@@ -664,7 +664,7 @@ Acquire a read lock. Multiple threads can hold read locks simultaneously. Blocks
 **Example:**
 
 ```qd
-rw read_lock!
+Rw read_lock!
 ```
 
 ---
@@ -678,7 +678,7 @@ Release a read lock.
 **Example:**
 
 ```qd
-rw read_unlock!
+Rw read_unlock!
 ```
 
 ---
@@ -696,7 +696,7 @@ Try to acquire a read lock without blocking.
 **Example:**
 
 ```qd
-rw try_read  // got
+Rw try_read  // Got
 ```
 
 ---
@@ -714,7 +714,7 @@ Try to acquire a write lock without blocking.
 **Example:**
 
 ```qd
-rw try_write  // got
+Rw try_write  // Got
 ```
 
 ---
@@ -728,7 +728,7 @@ Acquire a write lock. Only one thread can hold the write lock. Blocks until all 
 **Example:**
 
 ```qd
-rw write_lock!
+Rw write_lock!
 ```
 
 ---
@@ -742,7 +742,7 @@ Release a write lock.
 **Example:**
 
 ```qd
-rw write_unlock!
+Rw write_unlock!
 ```
 
 ## Thread
@@ -778,7 +778,7 @@ Spawn a new thread running the given function.
 **Example:**
 
 ```qd
-&worker thread::spawn!  // t
+&worker thread::spawn!  // T
 ```
 
 ### Methods
@@ -792,7 +792,7 @@ Detach the thread.
 **Example:**
 
 ```qd
-t detach!
+T detach!
 ```
 
 ---
@@ -810,7 +810,7 @@ Check if the thread is still alive.
 **Example:**
 
 ```qd
-t is_alive  // running
+T is_alive  // Running
 ```
 
 ---
@@ -824,7 +824,7 @@ Wait for the thread to complete.
 **Example:**
 
 ```qd
-t join!
+T join!
 ```
 
 ## WaitGroup
@@ -856,7 +856,7 @@ Create a new WaitGroup.
 **Example:**
 
 ```qd
-thread::wg_new!  // wg
+thread::wg_new!  // Wg
 ```
 
 ### Methods
@@ -874,7 +874,7 @@ Add to the WaitGroup counter.
 **Example:**
 
 ```qd
-wg 2 add
+Wg 2 add
 ```
 
 ---
@@ -888,7 +888,7 @@ Mark one unit of work as done.
 **Example:**
 
 ```qd
-wg done
+Wg done
 ```
 
 ---
@@ -902,7 +902,7 @@ Free the WaitGroup.
 **Example:**
 
 ```qd
-wg free
+Wg free
 ```
 
 ---
@@ -920,6 +920,6 @@ Wait for all threads to complete.
 **Example:**
 
 ```qd
-wg wait!
+Wg wait!
 ```
 

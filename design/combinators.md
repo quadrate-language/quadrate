@@ -10,7 +10,7 @@ and `unless`. A `fn { }` written right before one is checked on the real stack a
 ```qd
 10 20 fn { 1 + } dip                         // 11 20
 0 [1 2 3] fn { + } each                      // 6
-arr fn { 2 mod 0 == } filter fn { dup * } map 0 fn { + } fold
+Arr fn { 2 mod 0 == } filter fn { dup * } map 0 fn { + } fold
 ```
 
 This is step 4 of making Quadrate more concatenative, after option A's fallible calls, stack
@@ -23,7 +23,7 @@ was cost, in three places:
 
 - **Spelling.** `use hof` and `hof::` on every use. Factor has these in its core vocabulary,
   because they are how its code is written; a prefix says they are an extra.
-- **Types.** A `fn { }` checked on its own has `_` for every input, so `arr fn { 2 * } map` did
+- **Types.** A `fn { }` checked on its own has `_` for every input, so `Arr fn { 2 * } map` did
   not know it was mapping integers. Checked where it runs, it does.
 - **Run time.** Each use built a function value -- a closure, when it captured -- and called a
   generic function that called it back. A `for` loop with a local did neither, so the local was

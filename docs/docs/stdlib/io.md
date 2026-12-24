@@ -4,11 +4,11 @@
 
 <!-- doccheck: page-context use mem -->
 
-<!-- doccheck: page-setup "/tmp/doccheck.txt" io::Read io::open! -> f -->
+<!-- doccheck: page-setup "/tmp/doccheck.txt" io::Read io::open! -> F -->
 
-<!-- doccheck: page-setup 1024 mem::alloc! -> buf -->
+<!-- doccheck: page-setup 1024 mem::alloc! -> Buf -->
 
-<!-- doccheck: page-setup 16 -> len -->
+<!-- doccheck: page-setup 16 -> Len -->
 
 File and stream I/O operations.
 Error codes: Ok=0 (success); error codes start at 2
@@ -82,7 +82,7 @@ Close a file. Closing an invalid or already closed handle does nothing.
 **Example:**
 
 ```qd
-f io::close
+F io::close
 ```
 
 ---
@@ -105,7 +105,7 @@ Check if at end of file. An invalid handle is never at the end.
 **Example:**
 
 ```qd
-f io::eof  // f at_end
+F io::eof  // F AtEnd
 ```
 
 ---
@@ -148,7 +148,7 @@ Open a file.
 **Example:**
 
 ```qd
-"data.txt" io::Read io::open!  // f
+"data.txt" io::Read io::open!  // F
 ```
 
 ---
@@ -178,7 +178,7 @@ Read bytes into buffer.
 **Example:**
 
 ```qd
-f buf 1024 io::read!  // n
+F Buf 1024 io::read!  // N
 ```
 
 ---
@@ -229,7 +229,7 @@ Read entire file contents, to the end of the file: a pipe, or a file under /proc
 **Example:**
 
 ```qd
-"/etc/hostname" io::read_file!  // contents
+"/etc/hostname" io::read_file!  // Contents
 ```
 
 ---
@@ -259,7 +259,7 @@ Seek to position in file.
 **Example:**
 
 ```qd
-f 0 io::SeekSet io::seek! drop
+F 0 io::SeekSet io::seek! drop
 ```
 
 ---
@@ -287,7 +287,7 @@ Get file access time.
 **Example:**
 
 ```qd
-"/etc/hostname" io::stat_atime!  // atime
+"/etc/hostname" io::stat_atime!  // Atime
 ```
 
 ---
@@ -315,7 +315,7 @@ Get file permissions (Unix mode).
 **Example:**
 
 ```qd
-"/etc/hostname" io::stat_mode!  // mode
+"/etc/hostname" io::stat_mode!  // Mode
 ```
 
 ---
@@ -343,7 +343,7 @@ Get file modification time.
 **Example:**
 
 ```qd
-"/etc/hostname" io::stat_mtime!  // mtime
+"/etc/hostname" io::stat_mtime!  // Mtime
 ```
 
 ---
@@ -371,7 +371,7 @@ Get file size in bytes.
 **Example:**
 
 ```qd
-"/etc/hostname" io::stat_size!  // size
+"/etc/hostname" io::stat_size!  // Size
 ```
 
 ---
@@ -398,7 +398,7 @@ Get current position in file.
 **Example:**
 
 ```qd
-f io::tell!  // pos
+F io::tell!  // Pos
 ```
 
 ---
@@ -428,7 +428,7 @@ Write bytes from buffer.
 **Example:**
 
 ```qd
-f buf len io::write! drop
+F Buf Len io::write! drop
 ```
 
 ---

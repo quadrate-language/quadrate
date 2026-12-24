@@ -113,7 +113,7 @@ replace a host capability deliberately.
 
 ## Names
 
-`-> x` binds the top of the stack to a name, and the name pushes a copy back.
+`-> X` binds the top of the stack to a name, and the name pushes a copy back.
 Bindings belong to the body they appear in, so a called function cannot see its
 caller's names. The top-level ones persist across evaluations, as the stack
 does.
@@ -130,7 +130,7 @@ qd_interp_eval(interp, "3 4 area");                     // 12
 A body that needs a value more than once binds it itself:
 
 ```c
-qd_interp_eval(interp, "fn norm2(x:i64 y:i64 -- r:i64) { -> y -> x  x x * y y * + }");
+qd_interp_eval(interp, "fn norm2(x:i64 y:i64 -- r:i64) { -> Y -> X  X X * Y Y * + }");
 ```
 
 `const` and `enum` declare values rather than words. A constant is stored as

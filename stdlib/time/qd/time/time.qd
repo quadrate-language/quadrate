@@ -1,11 +1,11 @@
 /// Time operations and duration constants.
 /// doccheck: page-context
-/// doccheck: page-setup 1700000000 -> ts1
-/// doccheck: page-setup 1700086400 -> ts2
-/// doccheck: page-setup 1700000000 -> start_ts
-/// doccheck: page-setup 1700086400 -> end_ts
-/// doccheck: page-setup 1700000000 -> start_time
-/// doccheck: page-setup 1700086400 -> end_time
+/// doccheck: page-setup 1700000000 -> Ts1
+/// doccheck: page-setup 1700086400 -> Ts2
+/// doccheck: page-setup 1700000000 -> StartTs
+/// doccheck: page-setup 1700086400 -> EndTs
+/// doccheck: page-setup 1700000000 -> StartTime
+/// doccheck: page-setup 1700086400 -> EndTime
 
 /// Duration = 1 nanosecond.
 pub const Nanosecond = 1
@@ -57,7 +57,7 @@ import "libtime.a" as "time" {
 
 	/// Get current time in nanoseconds since epoch.
 	/// @return nanoseconds i64 Nanoseconds since 1970-01-01 00:00:00 UTC
-	/// @example time::now -> start
+	/// @example time::now -> Start
 	pub fn now( -- nanoseconds:i64)
 
 	/// Sleep for duration in nanoseconds. A signal does not cut it short.
@@ -83,7 +83,7 @@ import "libtime.a" as "time" {
 	/// @param format str strptime format string
 	/// @return timestamp i64 Unix timestamp in seconds
 	/// @error ErrParse Parse failed or invalid format
-	/// @example "2024-01-15" "%Y-%m-%d" time::parse! -> ts
+	/// @example "2024-01-15" "%Y-%m-%d" time::parse! -> Ts
 	pub fn parse(input:str format:str -- timestamp:i64)!
 }
 
@@ -386,7 +386,7 @@ pub fn add(ts:i64 duration:i64 -- new_ts:i64) {
 /// @param ts1 i64 First timestamp
 /// @param ts2 i64 Second timestamp
 /// @return before i64 1 if ts1 < ts2, 0 otherwise
-/// @example ts1 ts2 time::before print
+/// @example Ts1 Ts2 time::before print
 pub fn before(ts1:i64 ts2:i64 -- before:i64) {
 	< if {
 		1
@@ -399,7 +399,7 @@ pub fn before(ts1:i64 ts2:i64 -- before:i64) {
 /// @param ts1 i64 First timestamp
 /// @param ts2 i64 Second timestamp
 /// @return after i64 1 if ts1 > ts2, 0 otherwise
-/// @example ts1 ts2 time::after print
+/// @example Ts1 Ts2 time::after print
 pub fn after(ts1:i64 ts2:i64 -- after:i64) {
 	> if {
 		1
@@ -412,7 +412,7 @@ pub fn after(ts1:i64 ts2:i64 -- after:i64) {
 /// @param ts1 i64 First timestamp
 /// @param ts2 i64 Second timestamp
 /// @return diff i64 ts1 - ts2 in seconds
-/// @example end_time start_time time::sub print
+/// @example EndTime StartTime time::sub print
 pub fn sub(ts1:i64 ts2:i64 -- diff:i64) {
 	-
 }
@@ -472,7 +472,7 @@ pub fn add_minutes(ts:i64 mins:i64 -- new_ts:i64) {
 /// @param ts1 i64 First timestamp in seconds
 /// @param ts2 i64 Second timestamp in seconds
 /// @return days i64 Number of full days between timestamps (absolute)
-/// @example end_ts start_ts time::days_between print
+/// @example EndTs StartTs time::days_between print
 pub fn days_between(ts1:i64 ts2:i64 -- days:i64) {
 	- -> diff
 	diff 0 < if { 0 diff - -> diff }
@@ -483,7 +483,7 @@ pub fn days_between(ts1:i64 ts2:i64 -- days:i64) {
 /// @param ts1 i64 First timestamp in seconds
 /// @param ts2 i64 Second timestamp in seconds
 /// @return hours i64 Number of full hours between timestamps (absolute)
-/// @example end_ts start_ts time::hours_between print
+/// @example EndTs StartTs time::hours_between print
 pub fn hours_between(ts1:i64 ts2:i64 -- hours:i64) {
 	- -> diff
 	diff 0 < if { 0 diff - -> diff }
@@ -541,7 +541,7 @@ fn iso_weeks_in_year(yr:i64 -- n:i64) {
 /// @param ts1 i64 First timestamp
 /// @param ts2 i64 Second timestamp
 /// @return same i64 1 if same day, 0 otherwise
-/// @example ts1 ts2 time::same_day print
+/// @example Ts1 Ts2 time::same_day print
 pub def same_day(ts1:i64 ts2:i64 -- same:i64) {
 	ts1 decompose -> d1 -> mon1 -> yr1
 	ts2 decompose -> d2 -> mon2 -> yr2
@@ -550,14 +550,14 @@ pub def same_day(ts1:i64 ts2:i64 -- same:i64) {
 
 /// Get current time in milliseconds since epoch.
 /// @return milliseconds i64 Milliseconds since 1970-01-01 00:00:00 UTC
-/// @example time::millis -> ms
+/// @example time::millis -> Ms
 pub fn millis( -- milliseconds:i64) {
 	time::now time::Millisecond /
 }
 
 /// Get current time in microseconds since epoch.
 /// @return microseconds i64 Microseconds since 1970-01-01 00:00:00 UTC
-/// @example time::micros -> us
+/// @example time::micros -> Us
 pub fn micros( -- microseconds:i64) {
 	time::now time::Microsecond /
 }

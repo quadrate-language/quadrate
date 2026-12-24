@@ -69,10 +69,10 @@ This is how a kernel touches MMIO and hardware registers without an FFI shim.
 ```quadrate
 use sys
 
-const VGA_BASE = 0xB8000
+const VgaBase = 0xB8000
 
 fn cell(row:i64 col:i64 -- addr:i64) {
-	swap 80 * + 2 * VGA_BASE +
+	swap 80 * + 2 * VgaBase +
 }
 
 fn vga_put(row:i64 col:i64 ch:i64 -- ) {

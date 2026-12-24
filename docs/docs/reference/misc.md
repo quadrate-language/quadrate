@@ -58,7 +58,7 @@ fn main() {
 nothing captured. A `fn { }` literal is a function value too.
 
 ```qd
-&myfunction -> f
+&myfunction -> F
 ```
 
 `ptr` is raw memory and is reserved as a type name, so it cannot name the local.
@@ -81,9 +81,9 @@ fn addition(a:i64 b:i64 -- sum:i64) { + }
 
 ```qd
 fn for_each(arr:[]i64 callback:fn(i64 --) -- ) {
-	-> callback -> arr
-	0 arr len 1 for i {
-		arr i nth callback call
+	-> Callback -> Arr
+	0 Arr len 1 for i {
+		Arr i nth Callback call
 	}
 }
 
@@ -113,14 +113,14 @@ fn op_mul(a:i64 b:i64 -- r:i64) {
 }
 
 fn main() {
-	[3]fn(i64 i64 -- i64) -> ops
-	ops 0 &op_add set
-	ops 1 &op_sub set
-	ops 2 &op_mul set
+	[3]fn(i64 i64 -- i64) -> Ops
+	Ops 0 &op_add set
+	Ops 1 &op_sub set
+	Ops 2 &op_mul set
 
-	10 5 ops 0 nth call print nl  // 15
-	10 5 ops 1 nth call print nl  // 5
-	10 5 ops 2 nth call print nl  // 50
+	10 5 Ops 0 nth call print nl  // 15
+	10 5 Ops 1 nth call print nl  // 5
+	10 5 Ops 2 nth call print nl  // 50
 }
 ```
 
@@ -128,20 +128,20 @@ fn main() {
 
 ```qd
 fn map_ints(arr:[]i64 f:fn(i64 -- i64) -- result:[]i64) {
-	-> f -> arr
-	[arr len]i64 -> result
-	0 arr len 1 for i {
-		result i arr i nth f call set
+	-> F -> Arr
+	[Arr len]i64 -> Result
+	0 Arr len 1 for i {
+		Result i Arr i nth F call set
 	}
-	result
+	Result
 }
 
 fn square(x:i64 -- r:i64) { dup * }
 
 fn main() {
-	[1 2 3 4 5] &square map_ints -> squared
-	0 squared len 1 for i {
-		squared i nth print " " print
+	[1 2 3 4 5] &square map_ints -> Squared
+	0 Squared len 1 for i {
+		Squared i nth print " " print
 	}
 	nl
 	// Output: 1 4 9 16 25

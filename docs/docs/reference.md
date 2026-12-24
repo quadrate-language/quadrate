@@ -72,7 +72,7 @@ Declares a compile-time constant value.
 **Example:**
 
 ```qd
-const PI = 3.14159
+const Pi = 3.14159
 ```
 
 
@@ -85,7 +85,7 @@ Declares a module-level mutable global (type annotation optional; inferred from 
 **Example:**
 
 ```qd
-var counter = 0    // inferred i64
+var Counter = 0    // inferred i64
 ```
 
 
@@ -229,7 +229,7 @@ Provides an alternative block when the if condition is false.
 **Example:**
 
 ```qd
-x 0 > if { "positive" } else { "non-positive" }
+X 0 > if { "positive" } else { "non-positive" }
 ```
 
 
@@ -294,7 +294,7 @@ Exits the innermost loop immediately.
 **Example:**
 
 ```qd
-loop { x 10 > if { break } }
+loop { X 10 > if { break } }
 ```
 
 
@@ -346,7 +346,7 @@ Branches based on matching the top of stack against case values.
 **Example:**
 
 ```qd
-x switch { 1 { "one" } 2 { "two" } _ { "other" } }
+X switch { 1 { "one" } 2 { "two" } _ { "other" } }
 ```
 
 
@@ -372,7 +372,7 @@ Pops a value from the stack and binds it to a local variable.
 **Example:**
 
 ```qd
-42 -> x
+42 -> X
 ```
 
 
@@ -437,7 +437,7 @@ Pushes the null pointer.
 **Example:**
 
 ```qd
-null -> p
+null -> P
 ```
 
 
@@ -473,9 +473,9 @@ Returns a shallow copy of a struct or an array: what a field or an element refer
 **Example:**
 
 ```qd
-p clone -> q
-q 42 >>x drop // p is untouched
-[1 2 3] clone -> b
+P clone -> Q
+Q 42 >>x drop // P is untouched
+[1 2 3] clone -> B
 ```
 
 
@@ -689,7 +689,7 @@ Stores x at index i.
 **Example:**
 
 ```qd
-arr 0 42 set
+Arr 0 42 set
 ```
 
 
@@ -704,7 +704,7 @@ Appends x and returns the array, which may have moved.
 **Example:**
 
 ```qd
-arr 42 append -> arr
+Arr 42 append -> Arr
 ```
 
 
@@ -719,7 +719,7 @@ Releases an array's or a struct's reference, freeing it when it was the last; fr
 **Example:**
 
 ```qd
-arr free
+Arr free
 ```
 
 

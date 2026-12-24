@@ -4,11 +4,11 @@
 
 <!-- doccheck: page-context use net -->
 
-<!-- doccheck: page-setup 0 -> sock -->
+<!-- doccheck: page-setup 0 -> Sock -->
 
-<!-- doccheck: page-setup 0 -> client_sock -->
+<!-- doccheck: page-setup 0 -> ClientSock -->
 
-<!-- doccheck: page-setup sock "example.com" tls::connect! -> conn -->
+<!-- doccheck: page-setup Sock "example.com" tls::connect! -> Conn -->
 
 TLS/SSL secure socket operations.
 Provides encryption layer on top of TCP sockets using OpenSSL.
@@ -49,7 +49,7 @@ Wrap a TCP socket with TLS encryption (server mode). Loads certificate and key, 
 **Example:**
 
 ```qd
-client_sock "/path/cert.pem" "/path/key.pem" tls::accept!  // conn
+ClientSock "/path/cert.pem" "/path/key.pem" tls::accept!  // Conn
 ```
 
 ---
@@ -67,7 +67,7 @@ Close TLS connection and free resources. Performs TLS shutdown handshake. Does N
 **Example:**
 
 ```qd
-conn tls::close  sock net::close
+Conn tls::close  Sock net::close
 ```
 
 ---
@@ -95,7 +95,7 @@ Wrap a TCP socket with TLS encryption (client mode). Performs TLS handshake and 
 **Example:**
 
 ```qd
-"example.com" 443 net::connect! "example.com" tls::connect!  // conn
+"example.com" 443 net::connect! "example.com" tls::connect!  // Conn
 ```
 
 ---
@@ -120,7 +120,7 @@ Wrap a TCP socket with TLS encryption using client certificate (mTLS). Performs 
 **Example:**
 
 ```qd
-sock "api.example.com" "/path/client.crt" "/path/client.key" tls::connect_mtls!  // conn
+Sock "api.example.com" "/path/client.crt" "/path/client.key" tls::connect_mtls!  // Conn
 ```
 
 ---
@@ -148,7 +148,7 @@ Receive data from TLS connection. Data is decrypted after reception. When the pe
 **Example:**
 
 ```qd
-conn 4096 tls::receive!  // data n
+Conn 4096 tls::receive!  // Data N
 ```
 
 ---
@@ -171,5 +171,5 @@ Send data over TLS connection. Data is encrypted before transmission. All of it 
 **Example:**
 
 ```qd
-conn "GET / HTTP/1.1\r\n\r\n" tls::send!  // n
+Conn "GET / HTTP/1.1\r\n\r\n" tls::send!  // N
 ```

@@ -7,28 +7,28 @@
 /// use crypto
 ///
 /// // One-shot
-/// "Hello" sha512! -> hash
+/// "Hello" sha512! -> Hash
 ///
 /// // Streaming
-/// Sha512 {} -> h
-/// h "Hello" update! -> h
-/// h " World" update! -> h
-/// h finish! -> hash
-/// h release
+/// Sha512 {} -> H
+/// H "Hello" update! -> H
+/// H " World" update! -> H
+/// H finish! -> Hash
+/// H release
 
 use bits
 use mem
 use strings
 
 // SHA-512 initial hash values (signed equivalents for values > 2^63-1)
-const SHA512_H0 = 7640891576956012808
-const SHA512_H1 = -4942790177534073029
-const SHA512_H2 = 4354685564936845355
-const SHA512_H3 = -6534734903238641935
-const SHA512_H4 = 5840696475078001361
-const SHA512_H5 = -7276294671716946913
-const SHA512_H6 = 2270897969802886507
-const SHA512_H7 = 6620516959819538809
+const Sha512H0 = 7640891576956012808
+const Sha512H1 = -4942790177534073029
+const Sha512H2 = 4354685564936845355
+const Sha512H3 = -6534734903238641935
+const Sha512H4 = 5840696475078001361
+const Sha512H5 = -7276294671716946913
+const Sha512H6 = 2270897969802886507
+const Sha512H7 = 6620516959819538809
 
 /// SHA-512 hasher state for streaming computation.
 pub struct Sha512 {
@@ -433,14 +433,14 @@ pub fn sha512(s:str -- hash:str)! {
 /// @param length i64 Length of buffer in bytes
 /// @return hash str 128-character hex string
 pub def sha512_bytes(buf:ptr length:i64 -- hash:str)! {
-	SHA512_H0 -> hh0
-	SHA512_H1 -> hh1
-	SHA512_H2 -> hh2
-	SHA512_H3 -> hh3
-	SHA512_H4 -> hh4
-	SHA512_H5 -> hh5
-	SHA512_H6 -> hh6
-	SHA512_H7 -> hh7
+	Sha512H0 -> hh0
+	Sha512H1 -> hh1
+	Sha512H2 -> hh2
+	Sha512H3 -> hh3
+	Sha512H4 -> hh4
+	Sha512H5 -> hh5
+	Sha512H6 -> hh6
+	Sha512H7 -> hh7
 
 	128 mem::alloc? -> block
 	defer { block mem::free }

@@ -1,21 +1,21 @@
 /// Mathematical functions and constants.
 /// doccheck: page-context
-/// doccheck: page-setup math::Vec2 { x = 3.0 y = 4.0 } -> v2
-/// doccheck: page-setup math::Vec2 { x = 1.0 y = 0.0 } -> other2
-/// doccheck: page-setup math::Vec3 { x = 1.0 y = 2.0 z = 2.0 } -> v3
-/// doccheck: page-setup math::Vec3 { x = 0.0 y = 1.0 z = 0.0 } -> other3
-/// doccheck: page-setup math::Vec4 { x = 1.0 y = 2.0 z = 2.0 w = 1.0 } -> v4
-/// doccheck: page-setup math::Vec4 { x = 0.0 y = 1.0 z = 0.0 w = 1.0 } -> other4
-/// doccheck: page-setup math::quat_identity -> q
-/// doccheck: page-setup math::quat_identity -> other_q
-/// doccheck: page-setup math::mat4_identity -> m
-/// doccheck: page-setup math::mat4_identity -> other_m
-/// doccheck: page-setup math::Vec3 { x = 0.0 y = 1.0 z = 0.0 } -> axis
-/// doccheck: page-setup math::Vec3 { x = 0.0 y = 1.0 z = 0.0 } -> normal
-/// doccheck: page-setup math::Vec3 { x = 1.0 y = 0.0 z = 0.0 } -> point
-/// doccheck: page-setup math::Vec3 { x = 0.0 y = 0.0 z = 5.0 } -> eye
-/// doccheck: page-setup math::Vec3 { x = 0.0 y = 0.0 z = 0.0 } -> target
-/// doccheck: page-setup math::Vec3 { x = 0.0 y = 1.0 z = 0.0 } -> up
+/// doccheck: page-setup math::Vec2 { x = 3.0 y = 4.0 } -> V2
+/// doccheck: page-setup math::Vec2 { x = 1.0 y = 0.0 } -> Other2
+/// doccheck: page-setup math::Vec3 { x = 1.0 y = 2.0 z = 2.0 } -> V3
+/// doccheck: page-setup math::Vec3 { x = 0.0 y = 1.0 z = 0.0 } -> Other3
+/// doccheck: page-setup math::Vec4 { x = 1.0 y = 2.0 z = 2.0 w = 1.0 } -> V4
+/// doccheck: page-setup math::Vec4 { x = 0.0 y = 1.0 z = 0.0 w = 1.0 } -> Other4
+/// doccheck: page-setup math::quat_identity -> Q
+/// doccheck: page-setup math::quat_identity -> OtherQ
+/// doccheck: page-setup math::mat4_identity -> M
+/// doccheck: page-setup math::mat4_identity -> OtherM
+/// doccheck: page-setup math::Vec3 { x = 0.0 y = 1.0 z = 0.0 } -> Axis
+/// doccheck: page-setup math::Vec3 { x = 0.0 y = 1.0 z = 0.0 } -> Normal
+/// doccheck: page-setup math::Vec3 { x = 1.0 y = 0.0 z = 0.0 } -> Point
+/// doccheck: page-setup math::Vec3 { x = 0.0 y = 0.0 z = 5.0 } -> Eye
+/// doccheck: page-setup math::Vec3 { x = 0.0 y = 0.0 z = 0.0 } -> Target
+/// doccheck: page-setup math::Vec3 { x = 0.0 y = 1.0 z = 0.0 } -> Up
 
 /// Mathematical constant Pi (π).
 pub const Pi = 3.141592653589793238
@@ -364,7 +364,7 @@ pub struct Vec2 {
 
 /// Create a Vec2 with all components set to zero.
 /// @return v Vec2 Zero vector (0, 0)
-/// @example math::vec2_zero -> v
+/// @example math::vec2_zero -> V
 pub fn vec2_zero( -- v:Vec2) {
 	Vec2 {
 		x = 0.0
@@ -374,7 +374,7 @@ pub fn vec2_zero( -- v:Vec2) {
 
 /// Create a Vec2 with all components set to one.
 /// @return v Vec2 One vector (1, 1)
-/// @example math::vec2_one -> v
+/// @example math::vec2_one -> V
 pub fn vec2_one( -- v:Vec2) {
 	Vec2 {
 		x = 1.0
@@ -385,7 +385,7 @@ pub fn vec2_one( -- v:Vec2) {
 /// Add another Vec2 to this vector.
 /// @param other Vec2 Vector to add
 /// @return result Vec2 Sum of vectors
-/// @example v2 other2 add -> sum
+/// @example V2 Other2 add -> Sum
 pub def (v:Vec2) add(other:Vec2 -- result:Vec2) {
 	Vec2 {
 		x = v <<x other <<x +
@@ -396,7 +396,7 @@ pub def (v:Vec2) add(other:Vec2 -- result:Vec2) {
 /// Subtract another Vec2 from this vector.
 /// @param other Vec2 Vector to subtract
 /// @return result Vec2 Difference of vectors
-/// @example v2 other2 subtract -> diff
+/// @example V2 Other2 subtract -> Diff
 pub def (v:Vec2) subtract(other:Vec2 -- result:Vec2) {
 	Vec2 {
 		x = v <<x other <<x -
@@ -407,7 +407,7 @@ pub def (v:Vec2) subtract(other:Vec2 -- result:Vec2) {
 /// Multiply this vector by a scalar.
 /// @param s f64 Scalar multiplier
 /// @return result Vec2 Scaled vector
-/// @example v2 2.0 scale -> scaled
+/// @example V2 2.0 scale -> Scaled
 pub def (v:Vec2) scale(s:f64 -- result:Vec2) {
 	Vec2 {
 		x = v <<x s *
@@ -418,28 +418,28 @@ pub def (v:Vec2) scale(s:f64 -- result:Vec2) {
 /// Dot product with another Vec2.
 /// @param other Vec2 Other vector
 /// @return result f64 Dot product
-/// @example v2 other2 dot -> d
+/// @example V2 Other2 dot -> D
 pub def (v:Vec2) dot(other:Vec2 -- result:f64) {
 	v <<x other <<x * v <<y other <<y * +
 }
 
 /// Length (magnitude) of this vector.
 /// @return result f64 Length of vector
-/// @example v2 length -> len
+/// @example V2 length -> Len
 pub fn (v:Vec2) length( -- result:f64) {
 	v <<x v <<x * v <<y v <<y * + math::sqrt
 }
 
 /// Squared length of this vector (avoids sqrt).
 /// @return result f64 Squared length of vector
-/// @example v2 length_sq -> len_sq
+/// @example V2 length_sq -> LenSq
 pub fn (v:Vec2) length_sq( -- result:f64) {
 	v <<x v <<x * v <<y v <<y * +
 }
 
 /// Normalize this vector to unit length.
 /// @return result Vec2 Unit vector in same direction
-/// @example v2 normalize -> unit
+/// @example V2 normalize -> Unit
 pub fn (v:Vec2) normalize( -- result:Vec2) {
 	v <<x v <<x * v <<y v <<y * + math::sqrt -> mag
 	mag 0.0 > if {
@@ -455,7 +455,7 @@ pub fn (v:Vec2) normalize( -- result:Vec2) {
 
 /// Negate this vector.
 /// @return result Vec2 Negated vector
-/// @example v2 neg -> neg_v
+/// @example V2 neg -> NegV
 pub fn (v:Vec2) neg( -- result:Vec2) {
 	Vec2 {
 		x = v <<x neg
@@ -467,7 +467,7 @@ pub fn (v:Vec2) neg( -- result:Vec2) {
 /// @param other Vec2 End vector
 /// @param t f64 Interpolation factor (0.0 to 1.0)
 /// @return result Vec2 Interpolated vector
-/// @example v2 other2 0.5 lerp -> mid
+/// @example V2 Other2 0.5 lerp -> Mid
 pub def (v:Vec2) lerp(other:Vec2 t:f64 -- result:Vec2) {
 	Vec2 {
 		x = v <<x other <<x v <<x - t * +
@@ -478,14 +478,14 @@ pub def (v:Vec2) lerp(other:Vec2 t:f64 -- result:Vec2) {
 /// Distance to another Vec2.
 /// @param other Vec2 Other point
 /// @return result f64 Distance between points
-/// @example v2 other2 distance -> d
+/// @example V2 Other2 distance -> D
 pub def (v:Vec2) distance(other:Vec2 -- result:f64) {
 	v <<x other <<x - dup * v <<y other <<y - dup * + math::sqrt
 }
 
 /// Angle of this vector from positive X axis.
 /// @return result f64 Angle in radians [-π, π]
-/// @example v2 angle -> a
+/// @example V2 angle -> A
 pub fn (v:Vec2) angle( -- result:f64) {
 	v <<y v <<x math::atan2
 }
@@ -493,7 +493,7 @@ pub fn (v:Vec2) angle( -- result:f64) {
 /// Rotate this vector by an angle.
 /// @param angle f64 Rotation angle in radians
 /// @return result Vec2 Rotated vector
-/// @example v2 1.57 rotate -> rotated
+/// @example V2 1.57 rotate -> Rotated
 pub def (v:Vec2) rotate(angle:f64 -- result:Vec2) {
 	angle math::cos -> c
 	angle math::sin -> s
@@ -505,7 +505,7 @@ pub def (v:Vec2) rotate(angle:f64 -- result:Vec2) {
 
 /// Get perpendicular vector (90° counterclockwise rotation).
 /// @return result Vec2 Perpendicular vector
-/// @example v2 perpendicular -> perp
+/// @example V2 perpendicular -> Perp
 pub fn (v:Vec2) perpendicular( -- result:Vec2) {
 	Vec2 {
 		x = v <<y neg
@@ -529,7 +529,7 @@ pub struct Vec3 {
 
 /// Create a Vec3 with all components set to zero.
 /// @return v Vec3 Zero vector (0, 0, 0)
-/// @example math::vec3_zero -> v
+/// @example math::vec3_zero -> V
 pub fn vec3_zero( -- v:Vec3) {
 	Vec3 {
 		x = 0.0
@@ -540,7 +540,7 @@ pub fn vec3_zero( -- v:Vec3) {
 
 /// Create a Vec3 with all components set to one.
 /// @return v Vec3 One vector (1, 1, 1)
-/// @example math::vec3_one -> v
+/// @example math::vec3_one -> V
 pub fn vec3_one( -- v:Vec3) {
 	Vec3 {
 		x = 1.0
@@ -551,7 +551,7 @@ pub fn vec3_one( -- v:Vec3) {
 
 /// Unit vector along the X axis.
 /// @return v Vec3 Unit X vector (1, 0, 0)
-/// @example math::vec3_unit_x -> v
+/// @example math::vec3_unit_x -> V
 pub fn vec3_unit_x( -- v:Vec3) {
 	Vec3 {
 		x = 1.0
@@ -562,7 +562,7 @@ pub fn vec3_unit_x( -- v:Vec3) {
 
 /// Unit vector along the Y axis.
 /// @return v Vec3 Unit Y vector (0, 1, 0)
-/// @example math::vec3_unit_y -> v
+/// @example math::vec3_unit_y -> V
 pub fn vec3_unit_y( -- v:Vec3) {
 	Vec3 {
 		x = 0.0
@@ -573,7 +573,7 @@ pub fn vec3_unit_y( -- v:Vec3) {
 
 /// Unit vector along the Z axis.
 /// @return v Vec3 Unit Z vector (0, 0, 1)
-/// @example math::vec3_unit_z -> v
+/// @example math::vec3_unit_z -> V
 pub fn vec3_unit_z( -- v:Vec3) {
 	Vec3 {
 		x = 0.0
@@ -585,7 +585,7 @@ pub fn vec3_unit_z( -- v:Vec3) {
 /// Add another Vec3 to this vector.
 /// @param other Vec3 Vector to add
 /// @return result Vec3 Sum of vectors
-/// @example v3 other3 add -> sum
+/// @example V3 Other3 add -> Sum
 pub def (v:Vec3) add(other:Vec3 -- result:Vec3) {
 	Vec3 {
 		x = v <<x other <<x +
@@ -597,7 +597,7 @@ pub def (v:Vec3) add(other:Vec3 -- result:Vec3) {
 /// Subtract another Vec3 from this vector.
 /// @param other Vec3 Vector to subtract
 /// @return result Vec3 Difference of vectors
-/// @example v3 other3 subtract -> diff
+/// @example V3 Other3 subtract -> Diff
 pub def (v:Vec3) subtract(other:Vec3 -- result:Vec3) {
 	Vec3 {
 		x = v <<x other <<x -
@@ -609,7 +609,7 @@ pub def (v:Vec3) subtract(other:Vec3 -- result:Vec3) {
 /// Multiply this vector by a scalar.
 /// @param s f64 Scalar multiplier
 /// @return result Vec3 Scaled vector
-/// @example v3 2.0 scale -> scaled
+/// @example V3 2.0 scale -> Scaled
 pub def (v:Vec3) scale(s:f64 -- result:Vec3) {
 	Vec3 {
 		x = v <<x s *
@@ -621,7 +621,7 @@ pub def (v:Vec3) scale(s:f64 -- result:Vec3) {
 /// Dot product with another Vec3.
 /// @param other Vec3 Other vector
 /// @return result f64 Dot product
-/// @example v3 other3 dot -> d
+/// @example V3 Other3 dot -> D
 pub def (v:Vec3) dot(other:Vec3 -- result:f64) {
 	v <<x other <<x * v <<y other <<y * + v <<z other <<z * +
 }
@@ -629,7 +629,7 @@ pub def (v:Vec3) dot(other:Vec3 -- result:f64) {
 /// Cross product with another Vec3.
 /// @param other Vec3 Other vector
 /// @return result Vec3 Cross product (v x other)
-/// @example v3 other3 cross -> c
+/// @example V3 Other3 cross -> C
 pub def (v:Vec3) cross(other:Vec3 -- result:Vec3) {
 	Vec3 {
 		x = v <<y other <<z * v <<z other <<y * -
@@ -640,21 +640,21 @@ pub def (v:Vec3) cross(other:Vec3 -- result:Vec3) {
 
 /// Length (magnitude) of this vector.
 /// @return result f64 Length of vector
-/// @example v3 length -> len
+/// @example V3 length -> Len
 pub fn (v:Vec3) length( -- result:f64) {
 	v <<x v <<x * v <<y v <<y * + v <<z v <<z * + math::sqrt
 }
 
 /// Squared length of this vector (avoids sqrt).
 /// @return result f64 Squared length of vector
-/// @example v3 length_sq -> len_sq
+/// @example V3 length_sq -> LenSq
 pub fn (v:Vec3) length_sq( -- result:f64) {
 	v <<x v <<x * v <<y v <<y * + v <<z v <<z * +
 }
 
 /// Normalize this vector to unit length.
 /// @return result Vec3 Unit vector in same direction
-/// @example v3 normalize -> unit
+/// @example V3 normalize -> Unit
 pub fn (v:Vec3) normalize( -- result:Vec3) {
 	v <<x v <<x * v <<y v <<y * + v <<z v <<z * + math::sqrt -> mag
 	mag 0.0 > if {
@@ -671,7 +671,7 @@ pub fn (v:Vec3) normalize( -- result:Vec3) {
 
 /// Negate this vector.
 /// @return result Vec3 Negated vector
-/// @example v3 neg -> neg_v
+/// @example V3 neg -> NegV
 pub fn (v:Vec3) neg( -- result:Vec3) {
 	Vec3 {
 		x = v <<x neg
@@ -684,7 +684,7 @@ pub fn (v:Vec3) neg( -- result:Vec3) {
 /// @param other Vec3 End vector
 /// @param t f64 Interpolation factor (0.0 to 1.0)
 /// @return result Vec3 Interpolated vector
-/// @example v3 other3 0.5 lerp -> mid
+/// @example V3 Other3 0.5 lerp -> Mid
 pub def (v:Vec3) lerp(other:Vec3 t:f64 -- result:Vec3) {
 	Vec3 {
 		x = v <<x other <<x v <<x - t * +
@@ -696,7 +696,7 @@ pub def (v:Vec3) lerp(other:Vec3 t:f64 -- result:Vec3) {
 /// Reflect this vector around a normal.
 /// @param n Vec3 Normal vector
 /// @return result Vec3 Reflected vector
-/// @example v3 normal reflect -> reflected
+/// @example V3 Normal reflect -> Reflected
 pub def (v:Vec3) reflect(n:Vec3 -- result:Vec3) {
 	v <<x n <<x * v <<y n <<y * + v <<z n <<z * + 2.0 * -> factor
 	Vec3 {
@@ -709,7 +709,7 @@ pub def (v:Vec3) reflect(n:Vec3 -- result:Vec3) {
 /// Distance to another Vec3.
 /// @param other Vec3 Other point
 /// @return result f64 Distance between points
-/// @example v3 other3 distance -> d
+/// @example V3 Other3 distance -> D
 pub def (v:Vec3) distance(other:Vec3 -- result:f64) {
 	v <<x other <<x - dup *
 	v <<y other <<y - dup * +
@@ -720,7 +720,7 @@ pub def (v:Vec3) distance(other:Vec3 -- result:f64) {
 /// Angle between this vector and another. 0 if either vector has zero length.
 /// @param other Vec3 Other vector
 /// @return result f64 Angle in radians [0, π]
-/// @example v3 other3 angle_between -> a
+/// @example V3 Other3 angle_between -> A
 pub def (v:Vec3) angle_between(other:Vec3 -- result:f64) {
 	v <<x other <<x * v <<y other <<y * + v <<z other <<z * + -> dot_val
 	v <<x v <<x * v <<y v <<y * + v <<z v <<z * + math::sqrt -> v_len
@@ -808,7 +808,7 @@ pub struct Vec4 {
 
 /// Create a Vec4 with all components set to zero.
 /// @return v Vec4 Zero vector (0, 0, 0, 0)
-/// @example math::vec4_zero -> v
+/// @example math::vec4_zero -> V
 pub fn vec4_zero( -- v:Vec4) {
 	Vec4 {
 		x = 0.0
@@ -820,7 +820,7 @@ pub fn vec4_zero( -- v:Vec4) {
 
 /// Create a Vec4 with all components set to one.
 /// @return v Vec4 One vector (1, 1, 1, 1)
-/// @example math::vec4_one -> v
+/// @example math::vec4_one -> V
 pub fn vec4_one( -- v:Vec4) {
 	Vec4 {
 		x = 1.0
@@ -833,7 +833,7 @@ pub fn vec4_one( -- v:Vec4) {
 /// Add another Vec4 to this vector.
 /// @param other Vec4 Vector to add
 /// @return result Vec4 Sum of vectors
-/// @example v4 other4 add -> sum
+/// @example V4 Other4 add -> Sum
 pub def (v:Vec4) add(other:Vec4 -- result:Vec4) {
 	Vec4 {
 		x = v <<x other <<x +
@@ -846,7 +846,7 @@ pub def (v:Vec4) add(other:Vec4 -- result:Vec4) {
 /// Subtract another Vec4 from this vector.
 /// @param other Vec4 Vector to subtract
 /// @return result Vec4 Difference of vectors
-/// @example v4 other4 subtract -> diff
+/// @example V4 Other4 subtract -> Diff
 pub def (v:Vec4) subtract(other:Vec4 -- result:Vec4) {
 	Vec4 {
 		x = v <<x other <<x -
@@ -859,7 +859,7 @@ pub def (v:Vec4) subtract(other:Vec4 -- result:Vec4) {
 /// Multiply this vector by a scalar.
 /// @param s f64 Scalar multiplier
 /// @return result Vec4 Scaled vector
-/// @example v4 2.0 scale -> scaled
+/// @example V4 2.0 scale -> Scaled
 pub def (v:Vec4) scale(s:f64 -- result:Vec4) {
 	Vec4 {
 		x = v <<x s *
@@ -872,21 +872,21 @@ pub def (v:Vec4) scale(s:f64 -- result:Vec4) {
 /// Dot product with another Vec4.
 /// @param other Vec4 Other vector
 /// @return result f64 Dot product
-/// @example v4 other4 dot -> d
+/// @example V4 Other4 dot -> D
 pub def (v:Vec4) dot(other:Vec4 -- result:f64) {
 	v <<x other <<x * v <<y other <<y * + v <<z other <<z * + v <<w other <<w * +
 }
 
 /// Length (magnitude) of this vector.
 /// @return result f64 Length of vector
-/// @example v4 length -> len
+/// @example V4 length -> Len
 pub fn (v:Vec4) length( -- result:f64) {
 	v <<x v <<x * v <<y v <<y * + v <<z v <<z * + v <<w v <<w * + math::sqrt
 }
 
 /// Normalize this vector to unit length.
 /// @return result Vec4 Unit vector in same direction
-/// @example v4 normalize -> unit
+/// @example V4 normalize -> Unit
 pub fn (v:Vec4) normalize( -- result:Vec4) {
 	v <<x v <<x * v <<y v <<y * + v <<z v <<z * + v <<w v <<w * + math::sqrt -> mag
 	mag 0.0 > if {
@@ -904,14 +904,14 @@ pub fn (v:Vec4) normalize( -- result:Vec4) {
 
 /// Squared length of this vector (avoids sqrt).
 /// @return result f64 Squared length of vector
-/// @example v4 length_sq -> len_sq
+/// @example V4 length_sq -> LenSq
 pub fn (v:Vec4) length_sq( -- result:f64) {
 	v <<x v <<x * v <<y v <<y * + v <<z v <<z * + v <<w v <<w * +
 }
 
 /// Negate this vector.
 /// @return result Vec4 Negated vector
-/// @example v4 neg -> neg_v
+/// @example V4 neg -> NegV
 pub fn (v:Vec4) neg( -- result:Vec4) {
 	Vec4 {
 		x = v <<x neg
@@ -925,7 +925,7 @@ pub fn (v:Vec4) neg( -- result:Vec4) {
 /// @param other Vec4 End vector
 /// @param t f64 Interpolation factor (0.0 to 1.0)
 /// @return result Vec4 Interpolated vector
-/// @example v4 other4 0.5 lerp -> mid
+/// @example V4 Other4 0.5 lerp -> Mid
 pub def (v:Vec4) lerp(other:Vec4 t:f64 -- result:Vec4) {
 	Vec4 {
 		x = v <<x other <<x v <<x - t * +
@@ -954,7 +954,7 @@ pub struct Quat {
 
 /// Create identity quaternion (no rotation).
 /// @return q Quat Identity quaternion
-/// @example math::quat_identity -> q
+/// @example math::quat_identity -> Q
 pub fn quat_identity( -- q:Quat) {
 	Quat {
 		w = 1.0
@@ -967,7 +967,7 @@ pub fn quat_identity( -- q:Quat) {
 /// Quaternion multiplication.
 /// @param other Quat Quaternion to multiply with
 /// @return result Quat Product of this and other
-/// @example q other_q mul -> product
+/// @example Q OtherQ mul -> Product
 pub def (q:Quat) mul(other:Quat -- result:Quat) {
 	Quat {
 		w = q <<w other <<w * q <<x other <<x * - q <<y other <<y * - q <<z other <<z * -
@@ -979,7 +979,7 @@ pub def (q:Quat) mul(other:Quat -- result:Quat) {
 
 /// Conjugate of this quaternion.
 /// @return result Quat Conjugate quaternion
-/// @example q conjugate -> q_conj
+/// @example Q conjugate -> QConj
 pub fn (q:Quat) conjugate( -- result:Quat) {
 	Quat {
 		w = q <<w
@@ -991,14 +991,14 @@ pub fn (q:Quat) conjugate( -- result:Quat) {
 
 /// Length (magnitude) of this quaternion.
 /// @return result f64 Length of quaternion
-/// @example q length -> len
+/// @example Q length -> Len
 pub fn (q:Quat) length( -- result:f64) {
 	q <<w q <<w * q <<x q <<x * + q <<y q <<y * + q <<z q <<z * + math::sqrt
 }
 
 /// Normalize this quaternion to unit length.
 /// @return result Quat Unit quaternion
-/// @example q normalize -> unit_q
+/// @example Q normalize -> UnitQ
 pub fn (q:Quat) normalize( -- result:Quat) {
 	q <<w q <<w * q <<x q <<x * + q <<y q <<y * + q <<z q <<z * + math::sqrt -> mag
 	mag 0.0 > if {
@@ -1017,14 +1017,14 @@ pub fn (q:Quat) normalize( -- result:Quat) {
 /// Dot product with another quaternion.
 /// @param other Quat Other quaternion
 /// @return result f64 Dot product
-/// @example q other_q dot -> d
+/// @example Q OtherQ dot -> D
 pub def (q:Quat) dot(other:Quat -- result:f64) {
 	q <<w other <<w * q <<x other <<x * + q <<y other <<y * + q <<z other <<z * +
 }
 
 /// Inverse of this quaternion.
 /// @return result Quat Inverse quaternion
-/// @example q inverse -> q_inv
+/// @example Q inverse -> QInv
 pub fn (q:Quat) inverse( -- result:Quat) {
 	q <<w q <<w * q <<x q <<x * + q <<y q <<y * + q <<z q <<z * + -> len_sq
 	len_sq 0.0 > if {
@@ -1050,7 +1050,7 @@ pub fn (q:Quat) length_sq( -- result:f64) {
 /// @param other Quat End quaternion
 /// @param t f64 Interpolation factor (0.0 to 1.0)
 /// @return result Quat Interpolated quaternion
-/// @example q other_q 0.5 slerp -> mid
+/// @example Q OtherQ 0.5 slerp -> Mid
 pub def (q:Quat) slerp(other:Quat t:f64 -- result:Quat) {
 	q <<w other <<w * q <<x other <<x * + q <<y other <<y * + q <<z other <<z * + -> dot_val
 	dot_val 0.0 < if {
@@ -1094,7 +1094,7 @@ pub def (q:Quat) slerp(other:Quat t:f64 -- result:Quat) {
 /// Rotate a Vec3 by this quaternion.
 /// @param v Vec3 Vector to rotate
 /// @return result Vec3 Rotated vector
-/// @example q point rotate_vec3 -> rotated
+/// @example Q Point rotate_vec3 -> Rotated
 pub def (q:Quat) rotate_vec3(v:Vec3 -- result:Vec3) {
 	q <<x 2.0 * -> qx2
 	q <<y 2.0 * -> qy2
@@ -1119,7 +1119,7 @@ pub def (q:Quat) rotate_vec3(v:Vec3 -- result:Vec3) {
 /// @param axis Vec3 Rotation axis (should be normalized)
 /// @param angle f64 Rotation angle in radians
 /// @return result Quat Rotation quaternion
-/// @example axis 1.57 math::quat_from_axis_angle -> q
+/// @example Axis 1.57 math::quat_from_axis_angle -> Q
 pub def quat_from_axis_angle(axis:Vec3 angle:f64 -- result:Quat) {
 	angle 0.5 * -> half_angle
 	half_angle math::sin -> s
@@ -1136,7 +1136,7 @@ pub def quat_from_axis_angle(axis:Vec3 angle:f64 -- result:Quat) {
 /// @param yaw f64 Rotation around Y axis (radians)
 /// @param roll f64 Rotation around Z axis (radians)
 /// @return result Quat Rotation quaternion
-/// @example 0.0 1.57 0.0 math::quat_from_euler -> q
+/// @example 0.0 1.57 0.0 math::quat_from_euler -> Q
 pub def quat_from_euler(pitch:f64 yaw:f64 roll:f64 -- result:Quat) {
 	pitch 0.5 * -> hp
 	yaw 0.5 * -> hy
@@ -1197,7 +1197,7 @@ pub struct Mat4 {
 
 /// Create identity Mat4.
 /// @return m Mat4 Identity matrix
-/// @example math::mat4_identity -> m
+/// @example math::mat4_identity -> M
 pub fn mat4_identity( -- m:Mat4) {
 	Mat4 {
 		m00 = 1.0
@@ -1221,7 +1221,7 @@ pub fn mat4_identity( -- m:Mat4) {
 
 /// Create zero Mat4.
 /// @return m Mat4 Zero matrix
-/// @example math::mat4_zero -> m
+/// @example math::mat4_zero -> M
 pub fn mat4_zero( -- m:Mat4) {
 	Mat4 {
 		m00 = 0.0
@@ -1245,7 +1245,7 @@ pub fn mat4_zero( -- m:Mat4) {
 
 /// Transpose this matrix.
 /// @return result Mat4 Transposed matrix
-/// @example m transpose -> m_t
+/// @example M transpose -> MT
 pub fn (m:Mat4) transpose( -- result:Mat4) {
 	Mat4 {
 		m00 = m <<m00
@@ -1272,7 +1272,7 @@ pub fn (m:Mat4) transpose( -- result:Mat4) {
 /// @param y_v f64 Y translation
 /// @param z_v f64 Z translation
 /// @return m Mat4 Translation matrix
-/// @example 1.0 1.0 1.0 math::mat4_translation -> m
+/// @example 1.0 1.0 1.0 math::mat4_translation -> M
 pub def mat4_translation(x_v:f64 y_v:f64 z_v:f64 -- m:Mat4) {
 	Mat4 {
 		m00 = 1.0
@@ -1299,7 +1299,7 @@ pub def mat4_translation(x_v:f64 y_v:f64 z_v:f64 -- m:Mat4) {
 /// @param sy_v f64 Y scale factor
 /// @param sz_v f64 Z scale factor
 /// @return m Mat4 Scale matrix
-/// @example 1.0 1.0 1.0 math::mat4_scaling -> m
+/// @example 1.0 1.0 1.0 math::mat4_scaling -> M
 pub def mat4_scaling(sx_v:f64 sy_v:f64 sz_v:f64 -- m:Mat4) {
 	Mat4 {
 		m00 = sx_v
@@ -1324,7 +1324,7 @@ pub def mat4_scaling(sx_v:f64 sy_v:f64 sz_v:f64 -- m:Mat4) {
 /// Create rotation Mat4 around X axis.
 /// @param angle f64 Rotation angle in radians
 /// @return m Mat4 Rotation matrix
-/// @example 1.57 math::mat4_rotation_x -> m
+/// @example 1.57 math::mat4_rotation_x -> M
 pub def mat4_rotation_x(angle:f64 -- m:Mat4) {
 	angle math::cos -> c
 	angle math::sin -> s
@@ -1351,7 +1351,7 @@ pub def mat4_rotation_x(angle:f64 -- m:Mat4) {
 /// Create rotation Mat4 around Y axis.
 /// @param angle f64 Rotation angle in radians
 /// @return m Mat4 Rotation matrix
-/// @example 1.57 math::mat4_rotation_y -> m
+/// @example 1.57 math::mat4_rotation_y -> M
 pub def mat4_rotation_y(angle:f64 -- m:Mat4) {
 	angle math::cos -> c
 	angle math::sin -> s
@@ -1378,7 +1378,7 @@ pub def mat4_rotation_y(angle:f64 -- m:Mat4) {
 /// Create rotation Mat4 around Z axis.
 /// @param angle f64 Rotation angle in radians
 /// @return m Mat4 Rotation matrix
-/// @example 1.57 math::mat4_rotation_z -> m
+/// @example 1.57 math::mat4_rotation_z -> M
 pub def mat4_rotation_z(angle:f64 -- m:Mat4) {
 	angle math::cos -> c
 	angle math::sin -> s
@@ -1405,7 +1405,7 @@ pub def mat4_rotation_z(angle:f64 -- m:Mat4) {
 /// Matrix multiplication.
 /// @param other Mat4 Matrix to multiply with
 /// @return result Mat4 Product of matrices (m * other)
-/// @example m other_m mul -> product
+/// @example M OtherM mul -> Product
 pub def (m:Mat4) mul(other:Mat4 -- result:Mat4) {
 	Mat4 {
 		m00 = m <<m00 other <<m00 * m <<m10 other <<m01 * + m <<m20 other <<m02 * + m <<m30 other <<m03 * +
@@ -1429,7 +1429,7 @@ pub def (m:Mat4) mul(other:Mat4 -- result:Mat4) {
 
 /// Matrix determinant.
 /// @return result f64 Determinant of matrix
-/// @example m determinant -> det
+/// @example M determinant -> Det
 pub fn (m:Mat4) determinant( -- result:f64) {
 	// Compute 2x2 determinants for submatrices
 	m <<m22 m <<m33 * m <<m23 m <<m32 * - -> s0
@@ -1451,7 +1451,7 @@ pub fn (m:Mat4) determinant( -- result:f64) {
 
 /// Matrix inverse.
 /// @return result Mat4 Inverse matrix (returns identity if singular)
-/// @example m inverse -> m_inv
+/// @example M inverse -> MInv
 pub fn (m:Mat4) inverse( -- result:Mat4) {
 	// Compute 2x2 determinants for bottom-right
 	m <<m22 m <<m33 * m <<m23 m <<m32 * - -> s0
@@ -1521,7 +1521,7 @@ pub fn (m:Mat4) inverse( -- result:Mat4) {
 /// Transform a Vec3 point by this matrix (w=1).
 /// @param v Vec3 Point to transform
 /// @return result Vec3 Transformed point
-/// @example m point transform_point -> transformed
+/// @example M Point transform_point -> Transformed
 pub def (m:Mat4) transform_point(v:Vec3 -- result:Vec3) {
 	m <<m00 v <<x * m <<m10 v <<y * + m <<m20 v <<z * + m <<m30 + -> rx
 	m <<m01 v <<x * m <<m11 v <<y * + m <<m21 v <<z * + m <<m31 + -> ry
@@ -1545,7 +1545,7 @@ pub def (m:Mat4) transform_point(v:Vec3 -- result:Vec3) {
 /// Transform a Vec4 by this matrix.
 /// @param v Vec4 Vector to transform
 /// @return result Vec4 Transformed vector
-/// @example m other4 transform_vec4 -> transformed
+/// @example M Other4 transform_vec4 -> Transformed
 pub def (m:Mat4) transform_vec4(v:Vec4 -- result:Vec4) {
 	Vec4 {
 		x = m <<m00 v <<x * m <<m10 v <<y * + m <<m20 v <<z * + m <<m30 v <<w * +
@@ -1560,7 +1560,7 @@ pub def (m:Mat4) transform_vec4(v:Vec4 -- result:Vec4) {
 /// @param target Vec3 Point to look at
 /// @param up Vec3 Up direction
 /// @return m Mat4 View matrix
-/// @example eye target up math::mat4_look_at -> view
+/// @example Eye Target Up math::mat4_look_at -> View
 pub def mat4_look_at(eye:Vec3 target:Vec3 up:Vec3 -- m:Mat4) {
 	eye <<x target <<x - -> fx
 	eye <<y target <<y - -> fy
@@ -1604,7 +1604,7 @@ pub def mat4_look_at(eye:Vec3 target:Vec3 up:Vec3 -- m:Mat4) {
 /// @param near f64 Near clipping plane
 /// @param far f64 Far clipping plane
 /// @return m Mat4 Perspective projection matrix
-/// @example 1.047 1.777 0.1 100.0 math::mat4_perspective -> proj
+/// @example 1.047 1.777 0.1 100.0 math::mat4_perspective -> Proj
 pub def mat4_perspective(fov:f64 aspect:f64 near:f64 far:f64 -- m:Mat4) {
 	fov 0.5 * math::tan -> tan_half_fov
 	1.0 tan_half_fov / -> f
@@ -1636,7 +1636,7 @@ pub def mat4_perspective(fov:f64 aspect:f64 near:f64 far:f64 -- m:Mat4) {
 /// @param near f64 Near clipping plane
 /// @param far f64 Far clipping plane
 /// @return m Mat4 Orthographic projection matrix
-/// @example -1.0 1.0 -1.0 1.0 0.1 100.0 math::mat4_orthographic -> proj
+/// @example -1.0 1.0 -1.0 1.0 0.1 100.0 math::mat4_orthographic -> Proj
 pub def mat4_orthographic(left:f64 right:f64 bottom:f64 top:f64 near:f64 far:f64 -- m:Mat4) {
 	Mat4 {
 		m00 = 2.0 right left - /
@@ -1661,7 +1661,7 @@ pub def mat4_orthographic(left:f64 right:f64 bottom:f64 top:f64 near:f64 far:f64
 /// Create rotation matrix from quaternion.
 /// @param q Quat Rotation quaternion
 /// @return m Mat4 Rotation matrix
-/// @example other_q math::mat4_from_quat -> rot_mat
+/// @example OtherQ math::mat4_from_quat -> RotMat
 pub def mat4_from_quat(q:Quat -- m:Mat4) {
 	q <<x 2.0 * -> x2
 	q <<y 2.0 * -> y2

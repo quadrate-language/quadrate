@@ -18,11 +18,11 @@ use regex
 fn main() {
     "h.*d" "hello world" regex::is_match! print nl   // 1
 
-    "[0-9]+" regex::compile! -> re
-    re "abc123def" regex::find -> end -> start
-    start print " " print end print nl              // 3 6
-    re "a1b22" "#" regex::replace print nl          // a#b#
-    re regex::release
+    "[0-9]+" regex::compile! -> Re
+    Re "abc123def" regex::find -> End -> Start
+    Start print " " print End print nl              // 3 6
+    Re "a1b22" "#" regex::replace print nl          // a#b#
+    Re regex::release
 }
 ```
 

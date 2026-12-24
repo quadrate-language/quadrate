@@ -30,7 +30,7 @@
       "params": [{"name": "bytes", "type": "i64", "description": "Number of bytes to allocate"}],
       "returns": [{"name": "address", "type": "ptr", "description": "Allocated memory address"}],
       "errors": [{"code": "ErrAlloc", "description": "Allocation failed"}, {"code": "ErrInvalidArg", "description": "Invalid size (negative)"}],
-      "examples": ["1024 mem::alloc! -> buf"]
+      "examples": ["1024 mem::alloc! -> Buf"]
     },
     {
       "name": "alloc_aligned",
@@ -50,7 +50,7 @@
       "params": [{"name": "address", "type": "ptr", "description": "Base address"}, {"name": "offset", "type": "i64", "description": "Byte offset from base, a multiple of AnySize"}],
       "returns": [],
       "errors": [],
-      "examples": ["buf idx mem::AnySize * mem::clear_any"]
+      "examples": ["Buf Idx mem::AnySize * mem::clear_any"]
     },
     {
       "name": "copy",
@@ -60,7 +60,7 @@
       "params": [{"name": "dst", "type": "ptr", "description": "Destination address"}, {"name": "src", "type": "ptr", "description": "Source address"}, {"name": "bytes", "type": "i64", "description": "Number of bytes to copy"}],
       "returns": [],
       "errors": [],
-      "examples": ["dst src 100 mem::copy"]
+      "examples": ["Dst Src 100 mem::copy"]
     },
     {
       "name": "fill",
@@ -70,7 +70,7 @@
       "params": [{"name": "value", "type": "i64", "description": "Fill value (0-255)"}, {"name": "address", "type": "ptr", "description": "Base address"}, {"name": "bytes", "type": "i64", "description": "Number of bytes to fill"}],
       "returns": [],
       "errors": [],
-      "examples": ["0xFF buf 1024 mem::fill"]
+      "examples": ["0xFF Buf 1024 mem::fill"]
     },
     {
       "name": "free",
@@ -80,7 +80,7 @@
       "params": [{"name": "address", "type": "ptr", "description": "Memory to free (null is safe)"}],
       "returns": [],
       "errors": [],
-      "examples": ["buf mem::free"]
+      "examples": ["Buf mem::free"]
     },
     {
       "name": "from_string",
@@ -90,7 +90,7 @@
       "params": [{"name": "text", "type": "str", "description": "Source string"}],
       "returns": [{"name": "buffer", "type": "ptr", "description": "Allocated buffer"}, {"name": "length", "type": "i64", "description": "String length"}],
       "errors": [],
-      "examples": ["\"hello\" mem::from_string -> buf len"]
+      "examples": ["\"hello\" mem::from_string -> Buf Len"]
     },
     {
       "name": "get_any",
@@ -100,7 +100,7 @@
       "params": [{"name": "address", "type": "ptr", "description": "Base address"}, {"name": "offset", "type": "i64", "description": "Byte offset from base, a multiple of AnySize"}],
       "returns": [{"name": "value", "type": "any", "description": "Stored value"}],
       "errors": [],
-      "examples": ["buf idx mem::AnySize * mem::get_any -> elem"]
+      "examples": ["Buf Idx mem::AnySize * mem::get_any -> Elem"]
     },
     {
       "name": "get_byte",
@@ -110,7 +110,7 @@
       "params": [{"name": "address", "type": "ptr", "description": "Base address"}, {"name": "offset", "type": "i64", "description": "Byte offset from base"}],
       "returns": [{"name": "value", "type": "i64", "description": "Byte value (0-255)"}],
       "errors": [],
-      "examples": ["buf 0 mem::get_byte -> b"]
+      "examples": ["Buf 0 mem::get_byte -> B"]
     },
     {
       "name": "get_f64",
@@ -120,7 +120,7 @@
       "params": [{"name": "address", "type": "ptr", "description": "Base address"}, {"name": "offset", "type": "i64", "description": "Byte offset from base"}],
       "returns": [{"name": "value", "type": "f64", "description": "Float value"}],
       "errors": [],
-      "examples": ["buf 0 mem::get_f64 -> x"]
+      "examples": ["Buf 0 mem::get_f64 -> X"]
     },
     {
       "name": "get_i16",
@@ -150,7 +150,7 @@
       "params": [{"name": "address", "type": "ptr", "description": "Base address"}, {"name": "offset", "type": "i64", "description": "Byte offset from base"}],
       "returns": [{"name": "value", "type": "i64", "description": "Integer value"}],
       "errors": [],
-      "examples": ["buf 0 mem::get_i64 -> n"]
+      "examples": ["Buf 0 mem::get_i64 -> N"]
     },
     {
       "name": "get_i8",
@@ -170,7 +170,7 @@
       "params": [{"name": "address", "type": "ptr", "description": "Base address"}, {"name": "offset", "type": "i64", "description": "Byte offset from base"}],
       "returns": [{"name": "value", "type": "ptr", "description": "Pointer value"}],
       "errors": [],
-      "examples": ["buf 0 mem::get_ptr -> p"]
+      "examples": ["Buf 0 mem::get_ptr -> P"]
     },
     {
       "name": "get_u16",
@@ -210,7 +210,7 @@
       "params": [{"name": "address", "type": "ptr", "description": "Pointer to check"}],
       "returns": [{"name": "not_null", "type": "i64", "description": "1 if not null, 0 otherwise"}],
       "errors": [],
-      "examples": ["buf mem::is_not_null print  // 1"]
+      "examples": ["Buf mem::is_not_null print  // 1"]
     },
     {
       "name": "is_null",
@@ -220,7 +220,7 @@
       "params": [{"name": "address", "type": "ptr", "description": "Pointer to check"}],
       "returns": [{"name": "is_null", "type": "i64", "description": "1 if null, 0 otherwise"}],
       "errors": [],
-      "examples": ["buf mem::is_null print  // 0"]
+      "examples": ["Buf mem::is_null print  // 0"]
     },
     {
       "name": "ptr_add",
@@ -240,7 +240,7 @@
       "params": [{"name": "address", "type": "ptr", "description": "Existing allocation (or null for new alloc)"}, {"name": "new_bytes", "type": "i64", "description": "New size in bytes"}],
       "returns": [{"name": "new_address", "type": "ptr", "description": "Reallocated memory address"}],
       "errors": [{"code": "ErrAlloc", "description": "Reallocation failed"}, {"code": "ErrInvalidArg", "description": "Invalid size (negative)"}],
-      "examples": ["buf 2048 mem::realloc! -> buf"]
+      "examples": ["Buf 2048 mem::realloc! -> Buf"]
     },
     {
       "name": "set_any",
@@ -250,7 +250,7 @@
       "params": [{"name": "value", "type": "any", "description": "Value to store"}, {"name": "address", "type": "ptr", "description": "Base address"}, {"name": "offset", "type": "i64", "description": "Byte offset from base, a multiple of AnySize"}],
       "returns": [],
       "errors": [],
-      "examples": ["elem buf idx mem::AnySize * mem::set_any"]
+      "examples": ["Elem Buf Idx mem::AnySize * mem::set_any"]
     },
     {
       "name": "set_byte",
@@ -260,7 +260,7 @@
       "params": [{"name": "value", "type": "i64", "description": "Byte value (0-255)"}, {"name": "address", "type": "ptr", "description": "Base address"}, {"name": "offset", "type": "i64", "description": "Byte offset from base"}],
       "returns": [],
       "errors": [],
-      "examples": ["65 buf 0 mem::set_byte"]
+      "examples": ["65 Buf 0 mem::set_byte"]
     },
     {
       "name": "set_f64",
@@ -270,7 +270,7 @@
       "params": [{"name": "value", "type": "f64", "description": "Float value"}, {"name": "address", "type": "ptr", "description": "Base address"}, {"name": "offset", "type": "i64", "description": "Byte offset from base"}],
       "returns": [],
       "errors": [],
-      "examples": ["3.14 buf 0 mem::set_f64"]
+      "examples": ["3.14 Buf 0 mem::set_f64"]
     },
     {
       "name": "set_i16",
@@ -300,7 +300,7 @@
       "params": [{"name": "value", "type": "i64", "description": "Integer value"}, {"name": "address", "type": "ptr", "description": "Base address"}, {"name": "offset", "type": "i64", "description": "Byte offset from base"}],
       "returns": [],
       "errors": [],
-      "examples": ["42 buf 0 mem::set_i64"]
+      "examples": ["42 Buf 0 mem::set_i64"]
     },
     {
       "name": "set_i8",
@@ -320,7 +320,7 @@
       "params": [{"name": "value", "type": "ptr", "description": "Pointer value"}, {"name": "address", "type": "ptr", "description": "Base address"}, {"name": "offset", "type": "i64", "description": "Byte offset from base"}],
       "returns": [],
       "errors": [],
-      "examples": ["other_buf buf 0 mem::set_ptr"]
+      "examples": ["OtherBuf Buf 0 mem::set_ptr"]
     },
     {
       "name": "set_u16",
@@ -360,7 +360,7 @@
       "params": [{"name": "buffer", "type": "ptr", "description": "Source buffer"}, {"name": "length", "type": "i64", "description": "Number of bytes"}],
       "returns": [{"name": "text", "type": "str", "description": "Null-terminated string"}],
       "errors": [],
-      "examples": ["buf len mem::to_string -> s"]
+      "examples": ["Buf Len mem::to_string -> S"]
     },
     {
       "name": "zero",
@@ -370,7 +370,7 @@
       "params": [{"name": "address", "type": "ptr", "description": "Base address"}, {"name": "bytes", "type": "i64", "description": "Number of bytes to zero"}],
       "returns": [],
       "errors": [],
-      "examples": ["buf 1024 mem::zero"]
+      "examples": ["Buf 1024 mem::zero"]
     }
   ]
 }

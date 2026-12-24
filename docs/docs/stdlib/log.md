@@ -2,7 +2,7 @@
 
 <!-- doccheck: page-context use log -->
 
-<!-- doccheck: page-setup log::new! -> logger -->
+<!-- doccheck: page-setup log::new! -> Log -->
 
 Logging module - structured logging with levels and rotation.
 
@@ -19,26 +19,26 @@ Provides:
 
     fn main() {
         // Create logger
-        log::new! -> logger
+        log::new! -> Log
 
         // Basic logging
-        logger "server started" log::info
-        logger "connection failed" log::error
+        Log "server started" log::info
+        Log "connection failed" log::error
 
         // Set minimum level
-        logger log::LevelWarn log::set_level
+        Log log::LevelWarn log::set_level
 
         // Add file output with rotation
-        logger "/var/log/app.log" log::RotateDaily 0 7 log::add_file_rotate!
+        Log "/var/log/app.log" log::RotateDaily 0 7 log::add_file_rotate!
 
         // Structured logging with key-value pairs
-        logger "user login" "user" "alice" "ip" "192.168.1.1" 2 log::info_kv
+        Log "user login" "user" "alice" "ip" "192.168.1.1" 2 log::info_kv
 
         // JSON format
-        logger log::FormatJson log::set_format
+        Log log::FormatJson log::set_format
 
         // Cleanup
-        logger log::free
+        Log log::free
     }
 
 ## Constants
@@ -85,7 +85,7 @@ Create a new logger.  By default logs to stdout at Info level in text format.
 **Example:**
 
 ```qd
-log::new!  // logger
+log::new!  // Log
 ```
 
 ### Methods
@@ -107,7 +107,7 @@ Add file output (no rotation).
 **Example:**
 
 ```qd
-logger "/var/log/app.log" log::add_file!
+Log "/var/log/app.log" log::add_file!
 ```
 
 ---
@@ -132,7 +132,7 @@ Add file output with rotation.
 **Example:**
 
 ```qd
-logger "/var/log/app.log" log::RotateDaily 0 7 log::add_file_rotate!
+Log "/var/log/app.log" log::RotateDaily 0 7 log::add_file_rotate!
 ```
 
 ---
@@ -146,7 +146,7 @@ Check and perform rotation if needed.  Called automatically before each log, but
 **Example:**
 
 ```qd
-logger log::check_rotate
+Log log::check_rotate
 ```
 
 ---
@@ -164,7 +164,7 @@ Log a debug message.
 **Example:**
 
 ```qd
-logger "processing item" log::debug
+Log "processing item" log::debug
 ```
 
 ---
@@ -178,7 +178,7 @@ Disable stdout output.
 **Example:**
 
 ```qd
-logger log::disable_stdout
+Log log::disable_stdout
 ```
 
 ---
@@ -192,7 +192,7 @@ Enable stdout output (default).
 **Example:**
 
 ```qd
-logger log::enable_stdout
+Log log::enable_stdout
 ```
 
 ---
@@ -210,7 +210,7 @@ Log an error message.
 **Example:**
 
 ```qd
-logger "connection failed" log::error
+Log "connection failed" log::error
 ```
 
 ---
@@ -224,7 +224,7 @@ Flush all outputs.
 **Example:**
 
 ```qd
-logger log::flush
+Log log::flush
 ```
 
 ---
@@ -238,7 +238,7 @@ Free logger resources.
 **Example:**
 
 ```qd
-logger log::free
+Log log::free
 ```
 
 ---
@@ -256,7 +256,7 @@ Get current log level.
 **Example:**
 
 ```qd
-logger log::get_level  // level
+Log log::get_level  // Level
 ```
 
 ---
@@ -274,7 +274,7 @@ Log an info message.
 **Example:**
 
 ```qd
-logger "server started" log::info
+Log "server started" log::info
 ```
 
 ---
@@ -293,7 +293,7 @@ Log a message at specified level. A level other than LevelDebug, LevelInfo, Leve
 **Example:**
 
 ```qd
-logger log::LevelInfo "custom message" log::log
+Log log::LevelInfo "custom message" log::log
 ```
 
 ---
@@ -311,7 +311,7 @@ Set output format.
 **Example:**
 
 ```qd
-logger log::FormatJson log::set_format
+Log log::FormatJson log::set_format
 ```
 
 ---
@@ -329,7 +329,7 @@ Set minimum log level.  Messages below this level are ignored.
 **Example:**
 
 ```qd
-logger log::LevelWarn log::set_level
+Log log::LevelWarn log::set_level
 ```
 
 ---
@@ -347,6 +347,6 @@ Log a warning message.
 **Example:**
 
 ```qd
-logger "connection timeout" log::warn
+Log "connection timeout" log::warn
 ```
 

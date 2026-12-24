@@ -4,15 +4,15 @@
 
 <!-- doccheck: page-context use mem -->
 
-<!-- doccheck: page-setup rand::new -> rng -->
+<!-- doccheck: page-setup rand::new -> Gen -->
 
-<!-- doccheck: page-setup 32 mem::alloc! -> arr -->
+<!-- doccheck: page-setup 32 mem::alloc! -> Arr -->
 
-<!-- doccheck: page-setup 32 mem::alloc! -> src -->
+<!-- doccheck: page-setup 32 mem::alloc! -> Src -->
 
-<!-- doccheck: page-setup 32 mem::alloc! -> dst -->
+<!-- doccheck: page-setup 32 mem::alloc! -> Dst -->
 
-<!-- doccheck: page-setup 4 -> len -->
+<!-- doccheck: page-setup 4 -> Len -->
 
 Random number generation using xorshift64* algorithm.
 Fast, high-quality PRNG suitable for most applications.
@@ -38,7 +38,7 @@ Get a cryptographically secure random 64-bit value directly from the OS entropy 
 **Example:**
 
 ```qd
-rand::secure_i64  // token
+rand::secure_i64  // Token
 ```
 ## Rng
 
@@ -65,7 +65,7 @@ Create a new RNG seeded from current time. NOT cryptographically secure (guessab
 **Example:**
 
 ```qd
-rand::new  // rng
+rand::new  // Gen
 ```
 
 ---
@@ -83,7 +83,7 @@ Create a new RNG seeded from the OS entropy pool. The seed is unpredictable, but
 **Example:**
 
 ```qd
-rand::secure  // rng
+rand::secure  // Gen
 ```
 
 ---
@@ -105,7 +105,7 @@ Create a new RNG with specific seed.
 **Example:**
 
 ```qd
-12345 rand::with_seed  // rng
+12345 rand::with_seed  // Gen
 ```
 
 ### Methods
@@ -124,7 +124,7 @@ Generate random boolean.
 **Example:**
 
 ```qd
-rng rand::boolean  // rng b
+Gen rand::boolean  // Gen B
 ```
 
 ---
@@ -148,7 +148,7 @@ Pick a random element from array.
 **Example:**
 
 ```qd
-rng arr len rand::choice  // rng val
+Gen Arr Len rand::choice  // Gen Val
 ```
 
 ---
@@ -171,7 +171,7 @@ Generate random f64 from exponential distribution.
 **Example:**
 
 ```qd
-rng 1.0 rand::exponential  // rng n
+Gen 1.0 rand::exponential  // Gen N
 ```
 
 ---
@@ -190,7 +190,7 @@ Generate random f64 in range [0.0, 1.0).
 **Example:**
 
 ```qd
-rng rand::float  // rng f
+Gen rand::float  // Gen F
 ```
 
 ---
@@ -214,7 +214,7 @@ Generate random f64 in range [min, max).
 **Example:**
 
 ```qd
-rng 0.0 10.0 rand::float_range  // rng f
+Gen 0.0 10.0 rand::float_range  // Gen F
 ```
 
 ---
@@ -237,7 +237,7 @@ Generate random i64 in range [0, max).
 **Example:**
 
 ```qd
-rng 100 rand::int  // rng n
+Gen 100 rand::int  // Gen N
 ```
 
 ---
@@ -256,7 +256,7 @@ Generate next random i64.
 **Example:**
 
 ```qd
-rng rand::next  // rng n
+Gen rand::next  // Gen N
 ```
 
 ---
@@ -275,7 +275,7 @@ Generate random f64 from standard normal distribution (mean=0, stddev=1). Uses B
 **Example:**
 
 ```qd
-rng rand::normal  // rng n
+Gen rand::normal  // Gen N
 ```
 
 ---
@@ -299,7 +299,7 @@ Generate random f64 from normal distribution with given mean and stddev.
 **Example:**
 
 ```qd
-rng 100.0 15.0 rand::normal_params  // rng n
+Gen 100.0 15.0 rand::normal_params  // Gen N
 ```
 
 ---
@@ -323,7 +323,7 @@ Generate random i64 in range [min, max).
 **Example:**
 
 ```qd
-rng 10 20 rand::range  // rng n
+Gen 10 20 rand::range  // Gen N
 ```
 
 ---
@@ -348,7 +348,7 @@ Pick n random elements from array without replacement. Uses partial Fisher-Yates
 **Example:**
 
 ```qd
-rng src 10 dst 3 rand::sample  // rng
+Gen Src 10 Dst 3 rand::sample  // Gen
 ```
 
 ---
@@ -371,6 +371,6 @@ Shuffle array in place using Fisher-Yates algorithm.
 **Example:**
 
 ```qd
-rng arr len rand::shuffle  // rng
+Gen Arr Len rand::shuffle  // Gen
 ```
 

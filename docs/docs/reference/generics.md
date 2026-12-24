@@ -48,8 +48,8 @@ fn exchange<T>(a:T b:T -- b:T a:T) {
 
 fn main() {
     10 20 exchange      // the stack is now 20 10
-    -> top -> below
-    below print " " print top print nl  // 20 10
+    -> Top -> Below
+    Below print " " print Top print nl  // 20 10
 }
 ```
 
@@ -71,10 +71,10 @@ The `[n]T` literal creates typed arrays, and `T` may be a type parameter:
 
 ```qd
 fn main() {
-    [5]i64 -> ints    // Integer array
-    [5]f64 -> floats  // Float array
-    [5]str -> strings // String array
-    [5]ptr -> ptrs    // Raw-memory array
+    [5]i64 -> Ints    // Integer array
+    [5]f64 -> Floats  // Float array
+    [5]str -> Strings // String array
+    [5]ptr -> Ptrs    // Raw-memory array
 }
 ```
 

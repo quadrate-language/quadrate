@@ -93,9 +93,9 @@ So a variant is built the way any word is called, from what is on the stack, and
 one:
 
 ```qd
-1.0 Expr::Num 2.0 Expr::Num Expr::Add -> e     // 1 + 2
-[1.0 2.0 3.0] -> xs
-xs 0 nth Option::Some                           // Option<f64>
+1.0 Expr::Num 2.0 Expr::Num Expr::Add -> E     // 1 + 2
+[1.0 2.0 3.0] -> Xs
+Xs 0 nth Option::Some                           // Option<f64>
 ```
 
 The type parameters of a generic union are inferred from the fields, as a generic function's are
@@ -113,10 +113,10 @@ removing.
 variant's fields pushed in declaration order:
 
 ```qd
-e switch {
+E switch {
 	Expr::Num { }                          // ( value )
-	Expr::Add { -> r -> l  l eval r eval + }
-	Expr::Mul { -> r -> l  l eval r eval * }
+	Expr::Add { -> R -> L  L eval R eval + }
+	Expr::Mul { -> R -> L  L eval R eval * }
 	Expr::Neg { eval neg }
 }
 ```
@@ -176,7 +176,7 @@ fixed effects:
 
 ```qd
 // [ some-quot ] [ none-quot ] either
-xs 3 find [ print nl ] [ "absent" print nl ] either
+Xs 3 find [ print nl ] [ "absent" print nl ] either
 ```
 
 ## Examples
@@ -205,8 +205,8 @@ fn main() {
 def eval(e:Expr -- v:f64) {
 	e switch {
 		Expr::Num { }
-		Expr::Add { -> r -> l  l eval r eval + }
-		Expr::Mul { -> r -> l  l eval r eval * }
+		Expr::Add { -> R -> L  L eval R eval + }
+		Expr::Mul { -> R -> L  L eval R eval * }
 		Expr::Neg { eval neg }
 	}
 }
@@ -256,9 +256,9 @@ pub union Value {
 fallible calls later return a `Result`:
 
 ```qd
-text strconv::parse_int switch {      // if parse_int returned Result<i64>
-	Result::Ok { -> port  port listen }
-	Result::Fail { -> msg -> code  msg print nl }
+Text strconv::parse_int switch {      // if parse_int returned Result<i64>
+	Result::Ok { -> Port  Port listen }
+	Result::Fail { -> Msg -> Code  Msg print nl }
 }
 ```
 

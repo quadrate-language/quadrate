@@ -24,41 +24,41 @@ import "interrupts.o" as "hw" {
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------
-const VGA_BASE = 0xB8000
-const VGA_COLS = 80
-const VGA_ROWS = 25
-const ATTR_WHITE = 0x0F
-const BLANK = 0x0F20
+const VgaBase = 0xB8000
+const VgaCols = 80
+const VgaRows = 25
+const AttrWhite = 0x0F
+const Blank = 0x0F20
 
-const PIC1_CMD = 0x20
-const PIC1_DATA = 0x21
-const PIC2_CMD = 0xA0
-const PIC2_DATA = 0xA1
-const PIC_EOI = 0x20
-const ICW1_INIT = 0x11
-const ICW4_8086 = 0x01
+const Pic1Cmd = 0x20
+const Pic1Data = 0x21
+const Pic2Cmd = 0xA0
+const Pic2Data = 0xA1
+const PicEoi = 0x20
+const Icw1Init = 0x11
+const Icw4Mode8086 = 0x01
 
-const SEG_KCODE = 0x08
-const IDT_PRESENT_INT32 = 0x8E
+const SegKcode = 0x08
+const IdtPresentInt32 = 0x8E
 
 // Scancodes
-const SC_BACKSPACE = 0x0E
-const SC_ENTER = 0x1C
+const ScBackspace = 0x0E
+const ScEnter = 0x1C
 
 // ---------------------------------------------------------------------------
 // VGA text mode: 80x25 cells of a character byte and an attribute byte
 // ---------------------------------------------------------------------------
-fn at(row:i64 col:i64 -- i:i64) { swap VGA_COLS * + }
-fn cell(i:i64 -- addr:i64) { 2 * VGA_BASE + }
-fn vga_put(row:i64 col:i64 ch:i64 -- ) { rrot at cell tuck 0 rot sys::st8 1 ATTR_WHITE sys::st8 }
-fn blank(i:i64 -- ) { cell 0 BLANK sys::st16 }
-fn vga_clear() { 0 VGA_COLS VGA_ROWS * fn { dup blank 1 + } times drop }
+fn at(row:i64 col:i64 -- i:i64) { swap VgaCols * + }
+fn cell(i:i64 -- addr:i64) { 2 * VgaBase + }
+fn vga_put(row:i64 col:i64 ch:i64 -- ) { rrot at cell tuck 0 rot sys::st8 1 AttrWhite sys::st8 }
+fn blank(i:i64 -- ) { cell 0 Blank sys::st16 }
+fn vga_clear() { 0 VgaCols VgaRows * fn { dup blank 1 + } times drop }
 
 // The cell a row below, moved up into this one
-fn lift(i:i64 -- ) { dup VGA_COLS + cell 0 sys::ld16 swap cell 0 rot sys::st16 }
+fn lift(i:i64 -- ) { dup VgaCols + cell 0 sys::ld16 swap cell 0 rot sys::st16 }
 fn vga_scroll() {
-	0 VGA_COLS VGA_ROWS 1 - * fn { dup lift 1 + } times drop
-	VGA_ROWS 1 - VGA_COLS * VGA_COLS fn { dup blank 1 + } times drop
+	0 VgaCols VgaRows 1 - * fn { dup lift 1 + } times drop
+	VgaRows 1 - VgaCols * VgaCols fn { dup blank 1 + } times drop
 }
 
 // ---------------------------------------------------------------------------
@@ -70,8 +70,8 @@ fn cursor( -- row:i64 col:i64) { cursor_get_row cursor_get_col }
 fn cursor_set(row:i64 col:i64 -- ) { hw::cursor_col_addr 0 rot sys::st64 hw::cursor_row_addr 0 rot sys::st64 }
 
 // A row past the last scrolls the screen up, and is the last
-fn on_screen(row:i64 -- row:i64) { dup VGA_ROWS >= if { drop vga_scroll VGA_ROWS 1 - } }
-fn cursor_advance() { cursor 1 + dup VGA_COLS >= if { drop 1 + 0 } swap on_screen swap cursor_set }
+fn on_screen(row:i64 -- row:i64) { dup VgaRows >= if { drop vga_scroll VgaRows 1 - } }
+fn cursor_advance() { cursor 1 + dup VgaCols >= if { drop 1 + 0 } swap on_screen swap cursor_set }
 fn cursor_newline() { cursor_get_row 1 + on_screen 0 cursor_set }
 
 // ---------------------------------------------------------------------------
@@ -97,7 +97,7 @@ fn setup_gdt() {
 // An x86_64 interrupt gate, 16 bytes: offset 0-15, selector, type, offset 16-31; then offset 32-63
 fn gate_low(handler:i64 -- d:i64) {
 	dup 0xFFFF bits::and swap 16 bits::shr 0xFFFF bits::and 48 bits::shl bits::or
-	SEG_KCODE 16 bits::shl bits::or IDT_PRESENT_INT32 40 bits::shl bits::or
+	SegKcode 16 bits::shl bits::or IdtPresentInt32 40 bits::shl bits::or
 }
 fn gate_high(handler:i64 -- d:i64) { 32 bits::shr 0xFFFFFFFF bits::and }
 fn idt_entry(handler:i64 addr:i64 -- ) { over gate_low over 0 rot sys::st64 swap gate_high swap 8 + 0 rot sys::st64 }
@@ -111,16 +111,16 @@ fn setup_idt() {
 // PIC remapping
 // ---------------------------------------------------------------------------
 fn remap_pic() {
-	PIC1_CMD ICW1_INIT sys::outb
-	PIC2_CMD ICW1_INIT sys::outb
-	PIC1_DATA 32 sys::outb
-	PIC2_DATA 40 sys::outb
-	PIC1_DATA 4 sys::outb
-	PIC2_DATA 2 sys::outb
-	PIC1_DATA ICW4_8086 sys::outb
-	PIC2_DATA ICW4_8086 sys::outb
-	PIC1_DATA 0xFC sys::outb
-	PIC2_DATA 0xFF sys::outb
+	Pic1Cmd Icw1Init sys::outb
+	Pic2Cmd Icw1Init sys::outb
+	Pic1Data 32 sys::outb
+	Pic2Data 40 sys::outb
+	Pic1Data 4 sys::outb
+	Pic2Data 2 sys::outb
+	Pic1Data Icw4Mode8086 sys::outb
+	Pic2Data Icw4Mode8086 sys::outb
+	Pic1Data 0xFC sys::outb
+	Pic2Data 0xFF sys::outb
 }
 
 // ---------------------------------------------------------------------------
@@ -130,8 +130,8 @@ pub fn handle_interrupt() {
 	hw::int_num_addr 0 sys::ld64
 	dup 32 == if { handle_timer }
 	dup 33 == if { handle_keyboard }
-	dup 40 >= if { PIC2_CMD PIC_EOI sys::outb }
-	32 >= if { PIC1_CMD PIC_EOI sys::outb }
+	dup 40 >= if { Pic2Cmd PicEoi sys::outb }
+	32 >= if { Pic1Cmd PicEoi sys::outb }
 }
 
 // ---------------------------------------------------------------------------
@@ -196,8 +196,8 @@ fn type_char(ch:i64 -- ) { cursor rot vga_put cursor_advance }
 
 fn key(sc:i64 -- ) {
 	dup switch {
-		SC_BACKSPACE { drop backspace }
-		SC_ENTER { drop cursor_newline print_prompt }
+		ScBackspace { drop backspace }
+		ScEnter { drop cursor_newline print_prompt }
 		_ { ascii dup 0 == if { drop } else { type_char } }
 	}
 }

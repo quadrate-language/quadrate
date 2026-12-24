@@ -116,8 +116,27 @@ Naming conventions (RECOMMENDED):
 - **Structs**: `PascalCase` (e.g., `Point`, `HttpRequest`)
 - **Constants**: `PascalCase` (e.g., `MaxSize`, `DefaultTimeout`)
 - **Functions**: `snake_case` (e.g., `get_value`, `parse_input`)
-- **Variables**: `snake_case` (e.g., `file_path`, `line_count`)
+- **Variables**: `PascalCase` (e.g., `FilePath`, `LineCount`), for a local bound with `->` and a
+  module-level `var` alike. A single-letter local is capitalised too: `-> X`.
+- **Function parameters and struct fields**: `snake_case` (e.g., `path`, `max_retries`). The names
+  a signature declares, a receiver and the inputs a `def` binds included, are parameters and not
+  variables in this sense.
 - **Type parameters**: Single uppercase letters (`T`, `U`, `V`)
+
+A function that takes its inputs off the stack by name therefore reads:
+
+```quadrate
+fn scale(value:i64 factor:i64 -- result:i64) {
+    -> Factor -> Value
+    Value Factor *
+}
+```
+
+These are recommendations: an implementation MUST accept any valid identifier in each place. Two
+rules of the language bear on the choice of a name. `-> Name` writes to a module-level `var` called
+`Name` where there is one, so a local needs a name of its own. And an uppercase identifier
+with a `<` directly after it opens a list of type arguments, so the comparison is written with a
+space: `Count Limit <`.
 
 #### 2.3.4 Literals
 
@@ -176,16 +195,16 @@ interp_string := '$"' (character | '{' (identifier | scoped_id) '}')* '"'
 
 Interpolated strings are prefixed with `$`. Each `{...}` names one value -- a local, a
 constant, or a module-qualified name such as `math::Pi` -- which is converted to a string
-whatever its type. It is a name, not an expression: `{x + y}` is an error naming the
-undefined identifier `x + y`; compute the value into a local first. The compiler desugars
+whatever its type. It is a name, not an expression: `{X + Y}` is an error naming the
+undefined identifier `X + Y`; compute the value into a local first. The compiler desugars
 `$"..."` into `sb::new` / `sb::append` / `sb::finish` calls (the `sb` module is
 auto-imported).
 
 Examples:
 ```quadrate
-$"Hello, {name}!"              // A local
-$"{first} {last}"              // Several names
-$"Age: {age}"                  // An integer, converted to a string
+$"Hello, {Name}!"              // A local
+$"{First} {Last}"              // Several names
+$"Age: {Age}"                  // An integer, converted to a string
 $"pi={math::Pi}"               // A module-qualified constant
 ```
 
@@ -305,7 +324,7 @@ They are valid as struct field types (§8) and as the width selector on raw memo
 them anywhere else — a parameter, a return value, a module-level `var`, a `cast` target. In each
 of those the value is a 64-bit stack slot and the annotation has no width to describe; accepting
 it there states a constraint the implementation does not keep. To keep the low bits of a value,
-mask it (`value 255 and`).
+mask it (`Value 255 and`).
 
 **Load and store semantics.** At a memory boundary:
 
@@ -402,7 +421,7 @@ the brackets a size. Anything else makes them elements.
 [1.0 2.0 3.0]         // Float array
 ["a" "b" "c"]         // String array
 [[1 2] [3 4]]         // Nested array
-[x 2 3]               // A local as an element
+[X 2 3]               // A local as an element
 [P { x = 1 }]         // Struct literals as elements
 []                    // No elements; element type adopted on first append
 ```
@@ -410,14 +429,14 @@ the brackets a size. Anything else makes them elements.
 An element MAY be any single term that pushes one value, not only a literal: a local, a
 nested array literal, a struct literal or a call that takes no arguments. A term that takes a
 value from the stack, or that does not leave exactly one, MUST be rejected at compile time:
-`[i cast<str>]` is an error, and `i cast<str> -> s  [s]` is how it is written. All elements MUST have the same type -- an array
+`[N cast<str>]` is an error, and `N cast<str> -> S  [S]` is how it is written. All elements MUST have the same type -- an array
 carries one element type, adopted from the first value stored -- and a literal whose
 element types disagree is a compile-time error where they are known.
 
 ```quadrate
 [10]i64               // Ten elements, each the zero value of i64
 []i64                 // The size omitted, so zero of them: an empty []i64
-[src len]i64          // The size MAY be any expression leaving one i64
+[Src len]i64          // The size MAY be any expression leaving one i64
 ```
 
 The zero value MUST be `0` for the integer types and `bool`, `0.0` for `f64`, `0` for `d128`, an empty string
@@ -504,7 +523,7 @@ fn apply(x:i64 f:fn(i64 -- i64) -- result:i64) {
 }
 
 // Get a function value
-&double -> f
+&double -> F
 ```
 
 The `fn(...)` type specifies the full signature of the function value, including parameter types
@@ -531,9 +550,9 @@ function can say its function value takes or leaves *however many values the cal
 ```quadrate
 // The builtin `dip` (7.7), written as a function
 fn under<..a, ..b, T>(..a x:T q:fn(..a -- ..b) -- ..b x:T) {
-    -> q -> x
-    q call
-    x
+    -> Q -> X
+    Q call
+    X
 }
 
 fn main() {
@@ -595,7 +614,7 @@ runtime MUST NOT retain or release one. A struct, an array, a string and a funct
 counted objects and MUST NOT be passed, stored or returned where a `ptr` is declared;
 implementations MUST reject it at compile time, and MUST reject a `ptr` passed where a
 function value, a struct or a `*T` is declared. `null` is a `ptr`, and is the one `ptr` also
-accepted wherever a struct type or a `*T` is (§3.2.1); `var p = null` declares a global that
+accepted wherever a struct type or a `*T` is (§3.2.1); `var P = null` declares a global that
 holds one.
 
 Memory reached through a `ptr` holds raw words. `mem::get_ptr` reads a raw `ptr` back from it,
@@ -626,10 +645,10 @@ struct Node {
     next:*Node
 }
 
-Node { value = 10 next = null } -> a
-Node { value = 20 next = a } -> b
+Node { value = 10 next = null } -> A
+Node { value = 20 next = A } -> B
 
-b <<next <<value print nl   // 10 — follow pointer chain
+B <<next <<value print nl   // 10 — follow pointer chain
 ```
 
 A `*T` field holds either a `T`, as a counted reference the field owns (§11.2.2), or `null`;
@@ -792,9 +811,9 @@ The `->` operator pops values into named local variables:
 ```quadrate
 fn example( -- result:i64) {
     10 20       // Push two values
-    -> b        // Pop top into b
-    -> a        // Pop next into a
-    a b +       // Use variables
+    -> B        // Pop top into B
+    -> A        // Pop next into A
+    A B +       // Use variables
 }
 ```
 
@@ -815,14 +834,14 @@ def bad(x:i64 -- result:i64) {
 ```
 
 A `fn` (§5.7) binds nothing: its inputs stay on the stack for the body to work
-on, and any names they carry are documentation that is NOT in scope. A body MAY therefore bind a
-local of the same name:
+on, and any names they carry are documentation that is NOT in scope. A body that wants a name for
+one binds a local, which MAY even have the parameter's own spelling:
 
 ```quadrate
 fn scaled(value:i64 -- result:i64) {
     10 *        // The argument is on the stack, `value` is not in scope
-    -> value    // ... until the body binds a local of that name
-    value 1 +
+    -> Value    // ... and the body binds a local to name it
+    Value 1 +
 }
 ```
 
@@ -830,7 +849,7 @@ Variables MUST be stored in function-local allocas and MAY be referenced multipl
 
 **Binding multiple values:**
 ```quadrate
-10 20 30 -> z -> y -> x    // Each -> binds one value: z=30, y=20, x=10
+10 20 30 -> Z -> Y -> X    // Each -> binds one value: Z=30, Y=20, X=10
 ```
 
 **Note**: Each `->` MUST bind exactly one value. Multiple values require multiple `->` operators.
@@ -868,11 +887,11 @@ use "./relative/path"     // Relative import
 
 <!-- doccheck: skip grammar: NAME and literal stand for a name and a value -->
 ```quadrate
-const NAME = literal
-const PI = 3.14159
-const MESSAGE = "hello"
-const FROM_ENV = env("VAR_NAME")
-const WITH_DEFAULT = env("VAR", "default")
+const Name = literal
+const Pi = 3.14159
+const Message = "hello"
+const FromEnv = env("VAR_NAME")
+const WithDefault = env("VAR", "default")
 ```
 
 ### 5.4 Enum Declarations
@@ -953,7 +972,7 @@ Color::Red Color::Blue < print nl     // 1
 Enum variants can be used as switch cases:
 
 ```quadrate
-direction switch {
+Heading switch {
     Direction::Up    { "up" print nl }
     Direction::Down  { "down" print nl }
     Direction::Left  { "left" print nl }
@@ -1079,10 +1098,10 @@ condition if {
 
 **Chained conditions:**
 ```quadrate
-x 10 > if {
+X 10 > if {
     "greater than 10"
 } else {
-    x 5 > if {
+    X 5 > if {
         "greater than 5"
     } else {
         "5 or less"
@@ -1210,7 +1229,7 @@ loop, so one inside a `switch` with no loop around it is an error.
 ### 6.5 Switch-Case
 
 ```quadrate
-value switch {
+Value switch {
     1 { "one" }
     2 { "two" }
     3 { "three" }
@@ -1253,10 +1272,10 @@ Deferred code MUST execute when scope exits in LIFO order:
 <!-- doccheck: skip pattern sketch: resource_open and resource_close stand for a program's own words -->
 ```quadrate
 fn process() {
-    resource_open -> handle
-    defer { handle resource_close }
+    resource_open -> Handle
+    defer { Handle resource_close }
 
-    // ... work with handle ...
+    // ... work with Handle ...
     // cleanup runs automatically
 }
 ```
@@ -1282,8 +1301,8 @@ after a point from which the function already returned, MUST NOT run:
 ```quadrate
 fn open_maybe(c:i64 -- ) {
     if {
-        acquire -> r
-        defer { r release }    // registered only when c is non-zero
+        acquire -> R
+        defer { R release }    // registered only when c is non-zero
     }
     // if c was zero, nothing is released -- nothing was acquired
 }
@@ -1298,9 +1317,9 @@ The same applies to `?` (§10.3). A `?` that propagates out of the function befo
 <!-- doccheck: skip pattern sketch: open and close stand for a program's own words -->
 ```quadrate
 fn use_it( -- )! {
-    open?  -> f              // if this propagates, the defer below is never registered
-    defer { f close }
-    // ... work with f ...
+    open?  -> F              // if this propagates, the defer below is never registered
+    defer { F close }
+    // ... work with F ...
 }
 ```
 
@@ -1365,7 +1384,7 @@ fn (v:Vec2) length( -- len:f64) {
 }
 
 // Call as method
-vec length
+Vec length
 ```
 
 ### 7.5 Anonymous Functions (Closures)
@@ -1408,23 +1427,23 @@ that a closure built in one iteration and called after the loop reports that ite
 
 **Example:**
 ```quadrate
-42 -> x
-fn ( -- r:i64) { x } -> get_x    // x is automatically captured
-get_x call print nl              // Prints 42
+42 -> X
+fn ( -- r:i64) { X } -> GetX     // X is automatically captured
+GetX call print nl               // Prints 42
 ```
 
 **Multiple captures:**
 ```quadrate
-10 -> a
-20 -> b
-fn ( -- r:i64) { a b + } -> sum  // Both a and b are captured
-sum call print nl                // Prints 30
+10 -> A
+20 -> B
+fn ( -- r:i64) { A B + } -> Sum  // Both A and B are captured
+Sum call print nl                // Prints 30
 ```
 
 **Closure without captures** (a function value that captures nothing):
 ```quadrate
-def (x:i64 y:i64 -- r:i64) { x y + } -> add_fn
-3 4 add_fn call print nl         // Prints 7
+def (x:i64 y:i64 -- r:i64) { x y + } -> AddFn
+3 4 AddFn call print nl         // Prints 7
 ```
 
 **Arguments left on the stack**:
@@ -1467,14 +1486,14 @@ A `fn { }` captures as any anonymous function does. It is not fallible: its body
 5 fn { 2 * } call print nl                   // 10
 3 4 fn { + } call print nl                   // 7
 10 20 fn { 1 + } dip print " " print print nl   // 20 11
-[1 2 3] fn { dup * } map -> squares     // [1 4 9]
+[1 2 3] fn { dup * } map -> Squares     // [1 4 9]
 ```
 
 ### 7.6 Function Values
 
 ```quadrate
 &function_name      // The named function as a function value
-f call              // Call the function value f
+F call              // Call the function value F
 ```
 
 `&name` MUST give a static function value of the function's type (§3.4); an anonymous function
@@ -1616,7 +1635,7 @@ function takes its inputs.
 ```quadrate
 struct Point { x:f64 y:f64 }
 
-1.0 2.0 Point -> p      // Point { x = 1.0 y = 2.0 }
+1.0 2.0 Point -> P      // Point { x = 1.0 y = 2.0 }
 fn new_point(x:f64 y:f64 -- p:Point) { Point }
 ```
 
@@ -1631,8 +1650,8 @@ arrive on the stack in field order, or when the field names say something the or
 Use `<<` operator (data flows left, out of struct):
 
 ```quadrate
-point <<x         // Read field 'x' from point
-point <<x <<y     // Chained access (if x is a struct)
+P <<x             // Read field 'x' from P
+P <<x <<y         // Chained access (if x is a struct)
 ```
 
 When the struct type cannot be determined and the field name exists in multiple struct definitions, implementations MUST produce an error; declaring the value with its struct type resolves it.
@@ -1660,15 +1679,15 @@ struct value >>field drop    // Write the field, discard the reference
 struct Point { x:f64 y:f64 }
 
 // Chaining writes
-Point { x = 0.0 y = 0.0 } 5.0 >>x 10.0 >>y -> p
+Point { x = 0.0 y = 0.0 } 5.0 >>x 10.0 >>y -> P
 
 // Standalone mutation
-p 99 >>x drop
+P 99 >>x drop
 
 // Two names for one struct: writing through either is visible from both
-p -> q
-q 42 >>x drop
-p <<x            // 42
+P -> Q
+Q 42 >>x drop
+P <<x            // 42
 ```
 
 #### Copying
@@ -1679,9 +1698,9 @@ original share whatever their fields point to. A `str` field cannot expose the
 difference, strings being immutable; an array or a struct field can, and does.
 
 ```quadrate
-p clone -> r
-r 7 >>x drop
-p <<x            // unchanged
+P clone -> R
+R 7 >>x drop
+P <<x            // unchanged
 ```
 
 Implementations MUST reject `clone` where the struct type is not known at the call site,
@@ -1754,8 +1773,8 @@ pub inline fn fast_helper() { }      // Public, inlined at call sites
 pub struct PublicStruct { }
 struct PrivateStruct { }
 
-pub const PUBLIC_CONST = 1
-const PRIVATE_CONST = 2
+pub const PublicConst = 1
+const PrivateConst = 2
 ```
 
 ### 9.4 Scoped Access
@@ -1882,8 +1901,8 @@ it, and the status is an ordinary `i64` that MAY be bound, stored, returned or p
 <!-- doccheck: continues -->
 ```quadrate
 fn main() {
-    10 0 divide -> status -> q
-    status ok if { q print nl } else { "failed with code " print status print nl }
+    10 0 divide -> Status -> Q
+    Status ok if { Q print nl } else { "failed with code " print Status print nl }
 }
 ```
 
@@ -2097,10 +2116,10 @@ struct Node {
 }
 
 fn main() {
-    Node { value = 1 next = null } -> a
-    Node { value = 2 next = null } -> b
-    a b >>next drop
-    b a >>next drop     // a and b now reference each other and are never freed
+    Node { value = 1 next = null } -> A
+    Node { value = 2 next = null } -> B
+    A B >>next drop
+    B A >>next drop     // A and B now reference each other and are never freed
     "built a cycle" print nl
 }
 ```
@@ -2256,8 +2275,8 @@ Use `defer` for explicit cleanup:
 ```quadrate
 fn process(path:str -- )! {
     io::Read io::open!
-    -> file
-    defer { file io::close }
+    -> File
+    defer { File io::close }
 
     // ... process file ...
     // close runs automatically on scope exit
@@ -2296,7 +2315,7 @@ same rules apply to the comparisons (§12.2).
 *defined*, not an error: `1.0 0.0 /` is `inf`, `-1.0 0.0 /` is `-inf`, and `0.0 0.0 /` is
 NaN. The integer rule above does not apply to floats, and neither the compiler nor the
 runtime rejects a zero float divisor. NaN compares unequal to everything including itself,
-so `x x ==` is `0` when `x` is NaN; test for it with `math::is_nan` rather than `==`.
+so `X X ==` is `0` when `X` is NaN; test for it with `math::is_nan` rather than `==`.
 Infinity and NaN have no literal spelling — `math::inf` and `math::nan` name them, and
 `math::is_inf` and `math::is_finite` classify. `%` is integer-only and reports a type
 error on float operands; `math::fmod` is the float remainder.
@@ -2322,10 +2341,10 @@ and `10d 4d /` is `2.5`.
 
 **Operands of `==` and `!=`.** Numbers compare by value, and an `i64` may be compared with an
 `f64`. Strings compare by content, so two strings with the same characters are equal whether or
-not they are the same string. Pointers compare by identity: `a b ==` is true when both name the
+not they are the same string. Pointers compare by identity: `A B ==` is true when both name the
 same address, which is also how two struct values are asked whether they are the same struct,
 since a struct is a reference. A pointer may be compared with an integer, which is what the
-idiomatic null check `p null ==` is. Any other mixture -- a string against a pointer, say -- is
+idiomatic null check `P null ==` is. Any other mixture -- a string against a pointer, say -- is
 a runtime type error.
 
 The ordering operators are numeric only. Comparing two pointers with `<` is a type error rather

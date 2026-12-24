@@ -24,23 +24,23 @@ use os
 use strconv
 use strings
 
-const VERSION = "1.0.0"
+const Version = "1.0.0"
 
 // What the flags asked for, read once at startup. Each column is the word
 // that prints its count, `column` or `skip`, so a row tests nothing.
-var asked_help:i64 = 0
-var asked_version:i64 = 0
-var col_l:fn(i64 --) = &column
-var col_w:fn(i64 --) = &column
-var col_c:fn(i64 --) = &column
+var AskedHelp:i64 = 0
+var AskedVersion:i64 = 0
+var ColL:fn(i64 --) = &column
+var ColW:fn(i64 --) = &column
+var ColC:fn(i64 --) = &column
 
 // Running totals over every file read.
-var total_l:i64 = 0
-var total_w:i64 = 0
-var total_c:i64 = 0
+var TotalL:i64 = 0
+var TotalW:i64 = 0
+var TotalC:i64 = 0
 
 // Set when a file could not be read
-var unreadable:i64 = 0
+var Unreadable:i64 = 0
 
 fn help() {
 	"Usage: wc [OPTION]... [FILE]..." print nl
@@ -54,7 +54,7 @@ fn help() {
 	"      --version  output version information and exit" print nl
 }
 
-fn version() { "wc (quadrate) " print VERSION print nl }
+fn version() { "wc (quadrate) " print Version print nl }
 
 // Counting. A word is a maximal run of non-whitespace, as POSIX wc has it.
 
@@ -69,24 +69,24 @@ fn bytes(s:str -- n:i64) { strings::byte_len }
 fn counts(s:str -- l:i64 w:i64 c:i64) { fn { lines } fn { words } fn { bytes } tri }
 
 fn tally(l:i64 w:i64 c:i64 -- l:i64 w:i64 c:i64) {
-	dup total_c + -> total_c
-	over total_w + -> total_w
-	pick total_l + -> total_l
+	dup TotalC + -> TotalC
+	over TotalW + -> TotalW
+	pick TotalL + -> TotalL
 }
 
 // Printing
 
 fn column(n:i64 -- ) { strconv::itoa 7 " " strings::pad_left print " " print }
 fn skip(n:i64 -- ) { drop }
-fn columns(l:i64 w:i64 c:i64 -- ) { col_l col_w col_c tri_star }
+fn columns(l:i64 w:i64 c:i64 -- ) { ColL ColW ColC tri_star }
 fn row(name:str l:i64 w:i64 c:i64 -- ) { columns print nl }
-fn totals() { "total" total_l total_w total_c row }
+fn totals() { "total" TotalL TotalW TotalC row }
 
 // One file: its row, labelled name, from the contents of path.
 fn report(name:str path:str -- ) {
 	io::read_file switch {
 		Ok { counts tally row }
-		_ { drop "wc: " print print ": cannot read file" print nl 1 -> unreadable }
+		_ { drop "wc: " print print ": cannot read file" print nl 1 -> Unreadable }
 	}
 }
 
@@ -123,13 +123,13 @@ fn shown(yes:i64 -- word:fn(i64 --)) { if { &column } else { &skip } }
 
 // Read every flag once, then let go of them
 fn options(f:flag::Flag -- ) {
-	dup "-h" "--help" flag::either -> asked_help
-	dup "--version" flag::boolean -> asked_version
+	dup "-h" "--help" flag::either -> AskedHelp
+	dup "--version" flag::boolean -> AskedVersion
 	dup "-l" "--lines" flag::either
 	over "-w" "--words" flag::either
 	pick "-c" "--bytes" flag::either
 	all_if_none fn { shown } fn { shown } fn { shown } tri_star
-	-> col_c -> col_w -> col_l
+	-> ColC -> ColW -> ColL
 	flag::destroy
 }
 
@@ -148,11 +148,11 @@ fn count() {
 fn main() {
 	check_options
 	os::args flag::parse options
-	asked_help if {
+	AskedHelp if {
 		help
 	} else {
-		asked_version if { version } else { count }
+		AskedVersion if { version } else { count }
 	}
 	// A file that could not be read fails the run, as GNU wc's does
-	unreadable if { 1 os::exit }
+	Unreadable if { 1 os::exit }
 }

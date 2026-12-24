@@ -333,5 +333,5 @@ Block until any trapped signal is received, and take it: its pending flag is cle
 **Example:**
 
 ```qd
-signal::wait  // sig
+signal::wait  // Sig
 ```

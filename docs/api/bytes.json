@@ -16,7 +16,7 @@
       "params": [{"name": "a", "type": "ptr", "description": "First buffer"}, {"name": "a_off", "type": "i64", "description": "First buffer offset"}, {"name": "b", "type": "ptr", "description": "Second buffer"}, {"name": "b_off", "type": "i64", "description": "Second buffer offset"}, {"name": "count", "type": "i64", "description": "Number of bytes to compare"}],
       "returns": [{"name": "result", "type": "i64", "description": "0 if equal, negative if a<b, positive if a>b"}],
       "errors": [],
-      "examples": ["buf1 0 buf2 0 10 bytes::compare -> result"]
+      "examples": ["Buf1 0 Buf2 0 10 bytes::compare -> Result"]
     },
     {
       "name": "contains",
@@ -26,7 +26,7 @@
       "params": [{"name": "buf", "type": "ptr", "description": "Buffer to search"}, {"name": "offset", "type": "i64", "description": "Starting offset"}, {"name": "count", "type": "i64", "description": "Number of bytes to search"}, {"name": "value", "type": "i64", "description": "Byte value to find"}],
       "returns": [{"name": "result", "type": "i64", "description": "1 if found, 0 otherwise"}],
       "errors": [],
-      "examples": ["buf 0 10 0x41 bytes::contains -> found"]
+      "examples": ["Buf 0 10 0x41 bytes::contains -> Found"]
     },
     {
       "name": "copy",
@@ -36,7 +36,7 @@
       "params": [{"name": "dst", "type": "ptr", "description": "Destination buffer"}, {"name": "dst_off", "type": "i64", "description": "Destination offset"}, {"name": "src", "type": "ptr", "description": "Source buffer"}, {"name": "src_off", "type": "i64", "description": "Source offset"}, {"name": "count", "type": "i64", "description": "Number of bytes to copy"}],
       "returns": [],
       "errors": [],
-      "examples": ["dst 0 src 0 10 bytes::copy"]
+      "examples": ["Dst 0 Src 0 10 bytes::copy"]
     },
     {
       "name": "count",
@@ -46,7 +46,7 @@
       "params": [{"name": "buf", "type": "ptr", "description": "Buffer to search"}, {"name": "offset", "type": "i64", "description": "Starting offset"}, {"name": "len", "type": "i64", "description": "Number of bytes to search"}, {"name": "value", "type": "i64", "description": "Byte value to count"}],
       "returns": [{"name": "result", "type": "i64", "description": "Number of occurrences"}],
       "errors": [],
-      "examples": ["buf 0 10 0x41 bytes::count -> n"]
+      "examples": ["Buf 0 10 0x41 bytes::count -> N"]
     },
     {
       "name": "equals",
@@ -56,7 +56,7 @@
       "params": [{"name": "a", "type": "ptr", "description": "First buffer"}, {"name": "a_off", "type": "i64", "description": "First buffer offset"}, {"name": "b", "type": "ptr", "description": "Second buffer"}, {"name": "b_off", "type": "i64", "description": "Second buffer offset"}, {"name": "count", "type": "i64", "description": "Number of bytes to compare"}],
       "returns": [{"name": "result", "type": "i64", "description": "1 if equal, 0 otherwise"}],
       "errors": [],
-      "examples": ["buf1 0 buf2 0 10 bytes::equals -> result"]
+      "examples": ["Buf1 0 Buf2 0 10 bytes::equals -> Result"]
     },
     {
       "name": "fill",
@@ -66,7 +66,7 @@
       "params": [{"name": "value", "type": "i64", "description": "Byte value to fill with"}, {"name": "buf", "type": "ptr", "description": "Buffer to fill"}, {"name": "offset", "type": "i64", "description": "Starting offset"}, {"name": "count", "type": "i64", "description": "Number of bytes to fill"}],
       "returns": [],
       "errors": [],
-      "examples": ["0 buf 0 10 bytes::fill"]
+      "examples": ["0 Buf 0 10 bytes::fill"]
     },
     {
       "name": "index_of",
@@ -76,7 +76,7 @@
       "params": [{"name": "buf", "type": "ptr", "description": "Buffer to search"}, {"name": "offset", "type": "i64", "description": "Starting offset"}, {"name": "count", "type": "i64", "description": "Number of bytes to search"}, {"name": "value", "type": "i64", "description": "Byte value to find"}],
       "returns": [{"name": "result", "type": "i64", "description": "Index of first occurrence, or -1 if not found"}],
       "errors": [],
-      "examples": ["buf 0 10 0x41 bytes::index_of -> idx"]
+      "examples": ["Buf 0 10 0x41 bytes::index_of -> Idx"]
     },
     {
       "name": "read_u16_be",
@@ -86,7 +86,7 @@
       "params": [{"name": "buf", "type": "ptr", "description": "Buffer to read from"}, {"name": "offset", "type": "i64", "description": "Byte offset in buffer"}],
       "returns": [{"name": "value", "type": "i64", "description": "16-bit value"}],
       "errors": [],
-      "examples": ["buf 0 bytes::read_u16_be -> val"]
+      "examples": ["Buf 0 bytes::read_u16_be -> Val"]
     },
     {
       "name": "read_u16_le",
@@ -96,7 +96,7 @@
       "params": [{"name": "buf", "type": "ptr", "description": "Buffer to read from"}, {"name": "offset", "type": "i64", "description": "Byte offset in buffer"}],
       "returns": [{"name": "value", "type": "i64", "description": "16-bit value"}],
       "errors": [],
-      "examples": ["buf 0 bytes::read_u16_le -> val"]
+      "examples": ["Buf 0 bytes::read_u16_le -> Val"]
     },
     {
       "name": "read_u32_be",
@@ -106,7 +106,7 @@
       "params": [{"name": "buf", "type": "ptr", "description": "Buffer to read from"}, {"name": "offset", "type": "i64", "description": "Byte offset in buffer"}],
       "returns": [{"name": "value", "type": "i64", "description": "32-bit value"}],
       "errors": [],
-      "examples": ["buf 0 bytes::read_u32_be -> val"]
+      "examples": ["Buf 0 bytes::read_u32_be -> Val"]
     },
     {
       "name": "read_u32_le",
@@ -116,7 +116,7 @@
       "params": [{"name": "buf", "type": "ptr", "description": "Buffer to read from"}, {"name": "offset", "type": "i64", "description": "Byte offset in buffer"}],
       "returns": [{"name": "value", "type": "i64", "description": "32-bit value"}],
       "errors": [],
-      "examples": ["buf 0 bytes::read_u32_le -> val"]
+      "examples": ["Buf 0 bytes::read_u32_le -> Val"]
     },
     {
       "name": "read_u64_be",
@@ -126,7 +126,7 @@
       "params": [{"name": "buf", "type": "ptr", "description": "Buffer to read from"}, {"name": "offset", "type": "i64", "description": "Byte offset in buffer"}],
       "returns": [{"name": "value", "type": "i64", "description": "64-bit value"}],
       "errors": [],
-      "examples": ["buf 0 bytes::read_u64_be -> val"]
+      "examples": ["Buf 0 bytes::read_u64_be -> Val"]
     },
     {
       "name": "read_u64_le",
@@ -136,7 +136,7 @@
       "params": [{"name": "buf", "type": "ptr", "description": "Buffer to read from"}, {"name": "offset", "type": "i64", "description": "Byte offset in buffer"}],
       "returns": [{"name": "value", "type": "i64", "description": "64-bit value"}],
       "errors": [],
-      "examples": ["buf 0 bytes::read_u64_le -> val"]
+      "examples": ["Buf 0 bytes::read_u64_le -> Val"]
     },
     {
       "name": "reverse",
@@ -146,7 +146,7 @@
       "params": [{"name": "buf", "type": "ptr", "description": "Buffer to reverse"}, {"name": "offset", "type": "i64", "description": "Starting offset"}, {"name": "count", "type": "i64", "description": "Number of bytes to reverse"}],
       "returns": [],
       "errors": [],
-      "examples": ["buf 0 10 bytes::reverse"]
+      "examples": ["Buf 0 10 bytes::reverse"]
     },
     {
       "name": "swap16",
@@ -186,7 +186,7 @@
       "params": [{"name": "buf", "type": "ptr", "description": "Buffer to write to"}, {"name": "offset", "type": "i64", "description": "Byte offset in buffer"}, {"name": "value", "type": "i64", "description": "16-bit value to write"}],
       "returns": [],
       "errors": [],
-      "examples": ["buf 0 0x1234 bytes::write_u16_be"]
+      "examples": ["Buf 0 0x1234 bytes::write_u16_be"]
     },
     {
       "name": "write_u16_le",
@@ -196,7 +196,7 @@
       "params": [{"name": "buf", "type": "ptr", "description": "Buffer to write to"}, {"name": "offset", "type": "i64", "description": "Byte offset in buffer"}, {"name": "value", "type": "i64", "description": "16-bit value to write"}],
       "returns": [],
       "errors": [],
-      "examples": ["buf 0 0x1234 bytes::write_u16_le"]
+      "examples": ["Buf 0 0x1234 bytes::write_u16_le"]
     },
     {
       "name": "write_u32_be",
@@ -206,7 +206,7 @@
       "params": [{"name": "buf", "type": "ptr", "description": "Buffer to write to"}, {"name": "offset", "type": "i64", "description": "Byte offset in buffer"}, {"name": "value", "type": "i64", "description": "32-bit value to write"}],
       "returns": [],
       "errors": [],
-      "examples": ["buf 0 0x12345678 bytes::write_u32_be"]
+      "examples": ["Buf 0 0x12345678 bytes::write_u32_be"]
     },
     {
       "name": "write_u32_le",
@@ -216,7 +216,7 @@
       "params": [{"name": "buf", "type": "ptr", "description": "Buffer to write to"}, {"name": "offset", "type": "i64", "description": "Byte offset in buffer"}, {"name": "value", "type": "i64", "description": "32-bit value to write"}],
       "returns": [],
       "errors": [],
-      "examples": ["buf 0 0x12345678 bytes::write_u32_le"]
+      "examples": ["Buf 0 0x12345678 bytes::write_u32_le"]
     },
     {
       "name": "write_u64_be",
@@ -226,7 +226,7 @@
       "params": [{"name": "buf", "type": "ptr", "description": "Buffer to write to"}, {"name": "offset", "type": "i64", "description": "Byte offset in buffer"}, {"name": "value", "type": "i64", "description": "64-bit value to write"}],
       "returns": [],
       "errors": [],
-      "examples": ["buf 0 0x123456789ABCDEF0 bytes::write_u64_be"]
+      "examples": ["Buf 0 0x123456789ABCDEF0 bytes::write_u64_be"]
     },
     {
       "name": "write_u64_le",
@@ -236,7 +236,7 @@
       "params": [{"name": "buf", "type": "ptr", "description": "Buffer to write to"}, {"name": "offset", "type": "i64", "description": "Byte offset in buffer"}, {"name": "value", "type": "i64", "description": "64-bit value to write"}],
       "returns": [],
       "errors": [],
-      "examples": ["buf 0 0x123456789ABCDEF0 bytes::write_u64_le"]
+      "examples": ["Buf 0 0x123456789ABCDEF0 bytes::write_u64_le"]
     },
     {
       "name": "xor",
@@ -246,7 +246,7 @@
       "params": [{"name": "dst", "type": "ptr", "description": "Destination buffer (also first operand)"}, {"name": "dst_off", "type": "i64", "description": "Destination offset"}, {"name": "src", "type": "ptr", "description": "Source buffer (second operand)"}, {"name": "src_off", "type": "i64", "description": "Source offset"}, {"name": "count", "type": "i64", "description": "Number of bytes to XOR"}],
       "returns": [],
       "errors": [],
-      "examples": ["dst 0 src 0 10 bytes::xor"]
+      "examples": ["Dst 0 Src 0 10 bytes::xor"]
     }
   ]
 }

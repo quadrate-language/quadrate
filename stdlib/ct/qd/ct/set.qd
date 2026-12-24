@@ -8,27 +8,27 @@
 //
 // Create an empty set:
 //
-//     Set { keys = 0 states = 0 len = 0 cap = 0 } -> s
+//     Set { keys = 0 states = 0 len = 0 cap = 0 } -> S
 //
 // ## Basic Operations
 //
 // Add an element (set is returned, must be captured):
 //
-//     s "alice" add! -> s
+//     S "alice" add! -> S
 //
 // Check if element exists:
 //
-//     s "alice" contains -> exists
+//     S "alice" contains -> Exists
 //
 // Remove an element:
 //
-//     s "alice" remove! -> s
+//     S "alice" remove! -> S
 //
 // ## Memory Management
 //
 // Always call release when done to free memory:
 //
-//     s release
+//     S release
 
 use mem
 use strings
@@ -143,7 +143,7 @@ def set_rehash(old_keys:ptr old_states:ptr old_cap:i64 new_cap:i64 -- new_keys:p
 /// Add an element to the set.
 /// If the element already exists, the set is unchanged.
 /// Returns the updated set which must be captured.
-/// @example s "alice" add! -> s  // re-bind the returned set
+/// @example S "alice" add! -> S  // re-bind the returned set
 pub def (s:Set) add(key:str -- s2:Set)! {
 	s <<keys -> keys
 	s <<states -> states
@@ -195,7 +195,7 @@ pub def (s:Set) add(key:str -- s2:Set)! {
 }
 
 /// Check if an element exists in the set.
-/// @example s "alice" contains if { "found!" print nl }
+/// @example S "alice" contains if { "found!" print nl }
 pub def (s:Set) contains(key:str -- exists:i64) {
 	s <<cap -> cap
 
@@ -212,7 +212,7 @@ pub def (s:Set) contains(key:str -- exists:i64) {
 /// Remove an element from the set.
 /// Returns error if the element is not found.
 /// Returns the updated set which must be captured.
-/// @example s "alice" remove! -> s  // re-bind the returned set
+/// @example S "alice" remove! -> S  // re-bind the returned set
 pub def (s:Set) remove(key:str -- s2:Set)! {
 	s <<keys -> keys
 	s <<states -> states
@@ -236,13 +236,13 @@ pub def (s:Set) remove(key:str -- s2:Set)! {
 }
 
 /// Get the number of elements in the set.
-/// @example s length -> n
+/// @example S length -> N
 pub fn (s:Set) length( -- n:i64) {
 	s <<len
 }
 
 /// Check if the set is empty.
-/// @example s is_empty if { "empty!" print nl }
+/// @example S is_empty if { "empty!" print nl }
 pub fn (s:Set) is_empty( -- b:i64) {
 	s <<len 0 ==
 }
@@ -250,7 +250,7 @@ pub fn (s:Set) is_empty( -- b:i64) {
 /// Free the set's memory.
 /// IMPORTANT: Always call this when done with a set
 /// to prevent memory leaks.
-/// @example s release
+/// @example S release
 pub fn (s:Set) release() {
 	s <<keys -> keys
 	s <<states -> states

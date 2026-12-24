@@ -49,7 +49,7 @@ Stores a value at the given index.
 **Signature:** `(arr i x --)`
 
 ```qd
-arr 0 42 set
+Arr 0 42 set
 ```
 
 ---
@@ -63,7 +63,7 @@ Appends a value to the array, returning the modified array.
 **Signature:** `(arr x -- arr)`
 
 ```qd
-arr 42 append -> arr
+Arr 42 append -> Arr
 ```
 
 ### free
@@ -74,7 +74,7 @@ reference; if another local, field or array still holds the value, it stays aliv
 **Signature:** `(p --)`
 
 ```qd
-arr free
+Arr free
 ```
 
 ---
@@ -88,10 +88,10 @@ makes the brackets a size.
 ### Elements
 
 ```qd
-[1 2 3 4 5] -> arr
-["a" "b" "c"] -> strings
-[1.0 2.0 3.0] -> floats
-[] -> empty          // element type decided by the first append
+[1 2 3 4 5] -> Arr
+["a" "b" "c"] -> Strings
+[1.0 2.0 3.0] -> Floats
+[] -> Empty          // element type decided by the first append
 ```
 
 ### A size and an element type
@@ -99,18 +99,18 @@ makes the brackets a size.
 `[n]T` creates `n` elements, each the zero value of `T`.
 
 ```qd
-[10]i64 -> ints      // ten 0
-[10]f64 -> floats    // ten 0.0
-[10]str -> strings   // ten ""
-[10]ptr -> ptrs      // ten null
-[]i64   -> empty     // the size left out, so none of them -- an empty []i64
+[10]i64 -> Ints      // ten 0
+[10]f64 -> Floats    // ten 0.0
+[10]str -> Strings   // ten ""
+[10]ptr -> Ptrs      // ten null
+[]i64   -> Empty     // the size left out, so none of them -- an empty []i64
 ```
 
 The size may be any expression leaving one `i64`:
 
 ```qd
-[src len]i64 -> dst
-[n 2 *]i64   -> twice
+[Src len]i64 -> Dst
+[N 2 *]i64   -> Twice
 ```
 
 | `T` | zero value |
@@ -130,9 +130,9 @@ exactly where `T {}` is: every field needs a default.
 ```qd
 struct Point { x:f64 = 0.0  y:f64 = 0.0 }
 
-[3]Point -> ps
-ps 0 nth <<x print nl    // 0 -- a real Point, not a null slot
-ps 0 nth 9.0 >>x drop    // writing one leaves the others alone
+[3]Point -> Ps
+Ps 0 nth <<x print nl    // 0 -- a real Point, not a null slot
+Ps 0 nth 9.0 >>x drop    // writing one leaves the others alone
 ```
 
 A struct whose fields have no defaults has no zero, so `[n]T` reports the field that is

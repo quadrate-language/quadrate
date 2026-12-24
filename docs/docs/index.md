@@ -17,7 +17,7 @@ Programs are built by placing operations one after another, with data flowing be
 In Quadrate, you write operations in postfix notation:
 
 ```qd
-a b +
+A B +
 ```
 
 Values are pushed onto a stack, then operations consume them. The compiler validates all stack operations at compile time.

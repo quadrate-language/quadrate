@@ -31,18 +31,18 @@ import "libtty.a" as "tty" {
 	/// Returns 0, 0 if not a terminal.
 	/// @return rows i64 Terminal height in rows
 	/// @return cols i64 Terminal width in columns
-	/// @example tty::size -> rows cols
+	/// @example tty::size -> Rows Cols
 	pub fn size( -- rows:i64 cols:i64)
 
 	/// Get terminal width in columns.
 	/// Returns 0 if not a terminal.
 	/// @return cols i64 Terminal width
-	/// @example tty::width -> cols
+	/// @example tty::width -> Cols
 	pub fn width( -- cols:i64)
 
 	/// Get terminal height in rows.
 	/// Returns 0 if not a terminal.
 	/// @return rows i64 Terminal height
-	/// @example tty::height -> rows
+	/// @example tty::height -> Rows
 	pub fn height( -- rows:i64)
 }

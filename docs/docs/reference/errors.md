@@ -97,7 +97,7 @@ fn divide(a:i64 b:i64 -- result:i64)! {
 
     ```qd
     // doccheck: skip -- the shape of a switch on a status
-    path io::Read io::open switch {
+    Path io::Read io::open switch {
         Ok { io::close }
         io::ErrNotFound { drop  "not found" print nl }   // drop the null handle
     }
@@ -265,9 +265,9 @@ use io
 fn process(path:str -- result:i64)! {
 	io::Read io::open switch {
 		Ok {
-			-> file
+			-> File
 			defer {
-				file io::close
+				File io::close
 			}
 			// Process file...
 			42

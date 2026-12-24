@@ -16,7 +16,7 @@
       "params": [{"name": "arr", "type": "[]T", "description": "Array"}, {"name": "acc", "type": "A", "description": "Initial accumulator"}, {"name": "f", "type": "fn(T A -- A)", "description": "Function value (elem acc -- acc)"}],
       "returns": [{"name": "result", "type": "A", "description": "Final accumulator"}],
       "errors": [],
-      "examples": ["arr 0 fn { + } hof::fold_right  // sum of array"]
+      "examples": ["Arr 0 fn { + } hof::fold_right  // sum of array"]
     }
   ]
 }

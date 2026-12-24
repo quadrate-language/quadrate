@@ -2,7 +2,7 @@
 /// Error codes: Ok=0 (success); error codes start at 2
 /// doccheck: page-context
 /// doccheck: page-context use os
-/// doccheck: page-setup os::args flag::parse -> f
+/// doccheck: page-setup os::args flag::parse -> F
 
 /// Error: Flag not found.
 pub const ErrNotFound = 2
@@ -26,7 +26,7 @@ pub struct Flag {
 /// Parse command-line arguments.
 /// @param args []str Argument array, as os::args returns
 /// @return f Flag Parsed flags
-/// @example os::args flag::parse -> f
+/// @example os::args flag::parse -> F
 pub def parse(args:[]str -- f:Flag) {
 	args len -> argc
 	"" -> argv
@@ -63,7 +63,7 @@ pub def parse(args:[]str -- f:Flag) {
 }
 
 /// Free a Flag struct and its argv string.
-/// @example f flag::destroy
+/// @example F flag::destroy
 pub fn (f:Flag) destroy() {
 	f <<argv drop
 	f free
@@ -72,7 +72,7 @@ pub fn (f:Flag) destroy() {
 /// Check if a boolean flag exists.
 /// @param name str Flag name (e.g., "--verbose")
 /// @return present i64 1 if found, 0 otherwise
-/// @example f "--verbose" flag::boolean if { "verbose" print nl }
+/// @example F "--verbose" flag::boolean if { "verbose" print nl }
 pub fn (f:Flag) boolean(name:str -- present:i64) {
 	"\n" swap strings::concat "\n" strings::concat -> pattern
 	f <<argv pattern strings::contains
@@ -82,7 +82,7 @@ pub fn (f:Flag) boolean(name:str -- present:i64) {
 /// @param short str Short spelling (e.g., "-v")
 /// @param long str Long spelling (e.g., "--verbose")
 /// @return present i64 1 if either is found, 0 otherwise
-/// @example f "-v" "--verbose" flag::either if { "verbose" print nl }
+/// @example F "-v" "--verbose" flag::either if { "verbose" print nl }
 pub fn (f:Flag) either(short:str long:str -- present:i64) {
 	f swap boolean swap f swap boolean or
 }
@@ -92,7 +92,7 @@ pub fn (f:Flag) either(short:str long:str -- present:i64) {
 /// @return value str Flag value
 /// @error ErrNotFound Flag not found
 /// @error ErrNoValue Flag exists but has no value
-/// @example f "--name" flag::string! -> name
+/// @example F "--name" flag::string! -> Name
 pub def (f:Flag) string(name:str -- value:str)! {
 	"\n" name strings::concat "\n" strings::concat -> pattern
 
@@ -118,7 +118,7 @@ pub def (f:Flag) string(name:str -- value:str)! {
 /// @error ErrNotFound Flag not found
 /// @error ErrNoValue Flag exists but has no value
 /// @error ErrInvalidValue Value is not a decimal integer, or does not fit an i64
-/// @example f "--count" flag::int! -> count
+/// @example F "--count" flag::int! -> Count
 pub def (f:Flag) int(name:str -- value:i64)! {
 	f name string? -> text
 	text 10 strconv::parse_int ok if {
@@ -134,7 +134,7 @@ pub def (f:Flag) int(name:str -- value:i64)! {
 /// @error ErrNotFound Flag not found
 /// @error ErrNoValue Flag exists but has no value
 /// @error ErrInvalidValue Value is not a number, or is too large for an f64
-/// @example f "--rate" flag::float! -> rate
+/// @example F "--rate" flag::float! -> Rate
 pub def (f:Flag) float(name:str -- value:f64)! {
 	f name string? -> text
 	text strconv::parse_float ok if {

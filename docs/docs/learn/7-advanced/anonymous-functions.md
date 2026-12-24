@@ -9,10 +9,10 @@ Use `fn (signature) { body }` to create an anonymous function:
 ```qd
 fn main() {
 	// Define and store an anonymous function
-	fn (x:i64 -- r:i64) { 2 * } -> double
+	fn (x:i64 -- r:i64) { 2 * } -> Double
 
 	// Call it with 'call'
-	5 double call print nl  // 10
+	5 Double call print nl  // 10
 }
 ```
 
@@ -113,12 +113,12 @@ struct Ops {
 }
 
 fn main() {
-	Ops { add = fn (x:i64 -- r:i64) { 1 + }  name = "ops" } -> o
-	10 o <<add call print nl  // 11
+	Ops { add = fn (x:i64 -- r:i64) { 1 + }  name = "ops" } -> O
+	10 O <<add call print nl  // 11
 
-	[fn (x:i64 -- r:i64) { 2 * }] -> fns
-	5 fns 0 nth call print nl  // 10
-	fns free
+	[fn (x:i64 -- r:i64) { 2 * }] -> Fns
+	5 Fns 0 nth call print nl  // 10
+	Fns free
 }
 ```
 
@@ -131,9 +131,9 @@ struct Ops {
 }
 
 fn main() {
-	fn (x:i64 -- r:i64) { 2 * } -> double
-	Ops { add = double  mul = double } -> o
-	5 o <<add call print nl  // 10
+	fn (x:i64 -- r:i64) { 2 * } -> Double
+	Ops { add = Double  mul = Double } -> O
+	5 O <<add call print nl  // 10
 }
 ```
 
@@ -143,8 +143,8 @@ Functions that don't return values use an empty output signature:
 
 ```qd
 fn main() {
-	fn () { "Hello!" print nl } -> greet
-	greet call  // prints: Hello!
+	fn () { "Hello!" print nl } -> Greet
+	Greet call  // prints: Hello!
 
 	// Or inline
 	fn () { "Goodbye!" print nl } call  // prints: Goodbye!
@@ -157,11 +157,11 @@ Once stored, an anonymous function can be called multiple times:
 
 ```qd
 fn main() {
-	fn (x:i64 -- r:i64) { 2 * } -> double
+	fn (x:i64 -- r:i64) { 2 * } -> Double
 
 	// Use in a loop
 	1 6 1 for i {
-		i double call print nl
+		i Double call print nl
 	}
 	// Output: 2 4 6 8 10, one per line
 }
@@ -179,10 +179,10 @@ fn main() {
 		} else {
 			0
 		}
-	} -> positive_to_ten
+	} -> PositiveToTen
 
-	5 positive_to_ten call print nl   // 10
-	-3 positive_to_ten call print nl  // 0
+	5 PositiveToTen call print nl     // 10
+	-3 PositiveToTen call print nl    // 0
 }
 ```
 
@@ -192,13 +192,13 @@ Anonymous functions can capture variables from their enclosing scope, creating c
 
 ```qd
 fn main() {
-	10 -> multiplier
+	10 -> Multiplier
 
-	// This closure captures 'multiplier' from the outer scope
-	fn (x:i64 -- r:i64) { multiplier * } -> scale
+	// This closure captures 'Multiplier' from the outer scope
+	fn (x:i64 -- r:i64) { Multiplier * } -> Scale
 
-	5 scale call print nl   // 50
-	7 scale call print nl   // 70
+	5 Scale call print nl   // 50
+	7 Scale call print nl   // 70
 }
 ```
 
@@ -208,14 +208,14 @@ Variables are captured by reference. Changes to the original variable are visibl
 
 ```qd
 fn main() {
-	10 -> x
+	10 -> X
 
-	fn ( -- r:i64) { x } -> get_x
+	fn ( -- r:i64) { X } -> GetX
 
-	get_x call print nl  // 10
+	GetX call print nl  // 10
 
-	99 -> x  // Change the original variable
-	get_x call print nl  // 99 (sees the change)
+	99 -> X  // Change the original variable
+	GetX call print nl  // 99 (sees the change)
 }
 ```
 
@@ -225,13 +225,13 @@ Closures can capture multiple variables:
 
 ```qd
 fn main() {
-	10 -> a
-	20 -> b
-	30 -> c
+	10 -> A
+	20 -> B
+	30 -> C
 
-	fn ( -- r:i64) { a b + c + } -> sum_all
+	fn ( -- r:i64) { A B + C + } -> SumAll
 
-	sum_all call print nl  // 60
+	SumAll call print nl  // 60
 }
 ```
 
@@ -244,8 +244,8 @@ iteration.
 ```qd
 fn main() {
 	0 5 1 for i {
-		fn ( -- r:i64) { i } -> c
-		c call print nl
+		fn ( -- r:i64) { i } -> C
+		C call print nl
 	}
 	// Output: 0 1 2 3 4, one per line
 }
@@ -256,16 +256,16 @@ a closure that escapes reports the value from its own pass.
 
 ```qd
 fn main() {
-	[] -> fns
+	[] -> Fns
 	0 3 1 for i {
-		i 10 * -> val
-		fns fn ( -- r:i64) { val } append -> fns
+		i 10 * -> Val
+		Fns fn ( -- r:i64) { Val } append -> Fns
 	}
 	0 3 1 for n {
-		fns n nth call print nl
+		Fns n nth call print nl
 	}
 	// Output: 0 10 20, one per line
-	fns free
+	Fns free
 }
 ```
 
@@ -279,15 +279,15 @@ Closures can be nested, with inner closures capturing variables from outer closu
 
 ```qd
 fn main() {
-	10 -> x
+	10 -> X
 
 	fn ( -- r:i64) {
-		x -> y
-		fn ( -- r:i64) { y } -> inner
-		inner call
-	} -> outer
+		X -> Y
+		fn ( -- r:i64) { Y } -> Inner
+		Inner call
+	} -> Outer
 
-	outer call print nl  // 10
+	Outer call print nl  // 10
 }
 ```
 
@@ -297,16 +297,16 @@ Functions can return closures that capture their local variables:
 
 ```qd
 fn make_adder(i64 -- adder:fn(i64 -- i64)) {
-	-> n
-	fn (x:i64 -- r:i64) { n + }
+	-> N
+	fn (x:i64 -- r:i64) { N + }
 }
 
 fn main() {
-	5 make_adder -> add5
-	10 make_adder -> add10
+	5 make_adder -> Add5
+	10 make_adder -> Add10
 
-	100 add5 call print nl   // 105
-	100 add10 call print nl  // 110
+	100 Add5 call print nl   // 105
+	100 Add10 call print nl  // 110
 }
 ```
 
@@ -320,8 +320,8 @@ fn helper(a:i64 -- r:i64) {
 }
 
 fn main() {
-	fn (a:i64 -- r:i64) { helper 2 * } -> process
-	5 process call print nl  // 30 (5+10=15, 15*2=30)
+	fn (a:i64 -- r:i64) { helper 2 * } -> Process
+	5 Process call print nl  // 30 (5+10=15, 15*2=30)
 }
 ```
 
@@ -336,12 +336,12 @@ fn double(x:i64 -- r:i64) { 2 * }
 
 fn main() {
 	// The named function as a value
-	&double -> fp1
-	5 fp1 call print nl  // 10
+	&double -> Fp1
+	5 Fp1 call print nl  // 10
 
 	// Anonymous function
-	fn (x:i64 -- r:i64) { 2 * } -> fp2
-	5 fp2 call print nl  // 10
+	fn (x:i64 -- r:i64) { 2 * } -> Fp2
+	5 Fp2 call print nl  // 10
 }
 ```
 

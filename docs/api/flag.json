@@ -37,7 +37,7 @@
       "params": [{"name": "name", "type": "str", "description": "Flag name (e.g., \"--verbose\")"}],
       "returns": [{"name": "present", "type": "i64", "description": "1 if found, 0 otherwise"}],
       "errors": [],
-      "examples": ["f \"--verbose\" flag::boolean if { \"verbose\" print nl }"]
+      "examples": ["F \"--verbose\" flag::boolean if { \"verbose\" print nl }"]
     },
     {
       "name": "destroy",
@@ -47,7 +47,7 @@
       "params": [],
       "returns": [],
       "errors": [],
-      "examples": ["f flag::destroy"]
+      "examples": ["F flag::destroy"]
     },
     {
       "name": "either",
@@ -57,7 +57,7 @@
       "params": [{"name": "short", "type": "str", "description": "Short spelling (e.g., \"-v\")"}, {"name": "long", "type": "str", "description": "Long spelling (e.g., \"--verbose\")"}],
       "returns": [{"name": "present", "type": "i64", "description": "1 if either is found, 0 otherwise"}],
       "errors": [],
-      "examples": ["f \"-v\" \"--verbose\" flag::either if { \"verbose\" print nl }"]
+      "examples": ["F \"-v\" \"--verbose\" flag::either if { \"verbose\" print nl }"]
     },
     {
       "name": "float",
@@ -67,7 +67,7 @@
       "params": [{"name": "name", "type": "str", "description": "Flag name"}],
       "returns": [{"name": "value", "type": "f64", "description": "Flag value as float"}],
       "errors": [{"code": "ErrNotFound", "description": "Flag not found"}, {"code": "ErrNoValue", "description": "Flag exists but has no value"}, {"code": "ErrInvalidValue", "description": "Value is not a number, or is too large for an f64"}],
-      "examples": ["f \"--rate\" flag::float! -> rate"]
+      "examples": ["F \"--rate\" flag::float! -> Rate"]
     },
     {
       "name": "int",
@@ -77,7 +77,7 @@
       "params": [{"name": "name", "type": "str", "description": "Flag name"}],
       "returns": [{"name": "value", "type": "i64", "description": "Flag value as integer"}],
       "errors": [{"code": "ErrNotFound", "description": "Flag not found"}, {"code": "ErrNoValue", "description": "Flag exists but has no value"}, {"code": "ErrInvalidValue", "description": "Value is not a decimal integer, or does not fit an i64"}],
-      "examples": ["f \"--count\" flag::int! -> count"]
+      "examples": ["F \"--count\" flag::int! -> Count"]
     },
     {
       "name": "parse",
@@ -87,7 +87,7 @@
       "params": [{"name": "args", "type": "[]str", "description": "Argument array, as os::args returns"}],
       "returns": [{"name": "f", "type": "Flag", "description": "Parsed flags"}],
       "errors": [],
-      "examples": ["os::args flag::parse -> f"]
+      "examples": ["os::args flag::parse -> F"]
     },
     {
       "name": "positional",
@@ -107,7 +107,7 @@
       "params": [{"name": "name", "type": "str", "description": "Flag name"}],
       "returns": [{"name": "value", "type": "str", "description": "Flag value"}],
       "errors": [{"code": "ErrNotFound", "description": "Flag not found"}, {"code": "ErrNoValue", "description": "Flag exists but has no value"}],
-      "examples": ["f \"--name\" flag::string! -> name"]
+      "examples": ["F \"--name\" flag::string! -> Name"]
     }
   ]
 }

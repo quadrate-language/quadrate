@@ -2,7 +2,7 @@
 
 <!-- doccheck: page-context use hof -->
 
-<!-- doccheck: page-setup [1 2 3] -> arr -->
+<!-- doccheck: page-setup [1 2 3] -> Arr -->
 
 Higher-Order Function combinators.
 
@@ -31,5 +31,5 @@ Fold an array right to left: `f` runs on each element and the accumulator, last 
 **Example:**
 
 ```qd
-arr 0 fn { + } hof::fold_right  // sum of array
+Arr 0 fn { + } hof::fold_right  // sum of array
 ```

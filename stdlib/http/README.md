@@ -26,10 +26,10 @@ use http
 
 fn main() {
     // Simple GET request
-    "https://example.com" http::get! -> resp
-    resp <<status print nl
-    resp <<body print nl
-    resp http::close
+    "https://example.com" http::get! -> Resp
+    Resp <<status print nl
+    Resp <<body print nl
+    Resp http::close
 }
 ```
 
@@ -39,18 +39,18 @@ fn main() {
 use http
 
 fn main() {
-    "https://api.example.com/data" http::new -> req
-    req "POST" http::method
-    req "Content-Type" "application/json" http::header
-    req "Authorization" "Bearer token123" http::header
-    req "{\"key\":\"value\"}" http::body
+    "https://api.example.com/data" http::new -> Req
+    Req "POST" http::method
+    Req "Content-Type" "application/json" http::header
+    Req "Authorization" "Bearer token123" http::header
+    Req "{\"key\":\"value\"}" http::body
 
-    req http::send! -> resp
-    resp <<status print nl
-    resp <<body print nl
+    Req http::send! -> Resp
+    Resp <<status print nl
+    Resp <<body print nl
 
-    req http::free_request
-    resp http::close
+    Req http::free_request
+    Resp http::close
 }
 ```
 
@@ -60,25 +60,25 @@ fn main() {
 use http
 
 fn main() {
-    http::engine -> e
+    http::engine -> E
 
     // Register routes
-    e "/" fn (c:http::Ctx -- ) {
+    E "/" fn (c:http::Ctx -- ) {
         200 "Hello, World!" http::string
     } http::GET
 
-    e "/users/:id" fn (c:http::Ctx -- ) {
+    E "/users/:id" fn (c:http::Ctx -- ) {
         dup "id" http::param 200 swap http::string
     } http::GET
 
-    e "/api/data" fn (c:http::Ctx -- ) {
+    E "/api/data" fn (c:http::Ctx -- ) {
         200 "{\"ok\":true}" http::json
     } http::POST
 
     // Start server
-    e ":8080" http::run!
+    E ":8080" http::run!
 
-    e http::free_engine
+    E http::free_engine
 }
 ```
 
@@ -88,22 +88,22 @@ fn main() {
 use http
 
 fn main() {
-    http::engine -> e
+    http::engine -> E
 
     // Global middleware
-    e fn (c:http::Ctx -- ) {
+    E fn (c:http::Ctx -- ) {
         "X-Server" "Quadrate" http::set_header
     } http::use
 
     // API group
-    e "/api" http::group -> api
+    E "/api" http::group -> Api
 
-    api "/users" fn (c:http::Ctx -- ) {
+    Api "/users" fn (c:http::Ctx -- ) {
         200 "[]" http::json
     } http::group_GET
 
-    e ":8080" http::run!
-    e http::free_engine
+    E ":8080" http::run!
+    E http::free_engine
 }
 ```
 
@@ -113,15 +113,15 @@ fn main() {
 use http
 
 fn main() {
-    http::engine -> e
+    http::engine -> E
 
     // Serve files from ./public at /static/*
-    e "/static/*" fn (c:http::Ctx -- ) {
+    E "/static/*" fn (c:http::Ctx -- ) {
         "/static" "./public" http::static
     } http::GET
 
-    e ":8080" http::run!
-    e http::free_engine
+    E ":8080" http::run!
+    E http::free_engine
 }
 ```
 

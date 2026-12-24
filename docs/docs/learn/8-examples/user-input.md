@@ -100,17 +100,17 @@ excluding the program name:
 use os
 
 fn main() {
-	os::args -> args
+	os::args -> Args
 
-	args len 0 == if {
+	Args len 0 == if {
 		"No arguments provided" print nl
 	} else {
 		"Arguments:" print nl
-		0 args len 1 for i {
-			"  " print i 1 + print ": " print args i nth print nl
+		0 Args len 1 for i {
+			"  " print i 1 + print ": " print Args i nth print nl
 		}
 	}
-	args free
+	Args free
 }
 ```
 
