@@ -1,0 +1,9 @@
+// Test: a field default sees the declaration's names, not a local of the function constructing it.
+struct A {
+	n: i64 = z
+}
+
+fn main() {
+	3 -> z
+	A {} <<n print nl
+}

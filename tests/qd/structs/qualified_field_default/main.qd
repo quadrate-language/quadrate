@@ -1,0 +1,38 @@
+// Test: a qualified name in a field default, by itself and in an array. The default's reader took
+// one identifier, so `en::Color::Green` was refused at the `:`.
+use cfg
+use en
+
+enum Local {
+	A
+	B
+}
+
+struct S {
+	color: i64 = en::Color::Green
+	limit: i64 = en::Limit
+	call: i64 = en::seven // called from nowhere else
+	local: i64 = Local::B
+	xs: []i64 = [en::Color::Green 2 Local::B]
+	sized: []i64 = [en::Limit]i64
+	last: i64 = 9
+}
+
+fn main() {
+	S {} -> s
+	s <<color print nl
+	s <<limit print nl
+	s <<call print nl
+	s <<local print nl
+	s <<xs print nl
+	s <<sized len print nl
+	s <<last print nl
+
+	// Resolved in the module that declares the struct
+	cfg::Config {} -> c
+	c <<base print nl
+	c <<mode print nl
+	c <<own print nl
+	c <<color print nl
+	c <<xs print nl
+}

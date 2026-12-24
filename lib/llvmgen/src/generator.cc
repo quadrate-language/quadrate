@@ -656,6 +656,21 @@ namespace Qd {
 			}
 		}
 
+		// A field default runs wherever its struct is constructed, from whichever file declares it
+		const auto collectFieldDefaults = [&](IAstNode* root, const std::string& moduleName) {
+			for (auto* child : root->children()) {
+				if (child && child->type() == IAstNode::Type::STRUCT_DECLARATION) {
+					collectCalledFunctions(child, moduleName, worklist);
+				}
+			}
+		};
+		collectFieldDefaults(mainRoot, mainModuleName);
+		for (const auto& [moduleName, moduleRoot] : moduleASTs) {
+			if (moduleRoot) {
+				collectFieldDefaults(moduleRoot, moduleName);
+			}
+		}
+
 		// Process worklist until no new functions are found
 		while (!worklist.empty()) {
 			std::set<std::string> newWorklist;

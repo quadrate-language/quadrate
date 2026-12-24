@@ -197,14 +197,13 @@ namespace Qd {
 				field->setParent(structDecl.get());
 
 				// Check for default value: field:type = expr
-				// For simplicity, only support single-token defaults (literals or identifiers)
+				// The value is one literal, name or array literal, not an expression
 				char32_t peekDefault = peekNextNonWhitespace(scanner, src);
 				if (peekDefault == '=') {
 					u8t_scanner_scan(scanner); // Consume '='
 
 					std::vector<IAstNode*> defaultNodes;
 
-					// Parse the default value (single token for now)
 					char32_t valToken = u8t_scanner_scan(scanner);
 					if (noteDigitSeparator(scanner, errorReporter, src, valToken)) {
 						// Reported; the field keeps no default rather than the digits before
@@ -218,15 +217,22 @@ namespace Qd {
 						AstNodeLiteral* strNode = new AstNodeLiteral(strText, AstNodeLiteral::LiteralType::STRING);
 						setNodePosition(strNode, scanner, src);
 						defaultNodes.push_back(strNode);
-					} else if (valToken == U8T_IDENTIFIER) {
-						const char* idText = u8t_scanner_token_text(scanner, &n);
-						// Check for boolean/null literals
-						if (auto* boolNode = tryCreateBooleanLiteral(idText, scanner, src)) {
-							defaultNodes.push_back(boolNode);
-						} else {
-							AstNodeIdentifier* ident = new AstNodeIdentifier(idText);
-							setNodePosition(ident, scanner, src);
-							defaultNodes.push_back(ident);
+					} else if (valToken == U8T_IDENTIFIER || valToken == '[') {
+						// A name, `Limit` or `en::Color::Green`, or an array, `[]i64`, `[4]i64` or
+						// `[1 2 3]`, read as it is anywhere else
+						const size_t errorsBefore = errorReporter->errorCount();
+						std::unique_ptr<IAstNode> value(
+								parseBlockStatement(valToken, scanner, errorReporter, &n, src, false));
+						const auto isValue = [](IAstNode::Type type) {
+							return type == IAstNode::Type::LITERAL || type == IAstNode::Type::IDENTIFIER ||
+								   type == IAstNode::Type::SCOPED_IDENTIFIER || type == IAstNode::Type::ARRAY_LITERAL;
+						};
+						if (value && isValue(value->type())) {
+							defaultNodes.push_back(value.release());
+						} else if (errorReporter->errorCount() == errorsBefore) {
+							// `break`, `dup`, `P { x = 1 }`
+							errorReporter->reportError(
+									scanner, "A field default must be a literal, a name or an array literal");
 						}
 					} else if (valToken == '-') {
 						// Negative number
@@ -240,53 +246,6 @@ namespace Qd {
 						} else {
 							errorReporter->reportError(scanner, "Expected a number after '-' in a field default");
 						}
-					} else if (valToken == '[') {
-						// An array default: `xs:[]i64 = []i64`, `= [4]i64`, `= [1 2 3]`. Without
-						// this an array field could never have a default, and a struct with one
-						// could never be default-constructed -- which is what `[n]T` for a struct
-						// needs, since it means n of `T {}`.
-						AstNodeArrayLiteral* arrNode = new AstNodeArrayLiteral();
-						setNodePosition(arrNode, scanner, src);
-						char32_t arrToken;
-						while ((arrToken = u8t_scanner_scan(scanner)) != U8T_EOF) {
-							if (arrToken == ']') {
-								break;
-							}
-							if (skipComment(scanner, src, arrToken)) {
-								continue;
-							}
-							// A brace here is the one that closes the struct: swallowing it would
-							// run the declaration on into whatever followed.
-							if (arrToken == '{' || arrToken == '}') {
-								errorReporter->reportError(scanner, "Expected ']' to close an array default");
-								break;
-							}
-							size_t an;
-							const char* aText = u8t_scanner_token_text(scanner, &an);
-							if (arrToken == U8T_INTEGER || arrToken == U8T_FLOAT) {
-								arrNode->addElement(makeNumericLiteral(scanner, errorReporter, src, arrToken, aText));
-							} else if (arrToken == U8T_STRING) {
-								noteUnterminatedString(scanner, src);
-								auto* lit = new AstNodeLiteral(aText, AstNodeLiteral::LiteralType::STRING);
-								setNodePosition(lit, scanner, src);
-								arrNode->addElement(lit);
-							} else if (arrToken == U8T_IDENTIFIER) {
-								auto* ident = new AstNodeIdentifier(aText);
-								setNodePosition(ident, scanner, src);
-								arrNode->addElement(ident);
-							} else {
-								errorReporter->reportError(scanner, "Unexpected token in an array default");
-								break;
-							}
-						}
-						if (arrToken == ']') {
-							std::string elementType;
-							if (parseArrayLiteralElementType(scanner, src, errorReporter, elementType) &&
-									!elementType.empty()) {
-								arrNode->setElementType(elementType);
-							}
-						}
-						defaultNodes.push_back(arrNode);
 					} else {
 						// The token has been scanned and cannot be pushed back, so dropping it
 						// swallowed it: in `struct c{e:i=}` the `}` that closed the declaration

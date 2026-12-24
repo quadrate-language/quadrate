@@ -45,6 +45,8 @@ fn main() {
 }
 ```
 
+A default is a literal, a name or an array literal. A name may be qualified, as in `color:i64 = Color::Green` or `limit:i64 = config::Limit`, and is looked up where the struct is declared.
+
 ### Public structs
 
 Use `pub` to export a struct from a module:

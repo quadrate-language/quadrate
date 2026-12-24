@@ -588,6 +588,15 @@ namespace Qd {
 			return;
 		case IAstNode::Type::STRUCT_DECLARATION:
 			checkStructFieldTypes(static_cast<AstNodeStructDeclaration*>(node));
+			// The defaults name what the declaration can see, never a local of a function that
+			// constructs the struct
+			for (const auto& field : static_cast<AstNodeStructDeclaration*>(node)->fields()) {
+				for (const auto& value : field->defaultValue()) {
+					std::unordered_set<std::string> locals;
+					std::unordered_set<std::string> iterators;
+					validateReferencesInternal(value.get(), locals, iterators);
+				}
+			}
 			return;
 		case IAstNode::Type::SWITCH_STATEMENT:
 			// Its body is walked as a scope below

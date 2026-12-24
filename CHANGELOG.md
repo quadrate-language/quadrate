@@ -181,6 +181,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A qualified name could not be a struct field default.** `n:i64 = en::Color::Green` and `xs:[]i64 = [en::Color::Green 2]` were refused, as was a local `Color::Green`. An array default is now read as an array literal is anywhere else.
+- **An undefined name in a struct field default compiled.** The program then failed when it constructed the struct, or read a local of the constructing function that had the same name. It is now an error at the declaration, as is a default that is no value, such as `break`.
 - **An array literal in a struct field value did not take every element.** `A { xs = [en::Color::Green 2] }` was refused, a struct construction could not be an element, a name in a nested literal was dropped, and a token with no meaning there, such as the `,` of `[1, 2]`, was skipped without an error. It is now read as an array literal is anywhere else.
 - **An array literal holding a constant, an enum variant or a call had the type `[]any`.** `[Limit 2]` and `[en::Color::Green 2]` were refused where a `[]i64` is expected. The type of such an element now counts, as a literal's or a local's does.
 - **The same `switch` case twice was accepted when the label was a name.** Two `Color::Green` arms, two arms of one constant, or `Color::Green` and `1` compiled, and the second arm never ran. Labels are now compared by value, so each is the error `1` twice already was, as are `16` and `0x10`, or `1` and `true`. The warning for an enum variant without an arm no longer asks for one whose value another arm handles.

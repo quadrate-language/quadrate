@@ -980,6 +980,22 @@ TEST(ArrayLiteralInAFieldValue) {
 	}
 }
 
+// A default had a reader of its own, which took one identifier and nothing qualified.
+TEST(StructFieldDefaults) {
+	auto fails = [](const std::string& value) {
+		Qd::Ast ast;
+		Qd::IAstNode* root = ast.generate(("struct S { a:i64 = " + value + " b:i64 = 2 }").c_str(), false, nullptr);
+		return root == nullptr || ast.hasErrors();
+	};
+	for (const char* value : {"1", "-1", "\"s\"", "true", "null", "x", "m::x", "E::A", "m::E::A", "[]", "[]i64",
+				 "[4]i64", "[m::E::A 2]", "[[x m::y] [1]]", "[1 /* c */ 2]"}) {
+		ASSERT(!fails(value), value);
+	}
+	for (const char* value : {"", "m::", "m::E::", "[1, 2]", "[m:: 2]", "[1", "break", "dup", "P { x = 1 }"}) {
+		ASSERT(fails(value), value);
+	}
+}
+
 TEST(DeeplyNestedTypeArgumentsAreAnError) {
 	for (const char* level : {"A<", "A<fn(", "fn(m::A<"}) {
 		std::string src = "def f(b:";

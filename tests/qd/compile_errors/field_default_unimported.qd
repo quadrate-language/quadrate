@@ -1,0 +1,8 @@
+// Test: a qualified name in an array default is checked as one in a function is.
+struct A {
+	xs: []i64 = [nowhere::Limit 2]
+}
+
+fn main() {
+	A {} <<xs print nl
+}

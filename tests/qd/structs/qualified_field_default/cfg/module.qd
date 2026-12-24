@@ -1,0 +1,21 @@
+use en
+
+enum Mode {
+	Off
+	On
+}
+
+const Base = 40
+
+fn own( -- r:i64) {
+	41
+}
+
+// Names only this module sees
+pub struct Config {
+	base: i64 = Base
+	mode: i64 = Mode::On
+	own: i64 = own
+	color: i64 = en::Color::Blue
+	xs: []i64 = [Base Mode::On en::Color::Green]
+}
