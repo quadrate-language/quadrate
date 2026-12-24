@@ -218,6 +218,11 @@ namespace Qd {
 			return false;
 		};
 
+		// Two known struct, array or function types that do not fit each other
+		auto pointeeChanged = [&](const std::string& was, const std::string& is) {
+			return !was.empty() && !is.empty() && !fieldTypesCompatible(was, is) && !fieldTypesCompatible(is, was);
+		};
+
 		// A function value run on the stack it leaves, any number of times, has to leave it as it
 		// found it, and so has one that may not run at all
 		const bool conditional = name == "when" || name == "unless";
@@ -228,12 +233,6 @@ namespace Qd {
 			if (mHasUnpredictableStack) {
 				return;
 			}
-			// Two known struct, array or function types that do not fit each other
-			auto pointeeChanged = [&](size_t j) {
-				const std::string& was = beforeStructs[j];
-				const std::string& is = structTypeStack[j];
-				return !was.empty() && !is.empty() && !fieldTypesCompatible(was, is) && !fieldTypesCompatible(is, was);
-			};
 			// Whatever it did, the stack after is the one it found: that is what the combinator
 			// promises, and an error about the depth after it would only repeat this one
 			if (typeStack.size() != before.size()) {
@@ -249,7 +248,7 @@ namespace Qd {
 				if (isOpen(before[j]) || isOpen(typeStack[j])) {
 					continue;
 				}
-				if (before[j] == typeStack[j] && !pointeeChanged(j)) {
+				if (before[j] == typeStack[j] && !pointeeChanged(beforeStructs[j], structTypeStack[j])) {
 					continue;
 				}
 				reportError(instr, (mustLeave + "turns a " + typeNameOf(before[j], beforeStructs[j]) + " into a " +
@@ -452,7 +451,8 @@ namespace Qd {
 			StackValueType result;
 			std::string resultStruct;
 			runAlone(quotations[0], {accType, elemType}, {accStruct, elemStruct}, result, resultStruct);
-			if (!isOpen(accType) && !isOpen(result) && result != accType) {
+			if (!isOpen(accType) && !isOpen(result) &&
+					(result != accType || pointeeChanged(accStruct, resultStruct))) {
 				reportError(instr, (prefix + "the function value must leave the accumulator's type, " +
 										   typeNameOf(accType, accStruct) + ", but it leaves a " +
 										   typeNameOf(result, resultStruct))

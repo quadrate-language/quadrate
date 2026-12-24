@@ -181,6 +181,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`fold` accepted a function value that swapped a struct or array accumulator for one of another type**: `[1 2] P { x = 1 } fn { drop drop [7] } fold <<x` compiled and read the array as a `P`. It is a compile error, as it is for `times` and `each`.
 - **A local in a module's function overwrote the program's global of the same name.** With `var count = 5` in the program, a module function doing `-> count` stored to it, and read it back. A bare name in a module is now its own local; only a file merged into the program shares the program's globals.
 - **A local named like a builtin stayed the local after its block ended.** `1 if { 7 -> len len print } [1 2] len print` printed `7` twice, in compiled code and in the interpreter; the second `len` is now the builtin, as the compiler type-checked it. A local bound in a `defer` block ends with that block for the type checker too, and a combinator's name bound on one line of an interpreter session is the local on the next.
 - **`flag::int` and `flag::float` accepted a value that is not a number.** `--count abc` read as 0, `--count 12x` as 12, `--count 1e5` as 1, and an integer beyond the i64 range wrapped, all as `Ok`. They now fail with `flag::ErrInvalidValue`. `flag::float` reads an exponent: `--rate 1e5` is 100000.

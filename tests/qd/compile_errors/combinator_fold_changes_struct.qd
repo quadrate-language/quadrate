@@ -1,0 +1,5 @@
+// Test: `fold` may not turn a struct accumulator into an array, which `<<x` would then read as a struct
+struct P { x:i64 }
+fn main() {
+	[1 2] P { x = 1 } fn { drop drop [7] } fold <<x print nl
+}

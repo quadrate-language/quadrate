@@ -1,0 +1,1 @@
+Type error in 'fold': the function value must leave the accumulator's type, P, but it leaves a []i64
