@@ -993,6 +993,14 @@ namespace Qd {
 		return 0;
 	}
 
+	// Whether `==` is what follows the token just scanned. In `S { n = 3 x == }` the `x` is an operand,
+	// not the name of a field.
+	inline bool equalityFollows(const u8t_scanner* scanner) {
+		const char* next = scanner->_str;
+		next += strspn(next, " \t\r\n");
+		return next[0] == '=' && next[1] == '=';
+	}
+
 	// Whether the '<' after `name`, the token just scanned, opens type arguments, as in `Box<i64> { ... }`.
 	// They touch the name of a struct, which starts with a capital: `limits::I64Max < x` is a
 	// comparison. Nor do `<=` and `<<`, a field read as in `math::Vec3 <<z`, open any.

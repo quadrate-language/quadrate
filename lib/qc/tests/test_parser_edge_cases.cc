@@ -1,7 +1,9 @@
 #include <cstring>
 #include <quadrate/qc/ast.h>
 #include <quadrate/qc/ast_node.h>
+#include <quadrate/qc/ast_node_instruction.h>
 #include <quadrate/qc/ast_node_struct.h>
+#include <quadrate/qc/ast_node_struct_construction.h>
 #include <quadrate/qc/ast_node_type_alias.h>
 #include <quadrate/qc/ast_printer.h>
 #include <quadrate/qc/numeric_literal.h>
@@ -834,6 +836,38 @@ TEST(QualifiedGenericAsFieldValue) {
 	}
 	for (const char* value : invalid) {
 		ASSERT(fails(value), value);
+	}
+}
+
+// `<=` was read as `<` and its '=' skipped, as was every token the field value parser did not know.
+TEST(OperatorsInAFieldValue) {
+	const struct {
+		const char* value;
+		std::vector<std::string> names;
+	} valid[] = {{"3 x <=", {"<="}}, {"3 x >=", {">="}}, {"3 x ==", {"=="}}, {"3 x !=", {"!="}}, {"3 x!=", {"!="}},
+			{"3 m::x!=", {"!="}}, {"3 4==", {"=="}}, {"3 x <", {"<"}}, {"3 x >", {">"}}, {"9 6 2 / >", {"/", ">"}},
+			{"9 6 2 / <=", {"/", "<="}}, {"f call! 3 ==", {"call", "=="}}};
+	for (const auto& c : valid) {
+		Qd::Ast ast;
+		const std::string src = std::string("fn f() { H { a = ") + c.value + " b = 2 } -> h }";
+		Qd::IAstNode* root = ast.generate(src.c_str(), false, nullptr);
+		ASSERT(root != nullptr && !ast.hasErrors(), c.value);
+		auto* construct = static_cast<Qd::AstNodeStructConstruction*>(root->child(0)->child(0)->child(0));
+		ASSERT(construct->fieldInits().size() == 2, c.value);
+		std::vector<std::string> names;
+		for (const auto& node : construct->fieldInits()[0].valueNodes) {
+			if (node->type() == Qd::IAstNode::Type::INSTRUCTION) {
+				names.push_back(static_cast<const Qd::AstNodeInstruction*>(node.get())->name());
+			}
+		}
+		ASSERT(names == c.names, c.value);
+	}
+	for (const char* body : {"a = 3 = ", "a = 3 ! ", "a = 3 @ ", "a = 3 ) ", "a = 3 ; ", "a = 3 -> x ", "a = x << 1 ",
+				 "a = x >> 1 ", "a == 1 "}) {
+		Qd::Ast ast;
+		const std::string src = std::string("fn f() { H { ") + body + "} -> h }";
+		Qd::IAstNode* root = ast.generate(src.c_str(), false, nullptr);
+		ASSERT(root == nullptr || ast.hasErrors(), body);
 	}
 }
 

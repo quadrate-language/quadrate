@@ -1,0 +1,37 @@
+// Test: comparisons in a struct field value. `<=` and `>=` were compiled as `<` and `>`, and the
+// tokens of `==` and `!=` were skipped.
+struct S {
+	n: i64
+	m: i64
+}
+
+def show(s:S -- ) {
+	s <<n print nl
+	s <<m print nl
+}
+
+fn main() {
+	3 -> x
+	S {
+		n = x 3 <=
+		m = x 3 >=
+	} show
+	S {
+		n = x 3 <
+		m = x 3 >
+	} show
+	S {
+		n = x 3 ==
+		m = x 3 !=
+	} show
+	// The name before `==` is an operand, not a field
+	S {
+		n = 3 x ==
+		m = 4 x !=
+	} show
+	// The division comes before the comparison
+	S {
+		n = 2 12 4 / <
+		m = 3 12 4 / >=
+	} show
+}

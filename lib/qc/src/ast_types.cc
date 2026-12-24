@@ -330,68 +330,6 @@ namespace Qd {
 
 		char32_t token;
 		while ((token = u8t_scanner_scan(scanner)) != U8T_EOF) {
-			// Handle > and >> in struct construction
-			if (token == '>') {
-				char32_t nextChar = u8t_scanner_peek(scanner);
-				if (nextChar == '>') {
-					u8t_scanner_scan(scanner); // Consume second >
-					char32_t fieldStart = u8t_scanner_peek(scanner);
-					if ((fieldStart >= 'a' && fieldStart <= 'z') || (fieldStart >= 'A' && fieldStart <= 'Z') ||
-							fieldStart == '_') {
-						char32_t identToken = u8t_scanner_scan(scanner);
-						if (identToken == U8T_IDENTIFIER) {
-							size_t fn;
-							std::string fieldName(u8t_scanner_token_text(scanner, &fn));
-							if (u8t_scanner_peek(scanner) == '!') {
-								u8t_scanner_scan(scanner);
-								errorReporter->reportError(scanner,
-										"'>>field!' has been removed; it only differed from '>>field' by "
-										"discarding the struct, so write '>>field drop' instead");
-							}
-							// >>field in struct construction = field set (write)
-							AstNodeFieldSet* fieldSet = new AstNodeFieldSet(fieldName);
-							setNodePosition(fieldSet, scanner, src);
-							currentFieldNodes.push_back(fieldSet);
-							continue;
-						}
-					}
-				}
-				// Single > — treat as comparison
-				AstNodeInstruction* instr = new AstNodeInstruction(">");
-				setNodePosition(instr, scanner, src);
-				currentFieldNodes.push_back(instr);
-				continue;
-			}
-
-			// Handle < and << in struct construction
-			if (token == '<') {
-				char32_t nextChar = u8t_scanner_peek(scanner);
-				if (nextChar == '<') {
-					u8t_scanner_scan(scanner); // Consume second <
-					char32_t fieldStart = u8t_scanner_peek(scanner);
-					if ((fieldStart >= 'a' && fieldStart <= 'z') || (fieldStart >= 'A' && fieldStart <= 'Z') ||
-							fieldStart == '_') {
-						char32_t identToken = u8t_scanner_scan(scanner);
-						if (identToken == U8T_IDENTIFIER) {
-							size_t fn;
-							const char* fieldName = u8t_scanner_token_text(scanner, &fn);
-							// <<field in struct construction = field read
-							// `<<field` reads the struct on top of the stack, whatever put it there; the operand
-							// stays its own node (see the same site in ast_statements.cc).
-							AstNodeFieldAccess* fieldAccess = new AstNodeFieldAccess(fieldName);
-							setNodePosition(fieldAccess, scanner, src);
-							currentFieldNodes.push_back(fieldAccess);
-							continue;
-						}
-					}
-				}
-				// Single < — treat as comparison
-				AstNodeInstruction* instr = new AstNodeInstruction("<");
-				setNodePosition(instr, scanner, src);
-				currentFieldNodes.push_back(instr);
-				continue;
-			}
-
 			// Handle comments
 			AstNodeComment* comment = parseComment(scanner, src, slashPos, token);
 			if (comment != nullptr) {
@@ -414,6 +352,10 @@ namespace Qd {
 				if (!currentFieldName.empty()) {
 					structConstruct->addFieldInit(currentFieldName, std::move(currentFieldNodes));
 					currentFieldNodes.clear();
+				} else if (!currentFieldNodes.empty()) {
+					// `S { a == 1 }`: there is no field for the value, and dropping it would leave
+					// `a` to its default
+					errorReporter->reportError(scanner, "Expected 'field = value' in struct construction");
 				}
 				closed = true;
 				break;
@@ -441,7 +383,7 @@ namespace Qd {
 				// Check if this identifier is followed by '=' (field name in struct construction)
 				// Use peekNextNonWhitespace to allow spaces around '='
 				char32_t nextToken = peekNextNonWhitespace(scanner, src);
-				if (nextToken == '=') {
+				if (nextToken == '=' && !equalityFollows(scanner)) {
 					// Save the field name BEFORE scanning (scan invalidates text pointer)
 					std::string fieldName(text);
 
@@ -517,14 +459,7 @@ namespace Qd {
 							AstNodeScopedIdentifier* scoped = new AstNodeScopedIdentifier(identText, memberName);
 							setNodePosition(scoped, scanner, src);
 							// Check for '!' or '?' suffix
-							const char32_t suffixToken = u8t_scanner_peek(scanner);
-							if (suffixToken == '!') {
-								u8t_scanner_scan(scanner);
-								scoped->setAbortOnError(true);
-							} else if (suffixToken == '?') {
-								u8t_scanner_scan(scanner);
-								scoped->setPropagateOnError(true);
-							}
+							parseErrorSuffix(scoped, scanner, src);
 							currentFieldNodes.push_back(scoped);
 						}
 					} else {
@@ -590,22 +525,16 @@ namespace Qd {
 					if (!parseInstructionTypeParam(scanner, src, errorReporter, &n, typeParam)) {
 						continue;
 					}
-					IAstNode* instr = typeParam.empty() ? new AstNodeInstruction(instrName)
-														: new AstNodeInstruction(instrName, typeParam);
+					auto* instr = typeParam.empty() ? new AstNodeInstruction(instrName)
+													: new AstNodeInstruction(instrName, typeParam);
 					setNodePosition(instr, scanner, src);
+					parseErrorSuffix(instr, scanner, src);
 					currentFieldNodes.push_back(instr);
 				} else {
 					AstNodeIdentifier* ident = new AstNodeIdentifier(text);
 					setNodePosition(ident, scanner, src);
 					// Check for '!' or '?' suffix
-					nextToken = u8t_scanner_peek(scanner);
-					if (nextToken == '!') {
-						u8t_scanner_scan(scanner);
-						ident->setAbortOnError(true);
-					} else if (nextToken == '?') {
-						u8t_scanner_scan(scanner);
-						ident->setPropagateOnError(true);
-					}
+					parseErrorSuffix(ident, scanner, src);
 					currentFieldNodes.push_back(ident);
 				}
 			} else if (token == U8T_INTEGER || token == U8T_FLOAT) {
@@ -729,10 +658,26 @@ namespace Qd {
 						"Commas are not used in struct instantiation. "
 						"Use whitespace or newlines to separate field initializers.");
 			} else {
-				// Handle operators
-				IAstNode* opNode = tryParseOperatorAlias(token, scanner, src);
-				if (opNode != nullptr) {
-					currentFieldNodes.push_back(opNode);
+				// Operators, `<<field` and `>>field` are read as they are anywhere else, and a token
+				// with no meaning is reported there. The ones it returns nothing for without a
+				// report are reported here: skipping them compiled a different expression.
+				const char32_t next = peekNextChar(scanner, src);
+				if ((token == '=' || token == '!') && next != '=') {
+					errorReporter->reportError(scanner, token == '=' ? "Unexpected '=' in a struct field value"
+																	 : "Unexpected '!' in a struct field value");
+					continue;
+				}
+				if (token == '-' && next == '>') {
+					errorReporter->reportError(scanner, "'->' cannot bind a local inside a struct field value");
+					// Take the name with it, so one mistake is one error
+					size_t nameLen;
+					const std::unique_ptr<IAstNode> binding(
+							parseSimpleToken(token, scanner, errorReporter, &nameLen, src));
+					continue;
+				}
+				size_t n;
+				if (IAstNode* node = parseSimpleToken(token, scanner, errorReporter, &n, src)) {
+					currentFieldNodes.push_back(node);
 				}
 			}
 		}
