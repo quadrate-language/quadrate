@@ -1,0 +1,4 @@
+// Test: the size of `[size]T` is an i64.
+fn main() {
+	[1.5]i64 print nl
+}

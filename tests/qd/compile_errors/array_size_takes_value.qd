@@ -1,0 +1,4 @@
+// Test: a size expression cannot take what is on the stack outside the brackets.
+fn main() {
+	3 [2 *]i64 print nl
+}

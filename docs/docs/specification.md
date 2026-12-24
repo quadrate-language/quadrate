@@ -430,6 +430,9 @@ produce `n` distinct empty arrays, on the same principle: the zero of an array i
 one. For a type parameter of the enclosing generic function, the element type is not known at
 run time and the array MUST adopt one from the first value appended.
 
+The size expression MUST leave exactly one `i64` and MUST NOT take values from the stack outside
+the brackets: `[1 2]i64`, `[1.5]i64` and `3 [2 *]i64` are compile-time errors.
+
 `[n]T` is an expression, not a type. Arrays are dynamic and `[]T` is the only array type, so
 `[10]i64` and `[]i64` both produce a value of type `[]i64` and a size MUST be rejected
 wherever a type is expected.

@@ -1,0 +1,4 @@
+// Test: the size of a `[size]T` that is itself an element is checked.
+fn main() {
+	[[1 2]i64 [3]i64] print nl
+}

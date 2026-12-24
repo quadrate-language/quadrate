@@ -768,9 +768,14 @@ namespace Qd {
 
 		// `xs:[]i64 = [1 2]` in a struct and `var xs = [1 2]`: array literals outside any body
 		auto checkInitializer = [this](IAstNode* value) {
-			if (value && value->type() == IAstNode::Type::ARRAY_LITERAL &&
-					!static_cast<AstNodeArrayLiteral*>(value)->hasElementType()) {
-				typeCheckArrayElements(static_cast<AstNodeArrayLiteral*>(value), {});
+			if (!value || value->type() != IAstNode::Type::ARRAY_LITERAL) {
+				return;
+			}
+			auto* literal = static_cast<AstNodeArrayLiteral*>(value);
+			if (literal->hasElementType()) {
+				typeCheckArraySize(literal, {});
+			} else {
+				typeCheckArrayElements(literal, {});
 			}
 		};
 		if (node->type() == IAstNode::Type::STRUCT_FIELD) {
@@ -1459,6 +1464,7 @@ namespace Qd {
 				if (arrLit->hasElementType()) {
 					checkAnonymousFunctionsWithin(arrLit, localVariables);
 					validateSizedArrayLiteral(arrLit);
+					typeCheckArraySize(arrLit, localVariables);
 				} else {
 					typeCheckArrayElements(arrLit, localVariables);
 				}
@@ -2628,17 +2634,18 @@ namespace Qd {
 	}
 
 	namespace {
-		// One field initializer's nodes, or one array element, as a block, so that they are
-		// checked as any other code is. It owns nothing; the construction or literal node does.
-		class FieldValueBlock : public IAstNode {
+		// The nodes of a field initializer or of an array's size, or one array element, as a
+		// block, so that they are checked as any other code is. It owns nothing; the node they
+		// are written in does.
+		class ExpressionBlock : public IAstNode {
 		public:
-			FieldValueBlock(IAstNode* construct, const StructFieldInit& init) : mConstruct(construct) {
-				for (const auto& node : init.valueNodes) {
+			ExpressionBlock(IAstNode* owner, const std::vector<std::unique_ptr<IAstNode>>& nodes) : mOwner(owner) {
+				for (const auto& node : nodes) {
 					mNodes.push_back(node.get());
 				}
 			}
 
-			FieldValueBlock(IAstNode* literal, IAstNode* element) : mConstruct(literal), mNodes{element} {
+			ExpressionBlock(IAstNode* literal, IAstNode* element) : mOwner(literal), mNodes{element} {
 			}
 
 			Type type() const override {
@@ -2654,25 +2661,25 @@ namespace Qd {
 			}
 
 			IAstNode* parent() const override {
-				return mConstruct;
+				return mOwner;
 			}
 
 			void setParent(IAstNode*) override {
 			}
 
 			size_t line() const override {
-				return mConstruct->line();
+				return mOwner->line();
 			}
 
 			size_t column() const override {
-				return mConstruct->column();
+				return mOwner->column();
 			}
 
 			void setPosition(size_t, size_t) override {
 			}
 
 		private:
-			IAstNode* mConstruct;
+			IAstNode* mOwner;
 			std::vector<IAstNode*> mNodes;
 		};
 	}
@@ -2755,7 +2762,8 @@ namespace Qd {
 		const bool fieldExists = fieldTypeOrReport(construct, lookupKey, fieldName, expectedType);
 		std::vector<StackValueType> valueTypes;
 		std::vector<std::string> valueStructTypes;
-		const bool countable = typeCheckFieldValue(construct, fieldInit, localVariables, valueTypes, valueStructTypes);
+		const bool countable =
+				typeCheckExpression(construct, fieldInit.valueNodes, localVariables, valueTypes, valueStructTypes);
 		if (!fieldExists) {
 			return;
 		}
@@ -2798,12 +2806,39 @@ namespace Qd {
 		return false;
 	}
 
-	// A field's expression, checked as code on an empty stack: what it binds or leaves
-	// pending belongs to it. False when what it leaves cannot be counted.
-	bool SemanticValidator::typeCheckFieldValue(AstNodeStructConstruction* construct, const StructFieldInit& fieldInit,
+	// `[size]T` takes its size from the top of the stack: a value more is left under the
+	// array, and one short takes what was already there.
+	void SemanticValidator::typeCheckArraySize(
+			AstNodeArrayLiteral* lit, const std::unordered_map<std::string, StackValueType>& localVariables) {
+		// The size left out, as in `[]i64`, is zero
+		if (lit->elements().empty()) {
+			return;
+		}
+		std::vector<StackValueType> types;
+		std::vector<std::string> structTypes;
+		if (!typeCheckExpression(lit, lit->elements(), localVariables, types, structTypes)) {
+			return;
+		}
+		const std::string prefix = "The size in '[n]" + lit->elementType() + "' must be one i64, but its expression ";
+		if (types.size() != 1) {
+			reportError(lit, (prefix + "leaves " + std::to_string(types.size()) + " values").c_str());
+			return;
+		}
+		const StackValueType type = types.back();
+		if (type == StackValueType::FLOAT || type == StackValueType::D128 || type == StackValueType::STRING ||
+				type == StackValueType::PTR) {
+			const std::string& structType = structTypes.back();
+			const std::string got = qdTypeName(type, "", structType.empty() ? "ptr" : structType.c_str());
+			reportError(lit, (prefix + "leaves a value of type " + got).c_str());
+		}
+	}
+
+	// An expression written inside `owner`, checked as code on an empty stack: what it binds or
+	// leaves pending belongs to it. False when what it leaves cannot be counted.
+	bool SemanticValidator::typeCheckExpression(IAstNode* owner, const std::vector<std::unique_ptr<IAstNode>>& nodes,
 			const std::unordered_map<std::string, StackValueType>& localVariables,
 			std::vector<StackValueType>& valueTypes, std::vector<std::string>& valueStructTypes) {
-		FieldValueBlock value(construct, fieldInit);
+		ExpressionBlock value(owner, nodes);
 		std::unordered_map<std::string, StackValueType> scope = localVariables;
 		const auto savedPendingSig = mPendingFnSignature;
 		const bool savedUnpredictable = mHasUnpredictableStack;
@@ -2856,7 +2891,7 @@ namespace Qd {
 		std::unordered_map<std::string, StackValueType> scope = localVariables;
 
 		for (const auto& element : literal->elements()) {
-			FieldValueBlock value(literal, element.get());
+			ExpressionBlock value(literal, element.get());
 			auto walk = [&]() {
 				types.clear();
 				structTypes.clear();

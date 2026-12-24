@@ -51,6 +51,9 @@ fn main() {
 }
 ```
 
+It must leave exactly one, and cannot use values from outside the brackets: `[1 2]i64` is a
+compile error.
+
 ## Accessing elements
 
 Use `nth` to read elements (0-indexed):

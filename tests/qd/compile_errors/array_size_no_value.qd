@@ -1,0 +1,7 @@
+// Test: a size expression that leaves nothing is not a size.
+fn nothing() {
+}
+
+fn main() {
+	[nothing]i64 print nl
+}

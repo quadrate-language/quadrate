@@ -326,6 +326,9 @@ namespace Qd {
 				const std::string& typeName) const;
 		// Checks the element type of a `[n]T` literal: it has to be a type whose zero exists.
 		void validateSizedArrayLiteral(IAstNode* literal);
+		// Checks that the size expression of a `[size]T` literal leaves one i64.
+		void typeCheckArraySize(
+				class AstNodeArrayLiteral* lit, const std::unordered_map<std::string, StackValueType>& localVariables);
 		// Checks that each element of a `[a b c]` literal leaves one value by itself.
 		void typeCheckArrayElements(class AstNodeArrayLiteral* literal,
 				const std::unordered_map<std::string, StackValueType>& localVariables);
@@ -424,7 +427,7 @@ namespace Qd {
 				const std::unordered_map<std::string, StackValueType>& localVariables);
 		bool fieldTypeOrReport(const class AstNodeStructConstruction* construct, const std::string& structKey,
 				const std::string& fieldName, StackValueType& fieldType);
-		bool typeCheckFieldValue(class AstNodeStructConstruction* construct, const StructFieldInit& fieldInit,
+		bool typeCheckExpression(IAstNode* owner, const std::vector<std::unique_ptr<IAstNode>>& nodes,
 				const std::unordered_map<std::string, StackValueType>& localVariables,
 				std::vector<StackValueType>& valueTypes, std::vector<std::string>& valueStructTypes);
 		std::string fieldStructType(const std::string& structKey, const std::string& fieldName) const;

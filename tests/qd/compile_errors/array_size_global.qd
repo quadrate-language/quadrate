@@ -1,0 +1,6 @@
+// Test: the size in a global's initializer is checked.
+var cells:[]i64 = [1 2]i64
+
+fn main() {
+	cells print nl
+}

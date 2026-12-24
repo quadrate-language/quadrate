@@ -1,0 +1,4 @@
+// Test: the size of `[size]T` is one value.
+fn main() {
+	[1 2]i64 print nl
+}
