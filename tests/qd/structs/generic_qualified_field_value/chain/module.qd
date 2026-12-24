@@ -1,0 +1,18 @@
+pub const Max = 10
+
+pub struct Node<T> {
+	v: T
+	next: *Node<T>
+}
+
+pub struct Pair<A, B> {
+	a: A
+	b: B
+}
+
+pub def checked(x:i64 -- r:i64)! {
+	x 0 < if {
+		"negative" 2 panic
+	}
+	x
+}

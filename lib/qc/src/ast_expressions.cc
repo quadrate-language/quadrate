@@ -442,24 +442,10 @@ namespace Qd {
 						const char* memberName = u8t_scanner_token_text(scanner, n);
 						std::string fullName = scopeName + "::" + memberName;
 
-						// Check if this is struct construction: module::StructName { ... } or module::StructName<T> {
-						// ... } Only treat '<' as generic type args if member name starts with uppercase (struct names)
-						// and it's not followed by '=' (which would make it '<=' operator)
+						// Check if this is struct construction: module::StructName { ... } or
+						// module::StructName<T> { ... }
 						char32_t afterMember = peekNextNonWhitespace(scanner, src);
-						bool memberLooksLikeStruct =
-								memberName != nullptr && memberName[0] != '\0' && std::isupper(memberName[0]);
-						bool isGenericBracket = false;
-						if (afterMember == '<' && memberLooksLikeStruct) {
-							// Type arguments touch the name, `math::Box<i64>`, as they do after a bare one:
-							// `limits::I64Max < x` is a comparison
-							const char* currentPos = scanner->_str;
-							// Not `<=`, and not `<<`: a field read after a positional construction or
-							// a qualified constant, `1.0 2.0 3.0 math::Vec3 <<z`, is no type argument list
-							if (*currentPos == '<' && *(currentPos + 1) != '=' && *(currentPos + 1) != '<') {
-								isGenericBracket = true;
-							}
-						}
-						if (isGenericBracket) {
+						if (typeArgumentsFollow(scanner, memberName)) {
 							// Parse type arguments for generic struct construction
 							u8t_scanner_scan(scanner); // Consume '<'
 							std::vector<std::string> typeArgs;
@@ -524,24 +510,7 @@ namespace Qd {
 
 			// Check if this is struct construction: StructName { ... } or StructName<T> { ... }
 			nextToken = peekNextNonWhitespace(scanner, src);
-			// Only treat '<' as generic type args if:
-			// 1. Identifier looks like a struct name (PascalCase)
-			// 2. '<' is immediately adjacent (no whitespace) — so Vec3<T> is generic but COUNT < x is comparison
-			// 3. Not followed by '=' (which would be '<=' operator)
-			bool identLooksLikeStruct = !identName.empty() && std::isupper(identName[0]);
-			bool isGenericBracketIdent = false;
-			if (identLooksLikeStruct) {
-				char32_t immediateNext = peekNextChar(scanner, src);
-				if (immediateNext == '<') {
-					// Check it's not '<=' operator
-					const char* afterLt = scanner->_str;
-					// Not `<=`, and not `<<`, a field read: `Point<<x`
-					if (*afterLt == '<' && *(afterLt + 1) != '=' && *(afterLt + 1) != '<') {
-						isGenericBracketIdent = true;
-					}
-				}
-			}
-			if (isGenericBracketIdent) {
+			if (typeArgumentsFollow(scanner, identName)) {
 				// Parse type arguments for generic struct construction
 				u8t_scanner_scan(scanner); // Consume '<'
 				std::vector<std::string> typeArgs;

@@ -11,6 +11,7 @@
 #include <quadrate/qc/numeric_literal.h>
 #include <quadrate/qc/type_names.h>
 
+#include <cctype>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -990,6 +991,15 @@ namespace Qd {
 			}
 		}
 		return 0;
+	}
+
+	// Whether the '<' after `name`, the token just scanned, opens type arguments, as in `Box<i64> { ... }`.
+	// They touch the name of a struct, which starts with a capital: `limits::I64Max < x` is a
+	// comparison. Nor do `<=` and `<<`, a field read as in `math::Vec3 <<z`, open any.
+	inline bool typeArgumentsFollow(const u8t_scanner* scanner, const std::string& name) {
+		const char* next = scanner->_str;
+		return !name.empty() && std::isupper(static_cast<unsigned char>(name[0])) && next[0] == '<' && next[1] != '=' &&
+			   next[1] != '<';
 	}
 
 	// Peeks the next whitespace-separated word from the source, without consuming anything.

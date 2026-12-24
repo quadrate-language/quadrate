@@ -1,0 +1,54 @@
+// Test: a qualified generic construction written directly as a field value,
+// `a = chain::Node<i64> { ... }`. Its type arguments were not read, so the inner brace closed the
+// outer construction.
+use chain
+
+const Limit = 3
+
+struct H {
+	a: chain::Node<i64>
+	n: i64
+}
+
+struct Num {
+	n: i64
+}
+
+struct Typed {
+	pair: chain::Pair<i64,str>
+}
+
+fn main() {
+	H {
+		a = chain::Node<i64> { v = 3 next = null }
+		n = 7
+	} -> h
+	h <<n print nl
+	h <<a <<v print nl
+
+	// Nested in its own type, and with two arguments
+	chain::Node<i64> { v = 1 next = chain::Node<i64> { v = 2 next = null } } -> list
+	list <<next <<v print nl
+	Typed {
+		pair = chain::Pair<i64, str> { a = 4 b = "four" }
+	} -> t
+	t <<pair <<a print nl
+	t <<pair <<b print nl
+
+	// A '<' after a constant is still a comparison
+	5 -> x
+	Num {
+		n = x chain::Max <
+	} -> c
+	c <<n print nl
+	Num {
+		n = x Limit <
+	} -> d
+	d <<n print nl
+
+	// The '!' of a qualified call belongs to the call
+	Num {
+		n = 6 chain::checked!
+	} -> e
+	e <<n print nl
+}

@@ -491,22 +491,40 @@ namespace Qd {
 					if (scopedToken == U8T_IDENTIFIER) {
 						size_t scopedN;
 						const char* scopedText = u8t_scanner_token_text(scanner, &scopedN);
-						std::string fullName = identText + "::" + std::string(scopedText);
-						// Check if followed by '{' (nested struct construction)
-						char32_t afterScoped = peekNextNonWhitespace(scanner, src);
-						if (afterScoped == '{') {
-							size_t nestedPos = u8t_scanner_token_start(scanner);
+						const std::string memberName(scopedText);
+						const std::string fullName = identText + "::" + memberName;
+						const size_t nestedPos = u8t_scanner_token_start(scanner);
+						// Nested struct construction: module::StructName { ... } or module::StructName<T> { ... }
+						std::vector<std::string> nestedTypeArgs;
+						const bool hasTypeArgs = typeArgumentsFollow(scanner, memberName);
+						if (hasTypeArgs) {
+							u8t_scanner_scan(scanner); // Consume '<'
+							if (!parseTypeArguments(scanner, errorReporter, nestedTypeArgs)) {
+								continue;
+							}
+						}
+						if (peekNextNonWhitespace(scanner, src) == '{') {
 							u8t_scanner_scan(scanner); // Consume '{'
-							AstNodeStructConstruction* nested =
-									parseStructConstruction(fullName, {}, scanner, errorReporter, src, nestedPos);
+							AstNodeStructConstruction* nested = parseStructConstruction(
+									fullName, nestedTypeArgs, scanner, errorReporter, src, nestedPos);
 							if (nested) {
 								currentFieldNodes.push_back(nested);
 							}
+						} else if (hasTypeArgs) {
+							errorReporter->reportError(scanner, "Expected '{' after generic type arguments");
 						} else {
 							// Scoped identifier (function call or constant)
-							AstNodeScopedIdentifier* scoped =
-									new AstNodeScopedIdentifier(identText.c_str(), scopedText);
+							AstNodeScopedIdentifier* scoped = new AstNodeScopedIdentifier(identText, memberName);
 							setNodePosition(scoped, scanner, src);
+							// Check for '!' or '?' suffix
+							const char32_t suffixToken = u8t_scanner_peek(scanner);
+							if (suffixToken == '!') {
+								u8t_scanner_scan(scanner);
+								scoped->setAbortOnError(true);
+							} else if (suffixToken == '?') {
+								u8t_scanner_scan(scanner);
+								scoped->setPropagateOnError(true);
+							}
 							currentFieldNodes.push_back(scoped);
 						}
 					} else {
@@ -533,18 +551,20 @@ namespace Qd {
 				}
 
 				// Check if it's a struct construction (nested) - StructName { ... } or StructName<T> { ... }
-				// Only treat '<' as generic type args if identifier starts with uppercase (struct names)
 				char32_t nextNonWs = peekNextNonWhitespace(scanner, src);
 				std::vector<std::string> nestedTypeArgs;
-				bool textLooksLikeStruct = text != nullptr && text[0] != '\0' && std::isupper(text[0]);
 				// Copied before the type arguments are scanned: `text` is the scanner's own buffer
 				const std::string nestedName(text != nullptr ? text : "");
-				if (nextNonWs == '<' && textLooksLikeStruct) {
+				if (typeArgumentsFollow(scanner, nestedName)) {
 					u8t_scanner_scan(scanner); // Consume '<'
 					if (!parseTypeArguments(scanner, errorReporter, nestedTypeArgs)) {
 						continue;
 					}
 					nextNonWs = peekNextNonWhitespace(scanner, src);
+					if (nextNonWs != '{') {
+						errorReporter->reportError(scanner, "Expected '{' after generic type arguments");
+						continue;
+					}
 				}
 				if (nextNonWs == '{') {
 					size_t nestedPos = u8t_scanner_token_start(scanner);
@@ -557,88 +577,10 @@ namespace Qd {
 					continue;
 				}
 
-				// Check for scoped identifier (module::something)
-				if (nextToken == ':') {
-					// Already handled above for field names
-				}
-
 				// Check for boolean/null literals (true, false, Ok, Err, null)
 				if (auto* boolNode = tryCreateBooleanLiteral(text, scanner, src)) {
 					currentFieldNodes.push_back(boolNode);
 					continue;
-				}
-
-				// Regular identifier or scoped identifier
-				std::string identName(text);
-				nextToken = u8t_scanner_peek(scanner);
-				if (nextToken == ':') {
-					std::string scopeName(text);
-					u8t_scanner_scan(scanner); // Consume first ':'
-					char32_t secondColon = u8t_scanner_peek(scanner);
-					if (secondColon == ':') {
-						u8t_scanner_scan(scanner); // Consume second ':'
-						char32_t memberToken = u8t_scanner_scan(scanner);
-						if (memberToken == U8T_IDENTIFIER) {
-							const char* memberName = u8t_scanner_token_text(scanner, &n);
-							std::string fullName = scopeName + "::" + memberName;
-
-							// Check for nested struct: module::StructName { ... } or module::StructName<T> { ... }
-							// Only treat '<' as generic type args if member name starts with uppercase (struct names)
-							// and it's not followed by '=' (which would make it '<=' operator)
-							char32_t afterMember = peekNextNonWhitespace(scanner, src);
-							std::vector<std::string> scopedNestedTypeArgs;
-							bool memberLooksLikeStruct3 =
-									memberName != nullptr && memberName[0] != '\0' && std::isupper(memberName[0]);
-							bool isGenericBracket4 = false;
-							if (afterMember == '<' && memberLooksLikeStruct3) {
-								// Check if this is '<=' operator by looking at character after '<'
-								const char* currentPos4 = scanner->_str;
-								// Skip whitespace and find '<'
-								while (*currentPos4 &&
-										(*currentPos4 == ' ' || *currentPos4 == '\t' || *currentPos4 == '\n')) {
-									currentPos4++;
-								}
-								if (*currentPos4 == '<' && *(currentPos4 + 1) != '=') {
-									isGenericBracket4 = true;
-								}
-							}
-							if (isGenericBracket4) {
-								u8t_scanner_scan(scanner); // Consume '<'
-								if (!parseTypeArguments(scanner, errorReporter, scopedNestedTypeArgs)) {
-									continue;
-								}
-								afterMember = peekNextNonWhitespace(scanner, src);
-							}
-							if (afterMember == '{') {
-								size_t nestedPos = u8t_scanner_token_start(scanner);
-								u8t_scanner_scan(scanner); // Consume '{'
-								AstNodeStructConstruction* nested = parseStructConstruction(
-										fullName, scopedNestedTypeArgs, scanner, errorReporter, src, nestedPos);
-								if (nested) {
-									currentFieldNodes.push_back(nested);
-								}
-								continue;
-							}
-
-							AstNodeScopedIdentifier* scoped = new AstNodeScopedIdentifier(scopeName, memberName);
-							setNodePosition(scoped, scanner, src);
-							// Check for '!' or '?' suffix
-							char32_t suffixToken = u8t_scanner_peek(scanner);
-							if (suffixToken == '!') {
-								u8t_scanner_scan(scanner);
-								scoped->setAbortOnError(true);
-							} else if (suffixToken == '?') {
-								u8t_scanner_scan(scanner);
-								scoped->setPropagateOnError(true);
-							}
-							currentFieldNodes.push_back(scoped);
-							continue;
-						}
-						// As in parsePrimaryExpression: the token after `::` has been scanned and
-						// cannot be pushed back, so ignoring it swallowed it -- `fn s(){a{F::}}}`
-						// lost the brace that closed the construction and still parsed clean.
-						errorReporter->reportError(scanner, "Expected a name after '::'");
-					}
 				}
 
 				// Check if it's a built-in instruction

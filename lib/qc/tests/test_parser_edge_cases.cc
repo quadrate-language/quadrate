@@ -816,6 +816,27 @@ TEST(PointerFieldKeepsItsTypeArguments) {
 	ASSERT(decl->fields()[2]->typeName() == "[]*m::Pair<T,[]str>", "so does a qualified one in an array");
 }
 
+// `a = m::Box<i64> { ... }` did not take the '<' as type arguments, so the inner '}' closed the outer
+// construction. A '<' that opens none is still a comparison or a field read.
+TEST(QualifiedGenericAsFieldValue) {
+	const char* valid[] = {"m::Box<i64> { v = 1 }", "m::Pair<i64, []str> { a = 1 b = c }",
+			"m::Box<m::Box<i64>> { v = m::Box<i64> { v = 1 } }", "Box<i64> { v = 1 }", "m::Max < x", "m::Max <= x",
+			"Max < x", "Max <= x", "m::Origin <<x", "Origin <<x"};
+	const char* invalid[] = {"m::Box<i64>", "Box<i64>", "m::Box<> { v = 1 }"};
+	auto fails = [](const char* value) {
+		Qd::Ast ast;
+		const std::string src = std::string("fn f() { H { a = ") + value + " b = 2 } -> h }";
+		Qd::IAstNode* root = ast.generate(src.c_str(), false, nullptr);
+		return root == nullptr || ast.hasErrors();
+	};
+	for (const char* value : valid) {
+		ASSERT(!fails(value), value);
+	}
+	for (const char* value : invalid) {
+		ASSERT(fails(value), value);
+	}
+}
+
 TEST(DeeplyNestedTypeArgumentsAreAnError) {
 	for (const char* level : {"A<", "A<fn(", "fn(m::A<"}) {
 		std::string src = "def f(b:";
