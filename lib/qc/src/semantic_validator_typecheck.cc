@@ -19,6 +19,7 @@
 #include <quadrate/qc/ast_node_for.h>
 #include <quadrate/qc/ast_node_function.h>
 #include <quadrate/qc/ast_node_function_pointer.h>
+#include <quadrate/qc/ast_node_global_var.h>
 #include <quadrate/qc/ast_node_identifier.h>
 #include <quadrate/qc/ast_node_if.h>
 #include <quadrate/qc/ast_node_import.h>
@@ -29,6 +30,7 @@
 #include <quadrate/qc/ast_node_parameter.h>
 #include <quadrate/qc/ast_node_scoped.h>
 #include <quadrate/qc/ast_node_struct.h>
+#include <quadrate/qc/ast_node_struct_field.h>
 #include <quadrate/qc/ast_node_switch.h>
 #include <quadrate/qc/ast_node_test.h>
 #include <quadrate/qc/ast_node_use.h>
@@ -764,6 +766,21 @@ namespace Qd {
 			return;
 		}
 
+		// `xs:[]i64 = [1 2]` in a struct and `var xs = [1 2]`: array literals outside any body
+		auto checkInitializer = [this](IAstNode* value) {
+			if (value && value->type() == IAstNode::Type::ARRAY_LITERAL &&
+					!static_cast<AstNodeArrayLiteral*>(value)->hasElementType()) {
+				typeCheckArrayElements(static_cast<AstNodeArrayLiteral*>(value), {});
+			}
+		};
+		if (node->type() == IAstNode::Type::STRUCT_FIELD) {
+			for (const auto& value : static_cast<AstNodeStructField*>(node)->defaultValue()) {
+				checkInitializer(value.get());
+			}
+		} else if (node->type() == IAstNode::Type::GLOBAL_VAR_DECLARATION) {
+			checkInitializer(static_cast<AstNodeGlobalVar*>(node)->initializerNode());
+		}
+
 		// A body that referenced a removed builtin has already been diagnosed. Its
 		// stack simulation would be off by the removed op's effect from that point
 		// on, so every downstream underflow/arity error would be noise pointing at
@@ -1437,11 +1454,13 @@ namespace Qd {
 				// thing that can be built. Anything undecidable lands on "[]any", which is
 				// the permissive answer and matches an empty literal.
 				AstNodeArrayLiteral* arrLit = static_cast<AstNodeArrayLiteral*>(child);
-				checkAnonymousFunctionsWithin(arrLit, localVariables);
 				// The `[size]T` form declares its element type, so there is nothing to infer:
 				// what is inside the brackets is the size expression, not elements.
 				if (arrLit->hasElementType()) {
+					checkAnonymousFunctionsWithin(arrLit, localVariables);
 					validateSizedArrayLiteral(arrLit);
+				} else {
+					typeCheckArrayElements(arrLit, localVariables);
 				}
 				structTypeStack.push_back(arrayLiteralTypeName(arrLit, localVariables));
 				break;
@@ -2609,14 +2628,17 @@ namespace Qd {
 	}
 
 	namespace {
-		// One field initializer's nodes as a block, so that they are checked as any other
-		// code is. It owns nothing; the construction node does.
+		// One field initializer's nodes, or one array element, as a block, so that they are
+		// checked as any other code is. It owns nothing; the construction or literal node does.
 		class FieldValueBlock : public IAstNode {
 		public:
 			FieldValueBlock(IAstNode* construct, const StructFieldInit& init) : mConstruct(construct) {
 				for (const auto& node : init.valueNodes) {
 					mNodes.push_back(node.get());
 				}
+			}
+
+			FieldValueBlock(IAstNode* literal, IAstNode* element) : mConstruct(literal), mNodes{element} {
 			}
 
 			Type type() const override {
@@ -2792,6 +2814,92 @@ namespace Qd {
 		mHasUnpredictableStack = mHasUnpredictableStack || savedUnpredictable;
 		mPendingFnSignature = savedPendingSig;
 		return countable;
+	}
+
+	namespace {
+		// An array element as the source writes it, for a message. Empty for a kind of node
+		// that always pushes its value or that has a body of its own.
+		std::string arrayElementSpelling(const IAstNode* element) {
+			switch (element->type()) {
+			case IAstNode::Type::IDENTIFIER:
+				return static_cast<const AstNodeIdentifier*>(element)->name();
+			case IAstNode::Type::SCOPED_IDENTIFIER: {
+				const auto* scoped = static_cast<const AstNodeScopedIdentifier*>(element);
+				return scoped->scope() + "::" + scoped->name();
+			}
+			case IAstNode::Type::INSTRUCTION: {
+				const auto* instr = static_cast<const AstNodeInstruction*>(element);
+				return instr->hasTypeParam() ? instr->name() + "<" + instr->typeParam() + ">" : instr->name();
+			}
+			case IAstNode::Type::FIELD_ACCESS:
+				return "<<" + static_cast<const AstNodeFieldAccess*>(element)->fieldName();
+			case IAstNode::Type::FIELD_SET:
+				return ">>" + static_cast<const AstNodeFieldSet*>(element)->fieldName();
+			case IAstNode::Type::LOCAL:
+				return "-> " + static_cast<const AstNodeLocal*>(element)->name();
+			default:
+				return "";
+			}
+		}
+	}
+
+	// `[a b c]`: every node between the brackets is one element, appended as soon as it has
+	// run, so each has to leave one value by itself. One that takes a value finds the array
+	// there instead of the element before it: `[i cast<str>]` cast the array.
+	void SemanticValidator::typeCheckArrayElements(
+			AstNodeArrayLiteral* literal, const std::unordered_map<std::string, StackValueType>& localVariables) {
+		const auto savedPendingSig = mPendingFnSignature;
+		const bool savedUnpredictable = mHasUnpredictableStack;
+		const auto savedLoopJumps = mLoopJumps;
+		std::vector<StackValueType> types;
+		std::vector<std::string> structTypes;
+		std::unordered_map<std::string, StackValueType> scope = localVariables;
+
+		for (const auto& element : literal->elements()) {
+			FieldValueBlock value(literal, element.get());
+			auto walk = [&]() {
+				types.clear();
+				structTypes.clear();
+				mHasUnpredictableStack = false;
+				typeCheckBlock(&value, types, scope, structTypes);
+			};
+
+			const std::string spelling = arrayElementSpelling(element.get());
+			if (!spelling.empty()) {
+				// Walked once with its diagnostics held back: an underflow here is reported as
+				// what it is, an element that is not a value of its own
+				const bool enclosingUnderflow = mInferenceUnderflow;
+				mInferenceUnderflow = false;
+				mInferringEffect++;
+				walk();
+				mInferringEffect--;
+				const bool takesValue = mInferenceUnderflow;
+				mInferenceUnderflow = enclosingUnderflow;
+				if (takesValue) {
+					const std::string message = "'" + spelling +
+												"' in an array literal takes a value from the stack, but each element "
+												"must leave one value by itself";
+					reportErrorWithHint(
+							element.get(), message.c_str(), "compute the element first and bind it: 'value -> x  [x]'");
+					continue;
+				}
+			}
+
+			const size_t errorsBefore = mErrorCount;
+			walk();
+			if (types.size() != 1 && !mHasUnpredictableStack && mErrorCount == errorsBefore) {
+				const std::string message = (spelling.empty() ? "An element" : "'" + spelling + "'") +
+											std::string(spelling.empty() ? " of" : " in") +
+											" an array literal must leave one value, but it leaves " +
+											std::to_string(types.size());
+				reportError(element.get(), message.c_str());
+			}
+		}
+
+		// The literal leaves one array whatever its elements did
+		mLoopJumps = savedLoopJumps;
+		mHasUnpredictableStack = savedUnpredictable;
+		mPendingFnSignature = savedPendingSig;
 	}
 
 	// The struct or type parameter a field of the struct under `structKey` declares, empty

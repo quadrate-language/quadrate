@@ -1,0 +1,6 @@
+// Test: a call with an input is no array element either, however deep the literal is.
+fn inc(x:i64 -- r:i64) { 1 + }
+
+fn main() {
+	[[1 inc] [2 3]] print nl
+}

@@ -13,6 +13,17 @@ fn main() {
 }
 ```
 
+Each element is one term that leaves one value: a literal, a local, a call without arguments.
+Compute anything longer first and bind it:
+
+```qd
+fn main() {
+	7 -> i
+	i cast<str> -> s
+	[s "xyz"] len print nl  // 2
+}
+```
+
 ### Sized arrays
 
 Put the element type right after the closing bracket and the brackets hold a *size* instead

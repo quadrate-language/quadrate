@@ -1,0 +1,10 @@
+// Test: the elements of an array in a field default are checked as well.
+struct Q {
+	xs:[]i64 = [1 inc]
+}
+
+fn inc(x:i64 -- r:i64) { 1 + }
+
+fn main() {
+	Q {} <<xs print nl
+}

@@ -407,8 +407,10 @@ the brackets a size. Anything else makes them elements.
 []                    // No elements; element type adopted on first append
 ```
 
-An element MAY be any expression that pushes one value, not only a literal: a local, a
-nested array literal or a struct literal. All elements MUST have the same type -- an array
+An element MAY be any single term that pushes one value, not only a literal: a local, a
+nested array literal, a struct literal or a call that takes no arguments. A term that takes a
+value from the stack, or that does not leave exactly one, MUST be rejected at compile time:
+`[i cast<str>]` is an error, and `i cast<str> -> s  [s]` is how it is written. All elements MUST have the same type -- an array
 carries one element type, adopted from the first value stored -- and a literal whose
 element types disagree is a compile-time error where they are known.
 

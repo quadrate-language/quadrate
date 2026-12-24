@@ -1,0 +1,24 @@
+// Every kind of element that leaves one value by itself: a call without arguments, a fallible
+// call with `!`, a constant, a global, a struct literal whose field needs a cast.
+struct Q {
+	f:f64
+}
+
+const K = 4
+var g = 9
+
+fn one( -- a:i64) { 1 }
+fn five( -- a:i64)! { 5 }
+
+fn main() {
+	[one five! K g] print nl
+	[
+		one
+		2
+	] print nl
+	[Q { f = 3 }] 0 nth <<f 2.0 / print nl
+	3 fn { -> z [z z] len } call print nl
+	7 -> i
+	i cast<str> -> s
+	[s "xyz"] len print nl
+}

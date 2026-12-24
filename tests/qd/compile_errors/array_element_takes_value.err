@@ -1,0 +1,1 @@
+'cast<str>' in an array literal takes a value from the stack, but each element must leave one value by itself

@@ -326,6 +326,9 @@ namespace Qd {
 				const std::string& typeName) const;
 		// Checks the element type of a `[n]T` literal: it has to be a type whose zero exists.
 		void validateSizedArrayLiteral(IAstNode* literal);
+		// Checks that each element of a `[a b c]` literal leaves one value by itself.
+		void typeCheckArrayElements(class AstNodeArrayLiteral* literal,
+				const std::unordered_map<std::string, StackValueType>& localVariables);
 		// Reports a bare reference to an imported function; false when `name` is not one.
 		bool reportUnqualifiedImport(IAstNode* node, const std::string& name);
 		void checkModuleUnqualifiedImportCalls(IAstNode* node, const std::string& moduleName,

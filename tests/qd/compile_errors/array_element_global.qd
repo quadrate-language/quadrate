@@ -1,0 +1,8 @@
+// Test: the elements of a global's array are checked as well.
+var xs:[]i64 = [1 inc]
+
+fn inc(x:i64 -- r:i64) { 1 + }
+
+fn main() {
+	xs print nl
+}

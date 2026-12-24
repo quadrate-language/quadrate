@@ -1,0 +1,6 @@
+// Test: an array element that leaves two values would append one and strand the other.
+fn pair( -- a:i64 b:i64) { 1 2 }
+
+fn main() {
+	[pair 3] print nl
+}

@@ -181,6 +181,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **An array element that takes a value from the stack compiled, then ran on the array.** `[i cast<str> "xyz"]` died with "append: Stack underflow". Each element has to leave one value by itself; one that does not, such as `cast<str>`, `+` or a call with an input, is a compile error that says to bind the value first. Elements are type-checked as other code is, so a struct literal among them has its fields checked and cast.
 - **`times` and `each` accepted a function value that swapped a struct or array for one of another type**: `P { x = 1 } 1 fn { drop [7] } times <<x` compiled and read the array as a `P`. It is a compile error, as it is for `when` and `unless`.
 - **A local rebound from an i64 to an f64, or back, read the wrong number.** `0 -> r 1.5 -> r r` in a function of numbers printed `4.60943e+18`, and a stack value that was an i64 on one path and an f64 on another, out of an `if` or round a loop, crashed the compiler or was refused by LLVM. Native code has one machine type for each, so such a function now runs on the stack.
 - **A combinator used before a local of its name failed to compile.** `5 fn { 1 + } keep ... 7 -> keep` ended in `Symbols not found: [ _qd_keep ]`, as did one after the block the local was bound in, or in a stack `fn` with a parameter of that name; `drop2`, `tuck`, `rrot`, `rot4` and `rrot4` too. The name is now the local only where the local is in scope.

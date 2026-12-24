@@ -1,0 +1,8 @@
+// Test: an array element that takes a value from the stack is a compile error.
+//
+// Each node in the brackets is appended as soon as it has run, so `cast<str>` here ran on the
+// array rather than on `i`, and the program died with "append: Stack underflow".
+fn main() {
+	7 -> i
+	[i cast<str> "xyz"] len print nl
+}
