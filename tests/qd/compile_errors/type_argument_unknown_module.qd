@@ -1,0 +1,11 @@
+// Test: an unknown type argument is the one the message names, not the generic around it.
+struct Box<T> {
+	value: T
+}
+
+def take(b:Box<[]nope::Thing> -- ) {
+	b drop
+}
+
+fn main() {
+}

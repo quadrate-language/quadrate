@@ -1,0 +1,12 @@
+// Test: type arguments are separated by commas. `Pair<i64 str>` used to be read as `Pair<i64str>`.
+struct Pair<A, B> {
+	first:A
+	second:B
+}
+
+def take(p:Pair<i64 str> -- ) {
+	p drop
+}
+
+fn main() {
+}

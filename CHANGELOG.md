@@ -181,6 +181,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A type argument lost its `[]`, `fn(...)` or module.** `b:Box<[]i64>` was read as `Box<i64>` and `Box<mod::T>` as `Box<modT>`, and `quadfmt` wrote that back to the file. A type argument is now a whole type, in a declaration and in a construction (`Box<[]i64> { ... }` was refused), and anything else between `<` and `>` is an error, a missing comma included.
 - **quadfmt failed on `var t:[]i64 = [1 2]` or `var f:fn(i64 -- ) = &show` after non-ASCII text**, reporting that its output does not parse. The lines and columns recorded for array literals and `&name` were wrong there too, as was every position after a `#!` line with non-ASCII text in it.
 - **A function type reads its inputs and outputs as whole types.** `fn([]i64 -- i64)` was read as `fn(i64 -- i64)`, so a function value of the declared type was refused and quadfmt rewrote the declaration without the `[]`; the type arguments of `fn(Box<i64> -- i64)` were lost the same way, and a function type inside another, `fn(i64 fn(i64 -- i64) -- i64)`, did not parse. Anything that is not a type there, a brace or a comment among them, is now an error rather than skipped; skipping it let quadfmt write output that did not parse.
 - **`fold` accepted a function value that swapped a struct or array accumulator for one of another type**: `[1 2] P { x = 1 } fn { drop drop [7] } fold <<x` compiled and read the array as a `P`. It is a compile error, as it is for `times` and `each`.

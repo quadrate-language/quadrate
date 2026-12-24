@@ -537,14 +537,17 @@ namespace Qd {
 				char32_t nextNonWs = peekNextNonWhitespace(scanner, src);
 				std::vector<std::string> nestedTypeArgs;
 				bool textLooksLikeStruct = text != nullptr && text[0] != '\0' && std::isupper(text[0]);
+				// Copied before the type arguments are scanned: `text` is the scanner's own buffer
+				const std::string nestedName(text != nullptr ? text : "");
 				if (nextNonWs == '<' && textLooksLikeStruct) {
 					u8t_scanner_scan(scanner); // Consume '<'
-					nestedTypeArgs = parseTypeArguments(scanner, src, errorReporter);
+					if (!parseTypeArguments(scanner, errorReporter, nestedTypeArgs)) {
+						continue;
+					}
 					nextNonWs = peekNextNonWhitespace(scanner, src);
 				}
 				if (nextNonWs == '{') {
 					size_t nestedPos = u8t_scanner_token_start(scanner);
-					std::string nestedName(text);
 					u8t_scanner_scan(scanner); // Consume '{'
 					AstNodeStructConstruction* nested =
 							parseStructConstruction(nestedName, nestedTypeArgs, scanner, errorReporter, src, nestedPos);
@@ -601,7 +604,9 @@ namespace Qd {
 							}
 							if (isGenericBracket4) {
 								u8t_scanner_scan(scanner); // Consume '<'
-								scopedNestedTypeArgs = parseTypeArguments(scanner, src, errorReporter);
+								if (!parseTypeArguments(scanner, errorReporter, scopedNestedTypeArgs)) {
+									continue;
+								}
 								afterMember = peekNextNonWhitespace(scanner, src);
 							}
 							if (afterMember == '{') {

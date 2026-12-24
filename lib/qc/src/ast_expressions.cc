@@ -462,7 +462,10 @@ namespace Qd {
 						if (isGenericBracket) {
 							// Parse type arguments for generic struct construction
 							u8t_scanner_scan(scanner); // Consume '<'
-							auto typeArgs = parseTypeArguments(scanner, src, errorReporter);
+							std::vector<std::string> typeArgs;
+							if (!parseTypeArguments(scanner, errorReporter, typeArgs)) {
+								return nullptr;
+							}
 							afterMember = peekNextNonWhitespace(scanner, src);
 							if (afterMember == '{') {
 								u8t_scanner_scan(scanner); // Consume '{'
@@ -541,7 +544,10 @@ namespace Qd {
 			if (isGenericBracketIdent) {
 				// Parse type arguments for generic struct construction
 				u8t_scanner_scan(scanner); // Consume '<'
-				auto typeArgs = parseTypeArguments(scanner, src, errorReporter);
+				std::vector<std::string> typeArgs;
+				if (!parseTypeArguments(scanner, errorReporter, typeArgs)) {
+					return nullptr;
+				}
 				// Now expect '{'
 				nextToken = peekNextNonWhitespace(scanner, src);
 				if (nextToken == '{') {

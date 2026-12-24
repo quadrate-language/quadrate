@@ -1,0 +1,12 @@
+// Test: `Box<[]i64>` is not `Box<i64>`. The `[]` used to be dropped from the declared type.
+struct Box<T> {
+	value: T
+}
+
+def take(b:Box<[]i64> -- ) {
+	b drop
+}
+
+fn main() {
+	Box<i64> { value = 1 } take
+}

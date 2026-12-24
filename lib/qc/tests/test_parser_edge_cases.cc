@@ -777,6 +777,44 @@ TEST(BraceInTypeArgumentsIsAnError) {
 	ASSERT(ast.hasErrors(), "a brace in a type argument list must be reported");
 }
 
+// The two places type arguments are written, a declared type and a construction, take the same
+// arguments and refuse the same ones
+TEST(TypeArgumentsAreWholeTypes) {
+	const char* valid[] = {"i64", "i64,str", "[]i64", "[][]mod::T", "mod::T", "fn(i64 -- i64)", "Box<[]i64>, str", "*T",
+			"fn([]i64 Box<fn(mod::T<[]str> -- )> -- )"};
+	const char* invalid[] = {"", "i64 str", "i64,", ",i64", "[4]i64", "(i64)", "-i64", "mod::", "mod:T", "/* c */ i64",
+			"5", "fn(mod::T<i64 str> -- )"};
+	auto fails = [](const char* args, bool construction) {
+		const std::string type = std::string("Box<") + args + ">";
+		const std::string src =
+				construction ? "fn f( -- ) { " + type + " { v = 1 } drop }" : "def f(b:" + type + " -- ) { b drop }";
+		Qd::Ast ast;
+		ast.generate(src.c_str(), false, nullptr);
+		return ast.hasErrors();
+	};
+	for (const char* args : valid) {
+		ASSERT(!fails(args, false), args);
+		ASSERT(!fails(args, true), args);
+	}
+	for (const char* args : invalid) {
+		ASSERT(fails(args, false), args);
+		ASSERT(fails(args, true), args);
+	}
+}
+
+TEST(DeeplyNestedTypeArgumentsAreAnError) {
+	for (const char* level : {"A<", "A<fn(", "fn(m::A<"}) {
+		std::string src = "def f(b:";
+		for (int i = 0; i < 100000; i++) {
+			src += level;
+		}
+		Qd::Ast ast;
+		ast.generate(src.c_str(), false, nullptr);
+
+		ASSERT(ast.hasErrors(), "type arguments nested past the limit must be reported");
+	}
+}
+
 TEST(AmpersandWithoutAFunctionNameIsAnError) {
 	Qd::Ast ast;
 	const char* src = "fn t(){p{&}}}";

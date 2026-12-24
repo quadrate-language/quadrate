@@ -1,0 +1,17 @@
+use ct
+
+struct Box<T> { v:T }
+struct Pair<A, B> {
+	a:A
+	b:B
+	c:Box< Box< []f64 > >
+}
+
+def g(b:Box<[]i64> c:Box<fn(i64  --  i64)> d:Box<ct::Vec<str>> -- r:i64) { 1 }
+
+def h(Box<[]i64> Pair< [][]str ,Box<ct::Vec<i64>> > -- ) { }
+
+fn main() {
+	Box<[]i64> { v = [1 2] } -> b
+	Pair<fn(i64 -- i64), ct::Vec<i64>> { a = fn (i64 -- i64) { 1 + } b = b } -> p
+}

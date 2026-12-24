@@ -107,7 +107,9 @@ namespace Qd {
 						// Unnamed generic type parameter (e.g., def foo(Vec<i64> -- ))
 						std::string typeStr = paramNameStr;
 						u8t_scanner_scan(scanner); // consume '<'
-						parseTypeArgumentList(scanner, errorReporter, typeStr);
+						if (!parseTypeArgumentList(scanner, errorReporter, typeStr)) {
+							break;
+						}
 						addParameter(func, new AstNodeParameter("", typeStr, isOutput), isOutput, scanner, src);
 					} else {
 						// Unnamed parameter (e.g., def foo(i64 P -- i64)) -- a bare identifier in a

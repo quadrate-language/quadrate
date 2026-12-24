@@ -127,6 +127,18 @@ namespace Qd {
 	// a reader a day's detour into working around a limitation that does not exist.
 	// `sb::StringBuilder` is a perfectly good parameter type; what is missing is the `use`.
 	std::string SemanticValidator::invalidTypeMessage(const std::string& typeStr, const std::string& where) const {
+		// A generic whose own name is known is at fault for one of its arguments: name that one
+		if (const size_t angle = typeStr.find('<');
+				angle != std::string::npos && angle > 0 && isStructTypeName(typeStr.substr(0, angle))) {
+			for (std::string arg : typeArgsOf(typeStr)) {
+				while (isArrayTypeName(arg)) {
+					arg.erase(0, 2);
+				}
+				if (!isValidTypeName(arg)) {
+					return invalidTypeMessage(arg, where);
+				}
+			}
+		}
 		size_t colon = typeStr.rfind("::");
 		if (colon != std::string::npos && colon > 0) {
 			std::string moduleName = typeStr.substr(0, colon);

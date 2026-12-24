@@ -1,0 +1,60 @@
+// Test: a type argument is a whole type -- an array, a function type, a module's struct or
+// another generic -- in a declared type and in a construction alike.
+//
+// A declared `Box<[]i64>` used to be read as `Box<i64>`, and the construction was refused.
+use ct
+
+struct Box<T> {
+	value: T
+}
+
+struct Pair<A, B> {
+	items: A
+	step: B
+}
+
+fn (b:Box<T>) unwrap<T>( -- v:T) {
+	b <<value
+}
+
+def total(b:Box<[]i64> -- n:i64) {
+	b <<value -> xs
+	0 -> sum
+	0 xs len 1 for i {
+		sum xs i nth + -> sum
+	}
+	sum
+}
+
+def apply(x:i64 b:Box<fn(i64 -- i64)> -- y:i64) {
+	b <<value -> f
+	x f call
+}
+
+def size(b:Box<ct::Vec<i64>> -- n:i64) {
+	b <<value length
+}
+
+def inner(b:Box<Box<[]str>> -- s:str) {
+	b <<value <<value 1 nth
+}
+
+def pair_sum(p:Pair<[]i64,fn(i64 -- i64)> -- n:i64) {
+	p <<step -> f
+	p <<items 0 nth f call
+}
+
+fn main() {
+	Box<[]i64> { value = [1 2 3] } -> b
+	b total print nl
+	b unwrap len print nl
+
+	5 Box<fn(i64 -- i64)> { value = fn (i64 -- i64) { 2 * } } apply print nl
+
+	ct::Vec<i64> { data = null len = 0 cap = 0 } 7 push! -> v
+	Box<ct::Vec<i64>> { value = v } size print nl
+
+	Box<Box<[]str>> { value = Box<[]str> { value = ["a" "b"] } } inner print nl
+
+	Pair<[]i64, fn(i64 -- i64)> { items = [20] step = fn (i64 -- i64) { 1 + } } pair_sum print nl
+}

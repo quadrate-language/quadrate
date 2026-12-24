@@ -2710,9 +2710,10 @@ namespace Qd {
 		// to concrete types later
 		std::string typeArgSuffix;
 		if (!construct->typeArgs().empty()) {
+			// Spelled as the parser spells a declared type, with no space after the comma
 			typeArgSuffix = "<";
 			for (size_t ta = 0; ta < construct->typeArgs().size(); ta++) {
-				typeArgSuffix += (ta > 0 ? ", " : "") + construct->typeArgs()[ta];
+				typeArgSuffix += (ta > 0 ? "," : "") + construct->typeArgs()[ta];
 			}
 			typeArgSuffix += ">";
 		}

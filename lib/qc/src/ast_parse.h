@@ -543,38 +543,55 @@ namespace Qd {
 		errorReporter->reportError(scanner, "Expected ']' after '[' in an array type");
 	}
 
-	// Reads the `<...>` of `Type<T>` or `Type<T, U>` onto `typeStr`; the caller has consumed the
-	// '<'. A brace can never be a type argument, and skipping over one swallowed the body's own
-	// brace -- `fn i(){fn(i<}>--){}}` parsed clean one `}` short of what it had read -- so it
-	// ends the run and is reported.
-	inline void parseTypeArgumentList(u8t_scanner* scanner, ErrorReporter* errorReporter, std::string& typeStr) {
-		size_t n;
-		typeStr += "<";
-		int depth = 1;
-		while (depth > 0) {
-			char32_t token = u8t_scanner_scan(scanner);
-			if (token == '<') {
-				depth++;
-				typeStr += "<";
-			} else if (token == '>') {
-				depth--;
-				typeStr += ">";
-			} else if (token == ',') {
-				typeStr += ",";
-			} else if (token == U8T_IDENTIFIER) {
-				typeStr += std::string(u8t_scanner_token_text(scanner, &n));
-			} else if (token == U8T_EOF) {
-				// An unterminated `<` used to end the run in silence, which made `Box<` a type
-				// the parser accepted: nothing rejected it until the validator, so the formatter
-				// -- which only promises anything about source that parses -- wrote it back out
-				// and its own output no longer parsed. Found by fuzz_formatter.
+	inline std::string parseTypeFrom(
+			char32_t token, u8t_scanner* scanner, ErrorReporter* errorReporter, size_t fnDepth = 0);
+
+	// Reads the `<...>` of `Type<T>` or `Type<T, U>`, in a declared type and in a construction
+	// alike; the caller has consumed the '<'. Each argument is a whole type, read by parseTypeFrom, so
+	// nothing in it can be skipped over: `Box<[]i64>` used to be kept as `Box<i64>`, and the
+	// formatter wrote that back to the file. Returns false on a malformed list, having reported it.
+	// `fnDepth` counts the `fn(...)` types around the list, as in parseTypeFrom.
+	inline bool parseTypeArguments(u8t_scanner* scanner, ErrorReporter* errorReporter,
+			std::vector<std::string>& typeArgs, size_t fnDepth = 0) {
+		// Arguments nest as deep as the source writes them, one parseTypeFrom inside another
+		ParseDepthGuard depthGuard;
+		if (depthGuard.exceeded()) {
+			errorReporter->reportError(scanner, "Type arguments nested too deeply");
+			return false;
+		}
+		while (true) {
+			std::string typeArg = parseTypeFrom(u8t_scanner_scan(scanner), scanner, errorReporter, fnDepth);
+			if (typeArg.empty()) {
+				return false;
+			}
+			typeArgs.push_back(std::move(typeArg));
+			const char32_t token = u8t_scanner_scan(scanner);
+			if (token == '>') {
+				return true;
+			}
+			if (token == U8T_EOF) {
 				errorReporter->reportError(scanner, "Expected '>' to close the type arguments");
-				break;
-			} else if (token == '{' || token == '}') {
-				errorReporter->reportError(scanner, "Unexpected '{' or '}' in type arguments");
-				break;
+				return false;
+			}
+			if (token != ',') {
+				errorReporter->reportError(scanner, "Expected ',' or '>' after a type argument");
+				return false;
 			}
 		}
+	}
+
+	// The same, appended to the name in `typeStr` as the type is spelled: `Pair<T,[]U>`
+	inline bool parseTypeArgumentList(
+			u8t_scanner* scanner, ErrorReporter* errorReporter, std::string& typeStr, size_t fnDepth = 0) {
+		std::vector<std::string> typeArgs;
+		if (!parseTypeArguments(scanner, errorReporter, typeArgs, fnDepth)) {
+			return false;
+		}
+		for (size_t i = 0; i < typeArgs.size(); i++) {
+			typeStr += (i == 0 ? "<" : ",") + typeArgs[i];
+		}
+		typeStr += ">";
+		return true;
 	}
 
 	// Reads the rest of a stack variable, `..name`, the first '.' having been scanned. Returns
@@ -618,9 +635,6 @@ namespace Qd {
 	// the readers downstream (unifyTypeName), so the cap is what keeps a pathological source a
 	// diagnostic rather than a crash, as with array types.
 	constexpr size_t kMaxFnTypeDepth = 64;
-
-	inline std::string parseTypeFrom(
-			char32_t token, u8t_scanner* scanner, ErrorReporter* errorReporter, size_t fnDepth = 0);
 
 	// Reads the rest of an `fn(i64 -- i64)` type, the `fn` and the '(' having been scanned:
 	//
@@ -701,7 +715,9 @@ namespace Qd {
 				item += u8t_scanner_token_text(scanner, &n);
 				if (u8t_scanner_peek(scanner) == '<') {
 					u8t_scanner_scan(scanner); // the '<'
-					parseTypeArgumentList(scanner, errorReporter, item);
+					if (!parseTypeArgumentList(scanner, errorReporter, item, fnDepth + 1)) {
+						return "";
+					}
 				}
 			} else {
 				const std::string type = parseTypeFrom(u8t_scanner_scan(scanner), scanner, errorReporter, fnDepth + 1);
@@ -718,7 +734,7 @@ namespace Qd {
 	//
 	//     type      := '[' ']' type | '*' qualified | 'fn' '(' ... ')' | qualified generics?
 	//     qualified := name ( '::' name )?
-	//     generics  := '<' ... '>'
+	//     generics  := '<' type ( ',' type )* '>'
 	//
 	// `token` is the type's first token, which every caller has already scanned -- looking at it
 	// is how they know a type is coming at all. Returns "" on a malformed type, having reported
@@ -787,7 +803,9 @@ namespace Qd {
 		}
 		if (u8t_scanner_peek(scanner) == '<') {
 			u8t_scanner_scan(scanner); // consume '<'
-			parseTypeArgumentList(scanner, errorReporter, typeStr);
+			if (!parseTypeArgumentList(scanner, errorReporter, typeStr, fnDepth)) {
+				return "";
+			}
 		}
 		return arrayPrefix + typeStr;
 	}
@@ -1003,32 +1021,6 @@ namespace Qd {
 			bytePos++;
 		}
 		return word;
-	}
-
-	// Helper to parse type arguments between '<' and '>'
-	// Assumes '<' has already been consumed. Returns vector of type argument names.
-	inline std::vector<std::string> parseTypeArguments(
-			u8t_scanner* scanner, const char* src, ErrorReporter* errorReporter) {
-		std::vector<std::string> typeArgs;
-		while (true) {
-			char32_t argToken = u8t_scanner_scan(scanner);
-			if (argToken == '>') {
-				break;
-			}
-			if (argToken == U8T_IDENTIFIER) {
-				size_t n;
-				const char* typeArg = u8t_scanner_token_text(scanner, &n);
-				typeArgs.push_back(std::string(typeArg));
-				char32_t peekComma = peekNextNonWhitespace(scanner, src);
-				if (peekComma == ',') {
-					u8t_scanner_scan(scanner);
-				}
-			} else if (argToken != ',') {
-				errorReporter->reportError(scanner, "Expected type argument or '>'");
-				break;
-			}
-		}
-		return typeArgs;
 	}
 
 	// Helper to create boolean/result constant literals (true, false, Ok, Err)
