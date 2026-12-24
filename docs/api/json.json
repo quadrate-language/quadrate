@@ -117,9 +117,9 @@
       "name": "array_get_int",
       "signature": "(json:str index:i64 -- value:i64 found:i64)",
       "failable": false,
-      "description": "Get array element as integer by index.",
+      "description": "Get array element as integer by index. A number written with a fraction or an exponent is truncated toward zero.",
       "params": [{"name": "json", "type": "str", "description": "JSON array string"}, {"name": "index", "type": "i64", "description": "Element index (0-based)"}],
-      "returns": [{"name": "value", "type": "i64", "description": "Integer value"}, {"name": "found", "type": "i64", "description": "1 if found, 0 otherwise"}],
+      "returns": [{"name": "value", "type": "i64", "description": "Integer value"}, {"name": "found", "type": "i64", "description": "1 if found, 0 if missing, not a number or out of range for an i64"}],
       "errors": [],
       "examples": ["\"[10,20,30]\" 2 json::array_get_int  // 30 1"]
     },
@@ -307,9 +307,9 @@
       "name": "get_int",
       "signature": "(json:str key:str -- value:i64 found:i64)",
       "failable": false,
-      "description": "Get integer value by key from object.",
+      "description": "Get integer value by key from object. A number written with a fraction or an exponent is truncated toward zero.",
       "params": [{"name": "json", "type": "str", "description": "JSON object string"}, {"name": "key", "type": "str", "description": "Key to look up"}],
-      "returns": [{"name": "value", "type": "i64", "description": "Integer value"}, {"name": "found", "type": "i64", "description": "1 if found, 0 otherwise"}],
+      "returns": [{"name": "value", "type": "i64", "description": "Integer value"}, {"name": "found", "type": "i64", "description": "1 if found, 0 if missing, not a number or out of range for an i64"}],
       "errors": [],
       "examples": ["\"{\\\"age\\\":42}\" \"age\" json::get_int  // 42 1"]
     },

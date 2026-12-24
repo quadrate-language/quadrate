@@ -110,7 +110,7 @@ Get array element as float by index.
 
 ### `fn` array_get_int
 
-Get array element as integer by index.
+Get array element as integer by index. A number written with a fraction or an exponent is truncated toward zero.
 
 **Signature:** `(json:str index:i64 -- value:i64 found:i64)`
 
@@ -122,7 +122,7 @@ Get array element as integer by index.
 | Output | Type | Description |
 |--------|------|-------------|
 | `value` | `i64` | Integer value |
-| `found` | `i64` | 1 if found, 0 otherwise |
+| `found` | `i64` | 1 if found, 0 if missing, not a number or out of range for an i64 |
 
 **Example:**
 
@@ -368,7 +368,7 @@ Get float value by key from object.
 
 ### `fn` get_int
 
-Get integer value by key from object.
+Get integer value by key from object. A number written with a fraction or an exponent is truncated toward zero.
 
 **Signature:** `(json:str key:str -- value:i64 found:i64)`
 
@@ -380,7 +380,7 @@ Get integer value by key from object.
 | Output | Type | Description |
 |--------|------|-------------|
 | `value` | `i64` | Integer value |
-| `found` | `i64` | 1 if found, 0 otherwise |
+| `found` | `i64` | 1 if found, 0 if missing, not a number or out of range for an i64 |
 
 **Example:**
 

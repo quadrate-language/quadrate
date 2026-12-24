@@ -369,6 +369,45 @@ test "json::get_float survives a malformed number" {
 	val4 1.5 testing::assert_eq
 }
 
+test "json::array_get_int rejects a malformed element" {
+	"[1, -, 1e, 1-2, true]" -> doc
+	1 5 1 for i {
+		doc i json::array_get_int -> found -> val
+		found 0 testing::assert_eq
+		val 0 testing::assert_eq
+	}
+	"{\"a\":-}" "a" json::get_int -> found -> _
+	found 0 testing::assert_eq
+}
+
+test "json::array_get_int reads a fraction or an exponent" {
+	"[1e5, 2.9, -2.9, 1.5E+1]" -> doc
+	[100000 2 -2 15] -> want
+	0 4 1 for i {
+		doc i json::array_get_int -> found -> val
+		found 1 testing::assert_eq
+		val want i nth testing::assert_eq
+	}
+	"{\"a\":1e5}" "a" json::get_int -> found -> val
+	found 1 testing::assert_eq
+	val 100000 testing::assert_eq
+}
+
+test "json::array_get_int does not wrap past an i64" {
+	"[99999999999999999999, -99999999999999999999, 9223372036854775808, 1e19, 1e999]" -> doc
+	0 5 1 for i {
+		doc i json::array_get_int -> found -> val
+		found 0 testing::assert_eq
+		val 0 testing::assert_eq
+	}
+	"[9223372036854775807, -9223372036854775808]" 0 json::array_get_int -> found -> val
+	found 1 testing::assert_eq
+	val 9223372036854775807 testing::assert_eq
+	"[9223372036854775807, -9223372036854775808]" 1 json::array_get_int -> found -> val
+	found 1 testing::assert_eq
+	val 1 + -9223372036854775807 testing::assert_eq
+}
+
 test "json::array_get_float survives a malformed element" {
 	"[1.5, -, 2.5]" 0 json::array_get_float -> f0 -> v0
 	f0 1 testing::assert_eq

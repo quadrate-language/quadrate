@@ -304,35 +304,6 @@ fn member_pos(json:str key:str -- doc:str pos:i64) {
 	over swap 0 swap find_key
 }
 
-def parse_int(num_str:str -- value:i64) {
-	0 -> num_len
-	0 -> value
-	0 -> i
-	1 -> sign
-	0 -> ch
-	num_str len -> num_len
-	num_len 0 > if {
-		num_str 0 strings::char_at unicode::minus == if {
-			-1 -> sign
-			1 -> i
-		}
-	}
-	loop {
-		i num_len < if {
-			num_str i strings::char_at -> ch
-			ch is_digit if {
-				value 10 * ch unicode::digit0 - + -> value
-				i 1 + -> i
-			} else {
-				break
-			}
-		} else {
-			break
-		}
-	}
-	value sign *
-}
-
 // The readers behind get_* and array_get_*: the value at pos and 1, or an empty value
 // and 0 when pos is -1 or the value there is of another type.
 
@@ -359,8 +330,27 @@ def number_chars(json:str pos:i64 -- chars:str) {
 	}
 }
 
+// f truncated toward zero, or 0 0 when that does not fit an i64. The upper bound is
+// 2^63, the first double past the largest i64; -2^63 itself fits.
+fn whole_part(f:f64 -- value:i64 found:i64) {
+	dup -9223372036854775808.0 >= over 9223372036854775808.0 < and if {
+		cast<i64> 1
+	} else {
+		drop 0 0
+	}
+}
+
 fn int_value(json:str pos:i64 -- value:i64 found:i64) {
-	number_chars dup len 0 > if { parse_int 1 } else { drop 0 0 }
+	// A fraction or an exponent is not parse_int's to read, so those go by way of a
+	// double, as they do in take_number. "" and a malformed token fail both.
+	number_chars dup 10 strconv::parse_int ok if {
+		nip 1
+	} else {
+		drop strconv::parse_float switch {
+			Ok { whole_part }
+			_ { drop 0 0 }
+		}
+	}
 }
 
 fn float_value(json:str pos:i64 -- value:f64 found:i64) {
@@ -418,11 +408,12 @@ pub fn get_string(json:str key:str -- value:str found:i64) {
 	member_pos string_value
 }
 
-/// Get integer value by key from object.
+/// Get integer value by key from object. A number written with a fraction or an
+/// exponent is truncated toward zero.
 /// @param json str JSON object string
 /// @param key str Key to look up
 /// @return value i64 Integer value
-/// @return found i64 1 if found, 0 otherwise
+/// @return found i64 1 if found, 0 if missing, not a number or out of range for an i64
 /// @example "{\"age\":42}" "age" json::get_int  // 42 1
 pub fn get_int(json:str key:str -- value:i64 found:i64) {
 	member_pos int_value
@@ -542,11 +533,12 @@ pub fn array_get_string(json:str index:i64 -- value:str found:i64) {
 	elem_pos string_value
 }
 
-/// Get array element as integer by index.
+/// Get array element as integer by index. A number written with a fraction or an
+/// exponent is truncated toward zero.
 /// @param json str JSON array string
 /// @param index i64 Element index (0-based)
 /// @return value i64 Integer value
-/// @return found i64 1 if found, 0 otherwise
+/// @return found i64 1 if found, 0 if missing, not a number or out of range for an i64
 /// @example "[10,20,30]" 2 json::array_get_int  // 30 1
 pub fn array_get_int(json:str index:i64 -- value:i64 found:i64) {
 	elem_pos int_value
