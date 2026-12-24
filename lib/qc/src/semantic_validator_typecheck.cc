@@ -2428,6 +2428,22 @@ namespace Qd {
 		}
 	}
 
+	// The type of the value a case label stands for, UNKNOWN when it cannot be told
+	StackValueType SemanticValidator::caseLabelType(IAstNode* label) const {
+		if (label->type() == IAstNode::Type::LITERAL) {
+			return getLiteralStackType(static_cast<AstNodeLiteral*>(label)->literalType());
+		}
+		if (label->type() == IAstNode::Type::IDENTIFIER) {
+			auto constIt = mConstantValues.find(static_cast<AstNodeIdentifier*>(label)->name());
+			return constIt != mConstantValues.end() ? getConstantType(constIt->second) : StackValueType::UNKNOWN;
+		}
+		if (label->type() == IAstNode::Type::SCOPED_IDENTIFIER) {
+			const auto* scoped = static_cast<AstNodeScopedIdentifier*>(label);
+			return scopedConstantType(scoped->scope(), scoped->name()).value_or(StackValueType::UNKNOWN);
+		}
+		return StackValueType::UNKNOWN;
+	}
+
 	void SemanticValidator::typeCheckSwitch(IAstNode* child, std::vector<StackValueType>& typeStack,
 			std::unordered_map<std::string, StackValueType>& localVariables,
 			std::vector<std::string>& structTypeStack) {
@@ -2448,37 +2464,30 @@ namespace Qd {
 		AstNodeSwitchStatement* switchStmt = static_cast<AstNodeSwitchStatement*>(child);
 		const auto& cases = switchStmt->cases();
 
-		// A d128 matches only d128 labels, and a d128 label matches only a d128. The
-		// other way round the arm could never be taken -- 1.5 and 1.5d are different
-		// numbers -- and the program would say nothing about it.
+		// A label matches only a value of its own type. One of another type could never be
+		// taken -- 1.5 and 1.5d are different numbers -- and the program would say nothing
+		// about it.
+		const bool concreteScrutinee = scrutineeType == StackValueType::INT || scrutineeType == StackValueType::FLOAT ||
+									   scrutineeType == StackValueType::D128 || scrutineeType == StackValueType::STRING;
 		for (const auto* caseNode : cases) {
-			if (caseNode->isDefault() || caseNode->value() == nullptr) {
+			if (!concreteScrutinee || caseNode->isDefault() || caseNode->value() == nullptr) {
 				continue;
 			}
-			StackValueType labelType = StackValueType::UNKNOWN;
 			IAstNode* label = caseNode->value();
-			if (label->type() == IAstNode::Type::LITERAL) {
-				labelType = getLiteralStackType(static_cast<AstNodeLiteral*>(label)->literalType());
-			} else if (label->type() == IAstNode::Type::IDENTIFIER) {
-				auto constIt = mConstantValues.find(static_cast<AstNodeIdentifier*>(label)->name());
-				if (constIt != mConstantValues.end()) {
-					labelType = getConstantType(constIt->second);
-				}
-			}
-			const bool concreteScrutinee =
-					scrutineeType == StackValueType::INT || scrutineeType == StackValueType::FLOAT ||
-					scrutineeType == StackValueType::D128 || scrutineeType == StackValueType::STRING;
-			if (labelType == StackValueType::UNKNOWN || !concreteScrutinee ||
-					(labelType == StackValueType::D128) == (scrutineeType == StackValueType::D128)) {
+			const StackValueType labelType = caseLabelType(label);
+			const bool concreteLabel = labelType == StackValueType::INT || labelType == StackValueType::FLOAT ||
+									   labelType == StackValueType::D128 || labelType == StackValueType::STRING;
+			if (!concreteLabel || labelType == scrutineeType) {
 				continue;
 			}
-			std::string msg = "Type error in 'switch': the case label is ";
-			msg += stackValueTypeToString(labelType);
-			msg += " but the value switched on is ";
-			msg += stackValueTypeToString(scrutineeType);
-			reportErrorWithHint(label, msg.c_str(),
-					scrutineeType == StackValueType::D128 ? "write the label as a d128: '1.5d'"
-														  : "a d128 label matches only a d128 value");
+			const std::string labelName = stackValueTypeToString(labelType);
+			const std::string valueName = stackValueTypeToString(scrutineeType);
+			const std::string msg = "Type error in 'switch': the case label is " + labelName +
+									" but the value switched on is " + valueName;
+			const std::string hint = scrutineeType == StackValueType::D128
+											 ? "write the label as a d128: '1.5d'"
+											 : "a label of type " + labelName + " matches only a value of that type";
+			reportErrorWithHint(label, msg.c_str(), hint.c_str());
 		}
 
 		checkEnumSwitchExhaustive(child, cases);
@@ -3548,28 +3557,35 @@ namespace Qd {
 		return "";
 	}
 
-	// `scope::name` as a constant or an enum variant: false when it is neither
-	bool SemanticValidator::typeCheckScopedConstant(const std::string& scope, const std::string& name,
-			std::vector<StackValueType>& typeStack, std::vector<std::string>& structTypeStack) {
+	// The type of `scope::name` as a constant or an enum variant: nothing when it is neither
+	std::optional<StackValueType> SemanticValidator::scopedConstantType(
+			const std::string& scope, const std::string& name) const {
 		const std::string qualifiedName = scope + "::" + name;
-		std::optional<StackValueType> type;
 
 		if (auto it = mConstantValues.find(qualifiedName); it != mConstantValues.end()) {
 			// An enum variant, or a constant of this file by its qualified name
-			type = getConstantType(it->second);
-		} else if (mImportedLibraries.count(scope) && mConstantValues.count(name)) {
+			return getConstantType(it->second);
+		}
+		if (mImportedLibraries.count(scope) && mConstantValues.count(name)) {
 			// Self-qualified module constant. `time.qd` declares
 			// `import "libtime.a" as "time"` and reads its own `pub const Millisecond` as
 			// `time::Millisecond`; the constant is registered under the bare name. Guarded
 			// on the scope being an FFI namespace so this cannot swallow a genuinely
 			// unresolved `othermodule::Name`.
-			type = getConstantType(mConstantValues.at(name));
-		} else if (auto moduleIt = mModuleConstants.find(scope);
+			return getConstantType(mConstantValues.at(name));
+		}
+		if (auto moduleIt = mModuleConstants.find(scope);
 				moduleIt != mModuleConstants.end() && moduleIt->second.count(name)) {
 			auto valueIt = mModuleConstantValues.find(qualifiedName);
-			type = valueIt != mModuleConstantValues.end() ? getConstantType(valueIt->second) : StackValueType::UNKNOWN;
+			return valueIt != mModuleConstantValues.end() ? getConstantType(valueIt->second) : StackValueType::UNKNOWN;
 		}
+		return std::nullopt;
+	}
 
+	// `scope::name` as a constant or an enum variant: false when it is neither
+	bool SemanticValidator::typeCheckScopedConstant(const std::string& scope, const std::string& name,
+			std::vector<StackValueType>& typeStack, std::vector<std::string>& structTypeStack) {
+		const std::optional<StackValueType> type = scopedConstantType(scope, name);
 		if (!type) {
 			return false;
 		}

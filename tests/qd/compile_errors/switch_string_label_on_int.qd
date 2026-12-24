@@ -1,0 +1,7 @@
+// Test: a string label can never match an i64. It used to compile and crash.
+fn main() {
+	1 switch {
+		"one" { "s" print nl }
+		_ { "other" print nl }
+	}
+}

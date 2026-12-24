@@ -10,7 +10,8 @@ const One = 1
 const Two = 2
 const OneF = 1.0
 
-def show(x:i64 -- ) {
+// `any`, since a float label on an i64 is refused
+def show(x:any -- ) {
 	x switch {
 		Color::Red {
 			"red" print nl
@@ -35,6 +36,7 @@ fn main() {
 	1 show
 	2 show
 	3 show
+	1.0 show
 	Color::Crimson switch {
 		Color::Red {
 			"red or crimson" print nl

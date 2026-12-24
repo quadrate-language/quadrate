@@ -181,6 +181,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A string case label on a value that is not a string crashed the compiled program.** `1 switch { "one" { ... } _ { ... } }` read the 1 as a string pointer. A case label whose type cannot match the type of the switch value is now an error, whether a literal, a constant or an enum variant; that includes an integer label on an `f64` (`1.0 switch { 1 { ... } }`), which was never taken. On an `any` value, a string label now matches only a string.
 - **A qualified name could not be a struct field default.** `n:i64 = en::Color::Green` and `xs:[]i64 = [en::Color::Green 2]` were refused, as was a local `Color::Green`. An array default is now read as an array literal is anywhere else.
 - **An undefined name in a struct field default compiled.** The program then failed when it constructed the struct, or read a local of the constructing function that had the same name. It is now an error at the declaration, as is a default that is no value, such as `break`.
 - **An array literal in a struct field value did not take every element.** `A { xs = [en::Color::Green 2] }` was refused, a struct construction could not be an element, a name in a nested literal was dropped, and a token with no meaning there, such as the `,` of `[1, 2]`, was skipped without an error. It is now read as an array literal is anywhere else.

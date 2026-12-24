@@ -1070,3 +1070,31 @@ TEST(NonEnumScopedArmsAreClean) {
 								  "fn main() { 1 f }\n");
 	ASSERT(!hasError(w, "does not handle"), "literal arms should not be judged");
 }
+
+// A case label of another type than a known switch value could never be taken
+
+TEST(SwitchLabelOfAnotherTypeIsRefused) {
+	auto refused = [](const std::string& value, const std::string& label) {
+		const std::string src = "const Name = \"one\"\nenum Color { Red Green }\nfn main() { " + value + " switch { " +
+								label + " { } _ { } } }\n";
+		return hasError(validateCodeErrors(src.c_str()), "the case label is");
+	};
+	ASSERT(refused("1", "\"one\""), "a string label on an i64");
+	ASSERT(refused("1", "Name"), "a string constant on an i64");
+	ASSERT(refused("1.5", "\"one\""), "a string label on an f64");
+	ASSERT(refused("1.5", "1"), "an integer label on an f64");
+	ASSERT(refused("1", "1.5"), "a float label on an i64");
+	ASSERT(refused("\"one\"", "1"), "an integer label on a string");
+	ASSERT(refused("\"one\"", "Color::Red"), "an enum variant on a string");
+	ASSERT(!refused("\"one\"", "\"one\""), "a string label on a string");
+	ASSERT(!refused("\"one\"", "Name"), "a string constant on a string");
+	ASSERT(!refused("1", "Color::Red"), "an enum variant on an i64");
+	ASSERT(!refused("1", "true"), "a boolean label on an i64");
+	ASSERT(!refused("null", "0"), "null matches 0");
+}
+
+TEST(SwitchLabelOnAnyIsAccepted) {
+	auto errors = validateCodeErrors("def f(x:any -- ) { x switch { \"one\" { } 1 { } 1.5 { } _ { } } }\n"
+									 "fn main() { 1 f }\n");
+	ASSERT(errors.empty(), "the type of an any value is not known until it runs");
+}

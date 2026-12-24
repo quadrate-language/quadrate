@@ -1,0 +1,21 @@
+// A string case label against a value whose type is known only when it runs. The value was
+// read as a string pointer whatever it was, which crashed for anything but a string.
+const One = "one"
+
+def describe(x:any -- r:str) {
+	x switch {
+		One { "constant" }
+		"two" { "literal" }
+		_ { "other" }
+	}
+}
+
+fn main() {
+	"one" describe print nl
+	"two" describe print nl
+	"three" describe print nl
+	1 describe print nl
+	2.5 describe print nl
+	1.5d describe print nl
+	null describe print nl
+}

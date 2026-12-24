@@ -1243,6 +1243,11 @@ Cases can match:
 - Constants (including scoped: `module::Constant`)
 - Wildcard `_` for default
 
+A label matches only a value of its own type: there is no conversion between, say, `1` and `1.0`.
+An implementation MUST reject a label whose type differs from a switch value known to be an
+`i64`, `f64`, `d128` or `str`. On a value whose type is not known until run time, such as an
+`any`, a string or `d128` label does not match a value of another type.
+
 #### 6.5.1 Arm stack effects
 
 The rule of §6.1.1 applies to `switch` arms: every arm that reaches the merge point MUST leave

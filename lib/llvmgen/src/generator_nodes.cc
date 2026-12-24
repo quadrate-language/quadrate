@@ -1416,13 +1416,24 @@ namespace Qd {
 	}
 
 	// Equal bytes up to the label's end and equal lengths: a string holding a NUL is not
-	// equal to the part of it before the NUL
+	// equal to the part of it before the NUL. Only a slot tagged as a string holds a
+	// pointer to read; the type of an `any` value is not known before then.
 	llvm::Value* LlvmGenerator::Impl::generateStringCaseMatch(
 			const std::string& literal, const SwitchScrutinee& scrutinee) {
 		if (!scrutinee.slot) {
 			return nullptr;
 		}
 		const std::string label = decodeStringLiteral(literal);
+
+		llvm::BasicBlock* tagBB = builder->GetInsertBlock();
+		llvm::BasicBlock* compareBB = llvm::BasicBlock::Create(*context, "switch.str", tagBB->getParent());
+		llvm::BasicBlock* doneBB = llvm::BasicBlock::Create(*context, "switch.str.done", tagBB->getParent());
+		auto* typePtr = builder->CreateStructGEP(stackElementTy, scrutinee.slot, 1, "type_ptr");
+		auto* type = builder->CreateLoad(int32Ty, typePtr, "switch_type");
+		auto* isString = builder->CreateICmpEQ(type, builder->getInt32(3), "is_str"); // QD_STACK_TYPE_STR
+		builder->CreateCondBr(isString, compareBB, doneBB);
+
+		builder->SetInsertPoint(compareBB);
 		auto* valuePtr = builder->CreateStructGEP(stackElementTy, scrutinee.slot, 0, "value_ptr");
 		auto* str = builder->CreateLoad(ptrTy, valuePtr, "switch_str");
 
@@ -1432,8 +1443,15 @@ namespace Qd {
 		auto* data = builder->CreateCall(qdStringDataFn, {str}, "switch_str_data");
 		auto* order = builder->CreateCall(strcmpFn, {data, builder->CreateGlobalString(label)}, "strcmp_result");
 		auto* length = builder->CreateCall(lengthFn, {str}, "switch_str_len");
-		return builder->CreateAnd(builder->CreateICmpEQ(order, builder->getInt32(0)),
-				builder->CreateICmpEQ(length, builder->getInt64(strlen(label.c_str()))), "case_match");
+		auto* equal = builder->CreateAnd(builder->CreateICmpEQ(order, builder->getInt32(0)),
+				builder->CreateICmpEQ(length, builder->getInt64(strlen(label.c_str()))), "str_equal");
+		builder->CreateBr(doneBB);
+
+		builder->SetInsertPoint(doneBB);
+		auto* matches = builder->CreatePHI(builder->getInt1Ty(), 2, "case_match");
+		matches->addIncoming(builder->getFalse(), tagBB);
+		matches->addIncoming(equal, compareBB);
+		return matches;
 	}
 
 	// generateLocal, generateLocalOne, generateLocalCleanup, collectAllCapturesFromAST are in generator_nodes_locals.cc

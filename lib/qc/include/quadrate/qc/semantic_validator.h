@@ -426,6 +426,7 @@ namespace Qd {
 		void typeCheckDefer(IAstNode* child, std::vector<StackValueType>& typeStack,
 				std::unordered_map<std::string, StackValueType>& localVariables,
 				std::vector<std::string>& structTypeStack);
+		StackValueType caseLabelType(IAstNode* label) const;
 		void typeCheckSwitch(IAstNode* child, std::vector<StackValueType>& typeStack,
 				std::unordered_map<std::string, StackValueType>& localVariables,
 				std::vector<std::string>& structTypeStack);
@@ -475,6 +476,7 @@ namespace Qd {
 		void typeCheckScopedIdentifier(IAstNode* child, IAstNode* node, size_t i,
 				std::vector<StackValueType>& typeStack, std::vector<std::string>& structTypeStack);
 		std::string moduleMethodOwner(const std::string& module, const std::string& name) const;
+		std::optional<StackValueType> scopedConstantType(const std::string& scope, const std::string& name) const;
 		bool typeCheckScopedConstant(const std::string& scope, const std::string& name,
 				std::vector<StackValueType>& typeStack, std::vector<std::string>& structTypeStack);
 		bool typeCheckExplicitMethodCall(AstNodeScopedIdentifier* scoped, IAstNode* node, size_t i,
