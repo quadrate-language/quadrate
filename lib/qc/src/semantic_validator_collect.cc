@@ -1486,6 +1486,7 @@ namespace Qd {
 			if (func->hasReceiver()) {
 				// Insert receiver at front of consumes (index 0)
 				sig.consumes.insert(sig.consumes.begin(), StackValueType::PTR);
+				sig.receiverTypeParams = receiverTypeParamNames(func);
 
 				// Shift all existing parameterStructTypes indices by +1
 				std::unordered_map<size_t, std::string> newParamStructTypes;

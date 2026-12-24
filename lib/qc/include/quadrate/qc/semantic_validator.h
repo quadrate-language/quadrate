@@ -64,6 +64,10 @@ namespace Qd {
 		// Generic type parameters declared on the function (`fn f<T, U>`), plus a generic
 		// receiver's. Empty for a non-generic function.
 		std::vector<std::string> typeParams;
+		// A method's names for its receiver's type arguments, in order: `B`, `A` for
+		// `fn (p:Pair<B, A>) ...`, whatever the struct calls them. Empty at the position of a
+		// concrete type, `Box<i64>`, which names nothing.
+		std::vector<std::string> receiverTypeParams;
 		// The declared type of each parameter and result exactly as written -- `T`, `[]T`,
 		// `fn(T -- T)`, `Box<T>`, `i64` -- keyed by index. A call site binds the type parameters
 		// by unifying these against what is actually on the stack, then substitutes the bindings
@@ -141,6 +145,9 @@ namespace Qd {
 		// the struct types of pointer results resolved (declared, substituted, or passed through
 		// from a pointer argument of the same position).
 		std::map<std::string, std::string> receiverTypeBindings(const std::string& receiverStructType) const;
+		std::map<std::string, std::string> methodTypeBindings(
+				const FunctionSignature& sig, const std::string& receiverStructType) const;
+		std::vector<std::string> receiverTypeParamNames(const class AstNodeFunctionDeclaration* func) const;
 		void pushCallResults(const FunctionSignature& sig, const std::map<std::string, std::string>& bindings,
 				const std::vector<std::string>& consumedStructTypes, std::vector<StackValueType>& typeStack,
 				std::vector<std::string>& structTypeStack);

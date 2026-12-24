@@ -181,6 +181,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A method's result had no type when the method named the struct's type parameter differently.** With `struct Box<A>`, `fn (b:Box<T>) get<T>( -- r:T)` on a `Box<i64>` left a value `2 *` refused, and `fn (p:Pair<B, A>)` on a `struct Pair<A, B>` gave its results each other's types. The names in the method's receiver are now the ones bound.
 - **A module's generic struct could not be built directly as a field value.** `H { a = chain::Node<i64> { v = 3 next = null } }` did not read the type arguments, so the inner `}` closed the outer construction. In the same place, `n = x Limit <` took the `<` after a capitalised constant for type arguments, and the `!` or `?` of `mod::f!` was dropped. A field value now tells type arguments from a comparison as any other expression does: they touch the name, `Box<i64>`, not `Box <i64>`.
 - **`42 "h" ct::Pair` had the type `Pair`, not `ct::Pair`.** A module's struct built from values on the stack lost its module, so a parameter declared `ct::Pair<i64, str>` refused it as another struct, without the hint to write the type arguments. It now has the type `ct::Pair { ... }` has.
 - **A struct field could not be a pointer to a generic struct.** `next:*Node<T>` stopped at the `<` with "Expected ':' after field name", so a generic linked list could not be declared with `*`. The type after a `*` now takes type arguments as any other does.

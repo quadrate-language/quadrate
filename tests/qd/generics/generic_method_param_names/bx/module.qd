@@ -1,0 +1,7 @@
+pub struct Cell<A> {
+	v: A
+}
+
+pub fn (c:Cell<T>) peek<T>( -- r:T) {
+	c <<v
+}

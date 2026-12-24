@@ -289,12 +289,9 @@ namespace Qd {
 		return decl;
 	}
 
-	// What a receiver's type arguments bind its struct's type parameters to: a `Box<i64>`
-	// receiver binds T to i64 for every method declared on `Box<T>`. Without it a method's
-	// result was pushed as the bare type parameter -- `b unwrap 2 *` on a `Box<i64>` failed
-	// with "Expected numeric types, got typevar and int", and a generic container could only be
-	// read into something that takes `any`, which is why nothing in the corpus passed one to a
-	// function.
+	// What a struct type's arguments bind the struct's own type parameters to: `Box<i64>` binds
+	// T to i64 for a `struct Box<T>`. For the types of its fields, which are written with those
+	// names; a method has names of its own, see methodTypeBindings.
 	std::map<std::string, std::string> SemanticValidator::receiverTypeBindings(
 			const std::string& receiverStructType) const {
 		std::map<std::string, std::string> bindings;
@@ -311,6 +308,50 @@ namespace Qd {
 		const auto& params = decl->typeParams();
 		for (size_t idx = 0; idx < params.size() && idx < args.size(); idx++) {
 			bindings[params[idx]] = args[idx];
+		}
+		return bindings;
+	}
+
+	// A method's names for its receiver's type arguments, as FunctionSignature keeps them. The
+	// parser reads `Box<i64>` and `Box<T>` alike, so a name that is a type already, and that the
+	// method does not declare as a type parameter, is left empty.
+	std::vector<std::string> SemanticValidator::receiverTypeParamNames(const AstNodeFunctionDeclaration* func) const {
+		std::vector<std::string> names = func->receiverTypeParams();
+		for (std::string& name : names) {
+			if (!isTypeParamName(name, func->typeParams()) &&
+					(isBuiltinTypeName(name) || mTypeAliases.count(name) || isStructTypeName(name))) {
+				name.clear();
+			}
+		}
+		return names;
+	}
+
+	// What a receiver's type arguments bind a method's type parameters to: a `Box<i64>` receiver
+	// binds T to i64 for a method declared on `Box<T>`, whatever the struct calls its parameter.
+	// Without it a method's result is pushed as the bare type parameter, and `b unwrap 2 *` fails
+	// with "Expected numeric types, got typevar and int". A receiver declared without type
+	// arguments, `b:Box`, leaves only the struct's own names to go by.
+	std::map<std::string, std::string> SemanticValidator::methodTypeBindings(
+			const FunctionSignature& sig, const std::string& receiverStructType) const {
+		if (sig.receiverTypeParams.empty()) {
+			return receiverTypeBindings(receiverStructType);
+		}
+		std::vector<std::string> conflicting;
+		std::map<std::string, std::string> bindings;
+		const std::vector<std::string> args = typeArgsOf(receiverStructType);
+		for (size_t idx = 0; idx < sig.receiverTypeParams.size() && idx < args.size(); idx++) {
+			const std::string& name = sig.receiverTypeParams[idx];
+			if (name.empty()) {
+				continue;
+			}
+			const auto [it, added] = bindings.emplace(name, args[idx]);
+			if (!added && canonicalStructName(it->second) != canonicalStructName(args[idx])) {
+				conflicting.push_back(name);
+			}
+		}
+		// `Pair<T, T>` on a `Pair<i64, str>`: T is neither, and stays unknown
+		for (const std::string& name : conflicting) {
+			bindings.erase(name);
 		}
 		return bindings;
 	}
@@ -2169,7 +2210,7 @@ namespace Qd {
 		call->setParameterCasts(paramCasts);
 
 		// The receiver's type arguments bind the method's type parameters
-		applyCallEffect(call, sig, receiverTypeBindings(receiverStructType),
+		applyCallEffect(call, sig, methodTypeBindings(sig, receiverStructType),
 				topStructTypes(structTypeStack, sig.consumes.size()), typeStack, structTypeStack);
 
 		// For code generation: the generic type registered the method, which names its function
@@ -3557,7 +3598,7 @@ namespace Qd {
 		}
 		scoped->setParameterCasts(paramCasts);
 
-		applyCallEffect(scoped, sig, receiverTypeBindings(receiverStructType), {}, typeStack, structTypeStack);
+		applyCallEffect(scoped, sig, methodTypeBindings(sig, receiverStructType), {}, typeStack, structTypeStack);
 
 		scoped->setIsMethodCall(true);
 		scoped->setMethodInputParamCount(additionalParams);
@@ -3617,7 +3658,7 @@ namespace Qd {
 
 			// Copied, since applying the call pops the slot it names
 			const std::string receiver = receiverStructType;
-			applyCallEffect(scoped, sig, receiverTypeBindings(receiver),
+			applyCallEffect(scoped, sig, methodTypeBindings(sig, receiver),
 					topStructTypes(structTypeStack, sig.consumes.size()), typeStack, structTypeStack);
 
 			scoped->setIsMethodCall(true);

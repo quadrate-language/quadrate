@@ -1,0 +1,55 @@
+// Test: a method names its receiver's type arguments itself, whatever the struct calls them.
+use bx
+use strings
+
+struct Box<A> {
+	v: A
+}
+
+struct Pair<A, B> {
+	first: A
+	second: B
+}
+
+fn (b:Box<T>) get<T>( -- r:T) {
+	b <<v
+}
+
+fn (b:Box<T>) same<T>( -- r:Box<T>) {
+	b
+}
+
+fn (b:Box<T>) all<T>( -- r:[]T) {
+	b <<v -> x
+	[x]
+}
+
+// The struct's names, the other way round
+fn (p:Pair<B, A>) head<B, A>( -- r:B) {
+	p <<first
+}
+
+fn (p:Pair<B, A>) tail<B, A>( -- r:A) {
+	p <<second
+}
+
+// A concrete argument is no name to bind
+fn (b:Box<i64>) width( -- r:i64) {
+	10
+}
+
+fn main() {
+	Box<i64> { v = 1 } get 2 * print nl
+	Box<str> { v = "a" } get "b" strings::concat print nl
+	Box<i64> { v = 3 } same get 2 * print nl
+	Box<i64> { v = 4 } all 0 nth 2 * print nl
+	Box<i64> { v = 5 } width 1 + print nl
+
+	Pair<i64, str> { first = 6 second = "s" } -> p
+	p head 2 * print nl
+	p tail "t" strings::concat print nl
+
+	bx::Cell<i64> { v = 7 } peek 2 * print nl
+	bx::Cell<f64> { v = 1.5 } -> c
+	c bx::peek 2.0 * print nl
+}

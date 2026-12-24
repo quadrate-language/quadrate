@@ -1,0 +1,14 @@
+// A receiver declared `Pair<T, T>` gives T no type when the arguments differ: taking the
+// first would make an i64 of the string.
+struct Pair<A, B> {
+	a: A
+	b: B
+}
+
+fn (p:Pair<T, T>) second<T>( -- r:T) {
+	p <<b
+}
+
+fn main() {
+	Pair<i64, str> { a = 4 b = "x" } second 2 * print nl
+}
