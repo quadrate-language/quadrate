@@ -9,7 +9,7 @@ namespace Qd {
 		const std::string& name = inst->name();
 
 		// A local, a captured variable or a `for` iterator that shares a builtin's name is the variable,
-		// unless lowering or inlining put the instruction here
+		// unless lowering found none in scope, or lowering or inlining put the instruction here
 		if (!inst->neverLocal() &&
 				(generateCapturedPush(name, ctx) || generateLocalPush(name, ctx) || generateIteratorPush(name, ctx))) {
 			return;

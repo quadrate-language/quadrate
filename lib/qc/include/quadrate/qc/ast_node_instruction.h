@@ -153,8 +153,8 @@ namespace Qd {
 		}
 
 		// Whether the name is never a local's. A local that shares a builtin's name is what the name
-		// means where the source writes it, but not in a node lowering made or one copied in from
-		// an `inline fn`: those keep their meaning whatever the function around them declares.
+		// means where the local is in scope, but not before it is bound or after its block, nor in a
+		// node lowering made or one copied in from an `inline fn`. lowerCombinators marks these.
 		void setNeverLocal(bool neverLocal) {
 			mNeverLocal = neverLocal;
 		}

@@ -1160,6 +1160,21 @@ TEST(CombinatorsBesideLocalsNamedLikeBuiltins) {
 			"a written len is still the local");
 	ASSERT(std::strcmp(top(emptied(interp), "5 fn { 1 + } keep + 7 -> keep keep +"), "18") == 0,
 			"keep is the combinator until a local takes its name");
+	ASSERT(std::strcmp(top(emptied(interp), "keep"), "7") == 0, "a later line sees the local");
+
+	qd_interp_destroy(interp);
+}
+
+TEST(BuiltinsOutsideTheScopeOfALocalOfTheirName) {
+	qd_interp* interp = qd_interp_create(256);
+
+	ASSERT(std::strcmp(top(emptied(interp), "1 if { 7 -> len len drop } [1 2] len"), "2") == 0,
+			"len is the builtin after the block that bound it");
+	ASSERT(std::strcmp(top(emptied(interp), "3 dup + 9 -> dup dup +"), "15") == 0,
+			"dup is the builtin until a local takes its name");
+	ASSERT(std::strcmp(top(emptied(interp), "dup"), "9") == 0, "a later line sees the local");
+	ASSERT(qd_interp_eval(interp, "fn twice(x:i64 -- r:i64) { dup + }"), "declare a word that uses dup");
+	ASSERT(std::strcmp(top(emptied(interp), "4 twice"), "8") == 0, "a word does not see the caller's local");
 
 	qd_interp_destroy(interp);
 }

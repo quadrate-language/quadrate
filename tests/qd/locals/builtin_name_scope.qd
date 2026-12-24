@@ -1,0 +1,78 @@
+// A local that shares a builtin's name is the local only where it is in scope: from its
+// binding to the end of its block. Before and after, the name is the builtin.
+struct Box {
+	n: i64
+}
+
+fn after_if() {
+	1 if { 7 -> len len print nl } else { [1 2 3] len print nl }   // 7
+	0 if { 7 -> len len print nl } else { [1 2 3] len print nl }   // 3
+	[1 2] len print nl                                             // 2
+}
+
+fn after_loops() {
+	0 2 1 for i { 3 dup + print 9 -> dup dup print } nl   // 6969
+	4 dup + print nl                                      // 8
+	0 2 1 for swap { swap print } nl                      // 01
+	1 2 swap print print nl                               // 12
+	loop { 5 -> over over print nl break }                // 5
+	1 2 over print print print nl                         // 121
+}
+
+fn after_switch() {
+	1 switch {
+		1 { 6 -> neg neg print nl }                       // 6
+		_ { 3 neg print nl }
+	}
+	3 neg print nl                                        // -3
+}
+
+fn before_binding() {
+	[1 2 3] len -> len
+	len print nl                                          // 3
+}
+
+// Integers only, so it may be compiled without the runtime stack
+fn native(x:i64 -- r:i64) {
+	-> x
+	x 0 > if { x 1 + -> dup dup -> x }
+	x dup *
+}
+
+inline fn spliced(x:i64 -- r:i64) {
+	dup 0 > if { -> dup dup 1 + }
+	dup +
+}
+
+fn in_lambdas() {
+	1 if { 7 -> len fn { len } call print nl }            // 7
+	fn { [1 2] len } call print nl                        // 2
+	5 -> len
+	fn { 1 if { len print nl } } call                     // 5
+	fn { 1 if { 8 -> dup dup print nl } 2 dup + print nl } call   // 8 4
+}
+
+fn in_values() {
+	1 if { 7 -> len Box { n = len } <<n print nl }         // 7
+	Box {
+		n = [1 2 3 4] len
+	} <<n print nl                 // 4
+}
+
+fn in_defer() {
+	defer { [1 2 3] len print nl }                        // 3, last
+	defer { 7 -> len len print nl }                       // 7
+	[1 2] len print nl                                    // 2, first
+}
+
+fn main() {
+	after_if
+	after_loops
+	after_switch
+	before_binding
+	3 native print nl                                     // 16
+	3 spliced print nl                                    // 8
+	in_lambdas
+	in_values
+	in_defer
+}

@@ -42,6 +42,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -820,7 +821,7 @@ namespace {
 
 	bool evalInstruction(qd_interp* interp, const Qd::AstNodeInstruction* instruction) {
 		// A local that shares a builtin's name is the local, as it is in the compiled tier, unless
-		// lowering made the instruction
+		// lowering found no such local in scope
 		if (!instruction->neverLocal()) {
 			const Frame& frame = interp->frames.back();
 			const auto local = frame.find(instruction->name());
@@ -1428,7 +1429,14 @@ namespace {
 			interp->error = errors.empty() ? "syntax error" : errors.front().message;
 			return false;
 		}
-		Qd::lowerCombinators(root);
+		// A line sees the locals the lines before it bound; a declaration's body does not
+		std::unordered_set<std::string> bound;
+		if (!declares) {
+			for (const auto& entry : interp->frames.back()) {
+				bound.insert(entry.first);
+			}
+		}
+		Qd::lowerCombinators(root, bound);
 
 		if (declares) {
 			// Refuse before recording anything, so a program that mixes a method in with

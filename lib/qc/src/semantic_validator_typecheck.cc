@@ -2319,10 +2319,11 @@ namespace Qd {
 		// Defer blocks must have zero net stack effect
 		size_t stackSizeBefore = typeStack.size();
 
-		// Type check the defer body
+		// Type check the defer body, whose locals end with it
+		std::unordered_map<std::string, StackValueType> deferVars = localVariables;
 		for (auto* deferChild : child->children()) {
 			if (deferChild && deferChild->type() == IAstNode::Type::BLOCK) {
-				typeCheckBlock(deferChild, typeStack, localVariables, structTypeStack);
+				typeCheckBlock(deferChild, typeStack, deferVars, structTypeStack);
 			}
 		}
 

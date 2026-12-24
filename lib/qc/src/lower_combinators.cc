@@ -64,7 +64,6 @@ namespace Qd {
 
 	namespace {
 		using Names = std::unordered_set<std::string>;
-		using Nodes = std::unordered_set<const IAstNode*>;
 
 		// Whether this body can be spliced into the enclosing function as it is: nothing in it
 		// may mean something different there. A local would be a local of the enclosing
@@ -139,7 +138,9 @@ namespace Qd {
 		public:
 			// Lowers what is under `node`. `scope` is what is bound where it stands, and is added to
 			// as the walk passes each `-> name`: a name is the local only from there to the end of
-			// its scope, and the builtin before and after, as the validator reads it.
+			// its scope, and the builtin before and after, as the validator reads it. A backend keeps
+			// one table of locals for the whole function, so an instruction that is the builtin
+			// where it stands is marked so.
 			void lowerTree(IAstNode* node, Names& scope) {
 				if (!node) {
 					return;
@@ -147,7 +148,7 @@ namespace Qd {
 				switch (node->type()) {
 				case IAstNode::Type::FUNCTION_DECLARATION: {
 					const auto* function = static_cast<const AstNodeFunctionDeclaration*>(node);
-					Names inner;
+					Names inner = scope; // empty but for what the caller of lowerCombinators has bound
 					if (function->hasReceiver()) {
 						inner.insert(function->receiverName());
 					}
@@ -166,6 +167,13 @@ namespace Qd {
 					Names inner = scope;
 					bindParameters(lambda->inputParameters(), lambda->isStack(), inner);
 					lowerChildren(node, inner);
+					return;
+				}
+				case IAstNode::Type::INSTRUCTION: {
+					auto* inst = static_cast<AstNodeInstruction*>(node);
+					if (!scope.count(inst->name())) {
+						inst->setNeverLocal(true);
+					}
 					return;
 				}
 				case IAstNode::Type::LOCAL:
@@ -191,16 +199,9 @@ namespace Qd {
 					}
 					return;
 				case IAstNode::Type::BLOCK: {
-					Nodes locals;
-					for (size_t i = 0; i < node->childCount(); i++) {
-						IAstNode* child = node->child(i);
-						if (child && child->type() == IAstNode::Type::INSTRUCTION &&
-								scope.count(static_cast<const AstNodeInstruction*>(child)->name())) {
-							locals.insert(child);
-						}
-						lowerTree(child, scope);
-					}
-					lowerBlock(static_cast<AstNodeBlock*>(node), locals);
+					Names inner = scope;
+					lowerChildren(node, inner);
+					lowerBlock(static_cast<AstNodeBlock*>(node));
 					return;
 				}
 				default:
@@ -311,15 +312,15 @@ namespace Qd {
 				out.push_back(loop);
 			}
 
-			// `locals` are the instructions in the block that read a local of that name
-			void lowerBlock(AstNodeBlock* block, const Nodes& locals) {
+			// Runs once lowerTree has marked the block's instructions
+			void lowerBlock(AstNodeBlock* block) {
 				for (size_t i = 0; i < block->childCount(); i++) {
 					IAstNode* child = block->child(i);
 					if (child->type() != IAstNode::Type::INSTRUCTION) {
 						continue;
 					}
 					auto* inst = static_cast<AstNodeInstruction*>(child);
-					if (inst->isMethodCall() || locals.count(inst)) {
+					if (inst->isMethodCall() || !inst->neverLocal()) {
 						continue;
 					}
 					if (const std::pair<const char*, const char*>* parts = derivedShuffle(inst->name())) {
@@ -610,9 +611,9 @@ namespace Qd {
 		std::atomic<size_t> Lowering::sNextId{0};
 	}
 
-	void lowerCombinators(IAstNode* root) {
+	void lowerCombinators(IAstNode* root, const std::unordered_set<std::string>& bound) {
 		Lowering lowering;
-		Names scope;
+		Names scope = bound;
 		lowering.lowerTree(root, scope);
 	}
 
