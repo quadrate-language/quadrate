@@ -1,0 +1,8 @@
+// Test: a field default that constructs its own struct has no end, so it is refused
+struct A {
+	xs: []A = [1]A
+}
+
+fn main() {
+	A { } -> a
+}

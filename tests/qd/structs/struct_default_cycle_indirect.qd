@@ -1,0 +1,13 @@
+// Test: the same through another struct's default
+struct A {
+	b: []B = [1]B
+}
+
+struct B {
+	n: i64 = 1
+	a: []A = [2]A
+}
+
+fn main() {
+	A { } -> a
+}

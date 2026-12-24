@@ -1,0 +1,10 @@
+// Test: a construction in the default that gives the field ends there
+struct A {
+	xs: []A = [A { xs = []A }]
+}
+
+fn main() {
+	A { } -> a
+	a <<xs len print nl
+	a <<xs 0 nth <<xs len print nl
+}

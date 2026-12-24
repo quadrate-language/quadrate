@@ -876,6 +876,7 @@ namespace Qd {
 			for (const auto& value : static_cast<AstNodeStructField*>(node)->defaultValue()) {
 				checkInitializer(value.get());
 			}
+			checkStructDefaultCycle(static_cast<AstNodeStructField*>(node));
 		} else if (node->type() == IAstNode::Type::GLOBAL_VAR_DECLARATION) {
 			checkInitializer(static_cast<AstNodeGlobalVar*>(node)->initializerNode());
 		}
@@ -990,6 +991,82 @@ namespace Qd {
 		// Recursively process children
 		for (auto* child : node->children()) {
 			typeCheckFunction(child);
+		}
+	}
+
+	namespace {
+		// The struct constructions one field default runs: which struct, and the construction that
+		// gives some of its fields, null for `[n]T`, which gives none
+		struct DefaultConstruction {
+			std::string structName;
+			const AstNodeStructConstruction* construct;
+		};
+
+		void collectDefaultConstructions(const IAstNode* node, std::vector<DefaultConstruction>& out) {
+			if (!node) {
+				return;
+			}
+			if (node->type() == IAstNode::Type::STRUCT_CONSTRUCTION) {
+				auto* construct = static_cast<const AstNodeStructConstruction*>(node);
+				out.push_back({construct->structName(), construct});
+			} else if (node->type() == IAstNode::Type::ARRAY_LITERAL) {
+				// `[]T` constructs nothing
+				auto* literal = static_cast<const AstNodeArrayLiteral*>(node);
+				if (literal->hasElementType() && !literal->elements().empty()) {
+					out.push_back({literal->elementType(), nullptr});
+				}
+			}
+			for (size_t i = 0; i < node->childCount(); i++) {
+				collectDefaultConstructions(node->child(i), out);
+			}
+		}
+	} // namespace
+
+	// `start` is a field of the file being checked, whose names are in scope as written; a default
+	// reached in a module is written in that module's names.
+	void SemanticValidator::checkStructDefaultCycle(const AstNodeStructField* start) {
+		std::vector<std::pair<const AstNodeStructField*, std::string>> pending{{start, ""}};
+		std::unordered_set<const AstNodeStructField*> seen;
+		while (!pending.empty()) {
+			const auto [from, module] = pending.back();
+			pending.pop_back();
+			std::vector<DefaultConstruction> constructions;
+			for (const auto& value : from->defaultValue()) {
+				collectDefaultConstructions(value.get(), constructions);
+			}
+			for (const auto& [written, construct] : constructions) {
+				const std::string name = typeBaseName(resolveTypeAliasChain(written));
+				std::string key = module + "::" + name;
+				if (module.empty() || !mModuleStructDeclarations.count(key)) {
+					key = constructedStructKey(name);
+				}
+				const AstNodeStructDeclaration* decl = key.empty() ? nullptr : findStructDeclaration(key);
+				if (!decl) {
+					continue; // Reported as an unknown struct
+				}
+				std::unordered_set<std::string> given;
+				if (construct) {
+					for (const auto& init : construct->fieldInits()) {
+						given.insert(init.fieldName);
+					}
+				}
+				const size_t colon = key.rfind("::");
+				const std::string declModule = colon == std::string::npos ? "" : key.substr(0, colon);
+				for (const auto& field : decl->fields()) {
+					if (!field->hasDefaultValue() || given.count(field->name())) {
+						continue;
+					}
+					if (field.get() == start) {
+						const std::string msg = "The default of field '" + start->name() + "' constructs a '" +
+												decl->name() + "' that needs the same default, without end";
+						reportError(start, msg.c_str());
+						return;
+					}
+					if (seen.insert(field.get()).second) {
+						pending.emplace_back(field.get(), declModule);
+					}
+				}
+			}
 		}
 	}
 

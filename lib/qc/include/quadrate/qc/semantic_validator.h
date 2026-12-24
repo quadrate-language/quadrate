@@ -398,6 +398,9 @@ namespace Qd {
 		// Pass 3b: Type check the AST
 		void typeCheckFunction(IAstNode* node);
 		void checkGlobalInitializers(IAstNode* program);
+		// Reports a field whose default constructs, directly or through other defaults, a struct
+		// that takes that same default again: it has no finite value.
+		void checkStructDefaultCycle(const class AstNodeStructField* start);
 		// Checks a loop's stack effect and applies it to typeStack/structTypeStack. The body must
 		// be neutral; `exitsByFallthrough` says whether running off the end of the range is also
 		// an exit (true for `for`, false for `loop`).

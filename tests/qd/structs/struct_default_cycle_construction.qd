@@ -1,0 +1,8 @@
+// Test: a construction in the default that leaves the field out needs the same default again
+struct A {
+	xs: []A = [A { }]
+}
+
+fn main() {
+	A { } -> a
+}

@@ -1,0 +1,20 @@
+// Test: `[]Node` builds no Node, so a struct may default to an empty array of itself
+struct Node {
+	v: i64 = 7
+	kids: []Node = []Node
+}
+
+struct Tree {
+	roots: []Node = [2]Node
+}
+
+fn main() {
+	Node { } -> n
+	n <<kids len print nl
+	n <<kids Node { v = 3 } append -> kids
+	kids len print nl
+	kids 0 nth <<v print nl
+	Tree { } -> t
+	t <<roots 1 nth <<v print nl
+	t <<roots 1 nth <<kids len print nl
+}

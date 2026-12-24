@@ -444,7 +444,7 @@ for `str`, null for `ptr`, and for a function type `fn(...)` a null function val
 `[n]fn(i64 -- i64)` is a table of `n` empty entries to fill with `set`; calling one that was
 never filled MUST stop the program with a fatal "NULL function value". For a struct type, `[n]T` MUST produce `n` distinct instances,
 each constructed as `T {}`; it is therefore well-formed exactly where `T {}` is, which
-requires every field of `T` to declare a default. For an array element type, `[n][]T` MUST
+requires every field of `T` to declare a default. `[]T` constructs none. For an array element type, `[n][]T` MUST
 produce `n` distinct empty arrays, on the same principle: the zero of an array is an empty
 one. For a type parameter of the enclosing generic function, the element type is not known at
 run time and the array MUST adopt one from the first value appended.
@@ -1590,6 +1590,10 @@ A global `var` MUST NOT take a builtin's name even in a module, where it is read
     field2:type2 = default_value
 }
 ```
+
+A default MUST NOT construct, directly or through the defaults of other structs, a struct that takes
+that same default again: `struct A { xs:[]A = [1]A }` is a compile-time error. `xs:[]A = []A`
+constructs nothing and is well-formed.
 
 By default every field MUST occupy an 8-byte slot, whatever its declared width. A `packed`
 struct MUST instead lay its fields out adjacent at exactly their declared widths, with no

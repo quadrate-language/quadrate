@@ -1020,8 +1020,9 @@ namespace Qd {
 
 		const std::string& elemType = arrayLiteral->elementType();
 
-		// The two element types whose zero has to be built rather than allocated.
-		if (isKnownStruct(elemType)) {
+		// The two element types whose zero has to be built rather than allocated. `[]T` builds none:
+		// generating one anyway would never end for `struct Node { kids:[]Node = []Node }`.
+		if (isKnownStruct(elemType) && !sizeExpr.empty()) {
 			generateStructFilledArray(elemType, ctx);
 			return;
 		}
