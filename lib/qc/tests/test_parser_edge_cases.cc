@@ -898,6 +898,7 @@ TEST(OperatorsInAFieldValue) {
 	} valid[] = {{"3 x <=", {"<="}}, {"3 x >=", {">="}}, {"3 x ==", {"=="}}, {"3 x !=", {"!="}}, {"3 x!=", {"!="}},
 			{"3 m::x!=", {"!="}}, {"3 4==", {"=="}}, {"3 x <", {"<"}}, {"3 x >", {">"}}, {"9 6 2 / >", {"/", ">"}},
 			{"9 6 2 / <=", {"/", "<="}}, {"f call! 3 ==", {"call", "=="}}};
+
 	for (const auto& c : valid) {
 		Qd::Ast ast;
 		const std::string src = std::string("fn f() { H { a = ") + c.value + " b = 2 } -> h }";
