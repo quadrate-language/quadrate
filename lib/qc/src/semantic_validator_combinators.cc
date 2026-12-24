@@ -451,8 +451,7 @@ namespace Qd {
 			StackValueType result;
 			std::string resultStruct;
 			runAlone(quotations[0], {accType, elemType}, {accStruct, elemStruct}, result, resultStruct);
-			if (!isOpen(accType) && !isOpen(result) &&
-					(result != accType || pointeeChanged(accStruct, resultStruct))) {
+			if (!isOpen(accType) && !isOpen(result) && (result != accType || pointeeChanged(accStruct, resultStruct))) {
 				reportError(instr, (prefix + "the function value must leave the accumulator's type, " +
 										   typeNameOf(accType, accStruct) + ", but it leaves a " +
 										   typeNameOf(result, resultStruct))
