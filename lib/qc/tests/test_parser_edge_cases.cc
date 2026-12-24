@@ -1,6 +1,7 @@
 #include <cstring>
 #include <quadrate/qc/ast.h>
 #include <quadrate/qc/ast_node.h>
+#include <quadrate/qc/ast_node_struct.h>
 #include <quadrate/qc/ast_node_type_alias.h>
 #include <quadrate/qc/ast_printer.h>
 #include <quadrate/qc/numeric_literal.h>
@@ -781,7 +782,7 @@ TEST(BraceInTypeArgumentsIsAnError) {
 // arguments and refuse the same ones
 TEST(TypeArgumentsAreWholeTypes) {
 	const char* valid[] = {"i64", "i64,str", "[]i64", "[][]mod::T", "mod::T", "fn(i64 -- i64)", "Box<[]i64>, str", "*T",
-			"fn([]i64 Box<fn(mod::T<[]str> -- )> -- )"};
+			"*Box<i64>", "[]*mod::Box<[]str,*T>", "fn([]i64 Box<fn(mod::T<[]str> -- )> -- )"};
 	const char* invalid[] = {"", "i64 str", "i64,", ",i64", "[4]i64", "(i64)", "-i64", "mod::", "mod:T", "/* c */ i64",
 			"5", "fn(mod::T<i64 str> -- )"};
 	auto fails = [](const char* args, bool construction) {
@@ -800,6 +801,19 @@ TEST(TypeArgumentsAreWholeTypes) {
 		ASSERT(fails(args, false), args);
 		ASSERT(fails(args, true), args);
 	}
+}
+
+// `next:*Node<T>` stopped at the `<`, reported as a missing ':'
+TEST(PointerFieldKeepsItsTypeArguments) {
+	Qd::Ast ast;
+	Qd::IAstNode* root = ast.generate("struct Node<T> { v:T next:*Node<T> all:[]*m::Pair<T, []str> }", false, nullptr);
+
+	ASSERT(root != nullptr && !ast.hasErrors(), "a pointer to a generic struct must parse");
+	ASSERT(root->childCount() == 1, "one declaration");
+	const auto* decl = static_cast<const Qd::AstNodeStructDeclaration*>(root->child(0));
+	ASSERT(decl->fields().size() == 3, "three fields");
+	ASSERT(decl->fields()[1]->typeName() == "*Node<T>", "the pointee keeps its type argument");
+	ASSERT(decl->fields()[2]->typeName() == "[]*m::Pair<T,[]str>", "so does a qualified one in an array");
 }
 
 TEST(DeeplyNestedTypeArgumentsAreAnError) {

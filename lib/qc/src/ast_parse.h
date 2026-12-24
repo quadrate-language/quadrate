@@ -732,7 +732,7 @@ namespace Qd {
 
 	// The one reader for a type as it is written:
 	//
-	//     type      := '[' ']' type | '*' qualified | 'fn' '(' ... ')' | qualified generics?
+	//     type      := '[' ']' type | 'fn' '(' ... ')' | '*'? qualified generics?
 	//     qualified := name ( '::' name )?
 	//     generics  := '<' type ( ',' type )* '>'
 	//
@@ -776,24 +776,18 @@ namespace Qd {
 			arrayPrefix += "[]";
 		}
 
-		if (token == '*') {
-			if (u8t_scanner_scan(scanner) != U8T_IDENTIFIER) {
-				errorReporter->reportError(scanner, "Expected type name after '*'");
-				return "";
-			}
-			std::string typeStr = arrayPrefix + "*";
-			typeStr += u8t_scanner_token_text(scanner, &n);
-			return parseQualifiedTypeTail(scanner, errorReporter, typeStr) ? typeStr : "";
+		const bool isPointer = token == '*';
+		if (isPointer) {
+			token = u8t_scanner_scan(scanner);
 		}
-
 		if (token != U8T_IDENTIFIER) {
-			errorReporter->reportError(scanner, "Expected a type name");
+			errorReporter->reportError(scanner, isPointer ? "Expected type name after '*'" : "Expected a type name");
 			return "";
 		}
 
 		std::string typeStr = u8t_scanner_token_text(scanner, &n);
 		// With no '(' after it, `fn` is an ordinary name, which a struct may have
-		if (typeStr == "fn" && u8t_scanner_peek(scanner) == '(') {
+		if (!isPointer && typeStr == "fn" && u8t_scanner_peek(scanner) == '(') {
 			u8t_scanner_scan(scanner); // consume '('
 			const std::string fnType = parseFnTypeTail(scanner, errorReporter, fnDepth);
 			return fnType.empty() ? "" : arrayPrefix + fnType;
@@ -807,7 +801,7 @@ namespace Qd {
 				return "";
 			}
 		}
-		return arrayPrefix + typeStr;
+		return arrayPrefix + (isPointer ? "*" : "") + typeStr;
 	}
 
 	// Reads a type at a position where the caller has not scanned its first token yet.

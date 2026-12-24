@@ -1,0 +1,5 @@
+// A generic linked list, declared with a pointer to the struct itself
+pub struct Node<T> {
+	v: T
+	next: *Node<T>
+}

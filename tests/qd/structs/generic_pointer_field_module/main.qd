@@ -1,0 +1,31 @@
+// Test: a field declared as a pointer to a generic struct, `next:*Node<T>`. The type arguments
+// after a `*T` were not read, so a generic linked list could not be declared with one.
+use chain
+
+fn main() {
+	chain::Node<i64> { v = 1 next = null } -> a
+	chain::Node<i64> { v = 2 next = a } -> b
+	chain::Node<i64> { v = 4 next = b } -> c
+
+	// Chained reads through the pointers
+	c <<next <<v print nl
+	c <<next <<next <<v print nl
+	c <<next <<next <<next null == print nl
+
+	// Walking the chain
+	c -> cur
+	0 -> sum
+	loop {
+		sum cur <<v + -> sum
+		cur <<next null == if {
+			break
+		}
+		cur <<next -> cur
+	}
+	sum print nl
+
+	// Another type argument
+	chain::Node<str> { v = "tail" next = null } -> s
+	chain::Node<str> { v = "head" next = s } -> t
+	t <<next <<v print nl
+}

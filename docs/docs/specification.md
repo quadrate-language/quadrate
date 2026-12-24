@@ -1006,6 +1006,7 @@ Type aliases are resolved at compile time and carry no runtime overhead. They ar
     field1:type1
     field2:type2 = default_value
     field3:*StructName           // Pointer type
+    field4:*Generic<i64>         // Pointer to a generic struct
 }
 ```
 

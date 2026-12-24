@@ -1,0 +1,57 @@
+// Test: a field declared as a pointer to a generic struct, `next:*Node<T>`. The type arguments
+// after a `*T` were not read, so a generic linked list could not be declared with one.
+struct Node<T> {
+	v: T
+	next: *Node<T>
+}
+
+struct Pair<A, B> {
+	first: A
+	second: B
+}
+
+struct Holder {
+	pair: *Pair<i64,str>
+	list: *Node<i64>
+}
+
+def list_sum(cur:Node<i64> -- total:i64) {
+	0 -> sum
+	loop {
+		cur null == if {
+			break
+		}
+		sum cur <<v + -> sum
+		cur <<next -> cur
+	}
+	sum
+}
+
+fn main() {
+	Node<i64> { v = 1 next = null } -> a
+	Node<i64> { v = 2 next = a } -> b
+	Node<i64> { v = 4 next = b } -> c
+	c list_sum print nl
+
+	// Chained reads through the pointers
+	c <<next <<v print nl
+	c <<next <<next <<v print nl
+	c <<next <<next <<next null == print nl
+
+	// Replacing the pointer
+	c a >>next drop
+	c list_sum print nl
+
+	// Another type argument, and more than one
+	Node<str> { v = "tail" next = null } -> s
+	Node<str> { v = "head" next = s } -> t
+	t <<next <<v print nl
+
+	Holder {
+		pair = Pair<i64, str> { first = 7 second = "seven" }
+		list = c
+	} -> h
+	h <<pair <<first print nl
+	h <<pair <<second print nl
+	h <<list <<next <<v print nl
+}
