@@ -1791,7 +1791,15 @@ namespace Qd {
 					errorMsg += "', but got '";
 					errorMsg += actualStructType;
 					errorMsg += "'";
-					reportError(site, errorMsg.c_str());
+					if (typeBaseName(expectedStructType) == actualStructType && isValidTypeName(expectedStructType)) {
+						// Built without type arguments, a generic struct's fields take any value,
+						// so it is no `Box<i64>` whatever they hold now
+						const std::string hint = "write the type arguments where it is constructed or declared: '" +
+												 expectedStructType + "'";
+						reportErrorWithHint(site, errorMsg.c_str(), hint.c_str());
+					} else {
+						reportError(site, errorMsg.c_str());
+					}
 				}
 
 				// Validate field requirements for this specific struct type

@@ -1595,6 +1595,9 @@ Box<i64> { value = 42 }
 Pair<str, i64> { first = "key" second = 100 }
 ```
 
+Without type arguments, as in `Box { value = 42 }`, a field declared as a type parameter may later be
+set to a value of any type. Such a struct is a `Box`, and is refused by a parameter declared `Box<i64>`.
+
 Each `expr` is an ordinary expression, and an implementation MUST accept in that position anything
 it accepts as a value elsewhere — including a nested struct literal, an array literal and an
 anonymous function:

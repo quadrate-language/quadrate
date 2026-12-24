@@ -1,0 +1,9 @@
+struct Box<A> { v:A }
+
+def unbox(p:Box<i64> -- n:i64) {
+	p <<v
+}
+
+fn main() {
+	Box { v = 1 } unbox print nl
+}

@@ -46,6 +46,8 @@ fn main() {
 }
 ```
 
+Write the type arguments to pass the struct to a function that declares them: `Box { value = 42 }` is a `Box` whose field can be set to a value of any type, and a `Box<i64>` parameter refuses it.
+
 ## Built-in generic operations
 
 ### Sized arrays
