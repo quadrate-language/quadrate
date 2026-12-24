@@ -29,21 +29,36 @@ pub const Array = 4
 /// Type: Object value.
 pub const Object = 5
 
+// Whether c is a or b
+def either(c:i64 a:i64 b:i64 -- is:i64) {
+	c a == c b == or
+}
+
+fn is_digit(c:i64 -- digit:i64) {
+	unicode::digit0 unicode::digit9 within
+}
+
+fn is_sign(c:i64 -- sign:i64) {
+	unicode::plus unicode::minus either
+}
+
+fn is_exponent(c:i64 -- exponent:i64) {
+	unicode::e unicode::E either
+}
+
 // JSON's whitespace: space, tab, newline and carriage return
-def is_ws(c:i64 -- ws:i64) {
-	c unicode::space == c unicode::tab == or c unicode::newline == or c unicode::cr == or
+fn is_ws(c:i64 -- ws:i64) {
+	fn { unicode::space unicode::tab either } fn { unicode::newline unicode::cr either } bi or
 }
 
 // A character a number can hold
 def is_num_char(c:i64 -- num:i64) {
-	c unicode::digit0 unicode::digit9 within
-	c unicode::minus == or c unicode::plus == or c unicode::dot == or
-	c unicode::e == or c unicode::E == or
+	c is_digit c is_sign or c is_exponent or c unicode::dot == or
 }
 
 // A character that ends a scalar inside an array or object
-def ends_scalar(c:i64 -- ends:i64) {
-	c unicode::comma == c unicode::rbrace == or c unicode::rbracket == or
+fn ends_scalar(c:i64 -- ends:i64) {
+	fn { unicode::comma == } fn { unicode::rbrace unicode::rbracket either } bi or
 }
 
 // The position scan found, or the end of the document when it found none
@@ -84,9 +99,9 @@ def closing_quote(json:str pos:i64 -- quote:i64) {
 /// @param json str JSON string
 /// @param pos i64 Position of opening quote
 /// @return end_pos i64 Position after closing quote, or the end of the document if there is none
-pub def find_str_end(json:str pos:i64 -- end_pos:i64) {
-	json pos closing_quote -> quote
-	quote 0 < if { json len } else { quote 1 + }
+pub fn find_str_end(json:str pos:i64 -- end_pos:i64) {
+	over swap closing_quote
+	dup 0 < if { drop len } else { nip 1 + }
 }
 
 fn find_num_end(json:str pos:i64 -- end_pos:i64) {
@@ -141,35 +156,17 @@ def find_bracket(json:str pos:i64 -- end_pos:i64) {
 /// @example "{\"a\":1}" 5 json::type_at print  // 2 (Number)
 pub def type_at(json:str pos:i64 -- result:i64) {
 	json pos skip_ws -> pos
-	json len -> slen
-	pos slen >= if {
+	pos json len >= if {
 		Null
 	} else {
-		json pos strings::char_at -> ch
-		ch unicode::dquote == if {
-			String
-		} else {
-			ch unicode::lbrace == if {
-				Object
-			} else {
-				ch unicode::lbracket == if {
-					Array
-				} else {
-					ch unicode::t == if {
-						Bool
-					} else {
-						ch unicode::f == if {
-							Bool
-						} else {
-							ch unicode::n == if {
-								Null
-							} else {
-								Number
-							}
-						}
-					}
-				}
-			}
+		json pos strings::char_at switch {
+			unicode::dquote { String }
+			unicode::lbrace { Object }
+			unicode::lbracket { Array }
+			unicode::t { Bool }
+			unicode::f { Bool }
+			unicode::n { Null }
+			_ { Number }
 		}
 	}
 }
@@ -184,12 +181,9 @@ def string_at(json:str pos:i64 -- value:str found:i64) {
 		length 0 == if {
 			"" 1
 		} else {
-			json start length strings::substring! -> raw
-			raw "\\" strings::contains if {
-				raw decode_escapes 1
-			} else {
-				raw 1
-			}
+			json start length strings::substring!
+			dup "\\" strings::contains if { decode_escapes }
+			1
 		}
 	}
 }
@@ -209,8 +203,7 @@ def decode_escapes(raw:str -- value:str) {
 		len = n
 		pos = 0
 		depth = 0
-	} -> p
-	p 0 n unescape switch {
+	} 0 n unescape switch {
 		Ok { }
 		_ { drop raw }
 	}
@@ -306,6 +299,11 @@ def find_key(json:str pos:i64 key:str -- value_pos:i64) {
 	}
 }
 
+// The document again, and where the value of key is in it, or -1
+fn member_pos(json:str key:str -- doc:str pos:i64) {
+	over swap 0 swap find_key
+}
+
 def parse_int(num_str:str -- value:i64) {
 	0 -> num_len
 	0 -> value
@@ -322,7 +320,7 @@ def parse_int(num_str:str -- value:i64) {
 	loop {
 		i num_len < if {
 			num_str i strings::char_at -> ch
-			ch unicode::digit0 >= ch unicode::digit9 <= * if {
+			ch is_digit if {
 				value 10 * ch unicode::digit0 - + -> value
 				i 1 + -> i
 			} else {
@@ -335,14 +333,10 @@ def parse_int(num_str:str -- value:i64) {
 	value sign *
 }
 
-/// Get string value by key from object.
-/// @param json str JSON object string
-/// @param key str Key to look up
-/// @return value str String value
-/// @return found i64 1 if found, 0 if missing, not a string or not closed
-/// @example "{\"name\":\"Bob\"}" "name" json::get_string  // "Bob" 1
-pub def get_string(json:str key:str -- value:str found:i64) {
-	json 0 key find_key -> pos
+// The readers behind get_* and array_get_*: the value at pos and 1, or an empty value
+// and 0 when pos is -1 or the value there is of another type.
+
+def string_value(json:str pos:i64 -- value:str found:i64) {
 	pos 0 < if {
 		"" 0
 	} else {
@@ -354,32 +348,84 @@ pub def get_string(json:str key:str -- value:str found:i64) {
 	}
 }
 
+// The characters at pos that a number can hold, "" when there are none or pos is -1
+def number_chars(json:str pos:i64 -- chars:str) {
+	pos 0 < if {
+		""
+	} else {
+		json pos skip_ws -> start
+		json start find_num_end start - -> length
+		length 0 > if { json start length strings::substring! } else { "" }
+	}
+}
+
+fn int_value(json:str pos:i64 -- value:i64 found:i64) {
+	number_chars dup len 0 > if { parse_int 1 } else { drop 0 0 }
+}
+
+fn float_value(json:str pos:i64 -- value:f64 found:i64) {
+	// number_chars takes anything number-shaped, so a malformed token like `-` or
+	// `1e` reaches parse_float, as does "". `!` aborted here, which killed the
+	// process on untrusted input; `found = 0` is the channel the callers already
+	// have for "not a usable number".
+	number_chars strconv::parse_float switch {
+		Ok { 1 }
+		_ { drop 0.0 0 }
+	}
+}
+
+def bool_value(json:str pos:i64 -- value:i64 found:i64) {
+	pos 0 < if {
+		0 0
+	} else {
+		json json pos skip_ws strings::char_at switch {
+			unicode::t { 1 1 }
+			unicode::f { 0 1 }
+			_ { 0 0 }
+		}
+	}
+}
+
+// The text of the object or array at pos, as open is { or [
+def nested_value(json:str pos:i64 open:i64 -- value:str found:i64) {
+	pos 0 < if {
+		"" 0
+	} else {
+		json pos skip_ws -> start
+		json start strings::char_at open != if {
+			"" 0
+		} else {
+			json start json start find_bracket start - strings::substring! 1
+		}
+	}
+}
+
+fn object_value(json:str pos:i64 -- value:str found:i64) {
+	unicode::lbrace nested_value
+}
+
+fn array_value(json:str pos:i64 -- value:str found:i64) {
+	unicode::lbracket nested_value
+}
+
+/// Get string value by key from object.
+/// @param json str JSON object string
+/// @param key str Key to look up
+/// @return value str String value
+/// @return found i64 1 if found, 0 if missing, not a string or not closed
+/// @example "{\"name\":\"Bob\"}" "name" json::get_string  // "Bob" 1
+pub fn get_string(json:str key:str -- value:str found:i64) {
+	member_pos string_value
+}
+
 /// Get integer value by key from object.
 /// @param json str JSON object string
 /// @param key str Key to look up
 /// @return value i64 Integer value
 /// @return found i64 1 if found, 0 otherwise
 /// @example "{\"age\":42}" "age" json::get_int  // 42 1
-pub def get_int(json:str key:str -- value:i64 found:i64) {
-	0 -> start
-	0 -> end_pos
-	0 -> length
-	"" -> num_str
-	json 0 key find_key -> pos
-	pos 0 < if {
-		0 0
-	} else {
-		json pos skip_ws -> pos
-		pos -> start
-		json pos find_num_end -> end_pos
-		end_pos start - -> length
-		length 0 > if {
-			json start length strings::substring! -> num_str
-			num_str parse_int 1
-		} else {
-			0 0
-		}
-	}
+pub fn get_int(json:str key:str -- value:i64 found:i64) {
+	member_pos int_value
 }
 
 /// Get float value by key from object.
@@ -388,33 +434,8 @@ pub def get_int(json:str key:str -- value:i64 found:i64) {
 /// @return value f64 Float value
 /// @return found i64 1 if found, 0 otherwise
 /// @example "{\"pi\":3.14}" "pi" json::get_float  // 3.14 1
-pub def get_float(json:str key:str -- value:f64 found:i64) {
-	0 -> start
-	0 -> end_pos
-	0 -> length
-	"" -> num_str
-	json 0 key find_key -> pos
-	pos 0 < if {
-		0.0 0
-	} else {
-		json pos skip_ws -> pos
-		pos -> start
-		json pos find_num_end -> end_pos
-		end_pos start - -> length
-		length 0 > if {
-			json start length strings::substring! -> num_str
-			// find_num_end accepts anything number-shaped, so a malformed token
-			// like `-` or `1e` reaches parse_float. `!` aborted here, which killed
-			// the process on untrusted input; `found = 0` is the channel this
-			// function already has for "not a usable number".
-			num_str strconv::parse_float switch {
-				Ok { -> num_val num_val 1 }
-				_ { drop 0.0 0 }
-			}
-		} else {
-			0.0 0
-		}
-	}
+pub fn get_float(json:str key:str -- value:f64 found:i64) {
+	member_pos float_value
 }
 
 /// Get boolean value by key from object.
@@ -423,24 +444,8 @@ pub def get_float(json:str key:str -- value:f64 found:i64) {
 /// @return value i64 1 for true, 0 for false
 /// @return found i64 1 if found, 0 otherwise
 /// @example "{\"ok\":true}" "ok" json::get_bool  // 1 1
-pub def get_bool(json:str key:str -- value:i64 found:i64) {
-	0 -> ch
-	json 0 key find_key -> pos
-	pos 0 < if {
-		0 0
-	} else {
-		json pos skip_ws -> pos
-		json pos strings::char_at -> ch
-		ch unicode::t == if {
-			1 1
-		} else {
-			ch unicode::f == if {
-				0 1
-			} else {
-				0 0
-			}
-		}
-	}
+pub fn get_bool(json:str key:str -- value:i64 found:i64) {
+	member_pos bool_value
 }
 
 /// Check if key exists in object.
@@ -449,7 +454,7 @@ pub def get_bool(json:str key:str -- value:i64 found:i64) {
 /// @return exists i64 1 if exists, 0 otherwise
 /// @example "{\"a\":1}" "a" json::has_key print  // 1
 pub fn has_key(json:str key:str -- exists:i64) {
-	0 swap find_key 0 >=
+	member_pos nip 0 >=
 }
 
 /// Get nested object as string by key.
@@ -458,26 +463,8 @@ pub fn has_key(json:str key:str -- exists:i64) {
 /// @return value str Nested object as string
 /// @return found i64 1 if found, 0 otherwise
 /// @example "{\"obj\":{\"x\":1}}" "obj" json::get_object  // "{\"x\":1}" 1
-pub def get_object(json:str key:str -- value:str found:i64) {
-	0 -> end_pos
-	0 -> length
-	json 0 key find_key -> pos
-	pos 0 < if {
-		"" 0
-	} else {
-		json pos skip_ws -> pos
-		json pos strings::char_at unicode::lbrace != if {
-			"" 0
-		} else {
-			json pos find_bracket -> end_pos
-			end_pos pos - -> length
-			length 0 > if {
-				json pos length strings::substring! 1
-			} else {
-				"" 0
-			}
-		}
-	}
+pub fn get_object(json:str key:str -- value:str found:i64) {
+	member_pos object_value
 }
 
 /// Get nested array as string by key.
@@ -486,26 +473,8 @@ pub def get_object(json:str key:str -- value:str found:i64) {
 /// @return value str Array as string
 /// @return found i64 1 if found, 0 otherwise
 /// @example "{\"arr\":[1,2]}" "arr" json::get_array  // "[1,2]" 1
-pub def get_array(json:str key:str -- value:str found:i64) {
-	0 -> end_pos
-	0 -> length
-	json 0 key find_key -> pos
-	pos 0 < if {
-		"" 0
-	} else {
-		json pos skip_ws -> pos
-		json pos strings::char_at unicode::lbracket != if {
-			"" 0
-		} else {
-			json pos find_bracket -> end_pos
-			end_pos pos - -> length
-			length 0 > if {
-				json pos length strings::substring! 1
-			} else {
-				"" 0
-			}
-		}
-	}
+pub fn get_array(json:str key:str -- value:str found:i64) {
+	member_pos array_value
 }
 
 def find_elem(json:str pos:i64 index:i64 -- elem_pos:i64) {
@@ -558,23 +527,19 @@ def find_elem(json:str pos:i64 index:i64 -- elem_pos:i64) {
 	}
 }
 
+// The document again, and where the element at index is in it, or -1
+fn elem_pos(json:str index:i64 -- doc:str pos:i64) {
+	over swap 0 swap find_elem
+}
+
 /// Get array element as string by index.
 /// @param json str JSON array string
 /// @param index i64 Element index (0-based)
 /// @return value str String value
 /// @return found i64 1 if found, 0 if missing, not a string or not closed
 /// @example "[\"a\",\"b\"]" 1 json::array_get_string  // "b" 1
-pub def array_get_string(json:str index:i64 -- value:str found:i64) {
-	json 0 index find_elem -> pos
-	pos 0 < if {
-		"" 0
-	} else {
-		json pos strings::char_at unicode::dquote != if {
-			"" 0
-		} else {
-			json pos string_at
-		}
-	}
+pub fn array_get_string(json:str index:i64 -- value:str found:i64) {
+	elem_pos string_value
 }
 
 /// Get array element as integer by index.
@@ -583,26 +548,8 @@ pub def array_get_string(json:str index:i64 -- value:str found:i64) {
 /// @return value i64 Integer value
 /// @return found i64 1 if found, 0 otherwise
 /// @example "[10,20,30]" 2 json::array_get_int  // 30 1
-pub def array_get_int(json:str index:i64 -- value:i64 found:i64) {
-	0 -> start
-	0 -> end_pos
-	0 -> length
-	"" -> num_str
-	json 0 index find_elem -> pos
-	pos 0 < if {
-		0 0
-	} else {
-		json pos skip_ws -> pos
-		pos -> start
-		json pos find_num_end -> end_pos
-		end_pos start - -> length
-		length 0 > if {
-			json start length strings::substring! -> num_str
-			num_str parse_int 1
-		} else {
-			0 0
-		}
-	}
+pub fn array_get_int(json:str index:i64 -- value:i64 found:i64) {
+	elem_pos int_value
 }
 
 /// Get array element as float by index.
@@ -611,33 +558,8 @@ pub def array_get_int(json:str index:i64 -- value:i64 found:i64) {
 /// @return value f64 Float value
 /// @return found i64 1 if found, 0 otherwise
 /// @example "[1.5,2.5]" 0 json::array_get_float  // 1.5 1
-pub def array_get_float(json:str index:i64 -- value:f64 found:i64) {
-	0 -> start
-	0 -> end_pos
-	0 -> length
-	"" -> num_str
-	json 0 index find_elem -> pos
-	pos 0 < if {
-		0.0 0
-	} else {
-		json pos skip_ws -> pos
-		pos -> start
-		json pos find_num_end -> end_pos
-		end_pos start - -> length
-		length 0 > if {
-			json start length strings::substring! -> num_str
-			// find_num_end accepts anything number-shaped, so a malformed token
-			// like `-` or `1e` reaches parse_float. `!` aborted here, which killed
-			// the process on untrusted input; `found = 0` is the channel this
-			// function already has for "not a usable number".
-			num_str strconv::parse_float switch {
-				Ok { -> num_val num_val 1 }
-				_ { drop 0.0 0 }
-			}
-		} else {
-			0.0 0
-		}
-	}
+pub fn array_get_float(json:str index:i64 -- value:f64 found:i64) {
+	elem_pos float_value
 }
 
 /// Get array element as object by index.
@@ -646,26 +568,8 @@ pub def array_get_float(json:str index:i64 -- value:f64 found:i64) {
 /// @return value str Object as JSON string
 /// @return found i64 1 if found, 0 otherwise
 /// @example "[{\"a\":1},{\"b\":2}]" 1 json::array_get_object  // "{\"b\":2}" 1
-pub def array_get_object(json:str index:i64 -- value:str found:i64) {
-	0 -> end_pos
-	0 -> length
-	json 0 index find_elem -> pos
-	pos 0 < if {
-		"" 0
-	} else {
-		json pos skip_ws -> pos
-		json pos strings::char_at unicode::lbrace != if {
-			"" 0
-		} else {
-			json pos find_bracket -> end_pos
-			end_pos pos - -> length
-			length 0 > if {
-				json pos length strings::substring! 1
-			} else {
-				"" 0
-			}
-		}
-	}
+pub fn array_get_object(json:str index:i64 -- value:str found:i64) {
+	elem_pos object_value
 }
 
 /// Get array element as nested array by index.
@@ -674,26 +578,8 @@ pub def array_get_object(json:str index:i64 -- value:str found:i64) {
 /// @return value str Nested array as JSON string
 /// @return found i64 1 if found, 0 otherwise
 /// @example "[[1,2],[3,4]]" 0 json::array_get_array  // "[1,2]" 1
-pub def array_get_array(json:str index:i64 -- value:str found:i64) {
-	0 -> end_pos
-	0 -> length
-	json 0 index find_elem -> pos
-	pos 0 < if {
-		"" 0
-	} else {
-		json pos skip_ws -> pos
-		json pos strings::char_at unicode::lbracket != if {
-			"" 0
-		} else {
-			json pos find_bracket -> end_pos
-			end_pos pos - -> length
-			length 0 > if {
-				json pos length strings::substring! 1
-			} else {
-				"" 0
-			}
-		}
-	}
+pub fn array_get_array(json:str index:i64 -- value:str found:i64) {
+	elem_pos array_value
 }
 
 /// Get length of JSON array.
@@ -748,18 +634,8 @@ pub def array_len(json:str -- length:i64) {
 /// @param pos i64 Position to check
 /// @return is_null i64 1 if null, 0 otherwise
 /// @example "null" 0 json::is_null_at print  // 1
-pub def is_null_at(json:str pos:i64 -- is_null:i64) {
-	json pos skip_ws -> pos
-	json len -> slen
-	pos slen >= if {
-		1
-	} else {
-		json pos strings::char_at unicode::n == if {
-			1
-		} else {
-			0
-		}
-	}
+pub fn is_null_at(json:str pos:i64 -- is_null:i64) {
+	type_at Null ==
 }
 
 // ============================================================
@@ -790,9 +666,9 @@ pub fn kv(key:str value:str -- kv:str) {
 /// @param value i64 Integer value
 /// @return kv str JSON key-value pair
 /// @example "age" 42 json::kv_int print  // "age":42
-pub def kv_int(key:str value:i64 -- kv:str) {
-	key encode ":" strings::concat
-	value cast<str> strings::concat
+pub fn kv_int(key:str value:i64 -- kv:str) {
+	fn { encode ":" strings::concat } dip
+	cast<str> strings::concat
 }
 
 /// Build a key-value pair with boolean value.
@@ -939,23 +815,16 @@ pub fn new_bool(b:i64 -- v:Value) {
 /// @param n i64 Integer value
 /// @return v Value JSON number
 /// @example 42 json::new_int -> v
-pub def new_int(n:i64 -- v:Value) {
-	Number node -> v
-	v n >>inum drop
-	v n cast<f64> >>num drop
-	v 1 >>isint drop
-	v
+pub fn new_int(n:i64 -- v:Value) {
+	Number node over >>inum swap cast<f64> >>num 1 >>isint
 }
 
 /// Create a number from a float.
 /// @param f f64 Floating point value
 /// @return v Value JSON number
 /// @example 1.5 json::new_float -> v
-pub def new_float(f:f64 -- v:Value) {
-	Number node -> v
-	v f >>num drop
-	v f cast<i64> >>inum drop
-	v
+pub fn new_float(f:f64 -- v:Value) {
+	Number node over >>num swap cast<i64> >>inum
 }
 
 /// Create a string value.
@@ -1108,16 +977,7 @@ pub def (v:Value) at(index:i64 -- child:Value)! {
 	index 0 < index v <<count >= + 0 > if {
 		"json: index out of range: " index strconv::itoa strings::concat ErrIndex panic
 	}
-	v <<head -> c
-	0 -> i
-	loop {
-		i index >= if {
-			break
-		}
-		c <<next -> c
-		i 1 + -> i
-	}
-	c
+	v <<head index fn { <<next } times
 }
 
 /// Read an object member by name.
@@ -1442,14 +1302,9 @@ fn (p:Parser) bump() {
 }
 
 fn (p:Parser) ws() {
-	0 -> ch
 	loop {
-		p peek -> ch
-		ch unicode::space == ch unicode::tab == + ch unicode::newline == + ch unicode::cr == + 0 > if {
-			p bump
-		} else {
-			break
-		}
+		p peek is_ws while
+		p bump
 	}
 }
 
@@ -1478,17 +1333,17 @@ def (p:Parser) slice(start:i64 n:i64 -- s:str) {
 	}
 }
 
-def hex_val(ch:i64 -- v:i64) {
-	ch unicode::digit0 >= ch unicode::digit9 <= * if {
-		ch unicode::digit0 -
+fn hex_val(ch:i64 -- v:i64) {
+	dup is_digit if {
+		unicode::digit0 -
 	} else {
-		ch unicode::a >= ch unicode::f <= * if {
-			ch unicode::a - 10 +
+		dup unicode::a unicode::f within if {
+			unicode::a - 10 +
 		} else {
-			ch unicode::A >= ch unicode::F <= * if {
-				ch unicode::A - 10 +
+			dup unicode::A unicode::F within if {
+				unicode::A - 10 +
 			} else {
-				-1
+				drop -1
 			}
 		}
 	}
@@ -1640,16 +1495,11 @@ fn (p:Parser) take_string( -- s:str)! {
 }
 
 fn (p:Parser) digits()! {
-	0 -> ch
-	p peek -> ch
-	ch unicode::digit0 >= ch unicode::digit9 <= * 0 == if {
+	p peek is_digit not if {
 		p "expected a digit" errmsg ErrSyntax panic
 	}
 	loop {
-		p peek -> ch
-		ch unicode::digit0 >= ch unicode::digit9 <= * 0 == if {
-			break
-		}
+		p peek is_digit while
 		p bump
 	}
 }
@@ -1657,7 +1507,6 @@ fn (p:Parser) digits()! {
 fn (p:Parser) take_number( -- v:Value)! {
 	p <<pos -> start
 	1 -> isint
-	0 -> ch
 	p peek unicode::minus == if {
 		p bump
 	}
@@ -1676,12 +1525,10 @@ fn (p:Parser) take_number( -- v:Value)! {
 		p bump
 		p digits?
 	}
-	p peek -> ch
-	ch unicode::e == ch unicode::E == + 0 > if {
+	p peek is_exponent if {
 		0 -> isint
 		p bump
-		p peek -> ch
-		ch unicode::plus == ch unicode::minus == + 0 > if {
+		p peek is_sign if {
 			p bump
 		}
 		p digits?
@@ -2006,9 +1853,9 @@ def (b:Buf) reserve(extra:i64 -- ) {
 	}
 }
 
-def (b:Buf) byte(ch:i64 -- ) {
+fn (b:Buf) byte(ch:i64 -- ) {
 	b 1 reserve
-	ch b <<data b <<len mem::set_byte
+	b <<data b <<len mem::set_byte
 	b b <<len 1 + >>len drop
 }
 
@@ -2025,20 +1872,19 @@ def (b:Buf) text(s:str -- ) {
 }
 
 fn (b:Buf) finish( -- s:str) {
-	b <<data b <<len mem::to_string -> result
+	b <<data b <<len mem::to_string
 	b <<data mem::free
-	result
 }
 
 // Shortest representation that reads back as the same double, which is what
 // strconv::format_float writes.
-def float_text(f:f64 -- s:str) {
+fn float_text(f:f64 -- s:str) {
 	// Infinities and NaN subtract to NaN, which equals nothing, itself included.
-	f f - 0.0 == if {
-		f strconv::format_float
+	dup dup - 0.0 == if {
+		strconv::format_float
 	} else {
 		// JSON has no spelling for these.
-		"null"
+		drop "null"
 	}
 }
 
@@ -2179,11 +2025,9 @@ def (v:Value) write(b:Buf -- ) {
 	}
 }
 
-def (b:Buf) newline_indent(width:i64 depth:i64 -- ) {
+fn (b:Buf) newline_indent(width:i64 depth:i64 -- ) {
 	b unicode::newline byte
-	0 width depth * 1 for k {
-		b unicode::space byte
-	}
+	* fn { b unicode::space byte } times
 }
 
 def (v:Value) write_pretty(b:Buf width:i64 depth:i64 -- ) {
