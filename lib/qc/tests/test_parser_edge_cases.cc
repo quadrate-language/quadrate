@@ -852,6 +852,33 @@ TEST(ParseErrorsComeBackInSourceOrder) {
 	}
 }
 
+static const Qd::IAstNode* findNode(const Qd::IAstNode* node, Qd::IAstNode::Type type) {
+	if (!node || node->type() == type) {
+		return node;
+	}
+	for (size_t i = 0; i < node->childCount(); i++) {
+		if (const Qd::IAstNode* found = findNode(node->child(i), type)) {
+			return found;
+		}
+	}
+	return nullptr;
+}
+
+TEST(PositionsAfterNonAsciiText) {
+	// The scanner counts characters and the line map bytes
+	for (const char* src : {"// \u00e5\u00e5\u00e5\u00e5\u00e5\u00e5\u00e5\u00e5\nfn m() {\n\t[1 2] &m\n}\n",
+				 "#!\u00e5\u00e5\u00e5\u00e5\u00e5\u00e5\u00e5\u00e5\nfn m() {\n\t[1 2] &m\n}\n"}) {
+		Qd::Ast ast;
+		const Qd::IAstNode* root = ast.generate(src, false, nullptr);
+		const Qd::IAstNode* array = findNode(root, Qd::IAstNode::Type::ARRAY_LITERAL);
+		const Qd::IAstNode* pointer = findNode(root, Qd::IAstNode::Type::FUNCTION_POINTER_REFERENCE);
+
+		ASSERT(array && pointer, "both nodes should be found");
+		ASSERT(array->line() == 3 && array->column() == 2, "the array literal is at 3:2");
+		ASSERT(pointer->line() == 3 && pointer->column() == 8, "the function pointer is at 3:8");
+	}
+}
+
 TEST(ScopedIdentifierStillParses) {
 	Qd::Ast ast;
 	const char* src = "fn m() { math::abs }";

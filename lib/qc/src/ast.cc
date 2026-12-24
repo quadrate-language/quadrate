@@ -227,7 +227,7 @@ namespace Qd {
 		IAstNode* valueInit = nullptr; // an array literal or a function value
 		if (token == '[' || token == '&') {
 			// Read as the expression it is anywhere else, and run in main as a struct's is
-			const size_t start = u8t_scanner_token_start(scanner);
+			const size_t start = fastCharToByteOffset(src, u8t_scanner_token_start(scanner));
 			valueInit = parseBlockStatement(token, scanner, errorReporter, &n, src, false);
 			if (!valueInit) {
 				return;
@@ -422,7 +422,7 @@ namespace Qd {
 			skipBytes++;
 		}
 		scanner->_str = src + skipBytes;
-		scanner->_token_start = skipBytes;
+		scanner->_token_start = countUtf8Chars(src, src + skipBytes); // characters, not bytes
 	}
 
 	// `const name = value`, after the `const` keyword

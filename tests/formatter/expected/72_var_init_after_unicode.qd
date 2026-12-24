@@ -1,0 +1,15 @@
+#!/usr/bin/env quad é
+
+// ååååååååå 日本語
+var t:[]i64 = [1 2]
+var u = []f64
+var f:fn(i64 --) = &show // é
+var g:[]i64 = [3 4]
+
+fn show(x:i64 -- ) {
+	x print
+}
+
+fn main() {
+	t len print
+}

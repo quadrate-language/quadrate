@@ -191,7 +191,7 @@ namespace Qd {
 				IAstNode* node = new AstNodeFunctionPointerReference(functionName);
 				// Set position to the & token
 				size_t line, column;
-				fastLineColumn(src, ampPos, &line, &column);
+				fastLineColumn(src, fastCharToByteOffset(src, ampPos), &line, &column);
 				node->setPosition(line, column);
 				return node;
 			}
@@ -580,7 +580,7 @@ namespace Qd {
 				IAstNode* node = new AstNodeFunctionPointerReference(functionName);
 				// Set position to the & token
 				size_t line, column;
-				fastLineColumn(src, ampPos, &line, &column);
+				fastLineColumn(src, fastCharToByteOffset(src, ampPos), &line, &column);
 				node->setPosition(line, column);
 				return node;
 			} else {
@@ -594,7 +594,7 @@ namespace Qd {
 			size_t bracketPos = u8t_scanner_token_start(scanner);
 			AstNodeArrayLiteral* arrNode = new AstNodeArrayLiteral();
 			size_t line, column;
-			fastLineColumn(src, bracketPos, &line, &column);
+			fastLineColumn(src, fastCharToByteOffset(src, bracketPos), &line, &column);
 			arrNode->setPosition(line, column);
 
 			// Parse array elements until we hit ']'
