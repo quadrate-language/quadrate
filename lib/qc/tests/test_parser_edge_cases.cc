@@ -1020,6 +1020,24 @@ TEST(ExponentLiteralParsesAsFloat) {
 	ASSERT(!ast.hasErrors(), "exponent notation is a float literal, not a parse error");
 }
 
+TEST(DecrementHardAgainstANumber) {
+	// `--2` is `--` and then 2, as `-- 2` is; the second '-' is not the sign of the number.
+	for (const char* src : {"fn m() { 5 --2 }", "fn m() { 5 -- 2 }"}) {
+		Qd::Ast ast;
+		Qd::IAstNode* root = ast.generate(src, false, nullptr);
+		ASSERT(root != nullptr && !ast.hasErrors(), src);
+		Qd::IAstNode* body = root->child(0)->child(0);
+		ASSERT(body != nullptr && body->childCount() == 3, "the number after the decrement is kept");
+	}
+
+	// So a malformed number is refused with or without the space.
+	for (const char* src : {"fn m() { 5 --2e }", "fn m() { 5 -- 2e }", "fn m() { 5 --0x }", "fn m() { 5 -- 0x }"}) {
+		Qd::Ast ast;
+		ast.generate(src, false, nullptr);
+		ASSERT(ast.hasErrors(), src);
+	}
+}
+
 TEST(DigitSeparatorsAreNotANumber) {
 	// The language has no digit separator: a `_` is an identifier character, so `1_000` is
 	// the integer 1 followed by `_000`, and neither reader takes the spelling as a number.

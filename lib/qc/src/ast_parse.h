@@ -1081,7 +1081,12 @@ namespace Qd {
 			// Check for '--' (decrement)
 			char32_t nextToken = u8t_scanner_peek(scanner);
 			if (nextToken == '-') {
-				u8t_scanner_scan(scanner); // Consume second '-'
+				// Step over the second '-' by hand. u8t reads a '-' with a digit after it as the
+				// sign of a number, so scanning it here took the `-2` of `--2` as one token and
+				// the 2 was lost.
+				scanner->_token_start += scanner->_token_len;
+				scanner->_token_len = 1;
+				scanner->_str++;
 				IAstNode* node = new AstNodeInstruction("--");
 				setNodePosition(node, scanner, src);
 				return node;

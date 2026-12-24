@@ -1,0 +1,6 @@
+// `--` hard against a number is a decrement and then the number
+fn main() {
+	5 --2 + print nl
+	5--2.5 drop print nl
+	5 ---2 + print nl
+}
