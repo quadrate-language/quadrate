@@ -181,6 +181,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A local with a constant's name replaced the constant in a struct field default.** With `const K = 9` and `struct A { n:i64 = K }`, `3 -> K A {}` set `n` to 3, as did a parameter, a `for` iterator or a captured variable called `K`, and `[2]A`. A default now reads only the names its declaration sees.
 - **The playground's "functions" example did not compile**: `def greet(name:str)` had no `--`. The quick reference also showed the removed `>>x!`, now `>>x drop`. `docscheck` compiles and runs the playground's examples too.
 - **An integer or float `switch` label matched an `any` value of another type.** Compiled code compared the bits alone, so `1d` and `0.0` took the arms `1` and `0`, and `0` the arm `0.0`. A label now matches only a value of its own type, as in the interpreter; `0` still matches `null`, which the interpreter did not do.
 - **A module function called only from a global's initializer did not compile.** `var g:[]i64 = [en::seven]` failed LLVM verification with "Global is external", since the function's body was left out as unused. A module's own globals had the same fault.

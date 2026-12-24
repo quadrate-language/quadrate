@@ -1,0 +1,58 @@
+// A field default reads the constant its declaration names, whatever the constructing
+// function calls its own variables
+const K = 9
+const Name = "constant"
+
+fn seven( -- r:i64) {
+	7
+}
+
+struct A {
+	n:i64 = K
+	s:str = Name
+	xs:[]i64 = [K seven]
+}
+
+struct B {
+	items:[]A = [1]A
+}
+
+def show(a:A --) {
+	a <<n print " " print a <<s print " " print a <<xs 0 nth print " " print a <<xs 1 nth print nl
+}
+
+def param(K:i64 --) {
+	A {} show
+	K print nl
+}
+
+fn main() {
+	3 -> K
+	"local" -> Name
+
+	A {} show
+	A { n = K } show
+
+	// Filled arrays, directly and through another struct's default
+	[2]A -> arr
+	arr 1 nth show
+	B {} -> b
+	b <<items 0 nth show
+
+	// The local is untouched
+	K print " " print Name print nl
+
+	4 param
+
+	fn( --) { A {} show } -> captured
+	captured call
+
+	iterate
+}
+
+fn iterate() {
+	0 2 1 for K {
+		A {} show
+		K print nl
+	}
+}

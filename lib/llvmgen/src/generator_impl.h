@@ -416,7 +416,8 @@ namespace Qd {
 			std::set<std::string>::node_type closure;
 		};
 
-		// Numbers the locals a loop body declared under its iterator's name
+		// Numbers the locals a loop body declared under its iterator's name, or a field default
+		// declared
 		size_t loopShadowCounter = 0;
 
 		// Function pointer aliases

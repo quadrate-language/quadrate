@@ -975,15 +975,47 @@ namespace Qd {
 		builder->SetInsertPoint(doneBlock);
 	}
 
-	// Pushes a field's default, in the field's own representation
+	// Pushes a field's default, in the field's own representation.
+	// A default is generated inline where the struct is constructed, but names what its declaration
+	// sees: the constructing function's own names are set aside, or a local called `K` would stand
+	// in for the constant `K`.
 	void LlvmGenerator::Impl::generateFieldDefault(
 			const StructLayout& layout, const FieldInfo& field, llvm::Value* ctx) {
+		auto outerLocals = std::exchange(localVariables, {});
+		auto outerStructTypes = std::exchange(localVariableStructTypes, {});
+		auto outerCapturedRefs = std::exchange(capturedVariableRefs, {});
+		auto outerHeapCaptures = std::exchange(heapAllocatedCaptures, {});
+		auto outerIndirect = std::exchange(indirectLocalVariables, {});
+		auto outerClosures = std::exchange(closureVariables, {});
+		auto outerIterators = std::exchange(iteratorVars, {});
+		auto outerFloatIterators = std::exchange(iteratorFloatVars, {});
+		auto outerAliases = std::exchange(functionPointerAliases, {});
+
 		for (IAstNode* node : field.defaultValue) {
 			generateNode(node, ctx);
 		}
 		if (field.defaultCast != CastDirection::NONE) {
 			generateCastInstructions({field.defaultCast}, layout.name + "." + field.name, false, ctx);
 		}
+
+		// A local the default itself declared, from a word spliced into it, is still released with
+		// the function's others, under a key no source name can match
+		for (const auto& [name, slot] : localVariables) {
+			const std::string key = name + "#" + std::to_string(loopShadowCounter++);
+			outerLocals[key] = slot;
+			if (indirectLocalVariables.count(name)) {
+				outerIndirect.insert(key);
+			}
+		}
+		localVariables = std::move(outerLocals);
+		localVariableStructTypes = std::move(outerStructTypes);
+		capturedVariableRefs = std::move(outerCapturedRefs);
+		heapAllocatedCaptures = std::move(outerHeapCaptures);
+		indirectLocalVariables = std::move(outerIndirect);
+		closureVariables = std::move(outerClosures);
+		iteratorVars = std::move(outerIterators);
+		iteratorFloatVars = std::move(outerFloatIterators);
+		functionPointerAliases = std::move(outerAliases);
 	}
 
 	// `[n]T` for a struct T: n distinct `T {}`. Null slots are what makes field access on an

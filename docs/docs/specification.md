@@ -1593,6 +1593,9 @@ A global `var` MUST NOT take a builtin's name even in a module, where it is read
 }
 ```
 
+A name in a default MUST be resolved where the struct is declared: a local, parameter or iterator of
+the function that constructs the struct never stands in for it.
+
 A default MUST NOT construct, directly or through the defaults of other structs, a struct that takes
 that same default again: `struct A { xs:[]A = [1]A }` is a compile-time error. `xs:[]A = []A`
 constructs nothing and is well-formed.
