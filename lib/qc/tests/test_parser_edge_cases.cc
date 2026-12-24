@@ -962,6 +962,24 @@ TEST(QualifiedEnumVariant) {
 	ASSERT(found->scope() == "m" && found->name() == "Color::Green", "with all three parts");
 }
 
+// A field value had an array reader of its own, which skipped the tokens it did not know.
+TEST(ArrayLiteralInAFieldValue) {
+	auto fails = [](const std::string& body) {
+		Qd::Ast ast;
+		Qd::IAstNode* root = ast.generate(("fn f() { " + body + " }").c_str(), false, nullptr);
+		return root == nullptr || ast.hasErrors();
+	};
+	for (const char* value : {"[m::Color::Green 2]", "[m::x]", "[[x m::y] [1]]", "[P { x = 1 } m::P { x = 2 }]", "[]",
+				 "[4]i64", "[1 /* c */ 2]"}) {
+		ASSERT(!fails(std::string(value) + " -> h"), value);
+		ASSERT(!fails(std::string("H { a = ") + value + " b = 2 } -> h"), value);
+	}
+	for (const char* value : {"[1, 2]", "[m:: 2]", "[1 ; 2]", "[1 }", "[[1 }"}) {
+		ASSERT(fails(std::string(value) + " -> h"), value);
+		ASSERT(fails(std::string("H { a = ") + value + " b = 2 } -> h"), value);
+	}
+}
+
 TEST(DeeplyNestedTypeArgumentsAreAnError) {
 	for (const char* level : {"A<", "A<fn(", "fn(m::A<"}) {
 		std::string src = "def f(b:";

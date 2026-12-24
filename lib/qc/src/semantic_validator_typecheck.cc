@@ -995,12 +995,8 @@ namespace Qd {
 
 	namespace {
 		// Element type of an array literal, as a type *name* ("i64", "[]f64", "Point"), or an
-		// empty string when this element's type cannot be decided here.
-		//
-		// The validator does not walk an array literal's children, so before nested literals
-		// and non-literal elements worked this only ever looked at element zero and gave up
-		// on anything that was not a scalar literal. That is why `[x 2 3]` typed as `[]any`
-		// and could not be returned from a function declaring `[]i64`.
+		// empty string when the element alone does not say it: typeCheckArrayElements then goes
+		// by the value the element leaves.
 		std::string arrayElementTypeName(
 				IAstNode* elem, const std::unordered_map<std::string, StackValueType>& localVariables) {
 			if (elem == nullptr) {
@@ -1030,20 +1026,7 @@ namespace Qd {
 				if (nested->hasElementType()) {
 					return nested->declaredArrayType();
 				}
-				if (nested->elements().empty()) {
-					return "[]any";
-				}
-				// Every element must agree, or the nested array's own type is unknown.
-				std::string inner = arrayElementTypeName(nested->elements()[0].get(), localVariables);
-				if (inner.empty()) {
-					return "[]any";
-				}
-				for (size_t i = 1; i < nested->elements().size(); i++) {
-					if (arrayElementTypeName(nested->elements()[i].get(), localVariables) != inner) {
-						return "[]any";
-					}
-				}
-				return "[]" + inner;
+				return "";
 			}
 			case IAstNode::Type::IDENTIFIER: {
 				// A local's coarse stack type is enough for the scalar cases; a pointer could
@@ -1057,25 +1040,6 @@ namespace Qd {
 			default:
 				return "";
 			}
-		}
-
-		// Type of an array literal itself: "[]i64", "[][]f64", "[]Point", or "[]any" when the
-		// elements do not agree on one or cannot be decided here.
-		std::string arrayLiteralTypeName(
-				AstNodeArrayLiteral* arrLit, const std::unordered_map<std::string, StackValueType>& localVariables) {
-			if (arrLit->hasElementType()) {
-				return arrLit->declaredArrayType();
-			}
-			if (arrLit->elements().empty()) {
-				return "[]any";
-			}
-			std::string elemType = arrayElementTypeName(arrLit->elements()[0].get(), localVariables);
-			for (size_t e = 1; e < arrLit->elements().size() && !elemType.empty(); e++) {
-				if (arrayElementTypeName(arrLit->elements()[e].get(), localVariables) != elemType) {
-					elemType.clear();
-				}
-			}
-			return elemType.empty() ? "[]any" : "[]" + elemType;
 		}
 	} // namespace
 
@@ -1560,10 +1524,10 @@ namespace Qd {
 					checkAnonymousFunctionsWithin(arrLit, localVariables);
 					validateSizedArrayLiteral(arrLit);
 					typeCheckArraySize(arrLit, localVariables);
+					structTypeStack.push_back(arrLit->declaredArrayType());
 				} else {
-					typeCheckArrayElements(arrLit, localVariables);
+					structTypeStack.push_back(typeCheckArrayElements(arrLit, localVariables));
 				}
-				structTypeStack.push_back(arrayLiteralTypeName(arrLit, localVariables));
 				break;
 			}
 
@@ -2995,7 +2959,10 @@ namespace Qd {
 	// `[a b c]`: every node between the brackets is one element, appended as soon as it has
 	// run, so each has to leave one value by itself. One that takes a value finds the array
 	// there instead of the element before it: `[i cast<str>]` cast the array.
-	void SemanticValidator::typeCheckArrayElements(
+	//
+	// Returns the type of the literal: "[]i64", "[][]f64", "[]Point", or "[]any" when the elements
+	// do not agree on one or it cannot be decided.
+	std::string SemanticValidator::typeCheckArrayElements(
 			AstNodeArrayLiteral* literal, const std::unordered_map<std::string, StackValueType>& localVariables) {
 		const auto savedPendingSig = mPendingFnSignature;
 		const bool savedUnpredictable = mHasUnpredictableStack;
@@ -3003,6 +2970,15 @@ namespace Qd {
 		std::vector<StackValueType> types;
 		std::vector<std::string> structTypes;
 		std::unordered_map<std::string, StackValueType> scope = localVariables;
+
+		std::string elementType;
+		bool agreed = !literal->elements().empty();
+		auto noteElementType = [&](const std::string& name) {
+			if (name.empty() || (!elementType.empty() && name != elementType)) {
+				agreed = false;
+			}
+			elementType = name;
+		};
 
 		for (const auto& element : literal->elements()) {
 			ExpressionBlock value(literal, element.get());
@@ -3030,6 +3006,7 @@ namespace Qd {
 												"must leave one value by itself";
 					reportErrorWithHint(
 							element.get(), message.c_str(), "compute the element first and bind it: 'value -> x  [x]'");
+					agreed = false;
 					continue;
 				}
 			}
@@ -3043,12 +3020,22 @@ namespace Qd {
 											std::to_string(types.size());
 				reportError(element.get(), message.c_str());
 			}
+
+			std::string name = arrayElementTypeName(element.get(), localVariables);
+			if (name.empty() && types.size() == 1 && !mHasUnpredictableStack) {
+				// A constant, an enum variant or a call. Of the pointers only a nested literal is
+				// taken at its word.
+				const bool nested = element->type() == IAstNode::Type::ARRAY_LITERAL;
+				name = qdTypeName(types.back(), "", nested ? structTypes.back().c_str() : "");
+			}
+			noteElementType(name);
 		}
 
 		// The literal leaves one array whatever its elements did
 		mLoopJumps = savedLoopJumps;
 		mHasUnpredictableStack = savedUnpredictable;
 		mPendingFnSignature = savedPendingSig;
+		return agreed ? "[]" + elementType : "[]any";
 	}
 
 	// The struct or type parameter a field of the struct under `structKey` declares, empty

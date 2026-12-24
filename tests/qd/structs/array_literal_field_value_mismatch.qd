@@ -1,0 +1,10 @@
+// Test: an array literal of constants has their type, so a field of another element type refuses it
+const Ratio = 2.5
+
+struct A {
+	xs: []i64
+}
+
+fn main() {
+	A { xs = [Ratio Ratio] } -> a
+}

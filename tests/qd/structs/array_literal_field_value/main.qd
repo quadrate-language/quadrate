@@ -1,0 +1,41 @@
+// Test: an array literal in a field value takes the elements it takes anywhere else. `en::Color::Green`
+// in one was read as three names, and what the field's own reader did not know was skipped.
+use en
+
+struct A {
+	xs: []i64
+	n: i64
+}
+
+struct P {
+	ps: []en::Paint
+}
+
+struct G {
+	rows: [][]i64
+}
+
+fn main() {
+	A { xs = [en::Color::Green 2 en::Limit] n = en::Color::Blue } -> a
+	a <<xs len print nl
+	a <<xs 0 nth print nl
+	a <<xs 1 nth print nl
+	a <<xs 2 nth print nl
+	a <<n print nl
+
+	// Structs as elements
+	P { ps = [en::Paint { c = 4 } en::Paint { c = en::Color::Blue }] } -> p
+	p <<ps len print nl
+	p <<ps 1 nth <<c print nl
+
+	// Names in a nested literal were dropped
+	3 -> x
+	G { rows = [[x en::Color::Blue] [5]] } -> g
+	g <<rows 0 nth len print nl
+	g <<rows 0 nth 0 nth print nl
+	g <<rows 0 nth 1 nth print nl
+
+	// The size of a `[size]T`
+	A { xs = [en::Limit]i64 n = 0 } -> s
+	s <<xs len print nl
+}
