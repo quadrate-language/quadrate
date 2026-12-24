@@ -112,27 +112,39 @@ pub def (f:Flag) string(name:str -- value:str)! {
 	argv start end_idx start - strings::substring?
 }
 
-/// Get integer value of a flag.
+/// Get integer value of a flag. The whole value must be the number: "12x" is an error, not 12.
 /// @param name str Flag name
 /// @return value i64 Flag value as integer
 /// @error ErrNotFound Flag not found
+/// @error ErrInvalidValue Value is not a decimal integer, or does not fit an i64
 /// @example f "--count" flag::int! -> count
 pub def (f:Flag) int(name:str -- value:i64)! {
 	f name string ok if {
-		parse_int
+		-> text
+		text 10 strconv::parse_int ok if {
+			// The parsed value is the result
+		} else {
+			"flag value is not an integer: " name strings::concat " " strings::concat text strings::concat ErrInvalidValue panic
+		}
 	} else {
 		"flag not found: " name strings::concat ErrNotFound panic
 	}
 }
 
-/// Get float value of a flag.
+/// Get float value of a flag. The whole value must be the number: "1.5x" is an error, not 1.5.
 /// @param name str Flag name
 /// @return value f64 Flag value as float
 /// @error ErrNotFound Flag not found
+/// @error ErrInvalidValue Value is not a number, or is too large for an f64
 /// @example f "--rate" flag::float! -> rate
 pub def (f:Flag) float(name:str -- value:f64)! {
 	f name string ok if {
-		parse_float
+		-> text
+		text strconv::parse_float ok if {
+			// The parsed value is the result
+		} else {
+			"flag value is not a number: " name strings::concat " " strings::concat text strings::concat ErrInvalidValue panic
+		}
 	} else {
 		"flag not found: " name strings::concat ErrNotFound panic
 	}
@@ -208,76 +220,4 @@ pub def (f:Flag) positional(index:i64 -- value:str)! {
 		"positional argument not found at index " index strconv::itoa strings::concat ErrNotFound panic
 	}
 	result
-}
-
-def parse_int(s:str -- value:i64) {
-	0 -> value
-	0 -> i
-	1 -> sign
-	s len -> len
-
-	len 0 > if {
-		s 0 strings::char_at unicode::minus == if {
-			-1 -> sign
-			1 -> i
-		}
-	}
-
-	loop {
-		i len < if {
-			s i strings::char_at -> ch
-			ch unicode::is_digit if {
-				value 10 * ch unicode::digit0 - + -> value
-				i 1 + -> i
-			} else {
-				break
-			}
-		} else {
-			break
-		}
-	}
-
-	value sign *
-}
-
-def parse_float(s:str -- value:f64) {
-	0.0 -> value
-	0 -> i
-	1.0 -> sign
-	s len -> len
-	0 -> seen_dot
-	1.0 -> decimal_place
-
-	len 0 > if {
-		s 0 strings::char_at unicode::minus == if {
-			-1.0 -> sign
-			1 -> i
-		}
-	}
-
-	loop {
-		i len < if {
-			s i strings::char_at -> ch
-			ch unicode::dot == if {
-				1 -> seen_dot
-				i 1 + -> i
-			} else {
-				ch unicode::is_digit if {
-					seen_dot if {
-						decimal_place 10.0 * -> decimal_place
-						value ch unicode::digit0 - cast<f64> decimal_place / + -> value
-					} else {
-						value 10.0 * ch unicode::digit0 - cast<f64> + -> value
-					}
-					i 1 + -> i
-				} else {
-					break
-				}
-			}
-		} else {
-			break
-		}
-	}
-
-	value sign *
 }

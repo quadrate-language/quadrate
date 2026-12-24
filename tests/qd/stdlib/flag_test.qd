@@ -1,5 +1,6 @@
 // Unit tests for the flag module
 use flag
+use strings
 use testing
 
 test "flag error constants" {
@@ -205,4 +206,74 @@ test "flag::float small decimal" {
 	f "--epsilon" flag::float! -> val
 	val 0.0009 > testing::assert_true
 	val 0.0011 < testing::assert_true
+}
+
+def int_error(value:str -- code:i64) {
+	flag::Flag {
+		argc = 2
+		argv = "\n--count\n" value strings::concat "\n" strings::concat
+	} -> f
+	f "--count" flag::int -> code
+	drop
+	code
+}
+
+def float_error(value:str -- code:i64) {
+	flag::Flag {
+		argc = 2
+		argv = "\n--rate\n" value strings::concat "\n" strings::concat
+	} -> f
+	f "--rate" flag::float -> code
+	drop
+	code
+}
+
+test "flag::int refuses a value that is not an integer" {
+	"abc" int_error flag::ErrInvalidValue testing::assert_eq
+	"12x" int_error flag::ErrInvalidValue testing::assert_eq
+	"1e5" int_error flag::ErrInvalidValue testing::assert_eq
+	"1.5" int_error flag::ErrInvalidValue testing::assert_eq
+	"-" int_error flag::ErrInvalidValue testing::assert_eq
+	"" int_error flag::ErrInvalidValue testing::assert_eq
+	"--verbose" int_error flag::ErrInvalidValue testing::assert_eq
+}
+
+test "flag::int refuses a value outside the i64 range" {
+	"99999999999999999999" int_error flag::ErrInvalidValue testing::assert_eq
+	"9223372036854775808" int_error flag::ErrInvalidValue testing::assert_eq
+	"-9223372036854775809" int_error flag::ErrInvalidValue testing::assert_eq
+	"9223372036854775807" int_error Ok testing::assert_eq
+	"-9223372036854775808" int_error Ok testing::assert_eq
+}
+
+test "flag::float refuses a value that is not a number" {
+	"abc" float_error flag::ErrInvalidValue testing::assert_eq
+	"1.5x" float_error flag::ErrInvalidValue testing::assert_eq
+	"1.2.3" float_error flag::ErrInvalidValue testing::assert_eq
+	"-" float_error flag::ErrInvalidValue testing::assert_eq
+	"" float_error flag::ErrInvalidValue testing::assert_eq
+	"1e999" float_error flag::ErrInvalidValue testing::assert_eq
+}
+
+test "flag::float reads an exponent" {
+	flag::Flag {
+		argc = 2
+		argv = "\n--rate\n1e5\n"
+	} -> f
+
+	f "--rate" flag::float! 100000.0 testing::assert_eq
+}
+
+test "flag::int and flag::float report a missing flag" {
+	flag::Flag {
+		argc = 0
+		argv = "\n"
+	} -> f
+
+	f "--count" flag::int -> int_code
+	drop
+	int_code flag::ErrNotFound testing::assert_eq
+	f "--rate" flag::float -> float_code
+	drop
+	float_code flag::ErrNotFound testing::assert_eq
 }

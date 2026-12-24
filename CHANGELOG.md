@@ -181,6 +181,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`flag::int` and `flag::float` accepted a value that is not a number.** `--count abc` read as 0, `--count 12x` as 12, `--count 1e5` as 1, and an integer beyond the i64 range wrapped, all as `Ok`. They now fail with `flag::ErrInvalidValue`. `flag::float` reads an exponent: `--rate 1e5` is 100000.
 - **The size in `[size]T` is checked to be one i64.** `[1 2]i64` compiled, took the 2 as the size and left the 1 on the stack; a size of another type, or none at all, failed only at run time. Each is now a compile error, also in a global's initializer and a field's default. The size is worked out on its own, so it cannot use values already on the stack: `3 [2 *]i64` is `[3 2 *]i64`.
 - **A comment inside an array literal was read as elements.** `[1 // first` with `2]` on the next line reported `/` and each word of the comment as errors. `//` and `/* */` are skipped there, in struct fields and field defaults too.
 - **`json::get_int` and `json::array_get_int` reported a wrong number as found.** A malformed `-` gave `0 1`, `1e5` gave 1, and an integer too large for an i64 wrapped. A fraction or an exponent is now read and truncated toward zero, as `as_int` does, and a malformed or out-of-range number is `0 0`.

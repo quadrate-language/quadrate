@@ -113,7 +113,7 @@ f "-v" "--verbose" flag::either if { "verbose" print nl }
 
 #### `fn` float
 
-Get float value of a flag.
+Get float value of a flag. The whole value must be the number: "1.5x" is an error, not 1.5.
 
 **Signature:** `(f:Flag) float(name:str -- value:f64)!`
 
@@ -128,6 +128,7 @@ Get float value of a flag.
 | Error | Description |
 |-------|-------------|
 | `flag::ErrNotFound` | Flag not found |
+| `flag::ErrInvalidValue` | Value is not a number, or is too large for an f64 |
 
 **Example:**
 
@@ -139,7 +140,7 @@ f "--rate" flag::float!  // rate
 
 #### `fn` int
 
-Get integer value of a flag.
+Get integer value of a flag. The whole value must be the number: "12x" is an error, not 12.
 
 **Signature:** `(f:Flag) int(name:str -- value:i64)!`
 
@@ -154,6 +155,7 @@ Get integer value of a flag.
 | Error | Description |
 |-------|-------------|
 | `flag::ErrNotFound` | Flag not found |
+| `flag::ErrInvalidValue` | Value is not a decimal integer, or does not fit an i64 |
 
 **Example:**
 
