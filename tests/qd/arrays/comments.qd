@@ -1,0 +1,55 @@
+// Test: comments are allowed anywhere between the elements of an array literal
+struct Bag {
+	xs: []i64 = [1 // the first
+		2 /* the "second" */ 3]
+}
+
+struct Grid {
+	rows: [][]i64
+	n: []i64
+}
+
+var table:[]i64 = [7 // seven
+	8 /* eight */ 9]
+
+fn show(xs:[]i64 -- ) {
+	fn { print " " print } each nl
+}
+
+fn main() {
+	[1 // first
+	2] show
+	[ // leading, with ] and [ and "
+	1 /* one */ 2 // två
+	/* a block
+	   /* nested */ of lines */
+	3
+	// trailing
+	] show
+	[/* nothing */] len print nl
+
+	// Nested literals
+	[[1 // a
+	2] // b
+	/* c */ [3 4 5]] -> g
+	g 1 nth show
+
+	// The sized form: the size is an expression, and '/' still divides in it
+	[2 /* two */]i64 show
+	[8 // eight
+	2 / /* four */]i64 show
+
+	// In a struct: a field default, a field, and a literal nested in a field
+	Bag {} <<xs show
+	Grid {
+		rows = [[1 // a
+		2] /* b */ [3 /* c */ 4]]
+		n = [5 // five
+		6 /* six */]
+	} -> grid
+	grid <<rows 0 nth show
+	grid <<rows 1 nth show
+	grid <<n show
+
+	table show
+}

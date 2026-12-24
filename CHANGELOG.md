@@ -181,6 +181,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A comment inside an array literal was read as elements.** `[1 // first` with `2]` on the next line reported `/` and each word of the comment as errors. `//` and `/* */` are skipped there, in struct fields and field defaults too.
 - **`json::get_int` and `json::array_get_int` reported a wrong number as found.** A malformed `-` gave `0 1`, `1e5` gave 1, and an integer too large for an i64 wrapped. A fraction or an exponent is now read and truncated toward zero, as `as_int` does, and a malformed or out-of-range number is `0 0`.
 - **An array element that takes a value from the stack compiled, then ran on the array.** `[i cast<str> "xyz"]` died with "append: Stack underflow". Each element has to leave one value by itself; one that does not, such as `cast<str>`, `+` or a call with an input, is a compile error that says to bind the value first. Elements are type-checked as other code is, so a struct literal among them has its fields checked and cast.
 - **`times` and `each` accepted a function value that swapped a struct or array for one of another type**: `P { x = 1 } 1 fn { drop [7] } times <<x` compiled and read the array as a `P`. It is a compile error, as it is for `when` and `unless`.

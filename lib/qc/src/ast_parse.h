@@ -335,6 +335,23 @@ namespace Qd {
 		return 0;
 	}
 
+	// Skips the comment that starts at `token`, the token just scanned, for a loop that has
+	// nowhere to keep one. Returns false, with nothing consumed, when `token` does not start a
+	// comment: a '/' that divides is still the caller's.
+	inline bool skipComment(u8t_scanner* scanner, const char* src, char32_t token) {
+		if (token != U'/') {
+			return false;
+		}
+		const char32_t next = peekNextChar(scanner, src);
+		if (next != U'/' && next != U'*') {
+			return false;
+		}
+		const size_t slashPos = u8t_scanner_token_start(scanner);
+		const char32_t second = u8t_scanner_scan(scanner);
+		const std::unique_ptr<AstNodeComment> comment(parseComment(scanner, src, slashPos, second));
+		return comment != nullptr;
+	}
+
 	// `!` (abort on failure) or `?` (propagate it) written straight after an instruction's name,
 	// as `v 0 get!` on a method that shares a builtin's name. Identifiers take theirs as they
 	// are parsed; an instruction's used to be attached only at a function body's top level, so

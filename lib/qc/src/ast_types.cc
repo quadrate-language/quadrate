@@ -252,6 +252,9 @@ namespace Qd {
 							if (arrToken == ']') {
 								break;
 							}
+							if (skipComment(scanner, src, arrToken)) {
+								continue;
+							}
 							// A brace here is the one that closes the struct: swallowing it would
 							// run the declaration on into whatever followed.
 							if (arrToken == '{' || arrToken == '}') {
@@ -701,6 +704,9 @@ namespace Qd {
 					if (elemToken == ']') {
 						break;
 					}
+					if (skipComment(scanner, src, elemToken)) {
+						continue;
+					}
 					// A brace is not an array element, and skipping it swallowed the brace
 					// that closed the enclosing block.
 					if (elemToken == '{' || elemToken == '}') {
@@ -736,6 +742,9 @@ namespace Qd {
 						while ((nestedToken = u8t_scanner_scan(scanner)) != U8T_EOF) {
 							if (nestedToken == ']') {
 								break;
+							}
+							if (skipComment(scanner, src, nestedToken)) {
+								continue;
 							}
 							size_t nn;
 							if (nestedToken == U8T_INTEGER || nestedToken == U8T_FLOAT) {

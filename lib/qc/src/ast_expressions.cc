@@ -603,6 +603,9 @@ namespace Qd {
 				if (elemToken == ']') {
 					break;
 				}
+				if (skipComment(scanner, src, elemToken)) {
+					continue;
+				}
 
 				// Skip whitespace tokens if any
 				if (elemToken == ' ' || elemToken == '\t' || elemToken == '\n' || elemToken == '\r') {
