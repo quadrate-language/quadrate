@@ -1,0 +1,48 @@
+// A struct's type parameter inside a field's type, and a field that is a generic struct
+use ct
+
+struct Box<T> { v:T }
+struct Holder { b:Box<f64> }
+struct Arr<T> { items:[]T = []T }
+struct Apply<T> { f:fn(T -- T) }
+struct Nest<Item> { inner:Box<Item> many:[]Box<Item> }
+struct Reg<Item> { v:ct::Vec<Item> cb:fn(ct::Vec<Item> -- n:i64) }
+
+fn (a:Arr<T>) second<T>( -- x:T) {
+	a <<items 1 nth
+}
+
+def wrap<U>(xs:[]U -- a:Arr<U>) {
+	Arr<U> { items = xs }
+}
+
+fn main() {
+	Arr<i64> { items = [1 2 3] } -> a
+	a <<items 1 nth 2 * print nl // 4
+	a [7 8 9] >>items <<items 2 nth print nl // 9
+	a second print nl // 8
+	Arr<str> {} <<items len print nl // 0
+	["x" "y"] wrap second print nl // y
+
+	Holder { b = Box<f64> { v = 1.5 } } <<b <<v 2.0 * print nl // 3
+
+	Apply<i64> { f = fn (x:i64 -- r:i64) { 2 * } } -> f
+	21 f <<f call print nl // 42
+	f fn (x:i64 -- r:i64) { 3 * } >>f drop
+	5 f <<f call 1 + print nl // 16
+
+	Nest<i64> { inner = Box<i64> { v = 4 } many = []Box<i64> } -> n
+	n <<many Box<i64> { v = 5 } append drop
+	n <<inner <<v n <<many 0 nth <<v + print nl // 9
+
+	ct::Vec<str> { data = null len = 0 cap = 0 } -> v
+	v "q" push! -> v
+	Reg<str> { v = v cb = fn (v:ct::Vec<str> -- n:i64) { <<len } } -> r
+	r <<v r <<cb call print nl // 1
+	v release
+
+	// Without type arguments the value fixes the type parameter
+	Apply { f = fn (x:i64 -- r:i64) { 1 + } } -> g
+	4 g <<f call print nl // 5
+	[3 4] Arr <<items 0 nth print nl // 3
+}

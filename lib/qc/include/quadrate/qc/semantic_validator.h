@@ -85,8 +85,10 @@ namespace Qd {
 	public:
 		SemanticValidator();
 
-		// Whether a value of type `actual` may initialise a field declared `expected`.
-		bool fieldTypesCompatible(const std::string& expected, const std::string& actual) const;
+		// Whether a value of type `actual` may initialise a field declared `expected`, in which
+		// `typeParams` stand for any type.
+		bool fieldTypesCompatible(const std::string& expected, const std::string& actual,
+				const std::vector<std::string>& typeParams = {}) const;
 		void checkPointerElement(IAstNode* node, const char* op, const std::string& arrayType, StackValueType valType,
 				const std::string& valueType, bool reportErrors);
 		bool isPointerField(const std::string& structName, const std::string& fieldName) const;
@@ -134,6 +136,7 @@ namespace Qd {
 		bool bindCallTypeParams(const FunctionSignature& sig, const std::vector<StackValueType>& typeStack,
 				const std::vector<std::string>& structTypeStack, IAstNode* site, const std::string& displayName,
 				std::map<std::string, std::string>& bindings);
+		const class AstNodeStructDeclaration* findStructDeclaration(const std::string& base) const;
 		// Pushes a call's results with the type parameters substituted from `bindings`, and with
 		// the struct types of pointer results resolved (declared, substituted, or passed through
 		// from a pointer argument of the same position).
@@ -432,7 +435,7 @@ namespace Qd {
 				std::vector<StackValueType>& valueTypes, std::vector<std::string>& valueStructTypes);
 		std::string fieldStructType(const std::string& structKey, const std::string& fieldName) const;
 		CastDirection checkFieldValue(const IAstNode* site, const std::string& writtenName,
-				const std::string& structKey, const std::string& fieldName, StackValueType expectedType,
+				const std::string& structType, const std::string& fieldName, StackValueType expectedType,
 				StackValueType actualType, const std::string& actualStructType);
 		void checkMissingFields(class AstNodeStructConstruction* construct, const std::string& lookupKey,
 				const std::unordered_set<std::string>& providedFields);

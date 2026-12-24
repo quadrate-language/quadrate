@@ -261,22 +261,10 @@ namespace Qd {
 		return ok;
 	}
 
-	// What a receiver's type arguments bind its struct's type parameters to: a `Box<i64>`
-	// receiver binds T to i64 for every method declared on `Box<T>`. Without it a method's
-	// result was pushed as the bare type parameter -- `b unwrap 2 *` on a `Box<i64>` failed
-	// with "Expected numeric types, got typevar and int", and a generic container could only be
-	// read into something that takes `any`, which is why nothing in the corpus passed one to a
-	// function.
-	std::map<std::string, std::string> SemanticValidator::receiverTypeBindings(
-			const std::string& receiverStructType) const {
-		std::map<std::string, std::string> bindings;
-		std::vector<std::string> args = typeArgsOf(receiverStructType);
-		if (args.empty()) {
-			return bindings;
-		}
-
+	// The declaration of the struct called `base`, of this file or of a module; null when there
+	// is none at hand
+	const AstNodeStructDeclaration* SemanticValidator::findStructDeclaration(const std::string& base) const {
 		const AstNodeStructDeclaration* decl = nullptr;
-		std::string base = typeBaseName(receiverStructType);
 		auto declIt = mStructDeclarations.find(base);
 		if (declIt != mStructDeclarations.end()) {
 			decl = declIt->second;
@@ -298,6 +286,24 @@ namespace Qd {
 				}
 			}
 		}
+		return decl;
+	}
+
+	// What a receiver's type arguments bind its struct's type parameters to: a `Box<i64>`
+	// receiver binds T to i64 for every method declared on `Box<T>`. Without it a method's
+	// result was pushed as the bare type parameter -- `b unwrap 2 *` on a `Box<i64>` failed
+	// with "Expected numeric types, got typevar and int", and a generic container could only be
+	// read into something that takes `any`, which is why nothing in the corpus passed one to a
+	// function.
+	std::map<std::string, std::string> SemanticValidator::receiverTypeBindings(
+			const std::string& receiverStructType) const {
+		std::map<std::string, std::string> bindings;
+		std::vector<std::string> args = typeArgsOf(receiverStructType);
+		if (args.empty()) {
+			return bindings;
+		}
+
+		const AstNodeStructDeclaration* decl = findStructDeclaration(typeBaseName(receiverStructType));
 		if (decl == nullptr) {
 			return bindings;
 		}
@@ -422,13 +428,14 @@ namespace Qd {
 
 	// Whether a value of type `actual` may initialise a field declared `expected`. Structural,
 	// so spelling differences that denote the same type do not matter.
-	bool SemanticValidator::fieldTypesCompatible(const std::string& expected, const std::string& actual) const {
-		std::map<std::string, std::string> noBindings;
+	bool SemanticValidator::fieldTypesCompatible(
+			const std::string& expected, const std::string& actual, const std::vector<std::string>& typeParams) const {
+		std::map<std::string, std::string> bindings;
 		std::string why;
 		auto canon = [this](const std::string& n) { return canonicalStructName(n); };
 		// Strict from the start: a field initializer is a definite assignment, so a bare `ptr`
 		// does not satisfy a typed field.
-		return unifyTypeName(expected, actual, {}, noBindings, mMergedModules, canon, why, true);
+		return unifyTypeName(expected, actual, typeParams, bindings, mMergedModules, canon, why, true);
 	}
 
 	// Writing a field happens in five places -- a named initializer, a positional construction of
@@ -447,7 +454,7 @@ namespace Qd {
 	// `null` is, and `next = null` is how every linked structure starts (specification 3.6.2).
 	bool SemanticValidator::fieldValueRejected(const std::string& structName, const std::string& fieldName,
 			const std::string& expected, const std::string& actual, std::string& why) const {
-		if (expected.empty() || isPointerField(structName, fieldName)) {
+		if (expected.empty() || isPointerField(typeBaseName(structName), fieldName)) {
 			return false; // the field's type was never recorded, or it is a `*T`
 		}
 		if (actual.empty()) {
@@ -464,7 +471,14 @@ namespace Qd {
 			why = rawPtrWhy(actual);
 			return true;
 		}
-		if (fieldTypesCompatible(expected, actual)) {
+		// `F { f = ... }` leaves the struct's type parameters open, so the value may fix them
+		std::vector<std::string> openTypeParams;
+		if (typeArgsOf(structName).empty()) {
+			if (const auto* decl = findStructDeclaration(structName)) {
+				openTypeParams = decl->typeParams();
+			}
+		}
+		if (fieldTypesCompatible(expected, actual, openTypeParams)) {
 			return false;
 		}
 		why = "expects " + expected + ", but got " + actual;
@@ -647,7 +661,8 @@ namespace Qd {
 				return type;
 			}
 		}
-		fieldStructType = declared;
+		// `items:[]T` of an `Arr<i64>` is a `[]i64`
+		fieldStructType = substituteTypeParams(declared, receiverTypeBindings(structType));
 		return type;
 	}
 
@@ -2780,9 +2795,9 @@ namespace Qd {
 			}
 			return;
 		}
-		construct->setFieldCast(
-				index, checkFieldValue(construct, name, lookupKey, fieldName, expectedType, valueTypes.back(),
-							   valueStructTypes.empty() ? "" : valueStructTypes.back()));
+		construct->setFieldCast(index,
+				checkFieldValue(construct, name, lookupKey + typeArgListOf(construct->typeArgs()), fieldName,
+						expectedType, valueTypes.back(), valueStructTypes.empty() ? "" : valueStructTypes.back()));
 	}
 
 	// The declared type of a field the struct under `structKey` has. Reports a field it
@@ -2953,14 +2968,16 @@ namespace Qd {
 	// A value stored into a field of a struct being built, by name or by position: an error
 	// when the field cannot hold it, and the cast the store needs
 	CastDirection SemanticValidator::checkFieldValue(const IAstNode* site, const std::string& writtenName,
-			const std::string& structKey, const std::string& fieldName, StackValueType expectedType,
+			const std::string& structType, const std::string& fieldName, StackValueType expectedType,
 			StackValueType actualType, const std::string& actualStructType) {
-		const std::string expectedStructType = fieldStructType(structKey, fieldName);
+		std::string expectedStructType = fieldStructType(typeBaseName(structType), fieldName);
 		// A field of a type parameter takes whatever it is given
 		if ((!expectedStructType.empty() && isCurrentTypeParam(expectedStructType)) ||
 				actualType == StackValueType::UNKNOWN || expectedType == StackValueType::UNKNOWN) {
 			return CastDirection::NONE;
 		}
+		// `f:fn(T -- T)` of an `F<i64>` is a `fn(i64 -- i64)`
+		expectedStructType = substituteTypeParams(expectedStructType, receiverTypeBindings(structType));
 		const CastDirection cast = fieldCast(actualType, expectedType);
 		// An i64 widens to a d128 exactly, and an `any` is checked when it is stored, as
 		// for an argument
@@ -2983,7 +3000,7 @@ namespace Qd {
 				reportWarning(site, warnMsg.c_str());
 			}
 		} else if (std::string why;
-				fieldValueRejected(structKey, fieldName, expectedStructType, actualStructType, why)) {
+				fieldValueRejected(structType, fieldName, expectedStructType, actualStructType, why)) {
 			// Both are the coarse type the field declared, so what separates them is the
 			// pointer's real type. Structural rather than by string: `fn( -- f64)` and the
 			// `fn(-- f64)` buildFnTypeString emits are the same type, and so are `Point` and

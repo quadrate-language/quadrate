@@ -1,0 +1,5 @@
+struct Box<T> { v:T }
+struct Holder<T> { ok:Box<T> bad:Box<Nope> }
+
+fn main() {
+}

@@ -1,0 +1,5 @@
+struct Apply<T> { f:fn(T -- T) }
+
+fn main() {
+	Apply<i64> { f = fn (x:str -- r:str) { } } drop
+}

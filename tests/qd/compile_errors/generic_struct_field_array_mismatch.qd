@@ -1,0 +1,5 @@
+struct Arr<T> { items:[]T }
+
+fn main() {
+	Arr<i64> { items = [1] } ["a"] >>items drop
+}

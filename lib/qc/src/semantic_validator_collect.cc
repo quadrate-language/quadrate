@@ -660,13 +660,10 @@ namespace Qd {
 
 	// Struct field types have to name valid types
 	void SemanticValidator::checkStructFieldTypes(AstNodeStructDeclaration* structDecl) {
-		// Collect generic type parameters if this is a generic struct
-		std::unordered_set<std::string> typeParams;
-		if (structDecl->isGeneric()) {
-			for (const auto& param : structDecl->typeParams()) {
-				typeParams.insert(param);
-			}
-		}
+		// The struct's own type parameters are types wherever they stand in a field's:
+		// `[]T`, `Box<T>`
+		const std::vector<std::string> enclosingTypeParams = std::move(mCurrentTypeParams);
+		mCurrentTypeParams = structDecl->typeParams();
 
 		for (auto* child : structDecl->children()) {
 			if (child && child->type() == IAstNode::Type::STRUCT_FIELD) {
@@ -674,7 +671,8 @@ namespace Qd {
 				const std::string& typeName = field->typeName();
 
 				// Skip validation for generic type parameters (e.g., T in struct Box<T>)
-				if (typeParams.find(typeName) != typeParams.end()) {
+				if (std::find(mCurrentTypeParams.begin(), mCurrentTypeParams.end(), typeName) !=
+						mCurrentTypeParams.end()) {
 					continue;
 				}
 
@@ -683,8 +681,29 @@ namespace Qd {
 				// for the "::" before peeling them read the module name as "[]vec2" and told
 				// the author to `use []vec2`.
 				std::string namedType = typeName;
-				while (namedType.size() > 2 && namedType[0] == '[' && namedType[1] == ']') {
-					namedType = namedType.substr(2);
+				if (!namedType.empty() && namedType[0] == '*') {
+					namedType.erase(0, 1);
+				}
+				while (isArrayTypeName(namedType)) {
+					namedType.erase(0, 2);
+				}
+				// A function type is no name to look up, whatever its inputs and outputs name
+				if (namedType.compare(0, 3, "fn(") == 0) {
+					continue;
+				}
+				// A generic is looked up without its arguments, which are types of their own
+				const bool hasTypeArgs = namedType.find('<') != std::string::npos;
+				const std::string fullType = namedType;
+				namedType = typeBaseName(namedType);
+				if (hasTypeArgs && isStructTypeName(namedType)) {
+					const size_t scopeEnd = namedType.find("::");
+					if (scopeEnd == std::string::npos || mImportedModules.count(namedType.substr(0, scopeEnd))) {
+						if (!isValidTypeName(fullType)) {
+							reportError(field,
+									invalidTypeMessage(fullType, " in struct field '" + field->name() + "'").c_str());
+						}
+						continue;
+					}
 				}
 				size_t colonPos = namedType.find("::");
 				if (colonPos != std::string::npos) {
@@ -724,11 +743,6 @@ namespace Qd {
 					// Type aliases - valid
 					if (mTypeAliases.find(baseTypeName) != mTypeAliases.end() ||
 							!builtinTypeAliasTarget(baseTypeName).empty()) {
-						continue;
-					}
-
-					// Function pointer types: fn(i64 -- i64) - valid
-					if (baseTypeName.size() > 3 && baseTypeName.substr(0, 3) == "fn(") {
 						continue;
 					}
 
@@ -774,6 +788,7 @@ namespace Qd {
 				}
 			}
 		}
+		mCurrentTypeParams = enclosingTypeParams;
 	}
 
 	// A switch needs at least one case and no case value twice
