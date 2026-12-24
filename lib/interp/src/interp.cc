@@ -1141,6 +1141,14 @@ namespace {
 		return equal;
 	}
 
+	// A 0 label matches `null` too, which is a pointer
+	bool integerMatches(int64_t label, const qd_stack_element_t& subject) {
+		if (subject.type == QD_STACK_TYPE_PTR) {
+			return label == 0 && subject.value.p == nullptr;
+		}
+		return subject.type == QD_STACK_TYPE_INT && subject.value.i == label;
+	}
+
 	bool constantMatches(const std::string& text, const qd_stack_element_t& subject) {
 		if (text.size() >= 2 && text.front() == '"') {
 			if (subject.type != QD_STACK_TYPE_STR || subject.value.s == nullptr) {
@@ -1158,7 +1166,7 @@ namespace {
 			return subject.type == QD_STACK_TYPE_FLOAT && subject.value.f == Qd::floatLiteralOr(text, 0.0);
 		}
 		int64_t value = 0;
-		return subject.type == QD_STACK_TYPE_INT && Qd::parseIntegerLiteral(text, value) && subject.value.i == value;
+		return Qd::parseIntegerLiteral(text, value) && integerMatches(value, subject);
 	}
 
 	// One case value against what switch took off the stack. `resolved` reports
@@ -1192,10 +1200,10 @@ namespace {
 
 		switch (literal->literalType()) {
 		case Qd::AstNodeLiteral::LiteralType::INTEGER:
-			return subject.type == QD_STACK_TYPE_INT && subject.value.i == Qd::integerLiteralOr(text, 0);
+			return integerMatches(Qd::integerLiteralOr(text, 0), subject);
 
 		case Qd::AstNodeLiteral::LiteralType::BOOL:
-			return subject.type == QD_STACK_TYPE_INT && subject.value.i == Qd::predefinedConstantValue(text);
+			return integerMatches(Qd::predefinedConstantValue(text), subject);
 
 		case Qd::AstNodeLiteral::LiteralType::FLOAT:
 			return subject.type == QD_STACK_TYPE_FLOAT && subject.value.f == std::strtod(text.c_str(), nullptr);

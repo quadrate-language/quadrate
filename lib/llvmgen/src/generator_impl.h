@@ -708,6 +708,7 @@ namespace Qd {
 		bool takeSwitchScrutinee(SwitchScrutinee& scrutinee, llvm::Value* ctx);
 		llvm::Value* generateCaseMatch(IAstNode* label, const SwitchScrutinee& scrutinee);
 		llvm::Value* generateNamedConstantMatch(const std::string& name, const SwitchScrutinee& scrutinee);
+		llvm::Value* generateSlotTypeMatch(uint32_t type, const SwitchScrutinee& scrutinee);
 		llvm::Value* generateIntCaseMatch(int64_t label, const SwitchScrutinee& scrutinee);
 		llvm::Value* generateFloatCaseMatch(double label, const SwitchScrutinee& scrutinee);
 		llvm::Value* generateD128CaseMatch(const std::string& text, const SwitchScrutinee& scrutinee);

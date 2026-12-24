@@ -181,6 +181,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **An integer or float `switch` label matched an `any` value of another type.** Compiled code compared the bits alone, so `1d` and `0.0` took the arms `1` and `0`, and `0` the arm `0.0`. A label now matches only a value of its own type, as in the interpreter; `0` still matches `null`, which the interpreter did not do.
 - **A module function called only from a global's initializer did not compile.** `var g:[]i64 = [en::seven]` failed LLVM verification with "Global is external", since the function's body was left out as unused. A module's own globals had the same fault.
 - **A struct field default was not checked against the field's type.** `struct A { n:i64 = "s" }` compiled and read back a pointer, `n:str = Limit` with an integer constant crashed, and `n:i64 = f` with a fallible `f` that failed stored the error code. A default is now held to what a value given in a construction is: one value of the field's type. One that converts, such as `x:f64 = 1`, is converted; it was stored as the integer's bits.
 - **A struct whose field default constructs the same struct crashed the compiler.** `struct A { xs:[]A = [1]A }`, directly or through another struct's default, is now an error at the field. `xs:[]A = []A`, which constructs nothing, crashed too and now compiles.

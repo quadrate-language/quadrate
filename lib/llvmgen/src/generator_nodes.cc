@@ -1382,13 +1382,27 @@ namespace Qd {
 		return generateIntCaseMatch(parsed, scrutinee);
 	}
 
+	// Whether the scrutinee's slot holds a value of this type, a qd_stack_type
+	llvm::Value* LlvmGenerator::Impl::generateSlotTypeMatch(uint32_t type, const SwitchScrutinee& scrutinee) {
+		auto* typePtr = builder->CreateStructGEP(stackElementTy, scrutinee.slot, 1, "type_ptr");
+		auto* held = builder->CreateLoad(int32Ty, typePtr, "switch_type");
+		return builder->CreateICmpEQ(held, builder->getInt32(type), "type_match");
+	}
+
+	// The slot of an `any` may hold another type, whose bits mean nothing to the label. A 0
+	// matches `null` too, which is a pointer
 	llvm::Value* LlvmGenerator::Impl::generateIntCaseMatch(int64_t label, const SwitchScrutinee& scrutinee) {
-		llvm::Value* value = scrutinee.native;
-		if (!value) {
-			auto* valuePtr = builder->CreateStructGEP(stackElementTy, scrutinee.slot, 0, "value_ptr");
-			value = builder->CreateLoad(int64Ty, valuePtr, "switch_val");
+		auto* labelValue = builder->getInt64(static_cast<uint64_t>(label));
+		if (scrutinee.native) {
+			return builder->CreateICmpEQ(scrutinee.native, labelValue, "case_match");
 		}
-		return builder->CreateICmpEQ(value, builder->getInt64(static_cast<uint64_t>(label)), "case_match");
+		auto* valuePtr = builder->CreateStructGEP(stackElementTy, scrutinee.slot, 0, "value_ptr");
+		auto* value = builder->CreateLoad(int64Ty, valuePtr, "switch_val");
+		llvm::Value* typeMatches = generateSlotTypeMatch(0, scrutinee); // QD_STACK_TYPE_INT
+		if (label == 0) {
+			typeMatches = builder->CreateOr(typeMatches, generateSlotTypeMatch(2, scrutinee)); // QD_STACK_TYPE_PTR
+		}
+		return builder->CreateAnd(typeMatches, builder->CreateICmpEQ(value, labelValue), "case_match");
 	}
 
 	llvm::Value* LlvmGenerator::Impl::generateFloatCaseMatch(double label, const SwitchScrutinee& scrutinee) {
@@ -1397,7 +1411,8 @@ namespace Qd {
 		}
 		auto* valuePtr = builder->CreateStructGEP(stackElementTy, scrutinee.slot, 0, "value_ptr");
 		auto* value = builder->CreateLoad(builder->getDoubleTy(), valuePtr, "switch_val_f");
-		return builder->CreateFCmpOEQ(value, llvm::ConstantFP::get(builder->getDoubleTy(), label), "case_match");
+		auto* equal = builder->CreateFCmpOEQ(value, llvm::ConstantFP::get(builder->getDoubleTy(), label));
+		return builder->CreateAnd(generateSlotTypeMatch(1, scrutinee), equal, "case_match"); // QD_STACK_TYPE_FLOAT
 	}
 
 	// The runtime compares, against a literal it reads once and caches, as a pushed d128

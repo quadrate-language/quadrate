@@ -1248,7 +1248,7 @@ Cases can match:
 A label matches only a value of its own type: there is no conversion between, say, `1` and `1.0`.
 An implementation MUST reject a label whose type differs from a switch value known to be an
 `i64`, `f64`, `d128` or `str`. On a value whose type is not known until run time, such as an
-`any`, a string or `d128` label does not match a value of another type.
+`any`, a label does not match a value of another type, except that `0` matches `null` (§3.6.3).
 
 #### 6.5.1 Arm stack effects
 

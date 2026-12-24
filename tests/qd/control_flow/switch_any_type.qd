@@ -1,0 +1,56 @@
+// A case label matches only a value of its own type, which for an `any` is known at run time
+const One = 1
+const Zero = 0.0
+enum Color { Red Green }
+
+def ints(x:any -- ) {
+	x switch {
+		1 { "int 1" print nl }
+		0 { "int 0" print nl }
+		_ { "other" print nl }
+	}
+}
+
+def floats(x:any -- ) {
+	x switch {
+		0.0 { "float 0" print nl }
+		1.5 { "float 1.5" print nl }
+		_ { "other" print nl }
+	}
+}
+
+def names(x:any -- ) {
+	x switch {
+		One { "One" print nl }
+		Zero { "Zero" print nl }
+		Color::Red { "Red" print nl }
+		_ { "other" print nl }
+	}
+}
+
+def bools(x:any -- ) {
+	x switch {
+		true { "true" print nl }
+		false { "false" print nl }
+		_ { "other" print nl }
+	}
+}
+
+fn main() {
+	"ints" print nl
+	1 ints 0 ints
+	1d ints 0d ints 0.0 ints "a" ints
+	null ints
+
+	"floats" print nl
+	0.0 floats 1.5 floats
+	0 floats 0d floats null floats "a" floats
+
+	"names" print nl
+	1 names 0.0 names 0 names null names
+	1d names 0d names
+
+	"bools" print nl
+	true bools false bools
+	1d bools 0.0 bools
+}
