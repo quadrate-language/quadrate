@@ -1,0 +1,61 @@
+// Regression: a field read on a parameter whose type has type arguments (`Pair<i64, i64>`)
+// failed with "ambiguous field" when another struct declares the field too. The layout was
+// looked up under the name with its arguments still on, which names none, and the search over
+// every struct took over -- `ct` has a `Pair` with the same fields.
+use ct
+
+struct Pair<A, B> {
+	pad: i64 = 0
+	first: A
+	second: B
+}
+
+type IntPair = Pair<i64,i64>
+
+fn ints( -- p:Pair<i64,i64>) {
+	Pair {
+		first = 1
+		second = 2
+	}
+}
+
+fn mixed( -- p:Pair<i64,str>) {
+	Pair {
+		first = 3
+		second = "three"
+	}
+}
+
+fn module_pair( -- p:ct::Pair<i64,str>) {
+	ct::Pair {
+		first = 4
+		second = "four"
+	}
+}
+
+def pair_sum(p:Pair<i64,i64> -- n:i64) {
+	p <<first p <<second +
+}
+
+def alias_sum(p:IntPair -- n:i64) {
+	p <<first p <<second +
+}
+
+def rename(p:Pair<i64,str> -- s:str) {
+	p "renamed" >>second -> q
+	q <<second
+}
+
+def module_second(p:ct::Pair<i64,str> -- s:str) {
+	p <<second
+}
+
+fn main() {
+	ints pair_sum print nl
+	ints alias_sum print nl
+	mixed rename print nl
+	module_pair module_second print nl
+	ints <<second print nl
+	mixed -> m
+	m <<second print nl
+}

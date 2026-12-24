@@ -248,7 +248,10 @@ namespace Qd {
 	}
 
 	const LlvmGenerator::Impl::StructLayout* LlvmGenerator::Impl::findStructDefinition(
-			const std::string& structName) const {
+			const std::string& typeName) const {
+		// A generic struct has one layout, under its bare name, whatever its type arguments are
+		const std::string structName = typeName.substr(0, typeName.find('<'));
+
 		// If the name is already qualified (contains "::"), try direct lookup first
 		if (structName.find("::") != std::string::npos) {
 			auto it = structDefinitions.find(structName);
