@@ -162,7 +162,7 @@ namespace Qd {
 			}
 		}
 
-		// Compile-time stack path: store to i64 alloca
+		// Compile-time stack path: store to an alloca of the value's type
 		if (useCompileTimeStack) {
 			if (name == "_") {
 				// Discard
@@ -174,7 +174,10 @@ namespace Qd {
 
 			// Find or create alloca for this local
 			auto it = nativeLocalVariables.find(name);
-			if (it == nativeLocalVariables.end()) {
+			const bool clash = it != nativeLocalVariables.end() && it->second->getAllocatedType() != val->getType();
+			// The body is dropped for it; a new alloca keeps the rest of it well typed until then
+			nativeTypeClash = nativeTypeClash || clash;
+			if (it == nativeLocalVariables.end() || clash) {
 				// Create alloca in entry block with the value's type (i64 or f64)
 				llvm::Function* currentFn = builder->GetInsertBlock()->getParent();
 				llvm::IRBuilder<> tmpBuilder(&currentFn->getEntryBlock(), currentFn->getEntryBlock().begin());

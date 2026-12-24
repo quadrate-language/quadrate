@@ -1,0 +1,105 @@
+// A local, or a stack slot where paths meet, may hold an i64 at one point and an f64 at
+// another. Native code has one machine type for each, so these run on the stack.
+
+fn straight(n:i64 -- r:f64) {
+	drop 0 -> r 1.5 -> r r
+}
+
+fn back(n:i64 -- r:i64) {
+	drop 1.5 -> r 7 -> r r
+}
+
+def param(x:i64 -- r:f64) {
+	x cast<f64> 2.0 / -> x
+	x
+}
+
+// Only one path rebinds, so the type is not known until run time
+fn in_if(n:i64 -- r:i64) {
+	-> n
+	2.5 -> r
+	n 0 > if {
+		7 -> r
+	}
+	r cast<i64>
+}
+
+fn arms(n:i64 -- r:f64) {
+	0 > if {
+		1
+	} else {
+		2.5
+	}
+	cast<f64>
+}
+
+fn for_carried(n:i64 -- r:f64) {
+	-> n
+	0
+	0 n 1 for i {
+		drop i cast<f64> 0.5 +
+	}
+	cast<f64>
+}
+
+fn loop_carried(n:i64 -- r:f64) {
+	-> n
+	0 -> k
+	0
+	loop {
+		drop k 0.5 +
+		k 1 + -> k
+		k n >= if {
+			break
+		}
+	}
+	cast<f64>
+}
+
+fn two(a:i64 b:f64 -- x:f64 y:i64) {
+	-> b -> a
+	a -> t b -> t
+	t a
+}
+
+fn text(s:str -- n:f64) {
+	-> s
+	s len -> n
+	s len cast<f64> 0.5 + -> n
+	n
+}
+
+fn recursive(n:i64 -- r:f64) {
+	-> n
+	0 -> r
+	0.5 -> r
+	n 0 > if {
+		n 1 - recursive r + -> r
+	}
+	r
+}
+
+// Has a native version itself, which calls those of the others
+fn caller(n:i64 -- r:f64) {
+	-> n
+	n straight n param + n arms + n 0.25 two cast<f64> + +
+}
+
+fn main() {
+	3 straight print nl
+	3 back print nl
+	3 param print nl
+	3 in_if print nl
+	-3 in_if print nl
+	3 arms print nl
+	-3 arms print nl
+	3 for_carried print nl
+	0 for_carried print nl
+	3 loop_carried print nl
+	4 0.25 two print nl print nl
+	"héllo" -> s
+	s text print nl
+	s print nl
+	4 recursive print nl
+	3 caller print nl
+}

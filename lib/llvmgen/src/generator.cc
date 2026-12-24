@@ -1275,8 +1275,8 @@ namespace Qd {
 
 		currentFunctionIsIntegerOnly = isIntegerOnlyFunction(funcNode);
 		llvm::Function* nativeFn = settledNativeVersion(funcNode, registerName);
-		if (nativeFn && nativeFn->empty()) {
-			generateNativeBody(funcNode, nativeFn, registerName, ctx, entryBB, returnBB);
+		if (nativeFn && nativeFn->empty() &&
+				generateNativeBody(funcNode, nativeFn, fn, registerName, ctx, entryBB, returnBB)) {
 			return true;
 		}
 		return generateStackBody(funcNode, namePrefix, ctx, returnBB);
@@ -1513,9 +1513,59 @@ namespace Qd {
 		return nativeIt != nativeFunctions.end() ? nativeIt->second : nullptr;
 	}
 
+	// The native version of a function whose own body has to run on the stack: moves the arguments
+	// there, calls `stackFn`, and takes the results off. Callers generated earlier may already call
+	// the native version, so it cannot be withdrawn.
+	void LlvmGenerator::Impl::generateNativeForwarder(
+			llvm::Function* nativeFn, llvm::Function* stackFn, const NativeFuncInfo& info) {
+		builder->SetInsertPoint(llvm::BasicBlock::Create(*context, "entry", nativeFn));
+		llvm::Value* ctx = nativeFn->getArg(0);
+		for (size_t i = 0; i < info.inputCount; i++) {
+			llvm::Value* arg = nativeFn->getArg(static_cast<unsigned>(i + 1));
+			switch (info.inputTypes[i]) {
+			case NativeParamType::I64:
+				generateInlinePushIntValue(ctx, arg);
+				break;
+			case NativeParamType::F64:
+				generateInlinePushFloatValue(ctx, arg);
+				break;
+			case NativeParamType::PTR:
+				builder->CreateCall(pushRawFn, {ctx, builder->CreateIntToPtr(arg, ptrTy)});
+				break;
+			case NativeParamType::STR:
+				// Takes a reference of its own, which the stack body consumes; the caller keeps its
+				builder->CreateCall(pushStrRefFn, {ctx, builder->CreateIntToPtr(arg, ptrTy)});
+				break;
+			}
+		}
+		builder->CreateCall(stackFn, {ctx});
+
+		if (info.outputCount == 0) {
+			builder->CreateRetVoid();
+			return;
+		}
+		// The stack may hold an i64 where the signature says f64; a native result has the declared type
+		std::vector<llvm::Value*> results(info.outputCount);
+		for (size_t i = info.outputCount; i-- > 0;) {
+			const bool isFloat = info.outputTypes[i] == NativeParamType::F64;
+			builder->CreateCall(declareRuntimeFunction(isFloat ? "qd_castf" : "qd_casti"), {ctx});
+			results[i] = isFloat ? generateInlinePopFloat(ctx) : generateInlinePopInt(ctx);
+		}
+		if (results.size() == 1) {
+			builder->CreateRet(results[0]);
+			return;
+		}
+		llvm::Value* all = llvm::PoisonValue::get(nativeFn->getReturnType());
+		for (size_t i = 0; i < results.size(); i++) {
+			all = builder->CreateInsertValue(all, results[i], {static_cast<unsigned>(i)});
+		}
+		builder->CreateRet(all);
+	}
+
 	// The native version's body, and the stack wrapper the stack-based callers reach it by
-	void LlvmGenerator::Impl::generateNativeBody(AstNodeFunctionDeclaration* funcNode, llvm::Function* nativeFn,
-			const std::string& registerName, llvm::Value* ctx, llvm::BasicBlock* entryBB, llvm::BasicBlock* returnBB) {
+	bool LlvmGenerator::Impl::generateNativeBody(AstNodeFunctionDeclaration* funcNode, llvm::Function* nativeFn,
+			llvm::Function* stackFn, const std::string& registerName, llvm::Value* ctx, llvm::BasicBlock* entryBB,
+			llvm::BasicBlock* returnBB) {
 		// === NATIVE CALLING CONVENTION PATH ===
 		// Generate two functions:
 		// 1. Native function: direct i64 params/return, compile-time stack
@@ -1552,6 +1602,7 @@ namespace Qd {
 
 		// Set up compile-time stack with function parameters
 		useCompileTimeStack = true;
+		nativeTypeClash = false;
 		compileTimeStack.clear();
 		for (size_t i = 0; i < info.inputCount; i++) {
 			llvm::Value* param = nativeFn->getArg(static_cast<unsigned>(i + 1));
@@ -1642,6 +1693,15 @@ namespace Qd {
 		iteratorVars = savedIteratorVars;
 		iteratorFloatVars = savedIteratorFloatVars;
 
+		if (nativeTypeClash) {
+			const auto linkage = nativeFn->getLinkage();
+			nativeFn->deleteBody(); // makes the linkage external
+			nativeFn->setLinkage(linkage);
+			generateNativeForwarder(nativeFn, stackFn, info);
+			builder->SetInsertPoint(entryBB);
+			return false;
+		}
+
 		// --- Generate stack wrapper body ---
 		// The wrapper pops args from runtime stack, calls native, pushes result
 		builder->SetInsertPoint(entryBB);
@@ -1706,6 +1766,7 @@ namespace Qd {
 		if (debugInfoEnabled && !debugScopeStack.empty()) {
 			debugScopeStack.pop_back();
 		}
+		return true;
 	}
 
 	// The stack-based body: arguments and results on the Quadrate stack

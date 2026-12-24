@@ -68,7 +68,14 @@ namespace Qd {
 
 	llvm::Value* LlvmGenerator::Impl::slotOrZero(
 			const std::vector<llvm::Value*>& stack, size_t slot, llvm::Type* type) {
-		return slot < stack.size() ? stack[slot] : zeroOf(type);
+		if (slot >= stack.size()) {
+			return zeroOf(type);
+		}
+		if (stack[slot]->getType() != type) {
+			nativeTypeClash = true;
+			return zeroOf(type); // keeps the PHI well formed until the body is dropped
+		}
+		return stack[slot];
 	}
 
 	std::vector<llvm::PHINode*> LlvmGenerator::Impl::beginStackPhis(llvm::BasicBlock* preBB, const char* name) {

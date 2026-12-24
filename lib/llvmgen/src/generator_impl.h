@@ -296,7 +296,12 @@ namespace Qd {
 		// The native version being generated, for a `return` to store its results by
 		const NativeFuncInfo* currentNativeInfo = nullptr;
 
-		// Native local variables: name → alloca (i64) for compile-time stack mode
+		// Set when the native body being generated puts an i64 where it has an f64, or the reverse:
+		// in a local, or where branches or loop edges meet. A machine slot has one type, so the
+		// body is dropped and generateNativeForwarder writes another.
+		bool nativeTypeClash = false;
+
+		// Native local variables: name → alloca (i64 or f64) for compile-time stack mode
 		std::map<std::string, llvm::AllocaInst*> nativeLocalVariables;
 
 		// Module constants
@@ -493,9 +498,12 @@ namespace Qd {
 				AstNodeFunctionDeclaration* funcNode, const std::string& namePrefix, llvm::DIFile* funcDebugFile);
 		bool isIntegerOnlyFunction(AstNodeFunctionDeclaration* funcNode);
 		llvm::Function* settledNativeVersion(AstNodeFunctionDeclaration* funcNode, const std::string& registerName);
-		void generateNativeBody(AstNodeFunctionDeclaration* funcNode, llvm::Function* nativeFn,
+		/// False when the body cannot be native after all: the native version then forwards to
+		/// `stackFn`, whose body is still to be generated
+		bool generateNativeBody(AstNodeFunctionDeclaration* funcNode, llvm::Function* nativeFn, llvm::Function* stackFn,
 				const std::string& registerName, llvm::Value* ctx, llvm::BasicBlock* entryBB,
 				llvm::BasicBlock* returnBB);
+		void generateNativeForwarder(llvm::Function* nativeFn, llvm::Function* stackFn, const NativeFuncInfo& info);
 		bool generateStackBody(AstNodeFunctionDeclaration* funcNode, const std::string& namePrefix, llvm::Value* ctx,
 				llvm::BasicBlock* returnBB);
 		llvm::Function* declareNativeVersion(AstNodeFunctionDeclaration* funcNode, const std::string& fnName,
@@ -706,11 +714,11 @@ namespace Qd {
 		// are called `name`. Unlike mergeArmStacks this takes exits of different depths.
 		void mergeExitStacks(const std::vector<ArmExit>& exits, size_t depth, const char* name);
 		static llvm::Value* zeroOf(llvm::Type* type);
-		static llvm::Value* slotOrZero(const std::vector<llvm::Value*>& stack, size_t slot, llvm::Type* type);
+		llvm::Value* slotOrZero(const std::vector<llvm::Value*>& stack, size_t slot, llvm::Type* type);
 		// Replaces every compile-time stack value with a PHI at the loop head, entered from
 		// `preBB`; addStackBackEdge then adds each edge that jumps back to it.
 		std::vector<llvm::PHINode*> beginStackPhis(llvm::BasicBlock* preBB, const char* name);
-		static void addStackBackEdge(const std::vector<llvm::PHINode*>& phis, const ArmExit& from);
+		void addStackBackEdge(const std::vector<llvm::PHINode*>& phis, const ArmExit& from);
 
 		// Struct handling
 		void processStructDeclaration(AstNodeStructDeclaration* structDecl, const std::string& moduleName);
