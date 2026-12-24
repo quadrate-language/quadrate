@@ -450,7 +450,18 @@ inline bool splitFnType(const std::string& t, std::vector<std::string>& ins, std
 		return false;
 	}
 	std::string inner = t.substr(3, t.size() - 4);
-	size_t sep = inner.find("--");
+	// The type's own `--`, not one inside a function type among its inputs
+	size_t sep = std::string::npos;
+	int parens = 0;
+	for (size_t i = 0; i + 1 < inner.size() && sep == std::string::npos; i++) {
+		if (inner[i] == '(') {
+			parens++;
+		} else if (inner[i] == ')') {
+			parens--;
+		} else if (parens == 0 && inner[i] == '-' && inner[i + 1] == '-') {
+			sep = i;
+		}
+	}
 	std::string left = sep == std::string::npos ? inner : inner.substr(0, sep);
 	std::string right = sep == std::string::npos ? "" : inner.substr(sep + 2);
 	auto split = [](const std::string& part, std::vector<std::string>& out) {
@@ -476,8 +487,9 @@ inline bool splitFnType(const std::string& t, std::vector<std::string>& ins, std
 		}
 		// A parameter's name, `x:T`, documents it and is not part of its type
 		for (auto& item : out) {
-			size_t colon = item.find(':');
-			if (colon != std::string::npos && colon > 0 && item.compare(colon, 2, "::") != 0 &&
+			// A ':' further in, `fn(x:T -- U)` or `Box<mod::T>`, belongs to what it is inside of
+			size_t colon = item.find_first_of(":(<");
+			if (colon != std::string::npos && colon > 0 && item[colon] == ':' && item.compare(colon, 2, "::") != 0 &&
 					(std::isalpha(static_cast<unsigned char>(item[0])) || item[0] == '_')) {
 				item = item.substr(colon + 1);
 			}

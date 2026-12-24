@@ -1,0 +1,29 @@
+// Test: a function type's inputs and outputs are whole types: arrays, generic structs and
+// other function types
+struct Box<T> {
+	v:T
+}
+
+type Step = fn(x:i64 q:fn(y:i64 -- z:i64) -- r:i64)
+
+def total(a:[]i64 f:fn([]i64 -- i64) -- r:i64) {
+	a f call
+}
+
+def unbox(b:Box<i64> f:fn(Box<i64> -- i64) -- r:i64) {
+	b f call
+}
+
+def twice(x:i64 q:fn(i64 -- i64) -- r:i64) {
+	x q call q call
+}
+
+def run(f:Step -- r:i64) {
+	5 fn (y:i64 -- z:i64) { 2 * } f call
+}
+
+fn main() {
+	[1 2 3] fn (a:[]i64 -- r:i64) { len } total print nl
+	Box<i64> { v = 4 } def (b:Box<i64> -- r:i64) { b <<v } unbox print nl
+	&twice run print nl
+}

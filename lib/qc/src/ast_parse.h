@@ -577,9 +577,6 @@ namespace Qd {
 		}
 	}
 
-	// Reads the `(...)` of an `fn(i64 -- i64)` type; the caller has scanned the identifier `fn`.
-	// Returns "" with nothing consumed when no '(' follows, which is what lets a struct or a
-	// parameter be called `fn` as an ordinary name.
 	// Reads the rest of a stack variable, `..name`, the first '.' having been scanned. Returns
 	// it with its dots, or "" when what follows is not one.
 	inline std::string scanStackVariableTail(u8t_scanner* scanner) {
@@ -592,66 +589,6 @@ namespace Qd {
 		}
 		size_t n;
 		return std::string("..") + u8t_scanner_token_text(scanner, &n);
-	}
-
-	inline std::string tryParseFnType(u8t_scanner* scanner) {
-		if (u8t_scanner_peek(scanner) != '(') {
-			return "";
-		}
-		u8t_scanner_scan(scanner); // consume '('
-		std::string typeStr = "fn(";
-		bool needSpace = false;
-		while (true) {
-			char32_t tok = u8t_scanner_scan(scanner);
-			if (tok == U8T_EOF || tok == ')') {
-				break;
-			}
-			if (tok == '-' && u8t_scanner_peek(scanner) == '-') {
-				u8t_scanner_scan(scanner); // consume second '-'
-				if (needSpace) {
-					typeStr += " ";
-				}
-				typeStr += "-- ";
-				needSpace = false;
-				continue;
-			}
-			if (tok == U8T_IDENTIFIER) {
-				size_t n;
-				const char* text = u8t_scanner_token_text(scanner, &n);
-				if (needSpace) {
-					typeStr += " ";
-				}
-				typeStr += text;
-				needSpace = true;
-				// A name, `x:T`, documents the parameter; it is kept for display and dropped where
-				// the type is read (splitFnType). A qualified type, `mod::T`, stays one word.
-				if (u8t_scanner_peek(scanner) == ':') {
-					u8t_scanner_scan(scanner);
-					if (u8t_scanner_peek(scanner) == ':') {
-						u8t_scanner_scan(scanner);
-						typeStr += "::";
-					} else {
-						typeStr += ":";
-					}
-					needSpace = false;
-				}
-			} else if (tok == '.') {
-				// A stack variable, `..a`, kept in the type string as written
-				const std::string variable = scanStackVariableTail(scanner);
-				if (!variable.empty()) {
-					if (needSpace) {
-						typeStr += " ";
-					}
-					typeStr += variable;
-					needSpace = true;
-				}
-			}
-		}
-		if (!typeStr.empty() && typeStr.back() == ' ') {
-			typeStr.pop_back();
-		}
-		typeStr += ")";
-		return typeStr;
 	}
 
 	// Appends the `::Name` half of a qualified type name, if one is written. The caller has
@@ -677,6 +614,106 @@ namespace Qd {
 		return true;
 	}
 
+	// How deep one `fn(...)` type may sit in another. Every level is a stack frame here and in
+	// the readers downstream (unifyTypeName), so the cap is what keeps a pathological source a
+	// diagnostic rather than a crash, as with array types.
+	constexpr size_t kMaxFnTypeDepth = 64;
+
+	inline std::string parseTypeFrom(
+			char32_t token, u8t_scanner* scanner, ErrorReporter* errorReporter, size_t fnDepth = 0);
+
+	// Reads the rest of an `fn(i64 -- i64)` type, the `fn` and the '(' having been scanned:
+	//
+	//     fntype := 'fn' '(' item* ( '--' item* )? ')'
+	//     item   := '..' name | ( name ':' )? type
+	//
+	// Returns "" on a malformed one, having reported it. Whatever is not an item is an error:
+	// skipping it made `fn([]i64 -- i64)` the type `fn(i64 -- i64)`, ended a nested `fn(...)` at
+	// the inner ')', and let the list swallow braces and comments that the formatter, which
+	// counts them in the source, then read as the body's.
+	inline std::string parseFnTypeTail(u8t_scanner* scanner, ErrorReporter* errorReporter, size_t fnDepth) {
+		if (fnDepth >= kMaxFnTypeDepth) {
+			errorReporter->reportError(scanner, "Function type nested too deeply");
+			return "";
+		}
+		std::string typeStr = "fn(";
+		bool hasSeparator = false;
+		auto append = [&typeStr](const std::string& item) {
+			if (typeStr.back() != '(') {
+				typeStr += " ";
+			}
+			typeStr += item;
+		};
+		while (true) {
+			const char32_t token = u8t_scanner_scan(scanner);
+			if (token == ')') {
+				return typeStr + ")";
+			}
+			if (token == U8T_EOF) {
+				errorReporter->reportError(scanner, "Expected ')' to close the function type");
+				return "";
+			}
+			if (token == ',') {
+				// Tolerated between items, as it is in a parameter list
+				continue;
+			}
+			if (token == '-') {
+				if (hasSeparator || u8t_scanner_peek(scanner) != '-') {
+					errorReporter->reportError(scanner, "Expected one '--' between inputs and outputs");
+					return "";
+				}
+				u8t_scanner_scan(scanner); // the second '-'
+				hasSeparator = true;
+				append("--");
+				continue;
+			}
+			if (token == '.') {
+				// A stack variable, `..a`, kept in the type string as written
+				const std::string variable = scanStackVariableTail(scanner);
+				if (variable.empty()) {
+					errorReporter->reportError(scanner, "Expected a stack variable such as '..a'");
+					return "";
+				}
+				append(variable);
+				continue;
+			}
+			if (token != U8T_IDENTIFIER || u8t_scanner_peek(scanner) != ':') {
+				const std::string type = parseTypeFrom(token, scanner, errorReporter, fnDepth + 1);
+				if (type.empty()) {
+					return "";
+				}
+				append(type);
+				continue;
+			}
+
+			// `name:type`, whose name documents the parameter -- it is kept for display and dropped
+			// where the type is read (splitFnType) -- or a qualified type, `mod::T`
+			size_t n;
+			std::string item = u8t_scanner_token_text(scanner, &n);
+			u8t_scanner_scan(scanner); // the ':'
+			if (u8t_scanner_peek(scanner) == ':') {
+				u8t_scanner_scan(scanner); // the second ':'
+				if (u8t_scanner_scan(scanner) != U8T_IDENTIFIER) {
+					errorReporter->reportError(scanner, "Expected a type name after '::'");
+					return "";
+				}
+				item += "::";
+				item += u8t_scanner_token_text(scanner, &n);
+				if (u8t_scanner_peek(scanner) == '<') {
+					u8t_scanner_scan(scanner); // the '<'
+					parseTypeArgumentList(scanner, errorReporter, item);
+				}
+			} else {
+				const std::string type = parseTypeFrom(u8t_scanner_scan(scanner), scanner, errorReporter, fnDepth + 1);
+				if (type.empty()) {
+					return "";
+				}
+				item += ":" + type;
+			}
+			append(item);
+		}
+	}
+
 	// The one reader for a type as it is written:
 	//
 	//     type      := '[' ']' type | '*' qualified | 'fn' '(' ... ')' | qualified generics?
@@ -691,7 +728,8 @@ namespace Qd {
 	// places a type can appear, none of the copies recursed, and so `[][]i64` had no spelling.
 	// A qualified element type, `[]mod::Point`, had none either -- the copies read one
 	// identifier and stopped.
-	inline std::string parseTypeFrom(char32_t token, u8t_scanner* scanner, ErrorReporter* errorReporter) {
+	inline std::string parseTypeFrom(
+			char32_t token, u8t_scanner* scanner, ErrorReporter* errorReporter, size_t fnDepth) {
 		size_t n;
 
 		// The `[]` wrappers are a loop rather than a recursion. Their depth is whatever the
@@ -738,11 +776,11 @@ namespace Qd {
 		}
 
 		std::string typeStr = u8t_scanner_token_text(scanner, &n);
-		if (typeStr == "fn") {
-			const std::string fnType = tryParseFnType(scanner);
-			if (!fnType.empty()) {
-				return arrayPrefix + fnType;
-			}
+		// With no '(' after it, `fn` is an ordinary name, which a struct may have
+		if (typeStr == "fn" && u8t_scanner_peek(scanner) == '(') {
+			u8t_scanner_scan(scanner); // consume '('
+			const std::string fnType = parseFnTypeTail(scanner, errorReporter, fnDepth);
+			return fnType.empty() ? "" : arrayPrefix + fnType;
 		}
 		if (!parseQualifiedTypeTail(scanner, errorReporter, typeStr)) {
 			return "";

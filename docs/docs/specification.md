@@ -518,6 +518,10 @@ be a compile-time error.
 A parameter in a function type MAY carry a name, `fn(x:i64 -- r:i64)`. The name documents it and
 is not part of the type.
 
+An input or output of a function type MAY be any type, an array or another function type
+included: `fn([]i64 fn(i64 -- i64) -- []i64)`. An implementation MAY limit how deep function
+types nest, to no fewer than 64 levels.
+
 #### 3.4.1 Stack Variables
 
 A function type of fixed arity leaves the rest of the stack as it was, whatever that is, so

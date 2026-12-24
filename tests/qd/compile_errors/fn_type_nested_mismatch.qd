@@ -1,0 +1,8 @@
+// Test: a function type inside another is compared as a whole, its own `--` and all
+def ap(f:fn(fn(i64 -- str) -- i64) -- r:i64) {
+	fn (x:i64 -- s:str) { drop "a" } f call
+}
+
+fn main() {
+	fn (q:fn(i64 -- i64) -- r:i64) { drop 1 } ap print nl
+}

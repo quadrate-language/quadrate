@@ -1,6 +1,7 @@
 #include <cstring>
 #include <quadrate/qc/ast.h>
 #include <quadrate/qc/ast_node.h>
+#include <quadrate/qc/ast_node_type_alias.h>
 #include <quadrate/qc/ast_printer.h>
 #include <quadrate/qc/numeric_literal.h>
 #include <unit-check/uc.h>
@@ -696,6 +697,60 @@ TEST(LoneDashInParameterListIsAnError) {
 	ast.generate(src, false, nullptr);
 
 	ASSERT(ast.hasErrors(), "a '-' that is not part of '--' must be reported");
+}
+
+TEST(FunctionTypeKeepsEveryPartOfItsTypes) {
+	const std::pair<const char*, const char*> types[] = {
+			{"fn([]i64 -- i64)", "fn([]i64 -- i64)"},
+			{"fn(Box<i64> -- *P)", "fn(Box<i64> -- *P)"},
+			{"fn(m::Box<i64> x:m::P --)", "fn(m::Box<i64> x:m::P --)"},
+			{"fn(i64 q:fn(y:i64--z:i64)--[]fn(--))", "fn(i64 q:fn(y:i64 -- z:i64) -- []fn(--))"},
+			{"fn(..a x:T -- ..b)", "fn(..a x:T -- ..b)"},
+	};
+	for (const auto& [written, read] : types) {
+		Qd::Ast ast;
+		const std::string src = std::string("type F = ") + written + "\n";
+		Qd::IAstNode* root = ast.generate(src.c_str(), false, nullptr);
+
+		ASSERT(root != nullptr && !ast.hasErrors(), written);
+		ASSERT(root->childCount() == 1, written);
+		ASSERT(static_cast<Qd::AstNodeTypeAlias*>(root->child(0))->targetType() == read, written);
+	}
+}
+
+TEST(StrayTokenInFunctionTypeIsAnError) {
+	const char* sources[] = {
+			// Found by fuzz_formatter: braces and the ends of a comment inside a nested type
+			"fn n(){fn(--a:fn((I)I--a:fn((I/t P{}s/pub*\n%/}rI */\nfI)I){}}",
+			"fn n(){fn(--a:fn((i64)){}}",
+			"fn n(){fn(--a:fn(}){}}",
+			"fn n(){fn(--a:fn(/* { */ i64)){}}",
+			"type F = fn(i64 - i64)",
+			"type F = fn(i64 -- i64 -- i64)",
+			"type F = fn(.a --)",
+			"type F = fn(x: --)",
+			"type F = fn(m:: --)",
+			"type F = fn(5 --)",
+			"type F = fn(i64 --",
+	};
+	for (const char* src : sources) {
+		Qd::Ast ast;
+		ast.generate(src, false, nullptr);
+		ASSERT(ast.hasErrors(), src);
+	}
+}
+
+TEST(FunctionTypeNestedTooDeeplyIsAnError) {
+	for (const size_t depth : {size_t{60}, size_t{100000}}) {
+		std::string src = "type F = ";
+		for (size_t i = 0; i < depth; i++) {
+			src += "fn(";
+		}
+		src += "--" + std::string(depth, ')') + "\n";
+		Qd::Ast ast;
+		ast.generate(src.c_str(), false, nullptr);
+		ASSERT(ast.hasErrors() == (depth > 64), "only a pathological depth is refused");
+	}
 }
 
 TEST(DeferWithoutABlockIsAnError) {
