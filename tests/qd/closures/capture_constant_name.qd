@@ -1,0 +1,60 @@
+// A local that has a constant's or struct's name, or an iterator a function's, hides it inside a lambda as
+// outside one: the lambda captures it
+const K = 9
+
+struct Box {
+	n: i64 = 0
+}
+
+fn f( -- r:i64) {
+	77
+}
+
+def parameter(K:i64 -- ) {
+	fn () { K print nl } call
+}
+
+fn noLocal() {
+	fn () { K print nl f print nl } call
+}
+
+fn definedAfter() {
+	fn () { K print nl } call
+	4 -> K
+	K print nl
+}
+
+fn main() {
+	3 -> K
+	fn () { K print nl } call
+	fn { K print nl } call
+
+	// Of the local's type, not the constant's
+	fn( -- ) {
+		"inner" -> K
+		K print nl
+	} call
+
+	// By reference
+	fn () { K 1 + print nl } -> show
+	5 -> K
+	show call
+
+	// Through a closure
+	fn () { fn (- -) { K print nl } call } call
+
+	0 1 1 for f {
+		fn () { f print nl } call
+	}
+
+	12 -> Box
+	fn () { Box print nl } call
+
+	0 2 1 for K {
+		fn () { K print nl } call
+	}
+
+	8 parameter
+	noLocal
+	definedAfter
+}

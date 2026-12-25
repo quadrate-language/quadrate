@@ -181,6 +181,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A lambda captures a variable whose name is also a constant's.** Inside a lambda the constant was read instead, so with `const K = 9`, `3 -> K fn ( -- ) { K print } call` printed 9 rather than 3. The same held for a variable with a struct's name and a `for` iterator with a function's.
 - **The examples in `docs/api/language.json` are valid Quadrate again.** Many used syntax the language no longer has (`self@x`, `42 Pt !x`, `!?`, `"{Name}"` without the `$`), and the entries for `Ok`, `Err` and `as` described what they used to mean. `make docscheck` now compiles every one; an entry's new `context` and `setup` fields hold the declarations and values its examples build on.
 - **A local with a constant's name replaced the constant in a struct field default.** With `const K = 9` and `struct A { n:i64 = K }`, `3 -> K A {}` set `n` to 3, as did a parameter, a `for` iterator or a captured variable called `K`, and `[2]A`. A default now reads only the names its declaration sees.
 - **The playground's "functions" example did not compile**: `def greet(name:str)` had no `--`. The quick reference also showed the removed `>>x!`, now `>>x drop`. `docscheck` compiles and runs the playground's examples too.

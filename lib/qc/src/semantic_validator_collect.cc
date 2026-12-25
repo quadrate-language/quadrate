@@ -1381,19 +1381,16 @@ namespace Qd {
 			AstNodeIdentifier* ident = static_cast<AstNodeIdentifier*>(node);
 			const std::string& name = ident->name();
 
-			// Skip a local variable in the anonymous function, an iterator, a built-in
-			// instruction, a defined function, a constant and a struct constructor
-			if (localVariables.find(name) != localVariables.end() || iteratorNames.find(name) != iteratorNames.end() ||
-					isBuiltInInstruction(name.c_str()) || mDefinedFunctions.find(name) != mDefinedFunctions.end() ||
-					mDefinedConstants.find(name) != mDefinedConstants.end() ||
-					mDefinedStructs.find(name) != mDefinedStructs.end()) {
+			// The anonymous function's own variable or iterator
+			if (localVariables.count(name) || iteratorNames.count(name)) {
 				return;
 			}
 
-			// In the outer scope: a captured variable
+			// In the outer scope: a captured variable, also when a constant, function or struct
+			// has the name, since the variable hides those inside a lambda as outside one
 			capture(name);
 
-			// Otherwise it's an undefined reference - but that's reported by validateReferencesInternal
+			// Otherwise it names a definition, or nothing - which is reported by validateReferencesInternal
 			return;
 		}
 

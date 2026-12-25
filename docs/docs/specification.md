@@ -1422,7 +1422,7 @@ one what it rejects in the other:
 A bare identifier in the parameter list is a **type**, as it is in a named function's parameter
 list: `fn (Point -- r:f64)` takes a `Point`. It does not declare a parameter called `Point`.
 
-**Implicit capture**: Variables from the enclosing scope MUST be automatically captured when referenced inside the closure body. An explicit capture list MUST NOT be required. A `for` iterator is in scope for the loop body and MUST be capturable there. A variable that shares a builtin's name is captured as any other: the name means the variable inside the closure as it does outside.
+**Implicit capture**: Variables from the enclosing scope MUST be automatically captured when referenced inside the closure body. An explicit capture list MUST NOT be required. A `for` iterator is in scope for the loop body and MUST be capturable there. A variable that shares the name of a builtin, a constant, a function or a struct is captured as any other: the name means the variable inside the closure as it does outside.
 
 A local is captured by reference: a later assignment to it is visible through the closure. A local
 declared inside a loop body gets a fresh binding on each iteration, so a closure created in one
