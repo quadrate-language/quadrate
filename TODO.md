@@ -130,9 +130,10 @@ enough to be inlined here.
 
 - [ ] **R67 -- two array types with incompatible APIs.** Built-in `[]T` gives
       `append`/`nth`/`len`, automatic lifetime, non-fallible, an uncatchable abort when out of
-      bounds (R50). `ct::Vec<T>` gives `push!`/`get!`/`length`, manual `release`, fallible, a
-      catchable `panic` when out of bounds. Neither is a superset. A reader has to know
-      which one they hold before they can read any line that touches it.
+      bounds (R50). `ct::Vec<T>` gives `push!`/`get!`/`length`, automatic lifetime
+      with an optional `release`, fallible, a catchable `panic` when out of bounds. Neither is a
+      superset. A reader has to know which one they hold before they can read any line that
+      touches it.
 
 - [ ] **R68 -- "length" is spelled two ways.** Builtin `len` for arrays and strings, and a
       `length` method on `Vec`, `Map` and the other `ct` containers. Related to the array item
