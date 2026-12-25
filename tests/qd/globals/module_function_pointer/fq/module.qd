@@ -1,0 +1,31 @@
+// Reached only through helper, which is only ever used as &helper
+fn five( -- r:i64) {
+	5
+}
+
+fn helper( -- r:i64) {
+	five
+}
+
+fn six( -- r:i64) {
+	6
+}
+
+fn seven( -- r:i64) {
+	7
+}
+
+var own:fn( -- i64) = &six
+
+pub fn go( -- r:i64) {
+	&helper -> f
+	f call
+}
+
+pub fn call_own( -- r:i64) {
+	own call
+}
+
+pub fn from_lambda( -- r:i64) {
+	fn { &seven call } call
+}

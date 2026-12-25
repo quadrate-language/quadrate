@@ -1,0 +1,8 @@
+use fq
+
+// Module functions used nowhere but through &name
+fn main() {
+	fq::go print nl
+	fq::call_own print nl
+	fq::from_lambda print nl
+}

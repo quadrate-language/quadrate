@@ -817,7 +817,8 @@ namespace Qd {
 			builder->CreateCall(pushStructFn, {ctx, staticClosure(it->second)});
 		} else {
 			// Function not found - this should have been caught by semantic analysis
-			std::cerr << "Error: Function '" << funcName << "' not found for function pointer" << std::endl;
+			std::cerr << "quadc: error: Function '" << funcName << "' not found for function pointer" << std::endl;
+			compilationFailed = true;
 		}
 	}
 

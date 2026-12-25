@@ -613,6 +613,11 @@ namespace Qd {
 			calledFunctions.insert(name);
 		}
 
+		// `&name` needs the function's body as a call does; its name is qualified by now too
+		if (node->type() == IAstNode::Type::FUNCTION_POINTER_REFERENCE) {
+			calledFunctions.insert(static_cast<AstNodeFunctionPointerReference*>(node)->functionName());
+		}
+
 		// Check for instruction (could be a function call)
 		if (node->type() == IAstNode::Type::INSTRUCTION) {
 			auto* inst = static_cast<AstNodeInstruction*>(node);
