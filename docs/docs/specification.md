@@ -324,7 +324,7 @@ They are valid as struct field types (§8) and as the width selector on raw memo
 them anywhere else — a parameter, a return value, a module-level `var`, a `cast` target. In each
 of those the value is a 64-bit stack slot and the annotation has no width to describe; accepting
 it there states a constraint the implementation does not keep. To keep the low bits of a value,
-mask it (`Value 255 and`).
+mask it (`Value 255 bits::and`, after `use bits`).
 
 **Load and store semantics.** At a memory boundary:
 
