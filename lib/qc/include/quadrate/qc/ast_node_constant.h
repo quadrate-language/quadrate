@@ -27,6 +27,16 @@ namespace Qd {
 			return mValue.c_str();
 		}
 
+		// The initializer as written: `env("X", "d")` where value() is what it resolved to.
+		// Anything that writes source must use this one.
+		const std::string& sourceExpr() const {
+			return mSourceExpr;
+		}
+
+		void setSourceExpr(const std::string& expr) {
+			mSourceExpr = expr;
+		}
+
 		bool isPublic() const {
 			return mIsPublic;
 		}
@@ -49,6 +59,7 @@ namespace Qd {
 	private:
 		std::string mName;
 		std::string mValue;
+		std::string mSourceExpr;
 		bool mIsPublic;
 		size_t mNameLine = 0;
 		size_t mNameColumn = 0;

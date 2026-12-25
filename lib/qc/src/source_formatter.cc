@@ -705,7 +705,7 @@ namespace Qd {
 				mOutput << "const " << trim(node->commentedSource());
 				return;
 			}
-			mOutput << "const " << node->name() << " = " << node->value();
+			mOutput << "const " << node->name() << " = " << node->sourceExpr();
 		}
 
 		void emitGlobalVar(AstNodeGlobalVar* node) {

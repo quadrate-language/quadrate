@@ -1,0 +1,10 @@
+const A = env("QUADFMT_TEST_UNSET", "d")
+pub const B = env("PATH") // set wherever this runs
+const C = env("PATH", "é")
+const D = 0.10d
+const E = "a\"b"
+const F = 0x1F
+
+fn main() {
+	A print B print C print
+}

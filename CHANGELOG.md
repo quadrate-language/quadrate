@@ -187,6 +187,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`quadfmt` replaced `const A = env("X", "d")` with the value it resolved to**, the default or whatever the environment held when the file was formatted, which changed the program and could write a secret into the source. The initializer is now kept as written.
 - **quadfmt left any file with an `import` block unformatted**, without saying so. The rest of the file is now formatted, and the ` -- ` it adds to an imported function's signature no longer lands in a comment such as `// see (x)`, or misses all but the last function on a line.
 - **A stray token in a parameter list was skipped in silence.** `def f(Box <i64> -- )`, with a space before the `<`, took two parameters, `Box` and `i64`, and `quadfmt` wrote that back to the file. Anything but a `,` between parameters is now an error, `..a` in an anonymous function's list included.
 - **A field of an element of `[n]A` did not compile when `A` is an alias of a struct** and another struct has a field of that name: `[2]A 0 nth <<x` was "ambiguous field". The element is now the struct the alias stands for, in a global and a nested array too, and `var g:[]L = [2]A` is accepted when `A` is an alias of `L`.

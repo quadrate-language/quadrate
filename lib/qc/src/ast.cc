@@ -458,9 +458,14 @@ namespace Qd {
 			errorReporter->reportError(scanner, "Expected '=' after constant name");
 			return;
 		}
+		const char* valueStart = scanner->_str;
+		while (*valueStart == ' ' || *valueStart == '\t' || *valueStart == '\n' || *valueStart == '\r') {
+			++valueStart;
+		}
 		std::string value = parseConstantValue(scanner, errorReporter, src);
 		if (!value.empty()) {
 			AstNodeConstant* constDecl = new AstNodeConstant(name, value.c_str(), isPublic);
+			constDecl->setSourceExpr(std::string(valueStart, static_cast<size_t>(scanner->_str - valueStart)));
 			setNodePosition(constDecl, scanner, src);
 			constDecl->setNamePosition(nameLine, nameColumn);
 			if (signature.sawComment()) {
