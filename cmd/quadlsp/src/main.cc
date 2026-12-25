@@ -3231,7 +3231,7 @@ static json_t* hoverForModuleSymbol(
 			const auto* constNode = static_cast<Qd::AstNodeConstant*>(child);
 			if (constNode->name() == symbolName) {
 				return makeMarkdownHover("**Constant (from " + moduleName + "):** `" + constNode->name() + " = " +
-										 constNode->value() + "`");
+										 constNode->sourceExpr() + "`");
 			}
 		} else if (child->type() == Qd::IAstNode::Type::IMPORT_STATEMENT) {
 			// Functions of a native library, as much of the stdlib is

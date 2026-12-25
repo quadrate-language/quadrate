@@ -545,6 +545,7 @@ pub def (b:Box<T>) get<T>(n:i64 -- r:i64) {
 }
 
 pub const LIMIT = 42
+pub const SEARCH = env("PATH", "d")
 """
         pair = "fn pair<..a, T>(..a x:T y:i64 -- ..a x:T)!"
         get = "def (b:Box<T>) get<T>(n:i64 -- r:i64)"
@@ -571,16 +572,26 @@ pub const LIMIT = 42
 
             uri = f"file://{root}/user.qd"
             self.open_document(uri, "use hovermod\n\nfn main() {\n    hovermod::pair\n    hovermod::get\n"
-                                    "    hovermod::LIMIT\n    hovermod::missing\n    missing::pair\n}\n")
+                                    "    hovermod::LIMIT\n    hovermod::missing\n    missing::pair\n    hovermod::SEARCH\n    hovermod::\n}\n")
             check("Hover on a module's generic function", uri, 3, 16,
                   f"**Type parameters:** `<..a, T>`\n\n**Function (from hovermod):**\n```quadrate\n{pair}\n```")
             check("Hover on a module's method", uri, 4, 16,
                   f"**Method on:** `Box<T>`\n\n**Type parameters:** `<T>`\n\n"
                   f"**Method (from hovermod):**\n```quadrate\n{get}\n```")
             check("Hover on a module's constant", uri, 5, 16, "**Constant (from hovermod):** `LIMIT = 42`")
+            check("Hover on a module's env() constant shows it as written", uri, 8, 16,
+                  '**Constant (from hovermod):** `SEARCH = env("PATH", "d")`')
             check("Hover on a name the module lacks", uri, 6, 16, None)
             check("Hover on an unknown module", uri, 7, 16, None)
             check("Hover on a blank line", uri, 1, 0, None)
+
+            reply = self.session.send_request("textDocument/completion", {
+                "textDocument": {"uri": uri}, "position": {"line": 9, "character": 14}})
+            result = (reply or {}).get("result") or []
+            items = result["items"] if isinstance(result, dict) else result
+            docs = [i.get("documentation", {}).get("value", "") for i in items if i["label"].endswith("SEARCH")]
+            self.assert_test(len(docs) == 1 and '`SEARCH = env("PATH", "d")`' in docs[0],
+                             "Completion shows a module's env() constant as written", str(docs))
 
     # ============================================================================
     # Field access completion tests

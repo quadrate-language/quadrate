@@ -238,6 +238,18 @@ expect_contains "receiver is parenthesised in the signature" \
 expect_not_contains "a name mentioned in a comment is not a call" \
                 "#width" grep -A6 'id="describe"' "$SHAPES"
 
+# A constant is shown as written, never as what env() resolved to.
+mkdir -p "$WORK_DIR/src/envconst"
+printf '/// Key\npub const Key = env("QD_DOC_SECRET", "d")\n\n/// Limit\npub const Limit = 42\n' \
+    > "$WORK_DIR/src/envconst/module.qd"
+QD_DOC_SECRET=hunter2 "$QUADDOC" -q -o "$WORK_DIR/docsenv" "$WORK_DIR/src/envconst" > /dev/null 2>&1 || true
+expect_contains "an env() constant is documented as written" \
+                "<code>Key</code> = <code>env(&quot;QD_DOC_SECRET&quot;, &quot;d&quot;)</code>" \
+                cat "$WORK_DIR/docsenv/envconst.html"
+expect_contains "a literal constant keeps its value" \
+                "<code>Limit</code> = <code>42</code>" cat "$WORK_DIR/docsenv/envconst.html"
+expect_not_contains "an env() value is not published" "hunter2" cat "$WORK_DIR/docsenv/envconst.html"
+
 # A file that does not parse is reported rather than published half-empty.
 mkdir -p "$WORK_DIR/src/broken"
 printf '/// Broken.\n\npub def ok(x:i64 -- y:i64) {\n\tx\n}\n\npub fn bad(  {\n' \

@@ -639,7 +639,8 @@ static void collectDecls(const Qd::IAstNode* node, Module& mod, const DocIndex& 
 		}
 		DocInfo doc = docFor(docs, c->line());
 		claimed.insert(c->line());
-		mod.constants.push_back({c->name(), c->value() ? c->value() : "", doc.desc});
+		// As written: value() is what `env("KEY", "d")` resolved to here, possibly a secret
+		mod.constants.push_back({c->name(), c->sourceExpr(), doc.desc});
 		return;
 	}
 

@@ -820,7 +820,7 @@ std::vector<ConstantInfo> QuadrateLSP::extractModuleConstants(const std::string&
 
 			ConstantInfo info;
 			info.name = constNode->name();
-			info.value = constNode->value();
+			info.value = constNode->sourceExpr();
 
 			constants.push_back(info);
 		}
