@@ -1231,14 +1231,15 @@ static json_t* makeDiagnostic(
 }
 
 // Validate `root` as the file at `filePath`, with the include paths from its qd.json and the
-// sibling .qd files of its directory (directory-based namespace).
-static void runSemanticValidator(Qd::SemanticValidator& validator, Qd::IAstNode* root, const std::string& filePath) {
+// sibling .qd files of its directory (directory-based namespace). `text` is what `root` was parsed from.
+static void runSemanticValidator(
+		Qd::SemanticValidator& validator, Qd::IAstNode* root, const std::string& filePath, const std::string& text) {
 	std::filesystem::path fileDir = std::filesystem::path(filePath).parent_path();
 	std::vector<std::string> manifestPaths = qdcli::manifestIncludePaths(fileDir.string());
 	if (!manifestPaths.empty()) {
 		validator.setIncludePaths(manifestPaths);
 	}
-	std::vector<std::string> siblingFiles = qdcli::getSiblingQdFiles(filePath);
+	std::vector<std::string> siblingFiles = qdcli::getSiblingQdFiles(filePath, qdcli::SiblingPaths::CANONICAL, text);
 	if (!siblingFiles.empty()) {
 		validator.setSiblingFiles(siblingFiles);
 	}
@@ -1261,7 +1262,7 @@ void QuadrateLSP::validateDocument(const std::string& uri) {
 	if (root && !ast.hasErrors()) {
 		Qd::SemanticValidator validator;
 		validator.setStoreErrors(true);
-		runSemanticValidator(validator, root, lspUriToPath(uri));
+		runSemanticValidator(validator, root, lspUriToPath(uri), documents_[uri]);
 		if (validator.errorCount() > 0) {
 			diagnostics.errors = validator.getErrors();
 		}
@@ -1628,7 +1629,7 @@ void QuadrateLSP::handleInlayHints(const std::string& id, const std::string& uri
 			// The effect the checker inferred for each `fn { }`, shown where a signature would go
 			Qd::SemanticValidator validator;
 			validator.setStoreErrors(true);
-			runSemanticValidator(validator, astRoot, lspUriToPath(uri));
+			runSemanticValidator(validator, astRoot, lspUriToPath(uri), documentText);
 			addInferredEffectHints(astRoot, startLine, endLine, hints);
 		}
 	}
@@ -1829,7 +1830,8 @@ std::set<std::string> QuadrateLSP::collectStructTypeNames(const std::string& doc
 
 	// Extract struct names from sibling files (same directory namespace)
 	if (!filePath.empty()) {
-		std::vector<std::string> siblings = qdcli::getSiblingQdFiles(filePath, qdcli::SiblingPaths::AS_WRITTEN);
+		std::vector<std::string> siblings =
+				qdcli::getSiblingQdFiles(filePath, qdcli::SiblingPaths::AS_WRITTEN, documentText);
 		for (const auto& siblingPath : siblings) {
 			for (const auto& s : extractStructs(getDocumentText(lspPathToUri(siblingPath)))) {
 				structTypeNames.insert(s.name);

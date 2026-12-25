@@ -145,7 +145,7 @@ class CompletionTester:
         # Initialize the LSP server
         response = self.session.send_request("initialize", {
             "processId": os.getpid(),
-            "rootUri": "file:///tmp",
+            "rootUri": "file:///quadlsp-tests",
             "capabilities": {
                 "textDocument": {
                     "completion": {
@@ -223,7 +223,7 @@ class CompletionTester:
         print("\n=== Testing Top-Level Completions ===")
 
         content = ""  # Empty file - cursor at top level
-        uri = "file:///tmp/test_toplevel.qd"
+        uri = "file:///quadlsp-tests/test_toplevel.qd"
         self.open_document(uri, content)
 
         items = self.get_completions(uri, 0, 0)
@@ -247,7 +247,7 @@ class CompletionTester:
         print("\n=== Testing Top-Level After Use Statement ===")
 
         content = "use math\n\n"  # After use statement, still at top level
-        uri = "file:///tmp/test_toplevel_after_use.qd"
+        uri = "file:///quadlsp-tests/test_toplevel_after_use.qd"
         self.open_document(uri, content)
 
         items = self.get_completions(uri, 2, 0)
@@ -268,7 +268,7 @@ class CompletionTester:
         content = """fn main() {
 
 }"""
-        uri = "file:///tmp/test_inside_fn.qd"
+        uri = "file:///quadlsp-tests/test_inside_fn.qd"
         self.open_document(uri, content)
 
         # Position inside function body (line 1, after indentation)
@@ -296,7 +296,7 @@ use fmt
 fn main() {
 
 }"""
-        uri = "file:///tmp/test_fn_with_imports.qd"
+        uri = "file:///quadlsp-tests/test_fn_with_imports.qd"
         self.open_document(uri, content)
 
         items = self.get_completions(uri, 4, 4)
@@ -315,7 +315,7 @@ fn main() {
         print("\n=== Testing Type Completions After Colon ===")
 
         content = "fn foo(x:"
-        uri = "file:///tmp/test_type_colon.qd"
+        uri = "file:///quadlsp-tests/test_type_colon.qd"
         self.open_document(uri, content)
 
         items = self.get_completions(uri, 0, 9)  # After the colon
@@ -338,7 +338,7 @@ fn main() {
         print("\n=== Testing Type Completions With Partial Input ===")
 
         content = "fn foo(x:i"
-        uri = "file:///tmp/test_type_partial.qd"
+        uri = "file:///quadlsp-tests/test_type_partial.qd"
         self.open_document(uri, content)
 
         items = self.get_completions(uri, 0, 10)  # After 'i'
@@ -352,7 +352,7 @@ fn main() {
         print("\n=== Testing Type in Output Position ===")
 
         content = "def foo(x:i64 -- result:"
-        uri = "file:///tmp/test_type_output.qd"
+        uri = "file:///quadlsp-tests/test_type_output.qd"
         self.open_document(uri, content)
 
         items = self.get_completions(uri, 0, 24)  # After the colon in output
@@ -367,7 +367,7 @@ fn main() {
 
         content = """struct Point {
     x:"""
-        uri = "file:///tmp/test_type_struct_field.qd"
+        uri = "file:///quadlsp-tests/test_type_struct_field.qd"
         self.open_document(uri, content)
 
         items = self.get_completions(uri, 1, 6)  # After colon in field
@@ -391,7 +391,7 @@ def foo(p:i64 -- ) {
 
 def bar(q:i64 -- ) {
 }"""
-        uri = "file:///tmp/test_type_local_struct.qd"
+        uri = "file:///quadlsp-tests/test_type_local_struct.qd"
         self.open_document(uri, content)
 
         # Request completion in the complete document, then check for Point
@@ -412,7 +412,7 @@ def bar(q:i64 -- ) {
 
 fn main() {
     math::"""
-        uri = "file:///tmp/test_type_scope.qd"
+        uri = "file:///quadlsp-tests/test_type_scope.qd"
         self.open_document(uri, content)
 
         items = self.get_completions(uri, 3, 10)  # After ::
@@ -612,7 +612,7 @@ pub const SEARCH = env("PATH", "d")
 def test(p:Point -- ) {
     p <<
 }"""
-        uri = "file:///tmp/test_field_access.qd"
+        uri = "file:///quadlsp-tests/test_field_access.qd"
         self.open_document(uri, content)
 
         labels = self.get_completion_labels(self.get_completions(uri, 6, 8))
@@ -634,7 +634,7 @@ fn main() {
     helper
     mymod::
 }"""
-        uri = "file:///tmp/test_body_unfinished.qd"
+        uri = "file:///quadlsp-tests/test_body_unfinished.qd"
         self.open_document(uri, content)
 
         labels = self.get_completion_labels(self.get_completions(uri, 9, 4))
@@ -651,7 +651,7 @@ fn main() {
 
         content = """fn main() {
     5 -> x:"""
-        uri = "file:///tmp/test_type_arrow.qd"
+        uri = "file:///quadlsp-tests/test_type_arrow.qd"
         self.open_document(uri, content)
 
         items = self.get_completions(uri, 1, 11)  # After colon
@@ -673,7 +673,7 @@ fn main() {
         print("\n=== Testing Top-Level Enum Keyword ===")
 
         content = ""
-        uri = "file:///tmp/test_enum_toplevel.qd"
+        uri = "file:///quadlsp-tests/test_enum_toplevel.qd"
         self.open_document(uri, content)
 
         items = self.get_completions(uri, 0, 0)
@@ -688,7 +688,7 @@ fn main() {
         content = """fn main() {
 
 }"""
-        uri = "file:///tmp/test_enum_body.qd"
+        uri = "file:///quadlsp-tests/test_enum_body.qd"
         self.open_document(uri, content)
 
         items = self.get_completions(uri, 1, 0)

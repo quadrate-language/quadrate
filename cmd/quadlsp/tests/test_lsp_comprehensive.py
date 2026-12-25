@@ -122,7 +122,7 @@ class LSPSession:
         """Initialize the LSP session"""
         resp = self.send_request("initialize", {
             "processId": None,
-            "rootUri": "file:///tmp",
+            "rootUri": "file:///quadlsp-tests",
             "capabilities": {}
         })
         if resp and 'result' in resp:
@@ -199,7 +199,7 @@ class LSPComprehensiveTester:
         )
 
         # Open document with poorly formatted code
-        uri = "file:///tmp/format_test.qd"
+        uri = "file:///quadlsp-tests/format_test.qd"
         content = 'fn   main(  ){\n"Hello"  print nl\n}'
         self.session.open_document(uri, content)
 
@@ -230,7 +230,7 @@ class LSPComprehensiveTester:
             "documentRangeFormattingProvider capability registered"
         )
 
-        uri = "file:///tmp/range_format_test.qd"
+        uri = "file:///quadlsp-tests/range_format_test.qd"
         content = 'def   add(a:i64   b:i64  --  result:i64)  {\na   b  +\n}\n\nfn main() {\n5 3 add print nl\n}'
         self.session.open_document(uri, content)
 
@@ -269,7 +269,7 @@ class LSPComprehensiveTester:
             self.assert_test('function' in token_types, "Function token type exists")
             self.assert_test('string' in token_types, "String token type exists")
 
-        uri = "file:///tmp/semantic_test.qd"
+        uri = "file:///quadlsp-tests/semantic_test.qd"
         content = '''// Comment
 def factorial(n:i64 -- result:i64) {
     1 -> acc
@@ -321,7 +321,7 @@ fn main() {
              [(0, 0, 3, 'string'), (1, 0, 1, 'variable'), (1, 1, 3, 'string')]),
         ]
         for number, (name, content, expected) in enumerate(cases):
-            uri = f"file:///tmp/semantic_multiline_{number}.qd"
+            uri = f"file:///quadlsp-tests/semantic_multiline_{number}.qd"
             self.session.open_document(uri, content)
             resp = self.session.send_request("textDocument/semanticTokens/full", {
                 "textDocument": {"uri": uri}
@@ -350,7 +350,7 @@ fn main() {
         )
 
         # Use a temp path that doesn't need to exist on disk
-        uri = "file:///tmp/test_links.qd"
+        uri = "file:///quadlsp-tests/test_links.qd"
         content = '''use strings
 use math
 use io
@@ -399,7 +399,7 @@ fn main() {
             "callHierarchyProvider capability registered"
         )
 
-        uri = "file:///tmp/callhier_test.qd"
+        uri = "file:///quadlsp-tests/callhier_test.qd"
         content = '''def add(a:i64 b:i64 -- result:i64) {
     a b +
 }
@@ -459,7 +459,7 @@ fn main() {
         """Call hierarchy items cover the function name, wherever it starts on the line"""
         print("\n  [Call Hierarchy Ranges]")
 
-        uri = "file:///tmp/callhier_ranges_test.qd"
+        uri = "file:///quadlsp-tests/callhier_ranges_test.qd"
         content = '''pub fn callee( -- ) {
 }
 
@@ -527,7 +527,7 @@ fn plain( -- ) {
             "selectionRangeProvider capability registered"
         )
 
-        uri = "file:///tmp/selrange_test.qd"
+        uri = "file:///quadlsp-tests/selrange_test.qd"
         content = '''fn main() {
     5 -> x
     x x + print nl
@@ -574,7 +574,7 @@ fn plain( -- ) {
             "codeLensProvider capability registered"
         )
 
-        uri = "file:///tmp/codelens_test.qd"
+        uri = "file:///quadlsp-tests/codelens_test.qd"
         content = '''def add(a:i64 b:i64 -- result:i64) {
     a b +
 }
@@ -631,8 +631,8 @@ fn test_add() {
         """Test that code lens counts follow edits to every open document"""
         print("\n  [Code Lens Counts]")
 
-        uri = "file:///tmp/codelens_counts.qd"
-        other = "file:///tmp/codelens_counts_other.qd"
+        uri = "file:///quadlsp-tests/codelens_counts.qd"
+        other = "file:///quadlsp-tests/codelens_counts_other.qd"
         self.session.open_document(uri, '''import "libcl.so" as "cl_ns" {
     fn cl_ext(x:i64 -- y:i64)
 }
@@ -680,7 +680,7 @@ fn cl_two() {
             "typeHierarchyProvider capability registered"
         )
 
-        uri = "file:///tmp/typehier_test.qd"
+        uri = "file:///quadlsp-tests/typehier_test.qd"
         content = '''struct Point {
     x:i64
     y:i64
@@ -752,7 +752,7 @@ fn main() {
             self.assert_test('}' in more, "} is a trigger character")
             self.assert_test('{' in more, "{ is a trigger character")
 
-        uri = "file:///tmp/ontypeformat_test.qd"
+        uri = "file:///quadlsp-tests/ontypeformat_test.qd"
         content = 'fn main() {\n'
         self.session.open_document(uri, content)
 
@@ -791,7 +791,7 @@ fn main() {
             "linkedEditingRangeProvider capability registered"
         )
 
-        uri = "file:///tmp/linkededit_test.qd"
+        uri = "file:///quadlsp-tests/linkededit_test.qd"
         content = '''fn calculate() {
     10 -> x
     x x + -> y
@@ -830,7 +830,7 @@ fn main() {
         """Test features on empty document"""
         print("\n  [Empty Document Edge Cases]")
 
-        uri = "file:///tmp/empty_test.qd"
+        uri = "file:///quadlsp-tests/empty_test.qd"
         content = ''
         self.session.open_document(uri, content)
 
@@ -856,7 +856,7 @@ fn main() {
         """Test features on malformed code"""
         print("\n  [Malformed Code Edge Cases]")
 
-        uri = "file:///tmp/malformed_test.qd"
+        uri = "file:///quadlsp-tests/malformed_test.qd"
         content = 'fn { broken code here } struct { also broken'
         self.session.open_document(uri, content)
 
@@ -875,7 +875,7 @@ fn main() {
         """Test features with unicode content"""
         print("\n  [Unicode Content]")
 
-        uri = "file:///tmp/unicode_test.qd"
+        uri = "file:///quadlsp-tests/unicode_test.qd"
         content = '''fn main() {
     "Hello, " print nl
     "Привет" print nl
@@ -916,7 +916,7 @@ fn main() {
             )
 
         # Test 1: Basic rename in single file
-        uri = "file:///tmp/rename_test.qd"
+        uri = "file:///quadlsp-tests/rename_test.qd"
         content = '''def helper(x:i64 -- result:i64) {
     x 2 *
 }
@@ -1020,7 +1020,7 @@ fn main() {
         """Test features on large document"""
         print("\n  [Large Document]")
 
-        uri = "file:///tmp/large_test.qd"
+        uri = "file:///quadlsp-tests/large_test.qd"
         # Generate a moderately large document (reduced from 100 to 20 functions)
         content = ""
         for i in range(20):

@@ -188,6 +188,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`quadlsp` reported a neighbouring file's symbols as undefined in a document not saved to disk yet.** Which files belong to an open document's program now follows from its open text, not from the file on disk.
 - **`quadlint`, `quaddoc` and `quadlsp` took `const A = env("X")` for a parse error unless `X` was set**: `quadlint` checked nothing else in the file, `quaddoc` left the constant out, and `quadlsp` lost the file's symbols. They no longer depend on the environment, and `quadlsp` shows no diagnostic for the variable. `quadc` still reports it.
 - **`quadfmt` could not format a file with `const A = env("X")` unless `X` was set**: it said "failed to parse". Formatting, `--uses` and format in `quadlsp` no longer depend on the environment. `quadc` still reports the missing variable.
 - **`quaddoc` published the value `pub const Key = env("SEC", "d")` resolved to**, so the pages depended on the environment they were built in and could contain a secret. The initializer is now shown as written, as it is in `quadlsp`'s hover and completion.

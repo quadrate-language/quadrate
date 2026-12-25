@@ -61,8 +61,8 @@ def did_change(text, version):
 class Session:
     """A server that stays up, for tests where the time between messages matters."""
 
-    def __init__(self, lsp, lint, env=None):
-        self.proc = subprocess.Popen([lsp], stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=env)
+    def __init__(self, lsp, lint, env=None, cwd=None):
+        self.proc = subprocess.Popen([lsp], stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=env, cwd=cwd)
         self.data = b""
         self.send({**INIT, "params": {**INIT["params"], "initializationOptions": {"lint": lint}}})
         self.until(lambda m: m.get("id") == 1)
@@ -549,6 +549,58 @@ class Runner:
                     target = ((response or {}).get("result") or {}).get("uri")
                     self.check("definition on a %s of a path dependency %s" % (what, name), target == helper_uri,
                                "got %r" % (response,))
+
+    def test_unsaved(self):
+        """A document that is open but not on disk yet sees the files beside it, by its open text"""
+        print("\n-- unsaved documents --")
+
+        def write(directory, files):
+            for name, text in files.items():
+                (Path(directory) / name).write_text(text)
+            return "file://" + os.path.join(directory, "main.qd")
+
+        lib = {"lib.qd": "pub const SIB = 42\npub fn helper( -- x:i64) { 1 }\n"}
+        for what, files, text, expected in (
+                ("sees a sibling's symbols", lib, "fn main() { SIB print helper print }\n", []),
+                ("still reports an unknown name", lib, "fn main() { missing }\n", ["missing"]),
+                ("does not see another program's symbols", {"tool.qd": "const SIB = 42\nfn main() { }\n"},
+                 "fn main() { SIB print }\n", ["SIB"]),
+                ("may `use` a sibling", lib, "use \"lib.qd\"\nfn main() { lib::SIB print }\n", [])):
+            for saved in (False, True):
+                with tempfile.TemporaryDirectory() as directory, Session(self.lsp, {"enabled": False}) as session:
+                    uri = write(directory, {**files, **({"main.qd": text} if saved else {})})
+                    session.send(did_open(uri=uri, text=text))
+                    found = session.diagnostics()
+                    self.check("%s document %s" % ("a saved" if saved else "an unsaved", what),
+                               found is not None and len(found) == len(expected)
+                               and all(name in message for name, message in zip(expected, found)), "got %r" % (found,))
+
+        # Its main() makes it a program of its own, so a rename leaves the one beside it alone
+        with tempfile.TemporaryDirectory() as directory:
+            uri = write(directory, {"tool.qd": "fn main() { foo drop }\n"})
+            response = self.answer([did_open(uri=uri, text="var foo = 1\nfn main() { foo drop }\n"),
+                                    self.request(2, "textDocument/rename", dict(self.at(uri, 0, 5), newName="zz"))], 2)
+            changes = ((response or {}).get("result") or {}).get("changes") or {}
+            self.check("renaming a global of an unsaved program leaves another program alone",
+                       set(changes) == {uri}, "got %r" % (response,))
+
+        # Its `use` keeps the global of the file it names out of its own `->`
+        with tempfile.TemporaryDirectory() as directory:
+            uri = write(directory, {"lib.qd": "var foo = 1\n"})
+            response = self.answer([did_open(uri=uri, text="use \"lib.qd\"\nfn main() { 2 -> foo foo drop }\n"),
+                                    self.request(2, "textDocument/rename", dict(self.at(uri, 1, 18), newName="zz"))], 2)
+            changes = ((response or {}).get("result") or {}).get("changes") or {}
+            self.check("renaming a local of an unsaved document leaves a `use`d file's global alone",
+                       set(changes) == {uri}, "got %r" % (response,))
+
+        # An untitled document is in no directory, least of all the server's own
+        with tempfile.TemporaryDirectory() as directory:
+            write(directory, lib)
+            with Session(str(Path(self.lsp).resolve()), {"enabled": False}, cwd=directory) as session:
+                session.send(did_open(uri="untitled:Untitled-1", text="fn main() { SIB print }\n"))
+                found = session.diagnostics()
+                self.check("an untitled document does not see the files in the working directory",
+                           bool(found) and "SIB" in found[0], "got %r" % (found,))
 
     # -- rename, references, highlight, definition ----------------------
     def test_names(self):
@@ -1096,6 +1148,7 @@ class Runner:
         self.test_protocol()
         self.test_formatting()
         self.test_positions()
+        self.test_unsaved()
         self.test_names()
         self.test_diagnostics()
         print("\n" + "=" * 40)

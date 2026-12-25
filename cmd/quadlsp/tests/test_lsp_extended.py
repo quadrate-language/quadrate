@@ -150,7 +150,7 @@ class ExtendedLSPTester:
             "method": "initialize",
             "params": {
                 "capabilities": {},
-                "rootUri": "file:///tmp"
+                "rootUri": "file:///quadlsp-tests"
             }
         }
 
@@ -167,7 +167,7 @@ class ExtendedLSPTester:
         """Test notification (request without ID)"""
         print("\n=== Testing Notification (No ID) ===")
 
-        responses = self.survives([did_open("file:///tmp/test.qd", "fn main() { 5 10 + print }")],
+        responses = self.survives([did_open("file:///quadlsp-tests/test.qd", "fn main() { 5 10 + print }")],
                                   "Notification doesn't crash server")
         replies = [r for r in responses if "method" not in r]
         self.assert_test([r.get("id") for r in replies] == [1], "Only initialize gets a response")
@@ -182,7 +182,7 @@ class ExtendedLSPTester:
             "method": "textDocument/completion",
             "params": {
                 "textDocument": {
-                    "uri": "file:///tmp/test.qd"
+                    "uri": "file:///quadlsp-tests/test.qd"
                 },
                 "position": {
                     "line": 99999,
@@ -208,7 +208,7 @@ class ExtendedLSPTester:
                 "id": i + 100,
                 "method": "textDocument/completion",
                 "params": {
-                    "textDocument": {"uri": f"file:///tmp/test{i}.qd"},
+                    "textDocument": {"uri": f"file:///quadlsp-tests/test{i}.qd"},
                     "position": {"line": 0, "character": 0}
                 }
             }
@@ -224,7 +224,7 @@ class ExtendedLSPTester:
         """Test document open, change, save sequence"""
         print("\n=== Testing Document Lifecycle ===")
 
-        uri = "file:///tmp/lifecycle.qd"
+        uri = "file:///quadlsp-tests/lifecycle.qd"
         responses = self.survives([
             did_open(uri, "fn before() {}"),
             notification("textDocument/didChange", {
@@ -248,7 +248,7 @@ class ExtendedLSPTester:
             "id": 10,
             "method": "textDocument/completion",
             "params": {
-                "textDocument": {"uri": "file:///tmp/test.qd"},
+                "textDocument": {"uri": "file:///quadlsp-tests/test.qd"},
                 "position": {"line": 0, "character": 0}
             }
         }
@@ -291,7 +291,7 @@ class ExtendedLSPTester:
             "id": 20,
             "method": "textDocument/formatting",
             "params": {
-                "textDocument": {"uri": "file:///tmp/format.qd"},
+                "textDocument": {"uri": "file:///quadlsp-tests/format.qd"},
                 "options": {
                     "tabSize": 4,
                     "insertSpaces": False
@@ -315,7 +315,7 @@ class ExtendedLSPTester:
     print
 }"""
 
-        uri = "file:///tmp/valid.qd"
+        uri = "file:///quadlsp-tests/valid.qd"
         published = self.published(self.survives([did_open(uri, valid_code)], "Valid code doesn't crash server"), uri)
         self.assert_test(published == [[]], f"Valid code publishes an empty diagnostics list (got {published})")
 
@@ -328,7 +328,7 @@ class ExtendedLSPTester:
     random words here
 }"""
 
-        uri = "file:///tmp/invalid.qd"
+        uri = "file:///quadlsp-tests/invalid.qd"
         published = self.published(self.survives([did_open(uri, invalid_code)], "Invalid code doesn't crash server"), uri)
         self.assert_test(len(published) == 1 and len(published[0]) > 0, "Invalid code publishes diagnostics")
         line = published[0][0]["range"]["start"]["line"] if published and published[0] else None
@@ -338,7 +338,7 @@ class ExtendedLSPTester:
         """Test with empty document"""
         print("\n=== Testing Empty Document ===")
 
-        uri = "file:///tmp/empty.qd"
+        uri = "file:///quadlsp-tests/empty.qd"
         responses = self.survives([
             did_open(uri, ""),
             {"jsonrpc": "2.0", "id": 30, "method": "textDocument/completion",
@@ -352,10 +352,10 @@ class ExtendedLSPTester:
         print("\n=== Testing Special Characters in URI ===")
 
         special_uris = [
-            "file:///tmp/test%20file.qd",  # Space encoded
-            "file:///tmp/test-file.qd",    # Hyphen
-            "file:///tmp/test_file.qd",    # Underscore
-            "file:///tmp/test.test.qd",    # Multiple dots
+            "file:///quadlsp-tests/test%20file.qd",  # Space encoded
+            "file:///quadlsp-tests/test-file.qd",    # Hyphen
+            "file:///quadlsp-tests/test_file.qd",    # Underscore
+            "file:///quadlsp-tests/test.test.qd",    # Multiple dots
         ]
 
         success = 0
@@ -426,7 +426,7 @@ class ExtendedLSPTester:
     5 10 + print
 }"""
 
-        uri = "file:///tmp/utf8.qd"
+        uri = "file:///quadlsp-tests/utf8.qd"
         published = self.published(self.survives([did_open(uri, utf8_code)], "UTF-8 content doesn't crash server"), uri)
         self.assert_test(published == [[]], f"UTF-8 comments publish no diagnostics (got {published})")
 

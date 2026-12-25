@@ -86,7 +86,7 @@ class LSPStressTester:
                 "jsonrpc": "2.0",
                 "id": i,
                 "method": "initialize",
-                "params": {"capabilities": {}, "rootUri": "file:///tmp"}
+                "params": {"capabilities": {}, "rootUri": "file:///quadlsp-tests"}
             }
 
             response, elapsed = self.send_request(request)
@@ -111,7 +111,7 @@ class LSPStressTester:
                 "id": 100 + i,
                 "method": "textDocument/completion",
                 "params": {
-                    "textDocument": {"uri": f"file:///tmp/test{i}.qd"},
+                    "textDocument": {"uri": f"file:///quadlsp-tests/test{i}.qd"},
                     "position": {"line": i % 10, "character": i % 20}
                 }
             }
@@ -138,7 +138,7 @@ class LSPStressTester:
             "method": "textDocument/didOpen",
             "params": {
                 "textDocument": {
-                    "uri": "file:///tmp/longline.qd",
+                    "uri": "file:///quadlsp-tests/longline.qd",
                     "languageId": "quadrate",
                     "version": 1,
                     "text": f"fn test() {{\n{long_line}\n}}"
@@ -168,7 +168,7 @@ class LSPStressTester:
             "method": "textDocument/didOpen",
             "params": {
                 "textDocument": {
-                    "uri": "file:///tmp/nested.qd",
+                    "uri": "file:///quadlsp-tests/nested.qd",
                     "languageId": "quadrate",
                     "version": 1,
                     "text": nested_code
@@ -193,7 +193,7 @@ class LSPStressTester:
             "method": "textDocument/didOpen",
             "params": {
                 "textDocument": {
-                    "uri": "file:///tmp/manyfuncs.qd",
+                    "uri": "file:///quadlsp-tests/manyfuncs.qd",
                     "languageId": "quadrate",
                     "version": 1,
                     "text": code
@@ -216,7 +216,7 @@ class LSPStressTester:
                 "method": "textDocument/didChange",
                 "params": {
                     "textDocument": {
-                        "uri": "file:///tmp/changing.qd",
+                        "uri": "file:///quadlsp-tests/changing.qd",
                         "version": i + 1
                     },
                     "contentChanges": [
@@ -247,7 +247,7 @@ class LSPStressTester:
             "method": "textDocument/didOpen",
             "params": {
                 "textDocument": {
-                    "uri": "file:///tmp/huge.qd",
+                    "uri": "file:///quadlsp-tests/huge.qd",
                     "languageId": "quadrate",
                     "version": 1,
                     "text": large_doc
@@ -283,7 +283,7 @@ class LSPStressTester:
                 "method": "textDocument/didOpen",
                 "params": {
                     "textDocument": {
-                        "uri": f"file:///tmp/unicode{i}.qd",
+                        "uri": f"file:///quadlsp-tests/unicode{i}.qd",
                         "languageId": "quadrate",
                         "version": 1,
                         "text": code
@@ -309,7 +309,7 @@ class LSPStressTester:
             "method": "textDocument/didOpen",
             "params": {
                 "textDocument": {
-                    "uri": "file:///tmp/binary.qd",
+                    "uri": "file:///quadlsp-tests/binary.qd",
                     "languageId": "quadrate",
                     "version": 1,
                     "text": weird_content
@@ -329,7 +329,7 @@ class LSPStressTester:
             "id": 500,
             "method": "textDocument/completion",
             "params": {
-                "textDocument": {"uri": "file:///tmp/perf.qd"},
+                "textDocument": {"uri": "file:///quadlsp-tests/perf.qd"},
                 "position": {"line": 0, "character": 0}
             }
         }
@@ -352,7 +352,7 @@ class LSPStressTester:
             "id": 501,
             "method": "textDocument/formatting",
             "params": {
-                "textDocument": {"uri": "file:///tmp/format_perf.qd"},
+                "textDocument": {"uri": "file:///quadlsp-tests/format_perf.qd"},
                 "options": {"tabSize": 4, "insertSpaces": False}
             }
         }
@@ -366,18 +366,18 @@ class LSPStressTester:
 
         requests = [
             {"jsonrpc": "2.0", "id": 1, "method": "initialize",
-             "params": {"capabilities": {}, "rootUri": "file:///tmp"}},
+             "params": {"capabilities": {}, "rootUri": "file:///quadlsp-tests"}},
             {"jsonrpc": "2.0", "method": "textDocument/didOpen",
-             "params": {"textDocument": {"uri": "file:///tmp/mix.qd", "languageId": "quadrate",
+             "params": {"textDocument": {"uri": "file:///quadlsp-tests/mix.qd", "languageId": "quadrate",
                                         "version": 1, "text": "fn test() {}"}}},
             {"jsonrpc": "2.0", "id": 2, "method": "textDocument/completion",
-             "params": {"textDocument": {"uri": "file:///tmp/mix.qd"},
+             "params": {"textDocument": {"uri": "file:///quadlsp-tests/mix.qd"},
                        "position": {"line": 0, "character": 0}}},
             {"jsonrpc": "2.0", "id": 3, "method": "textDocument/formatting",
-             "params": {"textDocument": {"uri": "file:///tmp/mix.qd"},
+             "params": {"textDocument": {"uri": "file:///quadlsp-tests/mix.qd"},
                        "options": {"tabSize": 4}}},
             {"jsonrpc": "2.0", "method": "textDocument/didSave",
-             "params": {"textDocument": {"uri": "file:///tmp/mix.qd"}}},
+             "params": {"textDocument": {"uri": "file:///quadlsp-tests/mix.qd"}}},
             {"jsonrpc": "2.0", "id": 4, "method": "shutdown", "params": {}},
         ]
 

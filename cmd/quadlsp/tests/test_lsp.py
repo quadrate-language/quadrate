@@ -102,7 +102,7 @@ class LSPTester:
             "method": "initialize",
             "params": {
                 "capabilities": {},
-                "rootUri": "file:///tmp"
+                "rootUri": "file:///quadlsp-tests"
             }
         }
 
@@ -169,7 +169,7 @@ class LSPTester:
             "method": "textDocument/completion",
             "params": {
                 "textDocument": {
-                    "uri": "file:///tmp/test.qd"
+                    "uri": "file:///quadlsp-tests/test.qd"
                 },
                 "position": {
                     "line": 0,
@@ -219,7 +219,7 @@ class LSPTester:
             "method": "textDocument/didOpen",
             "params": {
                 "textDocument": {
-                    "uri": "file:///tmp/invalid.qd",
+                    "uri": "file:///quadlsp-tests/invalid.qd",
                     "languageId": "quadrate",
                     "version": 1,
                     "text": "fn invalid() {\n  this is not valid quadrate code\n}\n"

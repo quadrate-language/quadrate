@@ -76,7 +76,7 @@ class LSPFeatureTester:
             "id": 1,
             "method": "textDocument/hover",
             "params": {
-                "textDocument": {"uri": "file:///tmp/test.qd"},
+                "textDocument": {"uri": "file:///quadlsp-tests/test.qd"},
                 "position": {"line": 0, "character": 5}  # Should be over some content
             }
         }
@@ -97,7 +97,7 @@ class LSPFeatureTester:
             "id": 2,
             "method": "textDocument/hover",
             "params": {
-                "textDocument": {"uri": "file:///tmp/test.qd"},
+                "textDocument": {"uri": "file:///quadlsp-tests/test.qd"},
                 "position": {"line": 0, "character": 0}
             }
         }
@@ -114,7 +114,7 @@ class LSPFeatureTester:
             "id": 3,
             "method": "textDocument/hover",
             "params": {
-                "textDocument": {"uri": "file:///tmp/test.qd"},
+                "textDocument": {"uri": "file:///quadlsp-tests/test.qd"},
                 "position": {"line": 100, "character": 100}
             }
         }
@@ -135,7 +135,7 @@ class LSPFeatureTester:
             "id": 10,
             "method": "textDocument/definition",
             "params": {
-                "textDocument": {"uri": "file:///tmp/test.qd"},
+                "textDocument": {"uri": "file:///quadlsp-tests/test.qd"},
                 "position": {"line": 0, "character": 5}
             }
         }
@@ -154,7 +154,7 @@ class LSPFeatureTester:
             "id": 11,
             "method": "textDocument/definition",
             "params": {
-                "textDocument": {"uri": "file:///tmp/test.qd"},
+                "textDocument": {"uri": "file:///quadlsp-tests/test.qd"},
                 "position": {"line": 9999, "character": 9999}
             }
         }
@@ -175,7 +175,7 @@ class LSPFeatureTester:
             "id": 20,
             "method": "textDocument/references",
             "params": {
-                "textDocument": {"uri": "file:///tmp/test.qd"},
+                "textDocument": {"uri": "file:///quadlsp-tests/test.qd"},
                 "position": {"line": 0, "character": 5},
                 "context": {"includeDeclaration": True}
             }
@@ -195,7 +195,7 @@ class LSPFeatureTester:
             "id": 21,
             "method": "textDocument/references",
             "params": {
-                "textDocument": {"uri": "file:///tmp/test.qd"},
+                "textDocument": {"uri": "file:///quadlsp-tests/test.qd"},
                 "position": {"line": 0, "character": 0},
                 "context": {"includeDeclaration": False}
             }
@@ -217,7 +217,7 @@ class LSPFeatureTester:
             "id": 30,
             "method": "textDocument/documentSymbol",
             "params": {
-                "textDocument": {"uri": "file:///tmp/test.qd"}
+                "textDocument": {"uri": "file:///quadlsp-tests/test.qd"}
             }
         }
 
@@ -257,7 +257,7 @@ class LSPFeatureTester:
             "id": 40,
             "method": "textDocument/documentHighlight",
             "params": {
-                "textDocument": {"uri": "file:///tmp/test.qd"},
+                "textDocument": {"uri": "file:///quadlsp-tests/test.qd"},
                 "position": {"line": 0, "character": 5}
             }
         }
@@ -280,7 +280,7 @@ class LSPFeatureTester:
             "id": 50,
             "method": "textDocument/signatureHelp",
             "params": {
-                "textDocument": {"uri": "file:///tmp/test.qd"},
+                "textDocument": {"uri": "file:///quadlsp-tests/test.qd"},
                 "position": {"line": 0, "character": 5}
             }
         }
@@ -303,7 +303,7 @@ class LSPFeatureTester:
             "id": 60,
             "method": "textDocument/foldingRange",
             "params": {
-                "textDocument": {"uri": "file:///tmp/test.qd"}
+                "textDocument": {"uri": "file:///quadlsp-tests/test.qd"}
             }
         }
 
@@ -325,7 +325,7 @@ class LSPFeatureTester:
             "id": 70,
             "method": "textDocument/codeAction",
             "params": {
-                "textDocument": {"uri": "file:///tmp/test.qd"},
+                "textDocument": {"uri": "file:///quadlsp-tests/test.qd"},
                 "range": {
                     "start": {"line": 0, "character": 0},
                     "end": {"line": 0, "character": 10}
@@ -352,7 +352,7 @@ class LSPFeatureTester:
             "id": 71,
             "method": "textDocument/codeAction",
             "params": {
-                "textDocument": {"uri": "file:///tmp/test.qd"},
+                "textDocument": {"uri": "file:///quadlsp-tests/test.qd"},
                 "range": {
                     "start": {"line": 0, "character": 0},
                     "end": {"line": 0, "character": 10}
@@ -380,7 +380,7 @@ class LSPFeatureTester:
     def rename_edits(self, text, message, line, character):
         """Open `text`, ask for the fixes of a diagnostic at a position, and return
         [(title, text with the fix applied)]"""
-        uri = "file:///tmp/unused.qd"
+        uri = "file:///quadlsp-tests/unused.qd"
         position = {"line": line, "character": character}
         diagnostic_range = {"start": position, "end": {"line": line, "character": character + 1}}
         messages = [
@@ -490,7 +490,7 @@ class LSPFeatureTester:
             "id": 73,
             "method": "textDocument/codeAction",
             "params": {
-                "textDocument": {"uri": "file:///tmp/test.qd"},
+                "textDocument": {"uri": "file:///quadlsp-tests/test.qd"},
                 "range": {
                     "start": {"line": 5, "character": 0},
                     "end": {"line": 5, "character": 20}
@@ -776,7 +776,7 @@ class LSPFeatureTester:
             "id": 90,
             "method": "textDocument/inlayHint",
             "params": {
-                "textDocument": {"uri": "file:///tmp/test.qd"},
+                "textDocument": {"uri": "file:///quadlsp-tests/test.qd"},
                 "range": {
                     "start": {"line": 0, "character": 0},
                     "end": {"line": 100, "character": 0}
@@ -800,7 +800,7 @@ class LSPFeatureTester:
             "id": 91,
             "method": "textDocument/inlayHint",
             "params": {
-                "textDocument": {"uri": "file:///tmp/test.qd"},
+                "textDocument": {"uri": "file:///quadlsp-tests/test.qd"},
                 "range": {
                     "start": {"line": 0, "character": 0},
                     "end": {"line": 5, "character": 0}
@@ -822,7 +822,7 @@ class LSPFeatureTester:
             "id": 92,
             "method": "textDocument/inlayHint",
             "params": {
-                "textDocument": {"uri": "file:///tmp/test.qd"},
+                "textDocument": {"uri": "file:///quadlsp-tests/test.qd"},
                 "range": {
                     "start": {"line": 0, "character": 0},
                     "end": {"line": 0, "character": 0}

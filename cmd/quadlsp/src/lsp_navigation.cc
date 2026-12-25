@@ -611,7 +611,7 @@ json_t* QuadrateLSP::findGlobalInOtherFile(const std::string& uri, const std::st
 	if (filePath.empty()) {
 		return json_null();
 	}
-	for (const std::string& path : qdcli::getProgramQdFiles(filePath)) {
+	for (const std::string& path : qdcli::getProgramQdFiles(filePath, getDocumentText(uri))) {
 		const std::string otherUri = lspPathToUri(path);
 		const std::string text = getDocumentText(otherUri);
 		if (text.find(name) == std::string::npos) { // Spares parsing most files
@@ -1648,7 +1648,7 @@ void QuadrateLSP::handleDefinition(const std::string& id, const std::string& uri
 					// If still not found, search sibling files for struct definitions
 					if (json_is_null(result)) {
 						std::vector<std::string> siblings =
-								qdcli::getSiblingQdFiles(filePath, qdcli::SiblingPaths::AS_WRITTEN);
+								qdcli::getSiblingQdFiles(filePath, qdcli::SiblingPaths::AS_WRITTEN, documentText);
 						for (const auto& siblingPath : siblings) {
 							result = findDefinitionInModule(siblingPath, word, "struct");
 							if (!json_is_null(result)) {
@@ -1979,7 +1979,7 @@ void QuadrateLSP::handleRename(
 	addEdits(uri, occurrences);
 
 	// An edited file takes along the files it shares a program with, such as every program beside a helper file
-	std::vector<std::string> pending;
+	std::vector<std::pair<std::string, std::string>> pending; // Path and text
 	std::set<std::string> visited;
 	auto visit = [&](const std::string& path) { // By real path, as an editor may spell a URI in its own way
 		std::error_code ec;
@@ -1988,12 +1988,12 @@ void QuadrateLSP::handleRename(
 	const std::string filePath = lspUriToPath(uri);
 	if (!isLocal && !filePath.empty()) {
 		visit(filePath);
-		pending.push_back(filePath);
+		pending.emplace_back(filePath, documentText);
 	}
 	while (!pending.empty()) {
-		const std::string editedPath = pending.back();
+		const auto [editedPath, editedText] = pending.back();
 		pending.pop_back();
-		for (const auto& path : qdcli::getProgramQdFiles(editedPath)) {
+		for (const auto& path : qdcli::getProgramQdFiles(editedPath, editedText)) {
 			if (!visit(path)) {
 				continue;
 			}
@@ -2013,7 +2013,7 @@ void QuadrateLSP::handleRename(
 			const std::vector<NameOccurrence> found = nameOccurrences(text, groups[0], word, false);
 			if (!found.empty()) {
 				addEdits(otherUri, found);
-				pending.push_back(path);
+				pending.emplace_back(path, text);
 			}
 		}
 	}
