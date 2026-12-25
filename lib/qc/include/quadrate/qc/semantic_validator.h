@@ -5,6 +5,7 @@
 #include "ast_types.h"
 #include "type_names.h"
 #include <cctype>
+#include <cstdint>
 #include <functional>
 #include <map>
 #include <memory>
@@ -213,11 +214,18 @@ namespace Qd {
 			return mStoredErrors;
 		}
 
-		// Set minimum line number for warnings (warnings on earlier lines are suppressed)
-		// This is useful for REPL-style incremental compilation where previous code
+		// Only warn about lines `first` to `last` of the validated file, and about no other file.
+		// This is useful for REPL-style incremental compilation where the rest of the code
 		// has already been validated and we don't want to re-show warnings for it
-		void setWarningMinLine(size_t line) {
-			mWarningMinLine = line;
+		void setWarningLines(size_t first, size_t last = SIZE_MAX) {
+			mWarningFirstLine = first;
+			mWarningLastLine = last;
+		}
+
+		// Warnings already reported, shared by the validators of one program: a file checked by
+		// more than one of them has its warnings reported once. The set must outlive the validator.
+		void setReportedWarnings(std::unordered_set<std::string>* reported) {
+			mSharedWarnings = reported;
 		}
 
 		// Set additional module search paths (from -I flags)
@@ -297,9 +305,8 @@ namespace Qd {
 		void typeCheckMergedModules();
 		// Reference and type checks of one merged file, with its own `use` and `import` in scope
 		void checkMergedFile(IAstNode* root);
-		// Warns about the locals of a file's functions and tests that nothing reads. `imported` is
-		// whether the program only uses the file; one it does not own is left alone.
-		void warnUnusedLocals(const IAstNode* root, bool imported);
+		// Warns about the locals of a file's functions and tests that nothing reads
+		void warnUnusedLocals(const IAstNode* root);
 		// Reports a function, constant or var whose bare name would run a builtin instead
 		bool checkNotBuiltinName(const IAstNode* node);
 		bool checkMethodNotBuiltinName(const AstNodeFunctionDeclaration* func);
@@ -470,9 +477,11 @@ namespace Qd {
 		CastDirection checkFieldValue(const IAstNode* site, const std::string& where, const std::string& structType,
 				const std::string& fieldName, StackValueType expectedType, StackValueType actualType,
 				const std::string& actualStructType);
-		void checkMissingFields(class AstNodeStructConstruction* construct, const std::string& lookupKey,
-				const std::unordered_set<std::string>& providedFields);
-		void checkGenericDefaults(class AstNodeStructConstruction* construct, const std::string& lookupKey,
+		std::vector<std::string> missingFields(
+				const std::string& lookupKey, const std::unordered_set<std::string>& providedFields) const;
+		// `typeArgs` is the written list, `<i64>`. Returns what each default needs to fit its field.
+		std::unordered_map<std::string, CastDirection> checkGenericDefaults(const IAstNode* site,
+				const std::string& writtenName, const std::string& lookupKey, const std::string& typeArgs,
 				const std::unordered_set<std::string>& providedFields);
 		StackValueType fieldDefaultType(
 				const class AstNodeStructField* field, const std::string& module, std::string& structType);
@@ -793,7 +802,7 @@ namespace Qd {
 		// Warning count
 		size_t mWarningCount;
 
-		// Track reported errors to avoid duplicates (key: line:column:message)
+		// Track reported errors to avoid duplicates (key: file:line:column:message)
 		std::unordered_set<std::string> mReportedErrors;
 
 		// Whether warnings should be treated as errors
@@ -806,9 +815,14 @@ namespace Qd {
 		bool mStoreErrors;
 		std::vector<ErrorInfo> mStoredErrors;
 
-		// Minimum line for warnings (warnings on earlier lines are suppressed)
-		// Default is 0 (no suppression)
-		size_t mWarningMinLine;
+		// The lines of the validated file to warn about; a first line of 0 is no restriction
+		size_t mWarningFirstLine = 0;
+		size_t mWarningLastLine = SIZE_MAX;
+
+		// Whether the file being checked is one the program only uses, not the validated one
+		bool mCheckingMergedFile = false;
+
+		std::unordered_set<std::string>* mSharedWarnings = nullptr;
 
 		// Current function's type parameters (for generic functions)
 		// Set when entering a generic function, cleared when leaving

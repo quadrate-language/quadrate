@@ -2,8 +2,11 @@
 #define QD_QC_AST_NODE_ARRAY_LITERAL_H
 
 #include "ast_node.h"
+#include "ast_types.h"
 #include <memory>
 #include <string>
+#include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace Qd {
@@ -100,12 +103,23 @@ namespace Qd {
 			return mHasElementType ? "[]" + mElementType : std::string();
 		}
 
+		// What each field's default needs to fit the elements `[n]Box<f64>` builds, by field name,
+		// as AstNodeStructConstruction::defaultCast is for a `Box<f64> {}`
+		const std::unordered_map<std::string, CastDirection>& defaultCasts() const {
+			return mDefaultCasts;
+		}
+
+		void setDefaultCasts(std::unordered_map<std::string, CastDirection> casts) {
+			mDefaultCasts = std::move(casts);
+		}
+
 	private:
 		std::vector<std::unique_ptr<IAstNode>> mElements;
 		IAstNode* mParent;
 		size_t mLine;
 		size_t mColumn;
 		std::string mElementType;
+		std::unordered_map<std::string, CastDirection> mDefaultCasts;
 		bool mHasElementType;
 	};
 

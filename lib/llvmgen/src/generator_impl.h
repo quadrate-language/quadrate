@@ -744,7 +744,8 @@ namespace Qd {
 		std::string arrayMakeFunction(const std::string& elemType);
 		void callArrayMake(const std::string& elemType, llvm::Value* ctx);
 		void generateFilledArray(llvm::Value* ctx, const std::function<void()>& emitElement);
-		void generateStructFilledArray(const std::string& structName, llvm::Value* ctx);
+		void generateStructFilledArray(const std::string& structName,
+				const std::unordered_map<std::string, CastDirection>& defaultCasts, llvm::Value* ctx);
 		void generateFieldDefault(const StructLayout& layout, const FieldInfo& field, llvm::Value* ctx);
 		void generateArrayFilledArray(const std::string& elemType, llvm::Value* ctx);
 		bool isKnownStruct(const std::string& typeName);

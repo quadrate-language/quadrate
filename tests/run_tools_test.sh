@@ -549,6 +549,15 @@ quadrepl_regressions() {
         fail "redefining a function replaces it" "$(echo "$out" | tr '\n' ' ')"
     fi
 
+    # Of f and g, only the redefined f is warned about again, and no later line repeats any
+    out=$(repl 'def f(a:i64 -- y:i64) {\n1 -> q 2\n}\ndef g(b:i64 -- y:i64) { 3 }\n1 2 +\n3 +\ndef f(c:i64 -- y:i64) { 4 }\n5 f\n' || true)
+    if [ "$(echo "$out" | grep -o "Unused .*'" | tr '\n' ' ')" = \
+            "Unused parameter 'a' Unused local variable 'q' Unused parameter 'b' Unused parameter 'c' " ]; then
+        pass "a definition's warnings are reported once, when it is defined"
+    else
+        fail "a definition's warnings are reported once, when it is defined" "$(echo "$out" | tr '\n' ' ')"
+    fi
+
     out=$(repl 'const K = 7\nconst K = 8\nK print\n' || true)
     if [ "$(echo "$out" | tail -1)" = "8" ]; then pass "redefining a constant replaces it"; else
         fail "redefining a constant replaces it" "$(echo "$out" | tr '\n' ' ')"; fi

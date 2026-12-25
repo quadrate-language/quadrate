@@ -1161,20 +1161,22 @@ private:
 		if (const char* kind = declarationKind(trimmedLine)) {
 			std::vector<std::string> candidate = definitions;
 			const std::string key = declarationId(line).key;
-			bool replaced = false;
+			size_t index = candidate.size();
 			if (!key.empty()) {
-				for (auto& existing : candidate) {
-					if (declarationId(existing).key == key) {
-						existing = line;
-						replaced = true;
+				for (size_t i = 0; i < candidate.size(); i++) {
+					if (declarationId(candidate[i]).key == key) {
+						index = i;
 						break;
 					}
 				}
 			}
-			if (!replaced) {
+			const bool replaced = index < candidate.size();
+			if (replaced) {
+				candidate[index] = line;
+			} else {
 				candidate.push_back(line);
 			}
-			if (validateDefinitions(useStatements, candidate)) {
+			if (validateDefinitions(useStatements, candidate, index)) {
 				definitions = std::move(candidate);
 				printf("%s%s %s%s\n", COLOR_DIM, kind, replaced ? "redefined" : "defined", COLOR_RESET);
 			}
@@ -1238,13 +1240,25 @@ private:
 		return declarations == 1 ? id : DeclarationId{};
 	}
 
-	bool validateDefinitions(const std::vector<std::string>& uses, const std::vector<std::string>& candidate) {
+	static size_t lineCount(const std::string& text) {
+		return static_cast<size_t>(std::count(text.begin(), text.end(), '\n')) + 1;
+	}
+
+	// Warns about the definition at index `added` only: the others were when they were defined
+	bool validateDefinitions(
+			const std::vector<std::string>& uses, const std::vector<std::string>& candidate, size_t added = SIZE_MAX) {
+		size_t firstLine = SIZE_MAX;
+		size_t lastLine = SIZE_MAX;
 		std::string testSource;
 		for (const auto& use : uses) {
 			testSource += use + "\n";
 		}
-		for (const auto& definition : candidate) {
-			testSource += definition + "\n";
+		for (size_t i = 0; i < candidate.size(); i++) {
+			if (i == added) {
+				firstLine = lineCount(testSource);
+				lastLine = firstLine + lineCount(candidate[i]) - 1;
+			}
+			testSource += candidate[i] + "\n";
 		}
 		testSource += "fn __repl_validate_main__() { }\n";
 
@@ -1261,7 +1275,7 @@ private:
 		Qd::SemanticValidator validator;
 		validator.setStoreErrors(true);
 		validator.setDisplayFilename("repl");
-		validator.setWarningMinLine(SIZE_MAX);
+		validator.setWarningLines(firstLine, lastLine);
 		validator.validate(root, "repl", true, false);
 		if (validator.errorCount() > 0) {
 			for (const auto& error : validator.getErrors()) {
@@ -1398,7 +1412,10 @@ private:
 	size_t bodyLineNumber() const {
 		size_t line = 0;
 		line += useStatements.size() + (useStatements.empty() ? 0 : 1);
-		line += definitions.size() + (definitions.empty() ? 0 : 1);
+		for (const auto& definition : definitions) {
+			line += lineCount(definition);
+		}
+		line += definitions.empty() ? 0 : 1;
 		return line + 1;
 	}
 
@@ -1414,6 +1431,7 @@ private:
 		Qd::SemanticValidator validator;
 		validator.setStoreErrors(true);
 		validator.setDisplayFilename("repl");
+		validator.setWarningLines(bodyLineNumber());
 		validator.validate(root, "repl", true, false);
 
 		if (validator.finalStackFunction() != "repl_main") {
@@ -1499,7 +1517,7 @@ private:
 			const std::string failName = "repl_" + std::to_string(moduleCounter++);
 			qd_module* failMod = qd_get_module(ctx, failName.c_str());
 			qd_add_script(failMod, source.c_str());
-			qd_set_warning_min_line(failMod, bodyLineNumber());
+			qd_set_warning_min_line(failMod, SIZE_MAX); // analyseBody has warned already
 			qd_build(failMod);
 			return;
 		}

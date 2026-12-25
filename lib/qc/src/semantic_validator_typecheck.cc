@@ -886,6 +886,7 @@ namespace Qd {
 			if (value && value->type() == IAstNode::Type::ARRAY_LITERAL) {
 				auto* literal = static_cast<AstNodeArrayLiteral*>(value);
 				if (literal->hasElementType()) {
+					validateSizedArrayLiteral(literal);
 					typeCheckArraySize(literal, {});
 				} else {
 					typeCheckArrayElements(literal, {});
@@ -1534,23 +1535,20 @@ namespace Qd {
 			return;
 		}
 
-		const std::unordered_set<std::string>* fieldsWithDefaults = nullptr;
-		auto defaultsIt = mStructFieldsWithDefaults.find(resolved);
-		if (defaultsIt != mStructFieldsWithDefaults.end()) {
-			fieldsWithDefaults = &defaultsIt->second;
+		// The tables hold a generic struct under its bare name, `G` for a `G<i64>`
+		const size_t angle = resolved.find('<');
+		const std::string base = resolved.substr(0, angle);
+		std::string key = constructedStructKey(base);
+		if (key.empty()) {
+			key = base;
 		}
-		for (const auto& fieldEntry : *fieldTypes) {
-			const bool hasDefault = fieldsWithDefaults != nullptr && fieldsWithDefaults->count(fieldEntry.first) > 0;
-			if (!hasDefault) {
-				std::string errorMsg = "Missing field \'";
-				errorMsg += fieldEntry.first;
-				errorMsg += "\' in struct construction \'";
-				errorMsg += elem;
-				errorMsg += "\': \'[n]";
-				errorMsg += elem;
-				errorMsg += "\' builds n of them, so every field needs a default";
-				reportError(lit, errorMsg.c_str());
-			}
+		for (const std::string& field : missingFields(key, {})) {
+			const std::string errorMsg = "Missing field '" + field + "' in struct construction '" + elem + "': '[n]" +
+										 elem + "' builds n of them, so every field needs a default";
+			reportError(lit, errorMsg.c_str());
+		}
+		if (angle != std::string::npos) {
+			lit->setDefaultCasts(checkGenericDefaults(lit, elem, key, resolved.substr(angle), {}));
 		}
 	}
 
@@ -2893,8 +2891,12 @@ namespace Qd {
 				providedFields.insert(construct->fieldInits()[index].fieldName);
 				typeCheckFieldInit(construct, lookupKey, index, localVariables);
 			}
-			checkMissingFields(construct, lookupKey, providedFields);
-			checkGenericDefaults(construct, lookupKey, providedFields);
+			for (const std::string& field : missingFields(lookupKey, providedFields)) {
+				const std::string errorMsg = "Missing field '" + field + "' in struct construction '" + name + "'";
+				reportError(construct, errorMsg.c_str());
+			}
+			construct->setDefaultCasts(checkGenericDefaults(
+					construct, name, lookupKey, typeArgListOf(construct->typeArgs()), providedFields));
 		}
 
 		// An instantiated generic keeps its arguments (`Box<i64>`) so that its fields resolve
@@ -3284,18 +3286,16 @@ namespace Qd {
 		}
 	}
 
-	// Every field without a default has to be given
-	void SemanticValidator::checkMissingFields(AstNodeStructConstruction* construct, const std::string& lookupKey,
-			const std::unordered_set<std::string>& providedFields) {
+	// The fields of the struct under `lookupKey` that are neither provided nor have a default
+	std::vector<std::string> SemanticValidator::missingFields(
+			const std::string& lookupKey, const std::unordered_set<std::string>& providedFields) const {
 		const auto* fieldTypes = lookupStructFieldTypes(lookupKey);
 		if (fieldTypes == nullptr) {
-			return;
+			return {};
 		}
-		// Report in declaration order so the diagnostics do not follow the hash table's
-		// iteration order; fall back to alphabetical when no declaration is at hand
-		const size_t angle = lookupKey.find('<');
-		std::optional<std::vector<std::string>> ordered =
-				declaredFieldOrder(angle == std::string::npos ? lookupKey : lookupKey.substr(0, angle));
+		// In declaration order so the diagnostics do not follow the hash table's iteration
+		// order; alphabetical when no declaration is at hand
+		std::optional<std::vector<std::string>> ordered = declaredFieldOrder(lookupKey);
 		if (!ordered || ordered->size() != fieldTypes->size()) {
 			ordered.emplace();
 			for (const auto& fieldEntry : *fieldTypes) {
@@ -3304,27 +3304,25 @@ namespace Qd {
 			std::sort(ordered->begin(), ordered->end());
 		}
 		auto defaultsIt = mStructFieldsWithDefaults.find(lookupKey);
-		for (const std::string& field : *ordered) {
-			const bool hasDefault = defaultsIt != mStructFieldsWithDefaults.end() && defaultsIt->second.count(field);
-			if (!providedFields.count(field) && !hasDefault) {
-				std::string errorMsg =
-						"Missing field '" + field + "' in struct construction '" + construct->structName() + "'";
-				reportError(construct, errorMsg.c_str());
-			}
-		}
+		std::erase_if(*ordered, [&](const std::string& field) {
+			return providedFields.count(field) > 0 ||
+				   (defaultsIt != mStructFieldsWithDefaults.end() && defaultsIt->second.count(field) > 0);
+		});
+		return *ordered;
 	}
 
 	// `Box<str> {}` for a `struct Box<T> { v:T = 9 }`: the declaration takes any default for a
 	// T, so one the construction uses is checked here, against the type arguments
-	void SemanticValidator::checkGenericDefaults(AstNodeStructConstruction* construct, const std::string& lookupKey,
+	std::unordered_map<std::string, CastDirection> SemanticValidator::checkGenericDefaults(const IAstNode* site,
+			const std::string& writtenName, const std::string& lookupKey, const std::string& typeArgs,
 			const std::unordered_set<std::string>& providedFields) {
-		const AstNodeStructDeclaration* decl =
-				construct->typeArgs().empty() ? nullptr : findStructDeclaration(lookupKey);
+		std::unordered_map<std::string, CastDirection> casts;
+		const AstNodeStructDeclaration* decl = typeArgs.empty() ? nullptr : findStructDeclaration(lookupKey);
 		const auto* fieldTypes = lookupStructFieldTypes(lookupKey);
 		if (decl == nullptr || fieldTypes == nullptr) {
-			return;
+			return casts;
 		}
-		const std::string structType = lookupKey + typeArgListOf(construct->typeArgs());
+		const std::string structType = lookupKey + typeArgs;
 		const auto bindings = receiverTypeBindings(structType);
 		const size_t colon = lookupKey.rfind("::");
 		const std::string module = colon == std::string::npos ? "" : lookupKey.substr(0, colon);
@@ -3338,10 +3336,10 @@ namespace Qd {
 			// The default may name the parameter as well, `xs:[]T = []T`
 			std::string valueStructType;
 			const StackValueType valueType = fieldDefaultType(field.get(), module, valueStructType);
-			construct->setDefaultCast(field->name(),
-					checkFieldValue(construct, "struct construction '" + construct->structName() + "'", structType,
-							field->name(), typeIt->second, valueType, substituteTypeParams(valueStructType, bindings)));
+			casts[field->name()] = checkFieldValue(site, "struct construction '" + writtenName + "'", structType,
+					field->name(), typeIt->second, valueType, substituteTypeParams(valueStructType, bindings));
 		}
+		return casts;
 	}
 
 	// The type of the value a field's default leaves. `module` is the one that declares the

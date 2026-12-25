@@ -121,8 +121,8 @@ namespace Qd {
 			return it != mDefaultCasts.end() ? it->second : CastDirection::NONE;
 		}
 
-		void setDefaultCast(const std::string& fieldName, CastDirection cast) {
-			mDefaultCasts[fieldName] = cast;
+		void setDefaultCasts(std::unordered_map<std::string, CastDirection> casts) {
+			mDefaultCasts = std::move(casts);
 		}
 
 		const std::vector<std::string>& typeArgs() const {

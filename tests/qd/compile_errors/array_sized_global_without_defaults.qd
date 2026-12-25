@@ -1,0 +1,11 @@
+// Test: a global `[n]T` needs a default for every field, as one in a function does.
+struct Point {
+	x:i64
+	y:i64 = 1
+}
+
+var points = [2]Point
+
+fn main() {
+	points 0 nth <<y print nl
+}

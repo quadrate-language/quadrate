@@ -1,0 +1,18 @@
+// Test: `[n]G<T>` uses the field defaults of a generic struct, as `G<T> {}` does.
+use boxes
+
+struct Local<T> {
+	x:i64 = 6
+}
+
+var shared = [2]boxes::Box<f64>
+
+fn main() {
+	[2]boxes::Plain 0 nth <<x print nl
+	[2]boxes::Tagged<i64> 1 nth <<x print nl
+	[2]Local<str> 0 nth <<x print nl
+	boxes::inner print nl
+	// The i64 default is stored as the f64 the field holds
+	[2]boxes::Box<f64> 1 nth <<v 0.5 + print nl
+	shared 0 nth <<v 0.5 + print nl
+}

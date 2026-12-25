@@ -647,7 +647,7 @@ void qd_build(qd_module* mod) {
 		// Validated as a module, which is what dynamically loaded code is
 		Qd::SemanticValidator validator;
 		if (mod->warning_min_line > 0) {
-			validator.setWarningMinLine(mod->warning_min_line);
+			validator.setWarningLines(mod->warning_min_line);
 		}
 		validator.setIncludePaths({mod->temp_dir.string()});
 		validator.setDisplayFilename(displayName);

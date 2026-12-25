@@ -208,6 +208,13 @@ private:
 	std::chrono::steady_clock::time_point mLast = mStart;
 };
 
+// What has been warned about so far. A file can be checked more than once: a `use "file.qd"` with
+// the main source and again as a module, a module's files each beside the others.
+static std::unordered_set<std::string>& reportedWarnings() {
+	static std::unordered_set<std::string> reported;
+	return reported;
+}
+
 // Parses and validates one source the command line named, the file `name` or stdin, and adds
 // it to `parsedModules` as part of the main program. A file brings the files beside it, its
 // directory's namespace. False, with the problem reported, when it does not compile.
@@ -238,6 +245,7 @@ static bool parseMainSource(const std::string& name, const std::string& source, 
 	validator.setModuleVersionPins(opts.moduleVersions);
 	validator.setSource(source.c_str());
 	validator.setSiblingFiles(siblingFiles);
+	validator.setReportedWarnings(&reportedWarnings());
 	validator.setFreestandingMode(opts.freestanding);
 	const size_t errorCount = validator.validate(root, name.c_str(), false, opts.werror);
 	timer.step("semantic");
@@ -340,6 +348,7 @@ static bool validateModuleFile(const Options& opts, Timer& timer, const std::str
 	validator.setModuleVersionPins(opts.moduleVersions);
 	validator.setSource(source.c_str());
 	validator.setProgramDirectory(programDirectory);
+	validator.setReportedWarnings(&reportedWarnings());
 	validator.setSiblingFiles(Qd::moduleSiblings(moduleFilePath, moduleFilePaths, qdFileImportsOf));
 	validator.setFreestandingMode(opts.freestanding);
 	const size_t errorCount = validator.validate(root, moduleFilePath.c_str(), true, opts.werror);

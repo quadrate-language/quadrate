@@ -1,0 +1,8 @@
+// Test: the defaults `[n]Box<str>` uses are checked against the type arguments, as in `Box<str> {}`.
+struct Box<T> {
+	v:T = 9
+}
+
+fn main() {
+	[2]Box<str> 0 nth <<v print nl
+}

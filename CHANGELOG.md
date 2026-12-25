@@ -186,6 +186,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`[n]G<T>` ignored the field defaults of a generic struct.** `[2]m::G<i64>`, and `[2]G<i64>` for a struct of the file itself, was "Missing field" although `G<i64> {}` compiled. The defaults are now used, and checked against the type arguments as in `G<i64> {}`.
+- **A global `[n]T` of a struct with a field that has no default compiled.** `var g = [2]Point` stopped at run time, or held a wrong value. It is the compile error it is inside a function.
+- **`--werror` failed on a warning in an installed module.** An unused parameter, an implicit cast or a `switch` that misses an enum value in a module installed by quadpm or with the toolchain is not reported now, as an unused local was not.
+- **`quadc` repeated the warnings of a `use "dir/file.qd"`**, once with the main file and once as a module. Each is reported once.
+- **`quadrepl` repeated a definition's warnings after every later line.** They are reported once, when it is defined.
 - **`quadlsp`'s "Rename to '_x'" quick fix was never offered**: it looked for a message `quadlint` does not write. It is now offered for an unused local or parameter, and edits the name rather than the `->` or the type the warning points at.
 - **A `clone` of a `ct::Vec` could use freed memory.** The two shared one buffer that each reallocated and freed as its own. They still share it, counted, until one of them is written to, and the writer then takes a copy; releasing one leaves the other its elements.
 - **`len`, `nth`, `set` and `append` took a struct or a function value for an array.** They read its memory as an array header: `P len` on a struct crashed, and `len` on a `ct::Vec` gave its capacity. So did the combinators that walk an array, such as `each` and `any`. All are now compile errors, and `len` on a container points to its `length` method.

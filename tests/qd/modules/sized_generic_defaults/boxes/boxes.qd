@@ -1,0 +1,16 @@
+pub struct Plain {
+	x:i64 = 4
+}
+
+pub struct Tagged<T> {
+	x:i64 = 5
+}
+
+pub struct Box<T> {
+	v:T = 9
+}
+
+// The module's own name for its generic struct
+pub fn inner( -- r:i64) {
+	[2]Tagged<i64> 1 nth <<x
+}

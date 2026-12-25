@@ -1022,7 +1022,8 @@ namespace Qd {
 	// `[n]T` for a struct T: n distinct `T {}`. Null slots are what makes field access on an
 	// unfilled one segfault, so the zero of a struct is a constructed one. The validator has
 	// already checked that every field has a default, which is what makes `Point {}` legal.
-	void LlvmGenerator::Impl::generateStructFilledArray(const std::string& structName, llvm::Value* ctx) {
+	void LlvmGenerator::Impl::generateStructFilledArray(const std::string& structName,
+			const std::unordered_map<std::string, CastDirection>& defaultCasts, llvm::Value* ctx) {
 		const StructLayout* layoutPtr = findStructDefinition(structName);
 		if (layoutPtr == nullptr) {
 			std::cerr << "quadc: error: internal: Unknown struct type in array literal: " << structName << std::endl;
@@ -1033,6 +1034,10 @@ namespace Qd {
 		generateFilledArray(ctx, [&] {
 			for (const auto& field : layout.fields) {
 				generateFieldDefault(layout, field, ctx);
+				if (auto it = defaultCasts.find(field.name);
+						it != defaultCasts.end() && it->second != CastDirection::NONE) {
+					generateCastInstructions({it->second}, structName + "." + field.name, false, ctx);
+				}
 			}
 			generateStructConstruction(layout.name, ctx);
 		});
@@ -1062,12 +1067,12 @@ namespace Qd {
 			}
 		}
 
-		const std::string& elemType = arrayLiteral->elementType();
+		const std::string elemType = resolveTypeName(arrayLiteral->elementType());
 
 		// The two element types whose zero has to be built rather than allocated. `[]T` builds none:
 		// generating one anyway would never end for `struct Node { kids:[]Node = []Node }`.
 		if (isKnownStruct(elemType) && !sizeExpr.empty()) {
-			generateStructFilledArray(elemType, ctx);
+			generateStructFilledArray(elemType, arrayLiteral->defaultCasts(), ctx);
 			return;
 		}
 		if (isArrayType(elemType)) {

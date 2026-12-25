@@ -46,8 +46,8 @@ namespace Qd {
 
 	SemanticValidator::SemanticValidator()
 		: mFilename(nullptr), mErrorCount(0), mWarningCount(0), mWerror(false), mIsModuleFile(false),
-		  mStoreErrors(false), mWarningMinLine(0), mCurrentFunctionFallible(false), mCurrentFunctionOutputCount(0),
-		  mInLoopBody(false), mHasUnpredictableStack(false), mSource(nullptr) {
+		  mStoreErrors(false), mCurrentFunctionFallible(false), mCurrentFunctionOutputCount(0), mInLoopBody(false),
+		  mHasUnpredictableStack(false), mSource(nullptr) {
 	}
 
 	const std::unordered_map<std::string, StackValueType>* SemanticValidator::lookupStructFieldTypes(
@@ -316,12 +316,12 @@ namespace Qd {
 			return;
 		}
 
-		// Create a key for deduplication: line:column:message
-		std::string errorKey;
+		// Create a key for deduplication: file:line:column:message
+		std::string errorKey = std::string(mFilename ? mFilename : "") + ":";
 		if (node) {
-			errorKey = std::to_string(node->line()) + ":" + std::to_string(node->column()) + ":" + message;
+			errorKey += std::to_string(node->line()) + ":" + std::to_string(node->column()) + ":" + message;
 		} else {
-			errorKey = std::string("0:0:") + message;
+			errorKey += std::string("0:0:") + message;
 		}
 
 		// Skip if we've already reported this exact error
@@ -407,25 +407,37 @@ namespace Qd {
 		if (mInferringEffect > 0) {
 			return;
 		}
+		// A file the program only uses, installed by quadpm or with the toolchain, is not the
+		// user's to fix
+		if ((mIsModuleFile || mCheckingMergedFile) && mFilename && isInstalledFile(mFilename)) {
+			return;
+		}
 		// If werror is enabled, treat warnings as errors
 		if (mWerror) {
 			reportError(node, message);
 			return;
 		}
 
-		// Suppress warnings for lines before the minimum line (for REPL incremental compilation)
-		if (mWarningMinLine > 0 && node && static_cast<size_t>(node->line()) < mWarningMinLine) {
+		// Suppress warnings outside the requested lines (for REPL incremental compilation)
+		if (mWarningFirstLine > 0 && node &&
+				(mCheckingMergedFile || node->line() < mWarningFirstLine || node->line() > mWarningLastLine)) {
 			return;
 		}
 
 		// Once each: a function value written in place before a combinator has its body walked
 		// twice, on its own and where it runs
-		const std::string warningKey = "warning:" +
-									   (node ? std::to_string(node->line()) + ":" + std::to_string(node->column()) + ":"
-											 : std::string("0:0:")) +
-									   message;
-		if (!mReportedErrors.insert(warningKey).second) {
+		const std::string position = (node ? std::to_string(node->line()) + ":" + std::to_string(node->column()) + ":"
+										   : std::string("0:0:")) +
+									 message;
+		if (!mReportedErrors.insert("warning:" + std::string(mFilename ? mFilename : "") + ":" + position).second) {
 			return;
+		}
+		if (mSharedWarnings && mFilename) {
+			std::error_code ec;
+			const std::string file = std::filesystem::weakly_canonical(mFilename, ec).string();
+			if (!mSharedWarnings->insert((ec ? mFilename : file) + ":" + position).second) {
+				return;
+			}
 		}
 
 		// GCC/Clang style: filename:line:column: warning: message
@@ -726,7 +738,7 @@ namespace Qd {
 		}
 		// The `import` blocks stay in scope: a call of an imported function is typed from them
 		typeCheckFunction(root);
-		warnUnusedLocals(root, true);
+		warnUnusedLocals(root);
 
 		mImportedLibraries = savedLibraries;
 		mImportedLibraryFunctions = savedLibraryFunctions;
@@ -739,14 +751,11 @@ namespace Qd {
 		}
 	}
 
-	void SemanticValidator::warnUnusedLocals(const IAstNode* root, bool imported) {
+	void SemanticValidator::warnUnusedLocals(const IAstNode* root) {
 		const auto isGlobal = [this](const std::string& name) { return mDefinedGlobalVars.count(name) > 0; };
 		std::vector<UnusedBinding> unused = findUnusedBindings(root, isGlobal);
 		// warnUnusedParams has reported the parameters
 		std::erase_if(unused, [](const UnusedBinding& binding) { return binding.isParameter; });
-		if (unused.empty() || (imported && mFilename && isInstalledFile(mFilename))) {
-			return;
-		}
 		for (const UnusedBinding& binding : unused) {
 			reportWarning(binding.node, ("Unused local variable '" + binding.name + "'").c_str());
 		}
@@ -756,6 +765,7 @@ namespace Qd {
 		static bool debug = std::getenv("QUADC_DEBUG_MERGE") != nullptr;
 		const char* savedFilename = mFilename;
 		const char* savedSource = mSource;
+		mCheckingMergedFile = true;
 		for (const auto& filePath : mParsedModuleOrder) {
 			// Skip standard library modules (they're in share/quadrate, dist/share/quadrate, or data/quadrate on Haiku)
 			if (filePath.find("share/quadrate/") != std::string::npos ||
@@ -809,6 +819,7 @@ namespace Qd {
 				}
 			}
 		}
+		mCheckingMergedFile = false;
 		mFilename = savedFilename;
 		mSource = savedSource;
 	}
@@ -853,7 +864,7 @@ namespace Qd {
 		// Pass 3b: Type check using function signatures
 		checkGlobalInitializers(program);
 		typeCheckFunction(program);
-		warnUnusedLocals(program, isModuleFile);
+		warnUnusedLocals(program);
 
 		// Pass 3c: Type check merged module functions
 		// Merged modules (local file imports that merge into main namespace) need

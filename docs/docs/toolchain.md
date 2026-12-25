@@ -163,7 +163,7 @@ import. Integer literals stay `i64` and widen where they meet a `d128`.
 
 `quadc` warns about a parameter or a local that nothing reads, which is what a misspelt
 assignment (`5 -> countr`) makes. Start the name with `_` when it is meant to be unused, or `drop`
-the value.
+the value. No warning is given for a module installed by quadpm or with the toolchain.
 
 ## quadfmt
 

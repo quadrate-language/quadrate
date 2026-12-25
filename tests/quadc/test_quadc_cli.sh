@@ -524,6 +524,34 @@ else
     fail "an unused local in an installed module was reported" "$output"
 fi
 
+printf 'pub def f(theirs:i64 -- r:i64) {\n\t3\n}\n' > packages/their_locals/their_locals.qd
+printf 'use their_locals\nfn main() {\n\t1 their_locals::f print nl\n}\n' > use_theirs.qd
+output=$(QUADRATE_PATH="$PWD/packages" "$QUADC" --werror -r use_theirs.qd 2>&1)
+if [[ "$output" == "3" ]]; then
+    pass "an unused parameter in an installed module is not reported"
+else
+    fail "an unused parameter in an installed module was reported" "$output"
+fi
+
+# A file in another directory is checked with the main file and again as a module. The second
+# file has the same warning at the same position, and is still warned about.
+mkdir -p other_dir
+printf 'pub def one(p:i64 -- r:i64) {\n\t1 -> loc\n\t2\n}\n' > other_dir/one.qd
+printf 'pub def two(p:i64 -- r:i64) {\n\t1 -> loc\n\t3\n}\n' > other_dir/two.qd
+printf 'use "other_dir/one.qd"\nuse "other_dir/two.qd"\nfn main() {\n\t1 one 1 two + print nl\n}\n' > use_other_dir.qd
+output=$("$QUADC" -r use_other_dir.qd 2>&1)
+repeated=""
+for file in one two; do
+    for warning in "1:15: warning: Unused parameter 'p'" "2:4: warning: Unused local variable 'loc'"; do
+        [[ $(grep -cF "$file.qd:$warning" <<< "$output") -eq 1 ]] || repeated+="$file.qd:$warning "
+    done
+done
+if [[ -z "$repeated" && "$output" == *5 ]]; then
+    pass "each warning in a used file of another directory is reported once"
+else
+    fail "not reported exactly once: $repeated" "$output"
+fi
+
 # ===================================================================
 # --target reaches the clang that links
 # ===================================================================
