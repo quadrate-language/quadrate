@@ -16,37 +16,39 @@ through them.
       turned out not to need the feature.** The first was `stdlib/json`, which had no `parse` at
       all: it has one as of 2026-09-19. A JSON value is a tagged union in the abstract, but a
       `struct Value { kind:i64 … }` with a payload field per kind is what every C and Go parser
-      writes, it costs 80 bytes a node, and the `kind` tag is checked in exactly the places a
+      writes, it costs 88 bytes a node, and the `kind` tag is checked in exactly the places a
       `match` would have been. The `(value, found)` pair *was* the real cost, and it was paid off
       without the feature: the accessors are fallible (`as_int!`, `get!`) and report `ErrType`,
-      `ErrKey`, `ErrIndex`, so nothing returns a bare flag beside its value.
+      `ErrKey`, `ErrIndex`, so nothing on a `Value` returns a bare flag beside its value. (The
+      flat accessors that scan the text, `json::get_int` and its siblings, still do.)
       The second was the error channel — R24, closed 2026-09-20, see the `error` entry in
       `CHANGELOG.md` — which `stdlib/error` answered the same way and in forty lines of Quadrate:
       the control flow already exists and is enforced, and what was missing was a payload type,
       which a refcounted struct already is.
       So what is left is the spelling of 0 and 1, not a blocked use case.
       Deliberately **not** adding: interfaces/traits (generics see 5 uses, not under strain),
-      slices/iterators (`len`/`nth`/`append`/`set` over `ptr` arrays is the right level),
+      slices/iterators (`len`/`nth`/`append`/`set` over `[]T` is the right level),
       `comptime`/const-generics. Labeled `break` will bite eventually with nested `for`, but not yet.
       **Open question**: twice the concrete case dissolved on contact with a real implementation,
       and both times what replaced it was a struct with a tag field. What would a third candidate
       have to look like to survive that — and if none presents itself, is this an item or a
       preference?
 
-- [ ] **R55 -- the stack model is not carrying its weight.** Counted over `examples/`,
-      `stdlib/` and `cmd/`: 4503 `->` bindings against roughly 240 uses of every stack-shuffling
-      word combined (`drop` 122, `swap` 39, `dup` 37, `over` 18, `rot` 13, `nip` 11, `dup2` 5,
-      `pick` 2). Real code uses the stack as a calling convention and named locals for everything
-      else. That is worth deciding about deliberately, because the stack is what forced the old
-      `while` design (R54, now `while`/`until` inside `loop`) and the branch depth-matching rules
-      of §6.1.1. Either the stack words get good enough that locals become the exception, or the
-      costs of pretending get paid down.
+- [ ] **R55 -- the stack model is not carrying its weight.** Counted over `examples/` and
+      `stdlib/` (`cmd/` has no `.qd` files), comments and strings left out: 2300 `->` bindings
+      against 894 uses of every stack-shuffling word combined (`drop` 256, `dup` 228, `swap` 174,
+      `over` 60, `rot` 38, `nip` 37, `dup2` 29, `pick` 28, `drop2` 23, `rrot` 13, `tuck` 8). That
+      is under three to one, where it was nearly twenty to one when this was filed, but named
+      locals still outnumber the stack words. It is worth deciding about deliberately, because
+      the stack is what forced the old `while` design (R54, now `while`/`until` inside `loop`)
+      and the branch depth-matching rules of §6.1.1. Either the stack words get good enough that
+      locals become the exception, or the costs of pretending get paid down.
       **Decided for the stack, 2026-11-01:** stack variables, `fn { }`, builtin combinators,
       and inputs on the stack by default with `def` to bind them (`design/def.md`). What
       is left is the code: the migration kept every binding function binding, so about 1,600
-      said `def`. `quadlint`'s `needless-binding` rule found the 85 that were plainly a `fn`;
-      which of the rest read better as stack code is a per-function judgement, best made
-      module by module.
+      said `def`, and 302 still do. `quadlint`'s `needless-binding` rule finds no more that are
+      plainly a `fn`; which of the rest read better as stack code is a per-function judgement,
+      best made module by module.
 
 - [ ] **R58 -- still four spellings of 0 and of 1.** `Ok` no longer means two things: it is
       the status `0` everywhere, as a value and as a case label, since a fallible call's status
@@ -58,48 +60,53 @@ through them.
 
       `null == false == Ok == 0` keeps `p null ==` and `p false ==` indistinguishable, so a null
       check and a boolean test are the same program, and `Ok false ==` reads as nonsense while
-      being true. This is the concrete surface of the sum-type item above.
+      being true. One trap is closed: an `if` straight after a fallible call, which would read
+      the status `Ok` as false, is a compile error that asks for `ok` or `fail` first. This is
+      the concrete surface of the sum-type item above.
 
 - [ ] **R60 -- `<` carries four jobs and explicit generic instantiation misparses into one of
       them.** Comparison, generic parameter lists, `cast<T>`/`sizeof<T>`, and the `<<`/`>>`
-      field operators. The bill is paid twice: the shifts had to become the words `shl`/`shr`
-      because `<<`/`>>` were spent on field access, and a call cannot name its type arguments:
+      field operators. The bill is paid twice: the shifts had to become the words `bits::shl`
+      and `bits::shr` because `<<`/`>>` were spent on field access, and a call cannot name its
+      type arguments:
 
-          fn id<T>(x:T -- y:T) { x }
+          def id<T>(x:T -- y:T) { x }
           5 id<i64>
           // Undefined identifier 'i64'; did you mean 'id'?
-          // Type error in 'lt': Stack underflow (requires 2 values)
+          // Type error in '<': Stack underflow (requires 2 values)
 
       It parses as `id` `<` `i64` `>`. Struct construction supports `Box<i64> { ... }` and
-      function calls do not, and the failure mode names `lt`, which appears nowhere in the
-      source line.
+      function calls do not, and neither error says so.
 
 - [ ] **R61 -- `--` is both the signature separator and decrement.** `fn f(a:i64--b:i64)`
       compiles, `x--` decrements, and the two readings are distinguished only by whether the
       parser is inside a signature. With the sign that belongs to a numeric literal (§2.4),
       this makes `-` the most context-dependent character in the grammar.
 
-- [ ] **R62 -- `*T` means "nullable T", not "pointer to T", and is documented as the latter.**
+- [ ] **R62 -- `*T` means "nullable T", not "pointer to T", and is named as the latter.**
 
           struct N { v:i64 next:N  }   // N { next = null } -> expects N, got ptr
           struct N { v:i64 next:*N }   // accepted
 
       Structs are already references (§3.2.1), so `*` adds nothing pointer-shaped; what it
-      actually does is admit `null`. §5.6 calls it "Pointer type" and the difference from a
-      bare `N` is never stated. Either rename it to what it does or drop it and make nullability
-      explicit some other way.
+      actually does is admit `null`. §3.6.2 now says a `*T` field holds a `T` or `null`, but
+      §5.6 still calls it "Pointer type", and the difference from a bare `N` is not stated:
+      §3.2.1 says `null` is accepted where either is declared, which is true of a parameter
+      `n:N` and not of a field. `*T` is a field type only, so a parameter cannot say which it
+      wants. Either rename it to what it does or drop it and make nullability explicit some
+      other way.
 
-- [ ] **R64 -- string interpolation takes a bare identifier and nothing else.** The spec's own
-      §2.3.4 example does not compile:
+- [ ] **R64 -- string interpolation takes a name and nothing else.** A hole holds an identifier
+      or a module-qualified one, as §2.3.4 and Appendix A now say:
 
-          $"result={x + y}"   // Undefined identifier 'x + y'
-          $"result={x y +}"   // Undefined identifier 'x y +'
-          $"{{literal}}"      // Undefined identifier '{ and '
+          $"result={X + Y}"   // Undefined identifier 'X + Y'
+          $"result={P <<v}"   // Undefined identifier 'P <<v'
+          $"{{literal}}"      // Undefined identifier '{literal'
 
-      No field access, no calls, no arithmetic -- and no escape for a literal `{` in a `$"..."`
-      string, so a brace cannot be printed from one at all. Either the holes take expressions
-      (which Appendix A already claims) or §2.3.4 stops calling it "expression interpolation",
-      but the escape gap needs closing either way.
+      No field access, no arithmetic, no call with arguments -- and no escape for a literal `{`
+      in a `$"..."` string: `{{` opens a hole and `\{` keeps its backslash, so a brace has to
+      come in through a local holding `"{"`. Whether the holes should take expressions is open;
+      the escape gap needs closing either way.
 
 - [ ] **R65 -- four mutation conventions, one per container operation.** `>>field` returns the
       receiver; `append` returns the array; `set` returns nothing; `sort::ints` mutates in place
@@ -121,26 +128,13 @@ through them.
 Found 2026-09-21. Each of these was reproduced against `quad 0.5.0`; the programs are short
 enough to be inlined here.
 
-- [ ] **R49 -- an out-of-bounds `nth` pushes nothing and lets the program continue.** It is
-      neither a trap, nor a catchable error, nor a defined value; the stack is silently one
-      shorter and the program dies later somewhere unrelated.
-
-          [1 2 3] -> a
-          a 9 nth drop
-          "still running" print nl
-
-      gives `nth: index 9 out of bounds (length 3)` on stderr, then
-      `Fatal error in drop: Stack underflow` -- an error naming `drop`, which is not the bug.
-      `set` with a bad index prints and carries on with no corruption, which is a third
-      behaviour again. Whatever is chosen, the same choice has to hold for both.
-
-- [ ] **R50 -- three unrelated failure models for arithmetic and indexing.** `10 0 /` is a
-      compile error, `10 z /` (`0 -> z`) is a fatal uncatchable abort, `a 9 nth` is the silent
-      truncation of R49, and `panic` is the catchable one. A program cannot guard integer
-      division at all: the divisor check has to be written by hand before every `/`, because
-      the failure is not routed through the error channel that `if`/`switch`/`!`/`?` read.
-      Float division by zero is meanwhile defined as `inf` (§12.1), so the same operator has
-      a fatal case and a total case depending on operand type.
+- [ ] **R50 -- bad indexing and integer division by zero cannot be caught.** `A 9 nth`, `set`
+      with a bad index and `10 Z /` (`0 -> Z`) all abort with a clear message and a stack trace,
+      and `10 0 /` is a compile error, but `panic` is the only failure a program can catch. The
+      aborts are not routed through the error channel that `ok`/`fail`/`switch`/`!`/`?` read,
+      even inside a fallible function, so the index or divisor check has to be written by hand
+      beforehand. Float division by zero is meanwhile defined as `inf` (§12.1), so the same
+      operator has a fatal case and a total case depending on operand type.
 
 - [ ] **R51 -- a receiver method can shadow a builtin instruction, including `drop`.**
 
@@ -157,21 +151,21 @@ enough to be inlined here.
 ## Standard library
 
 - [ ] **R67 -- two array types with incompatible APIs.** Built-in `[]T` gives
-      `append`/`nth`/`len`, automatic lifetime, non-fallible, silent out-of-bounds (R49).
-      `ct::Vec<T>` gives `push!`/`get!`/`length`, manual `release`, fallible, panicking
-      out-of-bounds. Neither is a superset. A reader has to know which one they hold before
-      they can read any line that touches it.
+      `append`/`nth`/`len`, automatic lifetime, non-fallible, an uncatchable abort when out of
+      bounds (R50). `ct::Vec<T>` gives `push!`/`get!`/`length`, manual `release`, fallible, a
+      catchable `panic` when out of bounds. Neither is a superset. A reader has to know
+      which one they hold before they can read any line that touches it.
 
-- [ ] **R68 -- "length" is spelled three ways.** Built-in `len` (arrays only -- `"hi" len` is
-      a type error), `len`, and `Vec::length`/`Map::length`. Related to the array-count
-      item above, which is the same seam from the other side.
+- [ ] **R68 -- "length" is spelled two ways.** Builtin `len` for arrays and strings, and a
+      `length` method on `Vec`, `Map` and the other `ct` containers. Related to the array item
+      above, which is the same seam from the other side.
 
 - [ ] **R69 -- `sort` is monomorphic in a language that has generics.** `ints`, `ints_desc`,
       `floats`, `floats_desc`, `strings`, `strings_desc`, `is_sorted`, `is_sorted_floats`, and
-      `by`/`is_sorted_by`/`lower_bound_by` all fixed to `[]i64` -- while `hof` next door is
-      fully `<T, U>` (`map`, `filter`, `fold`, `any`, `all`, `find`). Also `sort::strings`
-      reads as the `strings` module and `sort::min`/`max` shadow the reading of
-      `math::min`/`max`.
+      `by`/`is_sorted_by`/`lower_bound_by` all fixed to `[]i64` -- while the builtin
+      combinators (`map`, `filter`, `fold`, `any`, `all`, `find`) take an array of any type.
+      Also `sort::strings` reads as the `strings` module and `sort::min`/`max` shadow the reading
+      of `math::min`/`max`.
 
 - [ ] **R70 -- generic methods use their type parameter before declaring it.**
 
@@ -192,16 +186,15 @@ The spec is stamped **0.5.0**, the release it describes. What is left is where i
 not describe it.
 
 - [ ] **R75 -- `var` has no prose section anywhere.** §5 runs 5.1 through 5.9 with no entry for
-      it; the only descriptions are the keyword list, one incidental mention in §3.1.1, and
-      `var_decl` in Appendix A. Module-level mutable state in a language with threads needs
-      initialisation order, visibility and thread-safety written down.
-
-- [ ] **R77 -- §2.3.4's interpolation examples do not compile.** See R64. Appendix A's
-      `interp_string = '$"' { character | "{" expression "}" } '"'` is wrong the same way.
+      it; what there is comes as `var_decl` in Appendix A and asides in other sections (§2.3.3 on
+      names, §3.1.1 and §3.6.2 on types, §3.5.1 on `null`, §7.7 on builtin names). Module-level
+      mutable state in a language with threads needs initialisation order, visibility and
+      thread-safety written down.
 
 ## Deferred
 
 - [ ] Package registry — searchable index instead of raw Git URLs.
-- [ ] (Stretch) Inline asm — `asm("cli; hlt")` style. Today everything privileged lives in a `.S`
-      file called via FFI, which works fine; this is quality-of-life for short sequences (port I/O,
-      halt) so kernel code can stay in `.qd`.
+- [ ] (Stretch) Inline asm — `asm("lgdt (%rdi)")` style. Port I/O, `cli`, `sti` and `hlt` are
+      words in the `sys` module now; anything else privileged (loading the GDT and IDT, interrupt
+      entry) lives in a `.S` file called via FFI, which works fine. This is quality-of-life for
+      short sequences, so kernel code can stay in `.qd`.
