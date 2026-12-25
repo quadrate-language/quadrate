@@ -1,0 +1,7 @@
+// Test: raw memory is no array; `len` read its bytes as an array header
+use mem
+
+fn main() {
+	64 mem::alloc! -> p
+	p len print nl
+}

@@ -1,0 +1,16 @@
+// Test: a struct whose type is erased is not walked as an array: its memory was read as an
+// array header
+struct S {
+	b: i64
+}
+
+fn walk<T>(x:T -- ) {
+	-> x
+	x fn { drop } each
+}
+
+fn main() {
+	S {
+		b = 1
+	} walk
+}

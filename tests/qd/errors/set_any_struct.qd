@@ -1,0 +1,15 @@
+// Test: `set` does not write into a struct that came as an `any`
+struct S {
+	b: i64
+}
+
+fn put(x:any -- ) {
+	-> x
+	x 0 5 set
+}
+
+fn main() {
+	S {
+		b = 1
+	} put
+}

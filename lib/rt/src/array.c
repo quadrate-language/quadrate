@@ -482,9 +482,26 @@ _Noreturn __attribute__((format(printf, 5, 6))) static void array_raise(
 	QDRT_FATAL(ctx, op, "%s", detail);
 }
 
+// The array a word popped as its first argument. A struct, a function value and raw memory are
+// pointers too, and where a value's type is erased (a `T`, an `any`) only the slot tells them
+// apart: taken for an array, the object's own memory was read, and written, as an array header.
+// qd_args drops the slots it reads without clearing them, so the array's is the one now just
+// above the top.
 static qd_array_t* array_arg(qd_context* ctx, const char* op, void* p, qd_stack_element_t* value) {
 	if (!p) {
 		array_raise(ctx, op, NULL, value, "Null array");
+	}
+	qd_stack_element_t slot = ctx->st->data[ctx->st->size];
+	if (slot.ptr_kind == QD_PTR_ARRAY) {
+		return (qd_array_t*)p;
+	}
+	if (slot.ptr_kind == QD_PTR_STRUCT) {
+		qdrt_release_element(&slot);
+		array_raise(ctx, op, NULL, value, "Expected an array, got a struct or function value");
+	}
+	// Native code may have pushed an array as a plain pointer
+	if (!qd_array_is_valid(p)) {
+		array_raise(ctx, op, NULL, value, "Expected an array, got raw memory");
 	}
 	return (qd_array_t*)p;
 }

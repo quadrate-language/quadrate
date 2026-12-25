@@ -1,0 +1,10 @@
+// Test: `scan` does not walk a struct's memory as an array
+struct S {
+	b: i64
+}
+
+fn main() {
+	S {
+		b = 1
+	} 0 fn { 1 == } scan drop
+}

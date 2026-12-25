@@ -2445,7 +2445,8 @@ characters and `nth` the codepoint of the character at a character index, the va
 is for an array.
 
 A struct or a function value is not an array: giving one to `append`, `set`, `nth` or `len`
-MUST be a compile error where its type is known.
+MUST be a compile error where its type is known, and a fatal error at run time where it
+is not. Raw memory given to one of them is a fatal error too.
 
 ### 12.6 Type Operations
 
