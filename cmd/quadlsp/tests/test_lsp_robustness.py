@@ -627,6 +627,47 @@ class Runner:
         self.check("renaming an input and an output of one name edits both",
                    self.ranges(rename(text, 1, 3)) == [(0, 6, 9), (0, 17, 20), (1, 2, 5)])
 
+        # A method's receiver is a local of it, declared before the method's name
+        for receiver in ("v:P", "v : P", "v:P<T>", "v:m::P", "\n  v:P"):
+            for name in ("g", "v"):
+                first = "struct P {\n  x:i64\n}\ndef (v:P) f( -- ) {\n  v drop\n}\n"
+                text = first + "def (%s) %s( -- ) {\n  v <<x drop\n  v drop\n}\n" % (receiver, name)
+                line, start = (7, 2) if "\n" in receiver else (6, 5)
+                expected = [(line, start, start + 1), (line + 1, 2, 3), (line + 2, 2, 3)]
+                what = "receiver (%s) of %s" % (receiver, name)
+                for at_line, character in ((line, start), (line + 1, 2), (line + 2, 2)):
+                    response = rename(text, at_line, character)
+                    self.check("renaming %s from line %d edits its declaration and uses" % (what, at_line),
+                               self.ranges(response) == expected, "got %r" % (response,))
+                for include in (True, False):
+                    response = self.answer([did_open(uri=uri, text=text),
+                                            self.request(2, "textDocument/references",
+                                                         self.at(uri, line + 1, 2,
+                                                                 context={"includeDeclaration": include}))], 2)
+                    self.check("references of %s honour includeDeclaration=%s" % (what, include),
+                               self.ranges(response) == expected[0 if include else 1:], "got %r" % (response,))
+                if name == "g":
+                    response = self.answer([did_open(uri=uri, text=text),
+                                            self.request(2, "textDocument/definition", self.at(uri, line + 1, 2))], 2)
+                    self.check("definition of %s covers exactly its name" % what,
+                               ((response or {}).get("result") or {}).get("range") ==
+                               {"start": {"line": line, "character": start},
+                                "end": {"line": line, "character": start + 1}}, "got %r" % (response,))
+        text = "struct P {\n  x:i64\n}\ndef (v:P) g( -- ) {\n  v drop\n}\nfn main() { P { x = 1 } g }\n"
+        self.check("renaming a method leaves its receiver",
+                   self.ranges(rename(text, 3, 10)) == [(3, 10, 11), (6, 24, 25)])
+        with tempfile.TemporaryDirectory() as directory:
+            for name in ("main.qd", "other.qd"):
+                with open(os.path.join(directory, name), "w") as f:
+                    f.write("def (v:P) %s( -- ) {\n  v drop\n}\n" % name[0])
+            main_uri = "file://" + os.path.join(directory, "main.qd")
+            response = self.answer([did_open(uri=main_uri, text="def (v:P) m( -- ) {\n  v drop\n}\n"),
+                                    self.request(2, "textDocument/rename",
+                                                 dict(self.at(main_uri, 1, 2), newName="zz"))], 2)
+            changes = ((response or {}).get("result") or {}).get("changes") or {}
+            self.check("renaming a receiver leaves sibling files alone", list(changes) == [main_uri],
+                       "got %r" % (response,))
+
         # A struct is renamed wherever a type names it, `@` marking each place
         for kind in ("@", "[]@", "[][]@", "[ ] @", "*@", "[]*@", "ct::Vec<@>", "ct::Vec<[]@>", "Two< @ , []@ >",
                      "Two<Two<@,PP>,@>", "fn(@ -- )", "fn(P:@, b:[]@ -- @)", "[]fn(fn(@ -- P:i64) -- @)",

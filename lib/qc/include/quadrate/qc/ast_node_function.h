@@ -226,6 +226,20 @@ namespace Qd {
 			mHasReceiver = true;
 		}
 
+		// Where the receiver's name is written, counted as line() and column() are; 0 if unknown
+		size_t receiverLine() const {
+			return mReceiverLine;
+		}
+
+		size_t receiverColumn() const {
+			return mReceiverColumn;
+		}
+
+		void setReceiverPosition(size_t line, size_t column) {
+			mReceiverLine = line;
+			mReceiverColumn = column;
+		}
+
 	private:
 		static std::vector<std::string> itemsOf(
 				const std::vector<std::unique_ptr<IAstNode>>& params, const std::string& variable) {
@@ -260,6 +274,8 @@ namespace Qd {
 		std::string mReceiverType;
 		std::vector<std::string> mReceiverTypeParams;
 		bool mHasReceiver = false;
+		size_t mReceiverLine = 0;
+		size_t mReceiverColumn = 0;
 	};
 }
 

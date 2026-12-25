@@ -207,6 +207,8 @@ namespace Qd {
 		std::string receiverName;
 		std::string receiverType;
 		std::vector<std::string> receiverTypeParams;
+		size_t receiverLine = 0;
+		size_t receiverColumn = 0;
 		bool hasReceiver = false;
 
 		char32_t token = u8t_scanner_scan(scanner);
@@ -224,6 +226,7 @@ namespace Qd {
 			}
 			size_t n;
 			receiverName = u8t_scanner_token_text(scanner, &n);
+			tokenPosition(scanner, src, &receiverLine, &receiverColumn);
 
 			// Expect ':'
 			token = u8t_scanner_scan(scanner);
@@ -315,6 +318,7 @@ namespace Qd {
 		// Set receiver if present
 		if (hasReceiver) {
 			func->setReceiver(receiverName, receiverType, receiverTypeParams);
+			func->setReceiverPosition(receiverLine, receiverColumn);
 		}
 
 		// Check for generic type parameters: fn name<T, U>(...)

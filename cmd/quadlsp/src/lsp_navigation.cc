@@ -221,7 +221,16 @@ static std::vector<std::pair<size_t, bool>> nodeNameOffsets(
 	};
 
 	switch (node->type()) {
-	case Qd::IAstNode::Type::FUNCTION_DECLARATION:
+	case Qd::IAstNode::Type::FUNCTION_DECLARATION: {
+		Qd::AstNodeFunctionDeclaration* func = static_cast<Qd::AstNodeFunctionDeclaration*>(node);
+		if (local && func->hasReceiver() && func->receiverName() == name) {
+			size_t offset = offsetOfPosition(text, func->receiverLine() - 1, func->receiverColumn() - 1);
+			add(findNameOnLine(text, offset, name), true);
+		} else {
+			add(findNameOnLine(text, base, name), true);
+		}
+		break;
+	}
 	case Qd::IAstNode::Type::STRUCT_DECLARATION:
 	case Qd::IAstNode::Type::ENUM_DECLARATION:
 	case Qd::IAstNode::Type::CONSTANT_DECLARATION:
@@ -370,7 +379,8 @@ void QuadrateLSP::findIdentifiersInNode(Qd::IAstNode* node, const std::string& t
 	// Check if this node is a function declaration matching our target
 	if (node->type() == Qd::IAstNode::Type::FUNCTION_DECLARATION) {
 		Qd::AstNodeFunctionDeclaration* funcDecl = static_cast<Qd::AstNodeFunctionDeclaration*>(node);
-		if (funcDecl->name() == targetName) {
+		bool isReceiver = includeParameters && funcDecl->hasReceiver() && funcDecl->receiverName() == targetName;
+		if (funcDecl->name() == targetName || isReceiver) {
 			results.push_back(node);
 		}
 	}
@@ -460,7 +470,10 @@ Qd::AstNodeFunctionDeclaration* QuadrateLSP::findContainingFunction(Qd::IAstNode
 		}
 		if (node->type() == Qd::IAstNode::Type::FUNCTION_DECLARATION) {
 			Qd::AstNodeFunctionDeclaration* funcDecl = static_cast<Qd::AstNodeFunctionDeclaration*>(node);
-			bool startsBefore = funcDecl->line() < line || (funcDecl->line() == line && funcDecl->column() <= column);
+			// A method starts at its receiver, which is written before its name
+			size_t startLine = funcDecl->hasReceiver() ? funcDecl->receiverLine() : funcDecl->line();
+			size_t startColumn = funcDecl->hasReceiver() ? funcDecl->receiverColumn() : funcDecl->column();
+			bool startsBefore = startLine < line || (startLine == line && startColumn <= column);
 			bool later = !best || funcDecl->line() > best->line() ||
 						 (funcDecl->line() == best->line() && funcDecl->column() > best->column());
 			if (funcDecl->body() && startsBefore && later) {
@@ -482,6 +495,10 @@ bool QuadrateLSP::isLocalVariableOrParameter(Qd::IAstNode* funcNode, const std::
 	}
 
 	Qd::AstNodeFunctionDeclaration* func = static_cast<Qd::AstNodeFunctionDeclaration*>(funcNode);
+
+	if (func->hasReceiver() && func->receiverName() == name) {
+		return true;
+	}
 
 	// Check input parameters
 	for (const auto& param : func->inputParameters()) {
@@ -1220,6 +1237,10 @@ void QuadrateLSP::handleDefinition(const std::string& id, const std::string& uri
 										result = makeNameLocation(uri, documentText, param.get(), word);
 									}
 								}
+							}
+							if (json_is_null(result) && func->hasReceiver() && func->receiverName() == word) {
+								result = makeNameLocationAt(
+										uri, documentText, func->receiverLine(), func->receiverColumn(), word);
 							}
 						}
 					}
