@@ -754,6 +754,35 @@ class Runner:
         text = "struct P {\n  x:i64\n}\ndef f([]P -- P) {\n  0 nth\n}\n"
         self.check("renaming a struct edits unnamed parameters",
                    self.ranges(rename(text, 0, 7)) == [(0, 7, 8), (3, 8, 9), (3, 13, 14)])
+        for form in ("type Ps = []@", "type Fs = fn(P:@, b:[]@ -- ..P)", "type P2 = Two< @ , []@ >",
+                     "var g:[]@ = [1]@", "pub var g:[] @ = [1]@", "var g = [2]@", "var P2:[]P2 = []\nvar h:*@ = null",
+                     "var g:@ = @ { x = 1 }", "var g:B<@> = null // P\nvar h:i64 = 1",
+                     "fn f() {\n  [3]@ drop [] @ { x = 1 } drop drop\n}", "fn f() {\n  [ [1 2] len ][]@ drop\n}",
+                     "fn f() {\n  [1 /* ]P */]m::Two<@,m::P> drop\n}", "fn f() {\n  [@ { x = 1 }] drop\n}",
+                     "struct Q {\n  v:[]@ = [1]@\n}",
+                     "fn f() {\n  B<@> { v = @ { x = 1 } } drop\n}",
+                     "fn f() {\n  m::Two< []@ , B<@>> { v = [1]@ w = m::B<fn(P:@ -- @)> { } } drop\n}",
+                     "fn f() {\n  @<@> { } drop B<m::P> { } drop\n}",
+                     "import \"l.so\" as \"l\" {\n  fn q(a:[]@ @ -- P:B<@>)\n  pub fn r( -- *@)!\n}"):
+            marked = "// \u00e5\nstruct @ {\n  x:i64\n}\n%s\n" % form
+            expected = []
+            for number, line in enumerate(marked.split("\n")):
+                parts = line.split("@")
+                column = 0
+                for part in parts[:-1]:
+                    column += len(part)
+                    expected.append((number, column, column + 1))
+                    column += 1
+            text = marked.replace("@", "P")
+            response = rename(text, 1, 7)
+            self.check("renaming a struct edits it in %r" % text, self.ranges(response) == expected,
+                       "got %r" % (response,))
+            line, character = expected[-1][:2]
+            response = self.answer([did_open(uri=uri, text=text),
+                                    self.request(2, "textDocument/references",
+                                                 self.at(uri, line, character, context={"includeDeclaration": True}))], 2)
+            self.check("references from the last use in %r" % text, self.ranges(response) == expected,
+                       "got %r" % (response,))
         text = "struct P {\n  x:i64\n}\ndef f(P:[]P -- ) {\n  P drop\n}\n"
         self.check("renaming a parameter leaves the struct of its name in its type",
                    self.ranges(rename(text, 4, 2)) == [(3, 6, 7), (4, 2, 3)])

@@ -607,6 +607,8 @@ namespace Qd {
 			}
 			if (!elementType.empty()) {
 				arrNode->setElementType(elementType);
+				tokenPosition(scanner, src, &line, &column);
+				arrNode->setElementTypePosition(line, column);
 			}
 
 			return arrNode;

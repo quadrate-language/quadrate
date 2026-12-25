@@ -70,6 +70,21 @@ namespace Qd {
 			mHasExplicitType = explicitType;
 		}
 
+		// Where the last token of the written type is, counted as line() and column() are; 0 if
+		// no type is written. The node itself is recorded at the end of its initializer.
+		size_t typeLine() const {
+			return mTypeLine;
+		}
+
+		size_t typeColumn() const {
+			return mTypeColumn;
+		}
+
+		void setTypePosition(size_t line, size_t column) {
+			mTypeLine = line;
+			mTypeColumn = column;
+		}
+
 		// Optional AST initializer — used for struct construction
 		// (`var p = Point { x = 1 y = 2 }`). When present, codegen emits a
 		// null pointer for the LLVM global and a module-init sequence that
@@ -93,6 +108,8 @@ namespace Qd {
 		std::string mSourceExpr;
 		bool mIsPublic;
 		bool mHasExplicitType = true;
+		size_t mTypeLine = 0;
+		size_t mTypeColumn = 0;
 		std::unique_ptr<IAstNode> mInitializerNode;
 	};
 }

@@ -97,6 +97,21 @@ namespace Qd {
 			return mElementType;
 		}
 
+		// Where the last token of the element type is, counted as line() and column() are; 0 if
+		// unknown. The node itself is recorded at its '['.
+		size_t elementTypeLine() const {
+			return mElementTypeLine;
+		}
+
+		size_t elementTypeColumn() const {
+			return mElementTypeColumn;
+		}
+
+		void setElementTypePosition(size_t line, size_t column) {
+			mElementTypeLine = line;
+			mElementTypeColumn = column;
+		}
+
 		// The array type this literal produces when it declares one: `[10]i64` is an `[]i64`.
 		// Empty for the element form, whose type has to be inferred from the elements instead.
 		std::string declaredArrayType() const {
@@ -121,6 +136,8 @@ namespace Qd {
 		std::string mElementType;
 		std::unordered_map<std::string, CastDirection> mDefaultCasts;
 		bool mHasElementType;
+		size_t mElementTypeLine = 0;
+		size_t mElementTypeColumn = 0;
 	};
 
 } // namespace Qd

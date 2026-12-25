@@ -199,6 +199,8 @@ namespace Qd {
 
 		std::string typeName;
 		bool hasExplicitType = false;
+		size_t typeLine = 0;
+		size_t typeColumn = 0;
 
 		token = u8t_scanner_scan(scanner);
 		if (token == ':') {
@@ -208,6 +210,7 @@ namespace Qd {
 				return;
 			}
 			hasExplicitType = true;
+			tokenPosition(scanner, src, &typeLine, &typeColumn);
 			token = u8t_scanner_scan(scanner);
 		}
 
@@ -330,6 +333,7 @@ namespace Qd {
 		auto* varDecl = new AstNodeGlobalVar(varName, typeName, value.c_str(), isPublic);
 		varDecl->setSourceExpr(sourceExpr);
 		varDecl->setHasExplicitType(hasExplicitType);
+		varDecl->setTypePosition(typeLine, typeColumn);
 		if (structInit) {
 			varDecl->setInitializerNode(structInit);
 		} else if (valueInit) {

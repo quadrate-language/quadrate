@@ -11,6 +11,7 @@
 #include <quadrate/cli/file_utils.h>
 #include <quadrate/qc/ast.h>
 #include <quadrate/qc/ast_node_anonymous_function.h>
+#include <quadrate/qc/ast_node_array_literal.h>
 #include <quadrate/qc/ast_node_constant.h>
 #include <quadrate/qc/ast_node_enum.h>
 #include <quadrate/qc/ast_node_field_access.h>
@@ -27,6 +28,7 @@
 #include <quadrate/qc/ast_node_struct_construction.h>
 #include <quadrate/qc/ast_node_struct_declaration.h>
 #include <quadrate/qc/ast_node_struct_field.h>
+#include <quadrate/qc/ast_node_type_alias.h>
 #include <quadrate/qc/ast_node_use.h>
 #include <sstream>
 
@@ -206,6 +208,28 @@ static std::vector<size_t> typeNameOffsets(
 	return offsets;
 }
 
+// The `<...>` of a construction, spelled as the parser spells a type's; empty without type arguments
+static std::string typeArgumentList(const Qd::AstNodeStructConstruction* construction) {
+	std::string list;
+	for (const std::string& typeArg : construction->typeArgs()) {
+		list += (list.empty() ? "<" : ",") + typeArg;
+	}
+	return list.empty() ? list : list + ">";
+}
+
+// Offset of the '>' that closes the first '<' at or after `from`
+static size_t findTypeArgumentsEnd(const std::string& text, size_t from) {
+	size_t depth = 0;
+	for (size_t pos = text.find('<', from); pos < text.size(); pos++) {
+		if (text[pos] == '<') {
+			depth++;
+		} else if (text[pos] == '>' && --depth == 0) {
+			return pos;
+		}
+	}
+	return std::string::npos;
+}
+
 // Byte offsets of every place `node` spells `name`, from the node's recorded
 // position. Declarations of parameters and struct fields are recorded at the
 // last token of the type, so their names are searched for backwards from there.
@@ -220,6 +244,11 @@ static std::vector<std::pair<size_t, bool>> nodeNameOffsets(
 	auto add = [&](size_t offset, bool declaration) {
 		if (offset != std::string::npos) {
 			offsets.push_back({offset, declaration});
+		}
+	};
+	auto addTypeUses = [&](size_t lastToken, const std::string& type) {
+		for (size_t offset : typeNameOffsets(text, lastToken, type, name)) {
+			add(offset, false);
 		}
 	};
 
@@ -247,9 +276,7 @@ static std::vector<std::pair<size_t, bool>> nodeNameOffsets(
 		if (local) {
 			add(findNameBeforeColon(text, base, name), true);
 		} else {
-			for (size_t offset : typeNameOffsets(text, base, param->typeString(), name)) {
-				add(offset, false);
-			}
+			addTypeUses(base, param->typeString());
 		}
 		break;
 	}
@@ -258,8 +285,24 @@ static std::vector<std::pair<size_t, bool>> nodeNameOffsets(
 		if (field->name() == name) {
 			add(findNameBeforeColon(text, base, name), true);
 		}
-		for (size_t offset : typeNameOffsets(text, base, field->typeName(), name)) {
-			add(offset, false);
+		addTypeUses(base, field->typeName());
+		break;
+	}
+	case Qd::IAstNode::Type::TYPE_ALIAS_DECLARATION:
+		addTypeUses(base, static_cast<Qd::AstNodeTypeAlias*>(node)->targetType());
+		break;
+	case Qd::IAstNode::Type::GLOBAL_VAR_DECLARATION: {
+		Qd::AstNodeGlobalVar* var = static_cast<Qd::AstNodeGlobalVar*>(node);
+		if (var->typeLine() > 0) {
+			addTypeUses(offsetOfPosition(text, var->typeLine() - 1, var->typeColumn() - 1), var->typeName());
+		}
+		break;
+	}
+	case Qd::IAstNode::Type::ARRAY_LITERAL: {
+		Qd::AstNodeArrayLiteral* array = static_cast<Qd::AstNodeArrayLiteral*>(node);
+		if (array->elementTypeLine() > 0) {
+			addTypeUses(offsetOfPosition(text, array->elementTypeLine() - 1, array->elementTypeColumn() - 1),
+					array->elementType());
 		}
 		break;
 	}
@@ -267,6 +310,10 @@ static std::vector<std::pair<size_t, bool>> nodeNameOffsets(
 		Qd::AstNodeStructConstruction* construction = static_cast<Qd::AstNodeStructConstruction*>(node);
 		if (construction->structName() == name) {
 			add(findNameOnLine(text, base, name), false);
+		}
+		const std::string typeArgs = typeArgumentList(construction);
+		if (!typeNameIndexes(typeArgs, name).empty()) {
+			addTypeUses(findTypeArgumentsEnd(text, base), typeArgs);
 		}
 		size_t searchFrom = base + construction->structName().size();
 		for (const auto& fieldInit : construction->fieldInits()) {
@@ -475,11 +522,31 @@ namespace {
 				auto* construction = static_cast<Qd::AstNodeStructConstruction*>(node);
 				const auto& inits = construction->fieldInits();
 				addIf(construction->structName() == mName ||
+								!typeNameIndexes(typeArgumentList(construction), mName).empty() ||
 								std::any_of(inits.begin(), inits.end(),
 										[&](const auto& init) { return init.fieldName == mName; }),
 						node, GLOBAL);
 				break;
 			}
+			case Qd::IAstNode::Type::TYPE_ALIAS_DECLARATION:
+				addIfInType(static_cast<Qd::AstNodeTypeAlias*>(node)->targetType(), node);
+				break;
+			case Qd::IAstNode::Type::GLOBAL_VAR_DECLARATION:
+				addIfInType(static_cast<Qd::AstNodeGlobalVar*>(node)->typeName(), node);
+				break;
+			case Qd::IAstNode::Type::ARRAY_LITERAL:
+				addIfInType(static_cast<Qd::AstNodeArrayLiteral*>(node)->elementType(), node);
+				break;
+			case Qd::IAstNode::Type::IMPORT_STATEMENT:
+				// The imported functions are not child nodes
+				for (const auto& func : static_cast<Qd::AstNodeImport*>(node)->functions()) {
+					for (const auto* params : {&func->inputParameters, &func->outputParameters}) {
+						for (const auto& param : *params) {
+							addIfInType(param->typeString(), param.get());
+						}
+					}
+				}
+				break;
 			case Qd::IAstNode::Type::FIELD_ACCESS:
 				addIf(static_cast<Qd::AstNodeFieldAccess*>(node)->fieldName() == mName, node, GLOBAL);
 				break;
@@ -506,7 +573,7 @@ namespace {
 			for (const auto* params : {&func->inputParameters(), &func->outputParameters()}) {
 				for (const auto& node : *params) {
 					auto* param = static_cast<Qd::AstNodeParameter*>(node.get());
-					addIf(!typeNameIndexes(param->typeString(), mName).empty(), param, GLOBAL);
+					addIfInType(param->typeString(), param);
 					if (param->name() == mName) {
 						mGroups[own].push_back(param);
 						// The names of outputs, and of a `fn`'s inputs, are documentation
@@ -536,6 +603,10 @@ namespace {
 			if (matches) {
 				mGroups[group].push_back(node);
 			}
+		}
+
+		void addIfInType(const std::string& type, Qd::IAstNode* node) {
+			addIf(!typeNameIndexes(type, mName).empty(), node, GLOBAL);
 		}
 
 		const std::string& mName;
