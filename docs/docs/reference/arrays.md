@@ -77,6 +77,9 @@ reference; if another local, field or array still holds the value, it stays aliv
 Arr free
 ```
 
+On a struct with a `release` method, call `release` instead: `free` does not run it, and the compiler
+[warns](../reference.md#free).
+
 ---
 
 ## Creating arrays

@@ -624,6 +624,15 @@ namespace Qd {
 		// Given a concrete type like Box<i64>, returns the registered type like Box<T> if method exists
 		std::string findMethodStructType(const std::string& concreteType, const std::string& methodName) const;
 
+		// Warn when `free` is given a struct whose `release` method it leaves out
+		void warnFreeSkipsRelease(const IAstNode* node, const std::string& type);
+
+		// The `release` method of a struct type, or null when it has none
+		const AstNodeFunctionDeclaration* findReleaseMethod(const std::string& type) const;
+
+		// Whether everything a struct holds goes with its last reference, as a `ct::Vec`'s does
+		bool ownsOnlyCountedStorage(const std::string& type) const;
+
 		// Report an error (gcc/clang style)
 		void reportError(const char* message);
 		void reportError(const IAstNode* node, const char* message);

@@ -537,6 +537,39 @@ else
     fail "--werror did not make an unused local an error (exit $status)" "$output"
 fi
 
+# ===================================================================
+# `free` on a struct with a `release` method is a warning, and an error with --werror
+# ===================================================================
+printf 'use thread\n\nfn main() {\n\tthread::mutex_new! -> m\n\tm free\n}\n' > free_mutex.qd
+printf 'struct Conn { fd:i64 }\nfn (c:Conn) release() { }\nfn main() {\n\tConn { fd = 1 } -> c\n\tc free\n}\n' > free_own.qd
+for case in "free_mutex thread::Mutex" "free_own Conn"; do
+    read -r file type <<< "$case"
+    message="'free' on '$type' does not run its 'release' method; use 'release'"
+    output=$("$QUADC" -r "$file.qd" 2>&1)
+    status=$?
+    if [[ $status -eq 0 && $(grep -cF "$file.qd:5:4: warning: $message" <<< "$output") -eq 1 ]]; then
+        pass "'free' on a $type is warned about once"
+    else
+        fail "'free' on a $type was not warned about once (exit $status)" "$output"
+    fi
+    output=$("$QUADC" --werror "$file.qd" -o free_out 2>&1)
+    status=$?
+    if [[ $status -ne 0 && ! -e free_out && "$output" == *"$file.qd:5:4: error: $message"* ]]; then
+        pass "--werror makes 'free' on a $type an error"
+    else
+        fail "--werror did not make 'free' on a $type an error (exit $status)" "$output"
+    fi
+    rm -f free_out
+done
+printf 'use ct\nuse mem\nfn main() {\n\tct::Vec<i64> {} 1 push! -> v\n\tv free\n\t[1 2] -> a\n\ta free\n\t8 mem::alloc! mem::free\n}\n' > free_silent.qd
+output=$("$QUADC" --werror -r free_silent.qd 2>&1)
+status=$?
+if [[ $status -eq 0 && -z "$output" ]]; then
+    pass "'free' on a ct::Vec or an array, and mem::free, are not warned about"
+else
+    fail "'free' on a ct::Vec or an array, or mem::free, was reported (exit $status)" "$output"
+fi
+
 # A module of the program's own is warned about; one quadpm installed is not the user's to fix
 mkdir -p own_locals packages/their_locals packages/_namespaces
 printf 'pub fn f( -- r:i64) {\n\t1 -> own\n\t2\n}\n' > own_locals/own_locals.qd

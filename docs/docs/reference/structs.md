@@ -246,6 +246,10 @@ what the word does to its callers' structs, so it is a compile error. The words 
 arrays, such as `len`, `neg`, `append` and `set`, mean nothing on a struct, and a method may be
 called one of those. The [specification](../specification.md#74-methods) lists them.
 
+A struct that owns something the language does not count, such as raw memory or a handle, lets go of it
+in a method called `release`. The builtin `free` does not run that method, so the compiler warns about
+`free` on a struct that has one.
+
 ---
 
 ## Generic structs

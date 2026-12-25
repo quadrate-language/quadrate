@@ -1064,6 +1064,89 @@ TEST(ModuleEnumSwitchIsJudged) {
 	ASSERT(complete.empty(), "covering every variant should not warn");
 }
 
+// The warnings about `free` skipping a `release`, as "line:column message"
+static std::vector<std::string> freeWarnings(const std::string& src, const std::string& module = "") {
+	const std::filesystem::path dir =
+			std::filesystem::temp_directory_path() / ("qd_free_release_" + std::to_string(std::random_device{}()));
+	std::filesystem::create_directories(dir / "res");
+	std::filesystem::create_directories(dir / "mem");
+	std::ofstream(dir / "res" / "module.qd") << module;
+	std::ofstream(dir / "mem" / "module.qd") << "pub struct Slots { base:ptr }\n"
+												"pub def free(address:ptr -- ) { address drop }\n";
+	Qd::Ast ast;
+	Qd::IAstNode* root = ast.generate(src.c_str(), false, nullptr);
+	Qd::SemanticValidator validator;
+	validator.setStoreErrors(true);
+	validator.validate(root, (dir / "main.qd").string().c_str(), false, /*werror=*/true);
+	std::filesystem::remove_all(dir);
+	std::vector<std::string> found;
+	for (const Qd::ErrorInfo& e : validator.getErrors()) {
+		found.push_back(std::to_string(e.line) + ":" + std::to_string(e.column) + " " + e.message);
+	}
+	return found;
+}
+
+static std::string freeWarning(const std::string& at, const std::string& type) {
+	return at + " 'free' on '" + type + "' does not run its 'release' method; use 'release'";
+}
+
+TEST(FreeSkippingReleaseWarns) {
+	const std::string conn = "struct Conn { fd:i64 }  fn (c:Conn) release() { }\n";
+	const std::string box = "struct Box<T> { v:T }  fn (b:Box<T>) release<T>() { }\n";
+	using Warnings = std::vector<std::string>;
+	ASSERT((freeWarnings(conn + "fn main() { Conn { fd = 1 } free }\n") == Warnings{freeWarning("2:29", "Conn")}),
+			"a struct with a release method");
+	ASSERT((freeWarnings(box + "fn main() { Box<i64> { v = 1 } free }\n") == Warnings{freeWarning("2:32", "Box<i64>")}),
+			"a generic struct");
+	ASSERT((freeWarnings(conn + "type C = Conn\ndef f(c:C -- ) { c free }\nfn main() { Conn { fd = 1 } f }\n") ==
+				   Warnings{freeWarning("3:20", "Conn")}),
+			"through an alias");
+	ASSERT((freeWarnings(conn + "fn main() {\n[1 2] fn { drop Conn { fd = 1 } free } each\n}\n") ==
+				   Warnings{freeWarning("3:33", "Conn")}),
+			"once, in a body that is checked twice");
+	ASSERT((freeWarnings(conn + "fn main() {\nConn { fd = 1 } -> c\ndefer { c free }\n}\n") ==
+				   Warnings{freeWarning("4:11", "Conn")}),
+			"in a defer");
+}
+
+TEST(FreeSkippingReleaseWarnsForModuleStruct) {
+	const std::string res = "pub struct Res { fd:i64 = 0 }\npub fn (r:Res) release() { }\n"
+							"pub struct Plain { n:i64 = 0 }\n";
+	using Warnings = std::vector<std::string>;
+	ASSERT((freeWarnings("use res\nfn main() { res::Res {} free }\n", res) ==
+				   Warnings{freeWarning("2:25", "res::Res")}),
+			"an imported struct");
+	ASSERT(freeWarnings("use res\nfn main() { res::Plain {} free }\n", res).empty(), "no release method");
+	// Same name, different struct
+	ASSERT(freeWarnings("use res\nstruct Res { n:i64 }\nfn main() { Res { n = 1 } free }\n", res).empty(),
+			"the module's release is not the program's struct's");
+	ASSERT(freeWarnings("use res\nstruct Plain { n:i64 }\nfn (p:Plain) release() { }\n"
+						"fn main() { res::Plain {} free }\n",
+				   res)
+					.empty(),
+			"the program's release is not the module's struct's");
+}
+
+TEST(FreeThatSkipsNothingIsClean) {
+	ASSERT(freeWarnings("struct P { x:i64 }\nfn main() { P { x = 1 } free }\n").empty(), "no release method");
+	ASSERT(freeWarnings("struct P { x:i64 }\nfn (p:P) release() { }\nfn main() { []P free [1 2] free }\n").empty(),
+			"an array, even of such structs");
+	ASSERT(freeWarnings("use mem\nfn main() { null mem::free }\n").empty(), "mem::free");
+	ASSERT(freeWarnings("struct P { x:i64 }\nfn (p:P) release() { p free }\nfn main() { P { x = 1 } release }\n")
+					.empty(),
+			"release freeing its own struct");
+}
+
+TEST(FreeOfCountedStorageIsClean) {
+	// As `ct::Vec`: `mem::Slots` goes with the last reference, so nothing is skipped
+	const std::string slots = "use mem\nstruct V { data:*mem::Slots = null len:i64 = 0 }\n"
+							  "fn (v:V) release() { }\nfn main() { V {} free }\n";
+	ASSERT(freeWarnings(slots).empty(), "counted storage");
+	const std::string raw = "use mem\nstruct V { data:*mem::Slots = null raw:ptr = null }\n"
+							"fn (v:V) release() { }\nfn main() { V {} free }\n";
+	ASSERT(freeWarnings(raw).size() == 1, "raw memory beside it");
+}
+
 TEST(NonEnumScopedArmsAreClean) {
 	// `io::ErrNotFound` is a module constant, not an enum variant.
 	auto w = validateCodeWarnings("def f(c:i64 -- ) { c switch { 1 { } 2 { } _ { } } }\n"

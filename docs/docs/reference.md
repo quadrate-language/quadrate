@@ -722,6 +722,18 @@ Releases an array's or a struct's reference, freeing it when it was the last; fr
 Arr free
 ```
 
+`free` does not run a struct's `release` method, so what that method would let go of, such as the lock
+behind a `thread::Mutex`, leaks. The compiler warns when the struct's type has one, and `--werror`
+makes it an error:
+
+```text
+warning: 'free' on 'thread::Mutex' does not run its 'release' method; use 'release'
+```
+
+After `release` there is no need for `free`: the struct itself goes with its last reference. There is
+no warning for a struct such as `ct::Vec`, which keeps its storage in a `mem::Slots` and so lets go of
+it with the last reference, `release` or not.
+
 
 ---
 

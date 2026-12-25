@@ -12,6 +12,7 @@
 #include <vector>
 
 #include <quadrate/qc/ast_node.h>
+#include <quadrate/qc/ast_node_function.h>
 #include <quadrate/qc/ast_node_instruction.h>
 #include <quadrate/qc/ast_node_literal.h>
 #include <quadrate/qc/instructions.h>
@@ -402,6 +403,9 @@ namespace Qd {
 				reportErrorConditional(node, errorMsg.c_str(), reportErrors);
 				return;
 			}
+			if (reportErrors && !structTypeStack.empty()) {
+				warnFreeSkipsRelease(node, structTypeStack.back());
+			}
 			// Pop the pointer
 			typeStack.pop_back();
 			// Pop struct type as well
@@ -413,6 +417,87 @@ namespace Qd {
 		// Unhandled instruction — mark stack as unpredictable
 		// so the function output validation is skipped
 		mHasUnpredictableStack = true;
+	}
+
+	void SemanticValidator::warnFreeSkipsRelease(const IAstNode* node, const std::string& type) {
+		const std::string resolved = resolveTypeAliasChain(type);
+		const AstNodeFunctionDeclaration* release = findReleaseMethod(resolved);
+		// `release` itself may end by freeing the struct
+		if (release == nullptr || release->body() == mCurrentFunctionBody || ownsOnlyCountedStorage(resolved)) {
+			return;
+		}
+		reportWarning(node, ("'free' on '" + resolved + "' does not run its 'release' method; use 'release'").c_str());
+	}
+
+	const AstNodeFunctionDeclaration* SemanticValidator::findReleaseMethod(const std::string& type) const {
+		const std::string base = typeBaseName(type);
+		const AstNodeStructDeclaration* structDecl = findStructDeclaration(base);
+		auto methodsIt = mStructMethodDecls.find(findMethodStructType(type, "release"));
+		if (structDecl == nullptr || methodsIt == mStructMethodDecls.end()) {
+			return nullptr;
+		}
+		const AstNodeFunctionDeclaration* release = methodsIt->second.at("release");
+
+		// Methods are found by the struct's bare name too, so this may be the `release` of a struct
+		// of the same name in another module: the struct it was declared for has to be this one.
+		const size_t colon = base.rfind("::");
+		const std::string bareName = colon == std::string::npos ? base : base.substr(colon + 2);
+		bool inModule = false;
+		for (const auto& [moduleStruct, decl] : mModuleStructDeclarations) {
+			const size_t at = moduleStruct.rfind("::");
+			if (at == std::string::npos || moduleStruct.compare(at + 2, std::string::npos, bareName) != 0) {
+				continue;
+			}
+			auto it = mStructMethodDecls.find(moduleStruct);
+			if (it == mStructMethodDecls.end()) {
+				continue;
+			}
+			auto methodIt = it->second.find("release");
+			if (methodIt == it->second.end() || methodIt->second != release) {
+				continue;
+			}
+			if (decl == structDecl) {
+				return release;
+			}
+			inModule = true;
+		}
+		if (inModule) {
+			return nullptr;
+		}
+		auto ownIt = mStructDeclarations.find(bareName);
+		return ownIt != mStructDeclarations.end() && ownIt->second == structDecl ? release : nullptr;
+	}
+
+	// `mem::Slots` is storage for a container that needs no `release`: it is cleared and freed with
+	// the last reference to it. A struct built on it is let go of in full by `free`, unless it also
+	// holds raw memory or a struct with a `release` of its own.
+	bool SemanticValidator::ownsOnlyCountedStorage(const std::string& type) const {
+		const std::string base = typeBaseName(type);
+		auto it = mStructFieldStructTypes.find(base);
+		if (it == mStructFieldStructTypes.end() && base.find("::") == std::string::npos) {
+			// A method's signature names its struct without the module: `reset` on a `ct::Vec<i64>`
+			// returns a `Vec<T>`
+			const AstNodeStructDeclaration* structDecl = findStructDeclaration(base);
+			for (const auto& [moduleStruct, decl] : mModuleStructDeclarations) {
+				if (decl == structDecl) {
+					it = mStructFieldStructTypes.find(moduleStruct);
+					break;
+				}
+			}
+		}
+		if (it == mStructFieldStructTypes.end()) {
+			return false;
+		}
+		bool hasSlots = false;
+		for (const auto& [field, fieldType] : it->second) {
+			const std::string held = resolveTypeAliasChain(fieldType);
+			if (held == "mem::Slots") {
+				hasSlots = true;
+			} else if (held == "ptr" || findReleaseMethod(held) != nullptr) {
+				return false;
+			}
+		}
+		return hasSlots;
 	}
 
 	// Binary arithmetic operations: add, sub, mul, div
