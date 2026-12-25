@@ -398,10 +398,13 @@ namespace Qd {
 
 		// Parse iterator name (required)
 		std::string iteratorName = "it"; // Default for error recovery
+		size_t iteratorLine = 0;
+		size_t iteratorColumn = 0;
 		if (token == U8T_IDENTIFIER) {
 			size_t n;
 			const char* text = u8t_scanner_token_text(scanner, &n);
 			iteratorName = std::string(text, n);
+			tokenPosition(scanner, src, &iteratorLine, &iteratorColumn);
 			token = u8t_scanner_scan(scanner);
 		} else {
 			errorReporter->reportError(scanner, "Expected iterator name after 'for' (e.g., 'for i {')");
@@ -412,6 +415,7 @@ namespace Qd {
 			// Recovery: create empty for statement and synchronize
 			AstNodeForStatement* forStmt = new AstNodeForStatement();
 			forStmt->setIteratorName(iteratorName);
+			forStmt->setIteratorPosition(iteratorLine, iteratorColumn);
 			setNodePosition(forStmt, scanner, src);
 			AstNodeBlock* body = new AstNodeBlock();
 			setNodePosition(body, scanner, src);
@@ -423,6 +427,7 @@ namespace Qd {
 
 		AstNodeForStatement* forStmt = new AstNodeForStatement();
 		forStmt->setIteratorName(iteratorName);
+		forStmt->setIteratorPosition(iteratorLine, iteratorColumn);
 		setNodePosition(forStmt, scanner, src);
 		AstNodeBlock* body = new AstNodeBlock();
 		setNodePosition(body, scanner, src);

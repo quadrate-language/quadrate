@@ -196,6 +196,8 @@ namespace Qd {
 			return;
 		}
 		std::string varName(u8t_scanner_token_text(scanner, &n));
+		size_t nameLine, nameColumn;
+		tokenPosition(scanner, src, &nameLine, &nameColumn);
 
 		std::string typeName;
 		bool hasExplicitType = false;
@@ -333,6 +335,7 @@ namespace Qd {
 		auto* varDecl = new AstNodeGlobalVar(varName, typeName, value.c_str(), isPublic);
 		varDecl->setSourceExpr(sourceExpr);
 		varDecl->setHasExplicitType(hasExplicitType);
+		varDecl->setNamePosition(nameLine, nameColumn);
 		varDecl->setTypePosition(typeLine, typeColumn);
 		if (structInit) {
 			varDecl->setInitializerNode(structInit);
@@ -438,6 +441,8 @@ namespace Qd {
 			return;
 		}
 		std::string name(u8t_scanner_token_text(scanner, &n));
+		size_t nameLine, nameColumn;
+		tokenPosition(scanner, src, &nameLine, &nameColumn);
 		if (u8t_scanner_scan(scanner) != '=') {
 			errorReporter->reportError(scanner, "Expected '=' after constant name");
 			return;
@@ -446,6 +451,7 @@ namespace Qd {
 		if (!value.empty()) {
 			AstNodeConstant* constDecl = new AstNodeConstant(name, value.c_str(), isPublic);
 			setNodePosition(constDecl, scanner, src);
+			constDecl->setNamePosition(nameLine, nameColumn);
 			addToProgram(program, constDecl);
 		}
 	}

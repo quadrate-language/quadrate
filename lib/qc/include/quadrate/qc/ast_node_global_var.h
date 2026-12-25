@@ -70,6 +70,21 @@ namespace Qd {
 			mHasExplicitType = explicitType;
 		}
 
+		// Where the name is, counted as line() and column() are. The node itself is recorded
+		// at the end of its initializer.
+		size_t nameLine() const {
+			return mNameLine;
+		}
+
+		size_t nameColumn() const {
+			return mNameColumn;
+		}
+
+		void setNamePosition(size_t line, size_t column) {
+			mNameLine = line;
+			mNameColumn = column;
+		}
+
 		// Where the last token of the written type is, counted as line() and column() are; 0 if
 		// no type is written. The node itself is recorded at the end of its initializer.
 		size_t typeLine() const {
@@ -108,6 +123,8 @@ namespace Qd {
 		std::string mSourceExpr;
 		bool mIsPublic;
 		bool mHasExplicitType = true;
+		size_t mNameLine = 0;
+		size_t mNameColumn = 0;
 		size_t mTypeLine = 0;
 		size_t mTypeColumn = 0;
 		std::unique_ptr<IAstNode> mInitializerNode;

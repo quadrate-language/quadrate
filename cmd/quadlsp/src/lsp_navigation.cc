@@ -16,7 +16,9 @@
 #include <quadrate/qc/ast_node_enum.h>
 #include <quadrate/qc/ast_node_field_access.h>
 #include <quadrate/qc/ast_node_field_set.h>
+#include <quadrate/qc/ast_node_for.h>
 #include <quadrate/qc/ast_node_function.h>
+#include <quadrate/qc/ast_node_function_pointer.h>
 #include <quadrate/qc/ast_node_global_var.h>
 #include <quadrate/qc/ast_node_identifier.h>
 #include <quadrate/qc/ast_node_import.h>
@@ -265,6 +267,32 @@ static size_t findTypeArgumentsEnd(const std::string& text, size_t from) {
 	return std::string::npos;
 }
 
+// Byte offsets of each `{name}`, or with `scoped` of the `name` in each `{module::name}`, of the interpolated
+// string whose opening quote is at `quote`. The parser records all that the string expands to at the quote.
+static std::vector<size_t> interpolatedNameOffsets(
+		const std::string& text, size_t quote, const std::string& name, bool scoped) {
+	const bool afterScope = scoped && name.find("::") == std::string::npos;
+	std::vector<size_t> offsets;
+	for (size_t pos = quote + 1; pos < text.size() && text[pos] != '"'; pos++) {
+		if (text[pos] == '\\') {
+			pos++;
+		} else if (text[pos] == '{') {
+			const size_t end = text.find('}', pos);
+			if (end == std::string::npos) {
+				break;
+			}
+			const std::string expression = text.substr(pos + 1, end - pos - 1);
+			const size_t separator = expression.find("::");
+			const size_t start = afterScope && separator != std::string::npos ? separator + 2 : 0;
+			if ((!afterScope || start > 0) && expression.compare(start, std::string::npos, name) == 0) {
+				offsets.push_back(pos + 1 + start);
+			}
+			pos = end;
+		}
+	}
+	return offsets;
+}
+
 // Byte offsets of every place `node` spells `name`, from the node's recorded
 // position. Declarations of parameters and struct fields are recorded at the
 // last token of the type, so their names are searched for backwards from there.
@@ -279,6 +307,12 @@ static std::vector<std::pair<size_t, bool>> nodeNameOffsets(
 	auto add = [&](size_t offset, bool declaration) {
 		if (offset != std::string::npos) {
 			offsets.push_back({offset, declaration});
+		}
+	};
+	auto addAt = [&](size_t line, size_t column, bool declaration) {
+		const size_t offset = line > 0 ? offsetOfPosition(text, line - 1, column - 1) : text.size();
+		if (nameAtOffset(text, offset, name)) {
+			add(offset, declaration);
 		}
 	};
 	auto addTypeUses = [&](size_t lastToken, const std::string& type) {
@@ -307,9 +341,26 @@ static std::vector<std::pair<size_t, bool>> nodeNameOffsets(
 	}
 	case Qd::IAstNode::Type::STRUCT_DECLARATION:
 	case Qd::IAstNode::Type::ENUM_DECLARATION:
-	case Qd::IAstNode::Type::CONSTANT_DECLARATION:
 		add(findNameOnLine(text, base, name), true);
 		break;
+	case Qd::IAstNode::Type::CONSTANT_DECLARATION: {
+		Qd::AstNodeConstant* constant = static_cast<Qd::AstNodeConstant*>(node);
+		addAt(constant->nameLine(), constant->nameColumn(), true);
+		break;
+	}
+	case Qd::IAstNode::Type::FOR_STATEMENT: {
+		Qd::AstNodeForStatement* loop = static_cast<Qd::AstNodeForStatement*>(node);
+		addAt(loop->iteratorLine(), loop->iteratorColumn(), true);
+		break;
+	}
+	case Qd::IAstNode::Type::FUNCTION_POINTER_REFERENCE: {
+		// Recorded at the `&`
+		const size_t offset = text.find_first_not_of(" \t\r\n", base + 1);
+		if (offset != std::string::npos && nameAtOffset(text, offset, name)) {
+			add(offset, false);
+		}
+		break;
+	}
 	case Qd::IAstNode::Type::LOCAL:
 		add(findNameForward(text, name, base, lineEndOfOffset(text, base)), true);
 		break;
@@ -335,6 +386,10 @@ static std::vector<std::pair<size_t, bool>> nodeNameOffsets(
 		break;
 	case Qd::IAstNode::Type::GLOBAL_VAR_DECLARATION: {
 		Qd::AstNodeGlobalVar* var = static_cast<Qd::AstNodeGlobalVar*>(node);
+		addAt(var->nameLine(), var->nameColumn(), true);
+		if (var->sourceExpr() == name) { // A constant, which has no node of its own
+			addAt(var->line(), var->column(), false);
+		}
 		if (var->typeLine() > 0) {
 			addTypeUses(offsetOfPosition(text, var->typeLine() - 1, var->typeColumn() - 1), var->typeName());
 		}
@@ -381,7 +436,11 @@ static std::vector<std::pair<size_t, bool>> nodeNameOffsets(
 		break;
 	}
 	case Qd::IAstNode::Type::SCOPED_IDENTIFIER: {
-		if (name.find("::") != std::string::npos) {
+		if (base < text.size() && text[base] == '"') {
+			for (size_t offset : interpolatedNameOffsets(text, base, name, true)) {
+				add(offset, false);
+			}
+		} else if (name.find("::") != std::string::npos) {
 			add(findNameOnLine(text, base, name), false);
 		} else {
 			size_t separator = text.find("::", base);
@@ -393,6 +452,12 @@ static std::vector<std::pair<size_t, bool>> nodeNameOffsets(
 		break;
 	}
 	default:
+		if (base < text.size() && text[base] == '"') {
+			for (size_t offset : interpolatedNameOffsets(text, base, name, false)) {
+				add(offset, false);
+			}
+			break;
+		}
 		add(findNameOnLine(text, base, name), false);
 		break;
 	}
@@ -522,6 +587,15 @@ namespace {
 				return;
 			}
 			case Qd::IAstNode::Type::FOR_STATEMENT:
+				if (static_cast<Qd::AstNodeForStatement*>(node)->iteratorName() == mName) {
+					// Hides an outer variable of the name in the body, also from a `->` there
+					const size_t iterator = newGroup();
+					mGroups[iterator].push_back(node);
+					size_t inner = iterator;
+					walkChildren(node, iterator, inner);
+					return;
+				}
+				[[fallthrough]];
 			case Qd::IAstNode::Type::LOOP_STATEMENT:
 			case Qd::IAstNode::Type::SWITCH_STATEMENT:
 			case Qd::IAstNode::Type::IF_STATEMENT:
@@ -533,11 +607,11 @@ namespace {
 			case Qd::IAstNode::Type::LOCAL: {
 				const auto& names = static_cast<Qd::AstNodeLocal*>(node)->names();
 				if (std::find(names.begin(), names.end(), mName) != names.end()) {
-					// A store to a global binds nothing
+					// A store to a global binds nothing, and reaches it past a variable of the name
 					if (!mIsGlobalVar) {
 						binding = own;
 					}
-					mGroups[binding].push_back(node);
+					mGroups[mIsGlobalVar ? GLOBAL : own].push_back(node);
 				}
 				return;
 			}
@@ -574,8 +648,18 @@ namespace {
 			case Qd::IAstNode::Type::TYPE_ALIAS_DECLARATION:
 				addIfInType(static_cast<Qd::AstNodeTypeAlias*>(node)->targetType(), node);
 				break;
-			case Qd::IAstNode::Type::GLOBAL_VAR_DECLARATION:
-				addIfInType(static_cast<Qd::AstNodeGlobalVar*>(node)->typeName(), node);
+			case Qd::IAstNode::Type::CONSTANT_DECLARATION:
+				addIf(static_cast<Qd::AstNodeConstant*>(node)->name() == mName, node, GLOBAL);
+				break;
+			case Qd::IAstNode::Type::GLOBAL_VAR_DECLARATION: {
+				auto* var = static_cast<Qd::AstNodeGlobalVar*>(node);
+				addIf(var->name() == mName || var->sourceExpr() == mName ||
+								!typeNameIndexes(var->typeName(), mName).empty(),
+						node, GLOBAL);
+				break;
+			}
+			case Qd::IAstNode::Type::FUNCTION_POINTER_REFERENCE:
+				addIf(static_cast<Qd::AstNodeFunctionPointerReference*>(node)->functionName() == mName, node, GLOBAL);
 				break;
 			case Qd::IAstNode::Type::ARRAY_LITERAL:
 				addIfInType(static_cast<Qd::AstNodeArrayLiteral*>(node)->elementType(), node);
@@ -592,6 +676,9 @@ namespace {
 				break;
 			case Qd::IAstNode::Type::FIELD_ACCESS:
 				addIf(static_cast<Qd::AstNodeFieldAccess*>(node)->fieldName() == mName, node, GLOBAL);
+				break;
+			case Qd::IAstNode::Type::FIELD_SET:
+				addIf(static_cast<Qd::AstNodeFieldSet*>(node)->fieldName() == mName, node, GLOBAL);
 				break;
 			default:
 				break;

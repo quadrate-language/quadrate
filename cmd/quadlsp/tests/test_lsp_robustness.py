@@ -707,7 +707,36 @@ class Runner:
                 "struct P { foo:i64 }\ndef (@:P) g( -- P) { P { foo = @ <<foo } }\n",
                 "def g(@:i64 -- ) { @ m::foo }\n",
                 "def (@:P) g( -- ) { @ m::foo }\n",
-                "struct P { @:i64 }\ndef g(foo:P -- P) { foo <<@ drop P { @ = 1 } }\n"):
+                "struct P { @:i64 }\ndef g(foo:P -- P) { foo <<@ drop P { @ = 1 } }\n",
+                "struct P { @:i64 }\ndef g(foo:P -- P) { foo 1 >>@ <<@ drop P { @ = 1 } }\n",
+                # A pointer to a function, which no variable of the name hides
+                "fn @() { }\nfn main() { &@ call @ }\n",
+                "fn @() { }\nvar f:fn( -- ) = &@\nfn main() { 1 -> foo foo drop & @ call }\n",
+                "fn foo() { }\nfn main() { &foo -> @ @ call }\n",
+                # Constants and globals
+                "const @ = 1\nfn main() { @ drop }\n",
+                "pub const @ = \"foo\"\nvar a = @\nvar b:str = @ fn main() { @ drop }\n",
+                "const @ =\n  1 const b = 2\nstruct P { v:i64 = @ }\nfn main() { 1 switch { @ { } _ { } } }\n",
+                "var @ = 1\nfn main() { 2 -> @ @ drop }\n",
+                "pub var @:str = \"foo\" var b = \"foo\"\nfn main() { @ drop }\n",
+                "var @:[]i64 =\n  [1]i64\nfn main() { @ drop }\n",
+                "var @ = 1\ndef f(foo:i64 -- ) { foo -> @ foo drop }\nfn main() { @ f }\n",
+                "var foo = 1\ndef f(@:i64 -- ) { @ -> foo @ drop }\nfn main() { foo f }\n",
+                # The iterator of a `for` hides what is outside the loop
+                "fn main() { 0 3 1 for @ { @ drop } }\n",
+                "fn main() { 0 3 1 for\n  @\n  { @ if { @ drop } fn { @ drop } call } }\n",
+                "fn main() { 1 -> @ 0 3 1 for foo { foo drop } @ drop }\n",
+                "fn main() { 1 -> foo 0 3 1 for @ { @ drop 2 -> @ @ drop } foo drop }\n",
+                "fn main() { 0 3 1 for foo { foo drop } 0 3 1 for @ { @ drop } }\n",
+                "fn main() { 0 3 1 for @ { 0 3 1 for foo { foo drop } @ drop } }\n",
+                "fn main() { 0 3 1 for foo { 0 3 1 for @ { @ drop } foo drop } }\n",
+                "fn @() { }\nfn main() { 0 3 1 for foo { foo drop } @ }\n",
+                "var @ = 1\nfn main() { 0 3 1 for foo { foo -> @ } @ drop }\n",
+                # In an interpolated string only the names in braces are uses
+                "fn main() { 1 -> @ $\"foo {@} \\\"{@} \\{foo} {m::foo} {a} {@}\" drop $\"{@}\" drop }\n",
+                "fn main() { 1 -> @\n  $\"{a}\n  {@}\" drop @ drop }\n",
+                "const @ = 1\nfn main() { $\"{@}{@}\" drop 0 3 1 for foo { $\"{foo}{foo}\" drop } }\n",
+                "fn main() { 0 3 1 for @ { $\"{@} {@}\" drop } }\n"):
             expected = []
             for number, line in enumerate(marked.split("\n")):
                 column = 0

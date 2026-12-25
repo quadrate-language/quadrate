@@ -40,9 +40,26 @@ namespace Qd {
 			return mIteratorName;
 		}
 
+		// Where the iterator's name is, counted as line() and column() are. The node itself is recorded
+		// at the `{` of its body.
+		size_t iteratorLine() const {
+			return mIteratorLine;
+		}
+
+		size_t iteratorColumn() const {
+			return mIteratorColumn;
+		}
+
+		void setIteratorPosition(size_t line, size_t column) {
+			mIteratorLine = line;
+			mIteratorColumn = column;
+		}
+
 	private:
 		std::unique_ptr<IAstNode> mBody;
 		std::string mIteratorName;
+		size_t mIteratorLine = 0;
+		size_t mIteratorColumn = 0;
 	};
 }
 
