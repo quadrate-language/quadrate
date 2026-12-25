@@ -597,6 +597,8 @@ namespace Qd {
 
 		const char* name = u8t_scanner_token_text(scanner, &n);
 		std::string aliasName(name);
+		size_t nameLine, nameColumn;
+		tokenPosition(scanner, src, &nameLine, &nameColumn);
 
 		// Expect '='
 		token = u8t_scanner_scan(scanner);
@@ -617,6 +619,7 @@ namespace Qd {
 
 		auto alias = std::make_unique<AstNodeTypeAlias>(aliasName, targetType, isPublic);
 		setNodePosition(alias.get(), scanner, src);
+		alias->setNamePosition(nameLine, nameColumn);
 		return alias.release();
 	}
 

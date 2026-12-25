@@ -382,9 +382,12 @@ static std::vector<std::pair<size_t, bool>> nodeNameOffsets(
 		addTypeUses(base, field->typeName());
 		break;
 	}
-	case Qd::IAstNode::Type::TYPE_ALIAS_DECLARATION:
-		addTypeUses(base, static_cast<Qd::AstNodeTypeAlias*>(node)->targetType());
+	case Qd::IAstNode::Type::TYPE_ALIAS_DECLARATION: {
+		Qd::AstNodeTypeAlias* alias = static_cast<Qd::AstNodeTypeAlias*>(node);
+		addAt(alias->nameLine(), alias->nameColumn(), true);
+		addTypeUses(base, alias->targetType());
 		break;
+	}
 	case Qd::IAstNode::Type::GLOBAL_VAR_DECLARATION: {
 		Qd::AstNodeGlobalVar* var = static_cast<Qd::AstNodeGlobalVar*>(node);
 		addAt(var->nameLine(), var->nameColumn(), true);
@@ -696,9 +699,11 @@ namespace {
 						node, GLOBAL);
 				break;
 			}
-			case Qd::IAstNode::Type::TYPE_ALIAS_DECLARATION:
-				addIfInType(static_cast<Qd::AstNodeTypeAlias*>(node)->targetType(), node);
+			case Qd::IAstNode::Type::TYPE_ALIAS_DECLARATION: {
+				auto* alias = static_cast<Qd::AstNodeTypeAlias*>(node);
+				addIf(alias->name() == mName || !typeNameIndexes(alias->targetType(), mName).empty(), node, GLOBAL);
 				break;
+			}
 			case Qd::IAstNode::Type::CONSTANT_DECLARATION:
 				addIf(static_cast<Qd::AstNodeConstant*>(node)->name() == mName, node, GLOBAL);
 				break;

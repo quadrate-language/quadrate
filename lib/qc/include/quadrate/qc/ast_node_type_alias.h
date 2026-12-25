@@ -56,6 +56,21 @@ namespace Qd {
 			return mIsPublic;
 		}
 
+		// Where the name is, counted as line() and column() are. The node itself is recorded
+		// at the end of its target type.
+		size_t nameLine() const {
+			return mNameLine;
+		}
+
+		size_t nameColumn() const {
+			return mNameColumn;
+		}
+
+		void setNamePosition(size_t line, size_t column) {
+			mNameLine = line;
+			mNameColumn = column;
+		}
+
 	private:
 		std::string mName;
 		std::string mTargetType;
@@ -63,6 +78,8 @@ namespace Qd {
 		IAstNode* mParent;
 		size_t mLine;
 		size_t mColumn;
+		size_t mNameLine = 0;
+		size_t mNameColumn = 0;
 	};
 }
 

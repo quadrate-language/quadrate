@@ -722,6 +722,11 @@ class Runner:
                 "var @:[]i64 =\n  [1]i64\nfn main() { @ drop }\n",
                 "var @ = 1\ndef f(foo:i64 -- ) { foo -> @ foo drop }\nfn main() { @ f }\n",
                 "var foo = 1\ndef f(@:i64 -- ) { @ -> foo @ drop }\nfn main() { foo f }\n",
+                # A type alias, wherever a type names it
+                "type @ = i64\ndef f(a:@ -- ) { a drop }\n",
+                "pub type @ =\n  []i64 type b = fn(@ -- []@)\nstruct P { v:@ }\nvar g:@ = [1]i64\n",
+                "// \u00e5 foo\n/* foo */ type @ = ct::Vec<m::foo>\ndef f(foo:@ -- a:@) { foo }\n",
+                "type foo = i64\ndef f(@:foo -- ) { @ drop }\n",
                 # The iterator of a `for` hides what is outside the loop
                 "fn main() { 0 3 1 for @ { @ drop } }\n",
                 "fn main() { 0 3 1 for\n  @\n  { @ if { @ drop } fn { @ drop } call } }\n",
