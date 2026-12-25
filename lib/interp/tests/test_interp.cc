@@ -490,7 +490,25 @@ namespace {
 		return 0;
 	}
 
+	// As compiled code calling back in does: a frame of its own, an evaluation, then a fatal error
+	int nativeEvalThenRaise(qd_context* ctx, void* userdata) {
+		qd_push_call(ctx, "native", "native.qd", 1);
+		qd_interp_eval(static_cast<qd_interp*>(userdata), "1 drop");
+		qd_fatal_raise(ctx, "native", "raised");
+	}
+
 } // namespace
+
+TEST(NestedEvaluationKeepsTheOuterCallDepth) {
+	qd_interp* interp = qd_interp_create(256);
+	qd_interp_register(interp, "raise", "( -- )", nativeEvalThenRaise, interp);
+
+	ASSERT(!qd_interp_eval(interp, "raise"), "the native's fatal error is caught");
+	ASSERT(std::strstr(qd_interp_error(interp), "raised") != nullptr, "with its message");
+	ASSERT(qd_interp_context(interp)->call_stack_depth == 0, "and its frame is off the call stack");
+
+	qd_interp_destroy(interp);
+}
 
 TEST(NestedEvaluationLeavesTheCallerAlone) {
 	qd_interp* interp = qd_interp_create(256);

@@ -1161,6 +1161,40 @@ TEST(RecoveryCatchesFatalError) {
 	qd_free_context(ctx);
 }
 
+// A function that raises never reaches its qd_pop_call; unwinding has to undo the push
+TEST(RecoveryRestoresCallDepth) {
+	qd_context* ctx = qd_create_context(64);
+	qd_push_call(ctx, "host", "host.qd", 1);
+
+	for (volatile int i = 0; i < 4; i++) {
+		if (setjmp(*qd_recovery_buf(ctx)) == 0) {
+			qd_recovery_arm(ctx);
+			qd_push_call(ctx, "outer", "gone.qd", 1);
+			qd_push_call(ctx, "inner", "gone.qd", 2);
+			if (i % 2 == 0) {
+				qd_fatal_raise(ctx, "test", "raised");
+			}
+			qd_fatal_recover(ctx, "test", "raised");
+		}
+		ASSERT_EQ((int)ctx->call_stack_depth, 1, "only the frame below the recovery point is left");
+	}
+
+	qd_free_context(ctx);
+}
+
+TEST(CallNullFunctionValue) {
+	qd_context* ctx = qd_create_context(64);
+	qd_push_p(ctx, NULL);
+
+	if (setjmp(*qd_recovery_buf(ctx)) == 0) {
+		qd_recovery_arm(ctx);
+		qd_call(ctx);
+	}
+	ASSERT_STR_EQ("call: NULL function value", qd_error_message(ctx), "a null is not called raw memory");
+
+	qd_free_context(ctx);
+}
+
 // Each push onto a full stack raises, where it used to return -2 that callers ignored
 static void push_expect_overflow(int kind) {
 	qd_context* ctx = qd_create_context(1);

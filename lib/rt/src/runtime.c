@@ -74,6 +74,7 @@ jmp_buf* qd_recovery_buf(qd_context* ctx) {
 void qd_recovery_arm(qd_context* ctx) {
 	if (ctx != NULL) {
 		ctx->recovery_armed = true;
+		ctx->recovery_call_depth = ctx->call_stack_depth;
 	}
 }
 
@@ -87,6 +88,14 @@ bool qd_recovery_armed(const qd_context* ctx) {
 	return ctx != NULL && ctx->recovery_armed;
 }
 
+// The functions between the raise and the recovery point never reach their qd_pop_call
+_Noreturn static void recovery_unwind(qd_context* ctx, const char* message) {
+	qd_set_error_msg(ctx, message);
+	ctx->recovery_armed = false;
+	ctx->call_stack_depth = ctx->recovery_call_depth;
+	longjmp(ctx->recovery_buf, 1);
+}
+
 _Noreturn void qdrt_fatal_raise(qd_context* ctx, const char* op, const char* fmt, ...) {
 	char detail[384];
 	va_list args;
@@ -97,9 +106,7 @@ _Noreturn void qdrt_fatal_raise(qd_context* ctx, const char* op, const char* fmt
 	if (ctx != NULL && ctx->recovery_armed) {
 		char message[448];
 		snprintf(message, sizeof(message), "%s: %s", op, detail);
-		qd_set_error_msg(ctx, message);
-		ctx->recovery_armed = false;
-		longjmp(ctx->recovery_buf, 1);
+		recovery_unwind(ctx, message);
 	}
 
 	// What the program printed came before the failure, so it goes out first
@@ -123,9 +130,7 @@ void qd_fatal_recover(qd_context* ctx, const char* op, const char* detail) {
 	} else {
 		snprintf(message, sizeof(message), "%s", detail);
 	}
-	qd_set_error_msg(ctx, message);
-	ctx->recovery_armed = false;
-	longjmp(ctx->recovery_buf, 1);
+	recovery_unwind(ctx, message);
 }
 
 _Noreturn void qd_fatal_raise(qd_context* ctx, const char* op, const char* fmt, ...) {
@@ -715,6 +720,10 @@ int qd_call(qd_context* ctx) {
 	if (err != QD_STACK_OK) {
 		QDRT_FATAL(ctx, "call", "Stack underflow");
 	}
+	// An unfilled `[n]fn(...)` entry: a null has no kind, so it would pass for raw memory below
+	if (val.type == QD_STACK_TYPE_PTR && val.value.p == NULL) {
+		QDRT_FATAL(ctx, "call", "NULL function value");
+	}
 	// A function value is a struct; raw memory is not one, and calling it would jump into data
 	if (val.type != QD_STACK_TYPE_PTR || val.ptr_kind != QD_PTR_STRUCT) {
 		QDRT_FATAL(ctx, "call", "Expected a function value, got %s",
@@ -1186,6 +1195,7 @@ qd_context* qd_create_context(size_t stack_size) {
 			return NULL;
 		}
 		ctx->recovery_armed = false;
+		ctx->recovery_call_depth = 0;
 		ctx->natives = NULL;
 		ctx->error_code = 0;
 		ctx->has_error = 0;
@@ -1235,6 +1245,7 @@ qd_context* qd_clone_context(const qd_context* src) {
 
 	/* Copy error state */
 	ctx->recovery_armed = false;
+	ctx->recovery_call_depth = 0;
 	ctx->natives = NULL;
 	ctx->error_code = src->error_code;
 	ctx->has_error = src->has_error;

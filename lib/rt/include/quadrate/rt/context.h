@@ -83,6 +83,9 @@ typedef struct {
 #if __STDC_HOSTED__
 	jmp_buf recovery_buf; ///< Armed by qd_recovery_arm()
 	bool recovery_armed;  ///< Whether a fatal error unwinds instead of exiting
+	/// call_stack_depth at qd_recovery_arm(), restored on unwinding. Whoever saves and
+	/// restores recovery_buf to nest recovery points saves and restores this with it.
+	size_t recovery_call_depth;
 #endif
 
 	/**

@@ -1014,17 +1014,41 @@ int qd_version_api(void);
 
 /** @} */ // end of Version group
 
+/**
+ * @defgroup RecoverableErrors Recoverable Errors
+ * @brief Let a host survive a fatal runtime error instead of exiting
+ *
+ * Call setjmp() on qd_recovery_buf(), arm, run, disarm. A fatal error in between puts its
+ * message on the context, sets the call stack back to its depth at qd_recovery_arm(), and
+ * longjmps.
+ *
+ * The longjmp skips the rest of every function it leaves, which for compiled Quadrate code
+ * means that:
+ * - what those functions hold in locals (strings, arrays, structs, function values) is
+ *   leaked, at each recovery;
+ * - their `defer` blocks do not run, so a file stays open and a mutex stays locked.
+ *
+ * Values on the data stack are not lost; qd_stack_truncate() drops them. So recovery suits
+ * reporting an error and carrying on now and then, not a failure expected often: check for
+ * that in the Quadrate code, or return it as an error. Code run by qd_interp_eval() keeps
+ * its locals in the interpreter, which releases them; compiled code it calls leaks as above.
+ * @{
+ */
+
 #if __STDC_HOSTED__
 /** @brief The context's recovery jump buffer, for setjmp() */
 jmp_buf* qd_recovery_buf(qd_context* ctx);
 #endif
 
 /** @brief Arm recovery: a fatal runtime error longjmps to qd_recovery_buf() instead of exiting.
- *  The context stays usable, but the stack may have changed: qd_div pops before testing for zero. */
+ *  The context stays usable, but the stack may have changed: qd_div pops before testing for zero.
+ *  Compiled functions left this way leak their locals and skip their defers; see the group. */
 void qd_recovery_arm(qd_context* ctx);
 
 /** @brief Disarm recovery; unwinding disarms automatically */
 void qd_recovery_disarm(qd_context* ctx);
+
+/** @} */ // end of RecoverableErrors group
 
 /**
  * @brief Raise a fatal runtime error

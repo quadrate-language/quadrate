@@ -1372,6 +1372,7 @@ namespace {
 		if (outer_armed) {
 			std::memcpy(&outer, buf, sizeof(jmp_buf));
 		}
+		const size_t outer_depth = interp->ctx->recovery_call_depth;
 		const size_t frames = interp->frames.size();
 		const size_t evals = interp->eval_depth;
 		const size_t calls = interp->call_depth;
@@ -1400,6 +1401,8 @@ namespace {
 		if (outer_armed) {
 			std::memcpy(buf, &outer, sizeof(jmp_buf));
 			qd_recovery_arm(interp->ctx);
+			// Arming took the depth here, which may be deeper than where the outer one armed
+			interp->ctx->recovery_call_depth = outer_depth;
 		}
 		return ok;
 	}

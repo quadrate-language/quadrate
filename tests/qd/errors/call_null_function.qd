@@ -1,0 +1,7 @@
+// An entry of a function table that was never filled is null, and calling it says so (§3.2.2)
+fn main() {
+	[1]fn(i64 -- i64) -> F
+	"before" print nl
+	3 F 0 nth call
+	print nl
+}

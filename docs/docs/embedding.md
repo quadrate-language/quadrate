@@ -107,6 +107,37 @@ qd_execute(ctx, "5 math::square print nl");  // Prints: 25
 qd_execute(ctx, "3 math::cube print nl");    // Prints: 27
 ```
 
+### Recovering from Fatal Errors
+
+A fatal error in compiled code, such as a division by zero or an array index past the end, ends
+the process. A host that has to survive one arms a recovery point around the call:
+
+```c
+// C
+#include <setjmp.h>
+
+if (setjmp(*qd_recovery_buf(ctx)) == 0) {
+    qd_recovery_arm(ctx);
+    qd_execute(ctx, "1 0 game::divide");
+    qd_recovery_disarm(ctx);
+} else {
+    // Unwound, and disarmed
+    fprintf(stderr, "%s\n", qd_error_message(ctx));
+    qd_clear_error(ctx);
+}
+```
+
+The context stays usable and its call stack is back where it was when armed, but the `longjmp`
+skips the rest of every compiled function it leaves:
+
+- **Their locals leak.** Strings, arrays, structs and function values held in locals are never
+  released, at each recovery: a function holding a 1 MB array loses 1 MB every time.
+- **Their `defer` blocks do not run**, so a file stays open and a mutex stays locked.
+
+Values left on the data stack are not lost: `qd_stack_truncate(ctx, depth)` drops them. Use
+recovery to report a mistake and carry on, not for a failure you expect often. Check for that in
+the script, or make the function fallible (`!`), which releases locals and runs defers.
+
 ## Registering Native Functions
 
 The real power of embedding comes from exposing your application's functions to scripts.
@@ -368,7 +399,9 @@ if (!qd_interp_eval(interp, "1 0 /")) {
 ```
 
 The context stays usable afterwards. On failure the stack is left as the error found it rather
-than rolled back, which is what a user needs in order to see what went wrong.
+than rolled back, which is what a user needs in order to see what went wrong. Interpreted code's
+locals are released; a compiled function it called
+[leaks its own](#recovering-from-fatal-errors).
 
 ### Coverage
 
@@ -856,6 +889,9 @@ clean:
 | Function | Description |
 |----------|-------------|
 | `qd_execute(ctx, expr)` | Execute Quadrate expression |
+| `qd_recovery_buf(ctx)` | The jump buffer to `setjmp` before arming |
+| `qd_recovery_arm(ctx)` | Make a fatal error `longjmp` there instead of exiting; [locals leak and defers are skipped](#recovering-from-fatal-errors) |
+| `qd_recovery_disarm(ctx)` | Make fatal errors exit again |
 
 ### Interpreted Execution
 

@@ -89,8 +89,9 @@ No. It suits a host that throws away the evaluation, and not code that carries o
   frames in between that are lost. The interpreter does not have the problem, because its frames
   live in the interpreter and `runGuarded` drops them.
 - **It skips every `defer`** in those frames, against §6.7. The probe's `defer` never ran.
-- **It leaves the call stack wrong.** `call_stack_depth` went from 0 to 200 in the same probe, one
-  entry per recovery, so later stack traces would name functions that are gone.
+- **It left the call stack wrong.** `call_stack_depth` went from 0 to 200 in the same probe, one
+  entry per recovery, so later stack traces would name functions that are gone. Since fixed:
+  unwinding restores the depth saved by `qd_recovery_arm`.
 - **There is one jump buffer per context.** Nested recovery has to save and restore it, as
   `runGuarded` does, and each fallible call would pay for a `setjmp`.
 - **A freestanding program has no `setjmp`**, and its `qd_fatal_raise` halts.

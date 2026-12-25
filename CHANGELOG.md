@@ -189,6 +189,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Recovering from a fatal error left the functions it unwound on the call stack**, so a host using `qd_recovery_arm()` around compiled code got later stack traces naming functions that were gone. Unwinding now restores the depth. That it also leaks those functions' locals and skips their `defer`s is now documented, in `runtime.h` and the embedding guide.
+- **Calling an unfilled `[n]fn(...)` entry said "Expected a function value, got raw memory"**. It is now the "NULL function value" the specification requires.
 - **`quadlsp` showed a sibling file's errors in the open document**, at the sibling's line numbers. A document now shows only its own errors. `quadc` likewise named the program's file for an unknown parameter type or a bad struct field in a sibling or module; it now names the file the error is in.
 - **`quadlsp` reported a neighbouring file's symbols as undefined in a document not saved to disk yet.** Which files belong to an open document's program now follows from its open text, not from the file on disk.
 - **`quadlint`, `quaddoc` and `quadlsp` took `const A = env("X")` for a parse error unless `X` was set**: `quadlint` checked nothing else in the file, `quaddoc` left the constant out, and `quadlsp` lost the file's symbols. They no longer depend on the environment, and `quadlsp` shows no diagnostic for the variable. `quadc` still reports it.
