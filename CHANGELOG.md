@@ -182,6 +182,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`len`, `nth`, `set` and `append` took a struct or a function value for an array.** They read its memory as an array header: `P len` on a struct crashed, and `len` on a `ct::Vec` gave its capacity. So did the combinators that walk an array, such as `each` and `any`. All are now compile errors, and `len` on a container points to its `length` method.
 - **A struct elsewhere on the stack no longer breaks a builtin its type has a method for.** With a `StringBuilder` under them, `[1 2] 3 append` was an error asking for the receiver, because the type has an `append`. The name is the method's only with the receiver in its place.
 - **A module that another module uses and that does not exist is reported as missing.** With `use en` in `cfg/module.qd` and no `en` to be found, cfg was checked first, and the error could be about a type, such as `expects []i64, but got []any`. The specification and the guide also said that a module's `use` looks beside the module's own file; it looks in the program's directory, so that a name means one module throughout a program, and they now say so.
 - **An internal error while generating a struct did not fail the compilation.** For an unknown struct type, a missing field initializer or a struct with no cloner, `quadc` printed the error and still wrote a binary whose stack was wrong. No program is known to reach these.

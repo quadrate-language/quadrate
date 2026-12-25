@@ -1,0 +1,11 @@
+// Test: `append` does not grow a struct
+struct S {
+	b: i64
+}
+
+fn main() {
+	S {
+		b = 1
+	} -> p
+	p 7 append drop
+}

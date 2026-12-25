@@ -210,7 +210,8 @@ namespace Qd {
 				}
 				return true;
 			}
-			if (type == StackValueType::PTR || isOpen(type)) {
+			// A struct or a function value is a pointer too, but holds no elements
+			if (isOpen(type) || (type == StackValueType::PTR && !isKnownNonArray(structType))) {
 				return true;
 			}
 			reportError(instr, (prefix + (chars ? "expects an array or a string, got " : "expects an array, got ") +
@@ -415,7 +416,7 @@ namespace Qd {
 			StackValueType elemType = StackValueType::INT;
 			std::string elemStruct;
 			const bool chars = xType == StackValueType::STRING;
-			if (!chars && xType != StackValueType::PTR && !isOpen(xType)) {
+			if (!chars && !isOpen(xType) && (xType != StackValueType::PTR || isKnownNonArray(xStruct))) {
 				reportError(
 						instr, (prefix + "expects an array or a string, got " + typeNameOf(xType, xStruct)).c_str());
 				return;

@@ -1,0 +1,10 @@
+// Test: the searching words do not walk a struct either
+struct S {
+	b: i64
+}
+
+fn main() {
+	S {
+		b = 1
+	} fn { 1 == } any drop
+}

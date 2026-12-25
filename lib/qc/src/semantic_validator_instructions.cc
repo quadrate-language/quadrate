@@ -333,6 +333,9 @@ namespace Qd {
 				reportErrorConditional(node, errorMsg.c_str(), reportErrors);
 				return;
 			}
+			if (top == StackValueType::PTR && !structTypeStack.empty()) {
+				checkArrayOperand(node, "len", "an array or a string", structTypeStack.back(), reportErrors);
+			}
 			// Pop array, push int (length)
 			typeStack.pop_back();
 			if (!structTypeStack.empty()) {
@@ -794,6 +797,7 @@ namespace Qd {
 			arrayType = structTypeStack.back();
 			structTypeStack.pop_back();
 		}
+		checkArrayOperand(node, "nth", "an array or a string", arrayType, reportErrors);
 		typeStack.pop_back();
 		std::string elemType;
 		if (arrayType.size() > 2 && arrayType[0] == '[' && arrayType[1] == ']') {
@@ -836,6 +840,39 @@ namespace Qd {
 		return;
 	}
 
+	// Whether a tracked type is a struct or a function type: a pointer, but never an array
+	bool SemanticValidator::isKnownNonArray(const std::string& type) const {
+		if (type.empty() || isCurrentTypeParam(type)) {
+			return false;
+		}
+		const std::string resolved = resolveTypeAliasChain(type);
+		return resolved.compare(0, 3, "fn(") == 0 || (!isArrayTypeName(resolved) && isStructTypeName(resolved));
+	}
+
+	// The array operand of `len`, `nth`, `set` and `append`. A struct or a function value is a
+	// pointer as an array is, and the runtime takes the pointer at its word: it would read the
+	// object's own memory as an array header.
+	void SemanticValidator::checkArrayOperand(
+			IAstNode* node, const char* op, const char* expected, const std::string& type, bool reportErrors) {
+		if (!isKnownNonArray(type)) {
+			return;
+		}
+		const std::string msg =
+				std::string("Type error in '") + op + "': Expected " + expected + ", got '" + type + "'";
+		// A container counts its elements with a method; a vector's `length` is an f64 magnitude
+		if (strcmp(op, "len") == 0) {
+			const std::string owner = findMethodStructType(type, "length");
+			const auto sig = mFunctionSignatures.find(owner + "::length");
+			if (!owner.empty() && sig != mFunctionSignatures.end() && sig->second.produces.size() == 1 &&
+					sig->second.produces[0] == StackValueType::INT) {
+				const std::string hint = "'" + type + "' has a method for this: use 'length'";
+				reportErrorConditionalWithHint(node, msg.c_str(), hint.c_str(), reportErrors);
+				return;
+			}
+		}
+		reportErrorConditional(node, msg.c_str(), reportErrors);
+	}
+
 	// A pointer going into a typed array is checked by its real type, as an argument is: a
 	// struct is no array, an array of one type is not of another, and a `[]ptr` holds raw
 	// memory only. Only scalars used to be checked, so `[1]ptr -> a  a 0 [1 2] set` stored an
@@ -874,6 +911,9 @@ namespace Qd {
 		size_t arrIdx = typeStack.size() - 3;
 		if (arrIdx < structTypeStack.size()) {
 			const std::string& arrayType = structTypeStack[arrIdx];
+			if (typeStack[arrIdx] == StackValueType::PTR) {
+				checkArrayOperand(node, "set", "an array", arrayType, reportErrors);
+			}
 			if (arrayType.size() > 2 && arrayType[0] == '[' && arrayType[1] == ']') {
 				std::string elemType = arrayType.substr(2);
 				StackValueType expectedElemType = StackValueType::ANY;
@@ -925,6 +965,9 @@ namespace Qd {
 		size_t arrIdx = typeStack.size() - 2;
 		if (arrIdx < structTypeStack.size()) {
 			const std::string& arrayType = structTypeStack[arrIdx];
+			if (typeStack[arrIdx] == StackValueType::PTR) {
+				checkArrayOperand(node, "append", "an array", arrayType, reportErrors);
+			}
 			if (arrayType.size() > 2 && arrayType[0] == '[' && arrayType[1] == ']') {
 				std::string elemType = arrayType.substr(2);
 				StackValueType expectedElemType = StackValueType::ANY;

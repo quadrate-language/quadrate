@@ -1,0 +1,11 @@
+// Test: `set` does not write into a struct
+struct S {
+	b: i64
+}
+
+fn main() {
+	S {
+		b = 1
+	} -> p
+	p 0 7 set
+}

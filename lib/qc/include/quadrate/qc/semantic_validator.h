@@ -95,6 +95,9 @@ namespace Qd {
 		// `typeParams` stand for any type.
 		bool fieldTypesCompatible(const std::string& expected, const std::string& actual,
 				const std::vector<std::string>& typeParams = {}) const;
+		bool isKnownNonArray(const std::string& type) const;
+		void checkArrayOperand(
+				IAstNode* node, const char* op, const char* expected, const std::string& type, bool reportErrors);
 		void checkPointerElement(IAstNode* node, const char* op, const std::string& arrayType, StackValueType valType,
 				const std::string& valueType, bool reportErrors);
 		bool isPointerField(const std::string& structName, const std::string& fieldName) const;

@@ -1,0 +1,12 @@
+// Test: a struct is a pointer, but not one `len` can read: it used to read the struct's memory
+// as an array header
+struct S {
+	b: str
+}
+
+fn main() {
+	S {
+		b = "abcdefghijk"
+	} -> p
+	p len print nl
+}

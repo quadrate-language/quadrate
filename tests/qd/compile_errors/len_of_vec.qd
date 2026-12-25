@@ -1,0 +1,7 @@
+// Test: `len` for `length` on a container gave its capacity; the error names the method
+use ct
+
+fn main() {
+	ct::Vec<i64> { data = null len = 0 cap = 0 } -> v
+	v len print nl
+}

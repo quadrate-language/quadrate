@@ -1,0 +1,11 @@
+// Test: `nth` does not index a struct
+struct S {
+	b: str
+}
+
+fn main() {
+	S {
+		b = "abcdefghijk"
+	} -> p
+	p 0 nth print nl
+}

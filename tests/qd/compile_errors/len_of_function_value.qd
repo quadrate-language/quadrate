@@ -1,0 +1,4 @@
+// Test: a function value has no length
+fn main() {
+	fn (x:i64 -- r:i64) { 1 + } len print nl
+}

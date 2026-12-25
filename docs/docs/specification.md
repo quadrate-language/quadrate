@@ -2440,6 +2440,9 @@ characters and `nth` the codepoint of the character at a character index, the va
 `len` and `strings::char_at` give. An index outside the string is a fatal error, as it
 is for an array.
 
+A struct or a function value is not an array: giving one to `append`, `set`, `nth` or `len`
+MUST be a compile error where its type is known.
+
 ### 12.6 Type Operations
 
 | Instruction | Stack Effect | Description |
