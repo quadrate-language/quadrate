@@ -831,11 +831,9 @@ namespace Qd {
 		case IAstNode::Type::INSTRUCTION: {
 			auto* inst = static_cast<AstNodeInstruction*>(node);
 			const std::string& name = inst->name();
-			// Skip the check if the instruction name is actually a local variable
-			// reference (the parser emits Instruction nodes for names like "len" even
-			// when they refer to locals) - generateInstruction resolves those first, except
-			// in a node marked never a local.
-			if (inst->neverLocal() || localNames.find(name) == localNames.end()) {
+			// The parser emits an instruction for a name like "len" also where it is a local,
+			// which generateInstruction pushes as one.
+			if (!readsLocal(inst)) {
 				// Allow-list, not a deny-list. An instruction with no compile-time-stack
 				// handler falls through to the runtime dispatcher, which reads the
 				// runtime stack while the values actually live in LLVM SSA values - a

@@ -339,6 +339,42 @@ else
     pass "a function reading a str has a native version, unless it uses it as a string"
 fi
 
+# A local, parameter or `for` iterator that shares a builtin's name is not the builtin, and costs
+# no native version. `early` uses the builtin before binding the name, which still does.
+cat > native_builtin_names.qd << 'EOF'
+use mem
+def stored(n:i64 -- len:i64) { 0 -> len loop { len n >= if { break } len ++ -> len } len }
+def second(n:i64 -- r:i64) { n -> nth nth nth + }
+def param(len:i64 -- r:i64) { len 2 * }
+def iter(n:i64 -- r:i64) { 0 -> s 0 n 1 for len { s len + -> s } s }
+def param_set(set:i64 -- r:i64) { set 3 * }
+def iter_append(n:i64 -- r:i64) { 0 -> s 0 n 1 for append { s append + -> s } s }
+def of_ptr(p:ptr -- r:i64) { p drop 4 -> print print }
+def of_str(s:str -- r:i64) { s len -> append append 1 + }
+def early(p:ptr -- r:i64) { p null == if { 7 return } p len -> len len }
+fn main() {
+	5 stored print nl 5 second print nl 5 param print nl 5 iter print nl 5 param_set print nl
+	5 iter_append print nl null of_ptr print nl "abc" of_str print nl null early print nl
+}
+EOF
+if ! output=$("$QUADC" --dump-ir native_builtin_names.qd -o native_builtin_names 2>&1); then
+    fail "locals named like builtins did not compile" "$(tail -n 3 <<< "$output")"
+else
+    missing=""
+    for word in stored second param iter param_set iter_append of_ptr of_str; do
+        grep -qE "^define .*_${word}_native\(" <<< "$output" || missing+=" $word"
+    done
+    if [[ -n "$missing" ]]; then
+        fail "a local named like a builtin cost a function its native version" "$missing"
+    elif grep -q 'early_native' <<< "$output"; then
+        fail "a function using the builtin len on a ptr has a native version"
+    elif [[ "$(./native_builtin_names)" != $'5\n10\n10\n10\n15\n10\n4\n4\n7' ]]; then
+        fail "locals named like builtins gave the wrong output" "$(./native_builtin_names)"
+    else
+        pass "a local named like a builtin costs no native version"
+    fi
+fi
+
 # A word with no inputs has a native version; one reading a str global or constant has not
 printf 'var count = 0\nvar name:str = "x"\nconst Greeting = "hi"\nfn answer( -- n:i64) { 42 }\nfn tick( -- ) { count 1 + -> count }\nfn shown( -- ) { name print nl }\nfn greet( -- ) { Greeting print nl }\nfn main() { answer print tick shown greet }\n' > native_noinputs.qd
 if ! output=$("$QUADC" --dump-ir native_noinputs.qd -o native_noinputs 2>&1); then

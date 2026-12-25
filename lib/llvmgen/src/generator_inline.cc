@@ -555,13 +555,18 @@ namespace Qd {
 		return memAccess(name) != nullptr;
 	}
 
+	bool LlvmGenerator::Impl::readsLocal(const AstNodeInstruction* inst) {
+		return !inst->neverLocal() && !findGlobalVar(inst->name());
+	}
+
 	bool LlvmGenerator::Impl::bodyPrintsOrCasts(IAstNode* node) {
 		if (!node) {
 			return false;
 		}
 		if (node->type() == IAstNode::Type::INSTRUCTION) {
-			const std::string& name = static_cast<AstNodeInstruction*>(node)->name();
-			if (name == "print" || name == "cast") {
+			const auto* inst = static_cast<AstNodeInstruction*>(node);
+			const std::string& name = inst->name();
+			if (!readsLocal(inst) && (name == "print" || name == "cast")) {
 				return true;
 			}
 		}
@@ -594,8 +599,9 @@ namespace Qd {
 			return false;
 		}
 		if (node->type() == IAstNode::Type::INSTRUCTION) {
-			const std::string& name = static_cast<AstNodeInstruction*>(node)->name();
-			if (name == "len" || name == "nth") {
+			const auto* inst = static_cast<AstNodeInstruction*>(node);
+			const std::string& name = inst->name();
+			if (!readsLocal(inst) && (name == "len" || name == "nth")) {
 				return true;
 			}
 		}
@@ -616,7 +622,8 @@ namespace Qd {
 			auto* inst = static_cast<AstNodeInstruction*>(node);
 			static const std::set<std::string> MOVES = {"dup", "dup2", "drop", "drop2", "swap", "over", "rot", "rrot",
 					"nip", "tuck", "pick", "rot4", "rrot4", "len", "nth"};
-			if (!MOVES.count(inst->name()) && inst->stringOperands() != AstNodeInstruction::StringOperands::None) {
+			if (!readsLocal(inst) && !MOVES.count(inst->name()) &&
+					inst->stringOperands() != AstNodeInstruction::StringOperands::None) {
 				return false;
 			}
 			break;

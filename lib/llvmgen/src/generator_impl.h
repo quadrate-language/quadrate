@@ -773,12 +773,16 @@ namespace Qd {
 		void releasePoppedPtr(llvm::Value* address, llvm::Value* isRaw);
 		/// Whether `name` is a mem:: word generateInlineMemCall compiles in place
 		static bool isInlineMemWord(const std::string& name);
+		/// Whether an instruction is a read of a local, a parameter or a `for` iterator that shares a
+		/// builtin's name, and not the builtin. lowerCombinators has marked those that are the builtin.
+		bool readsLocal(const AstNodeInstruction* inst);
 		/// Whether a body prints or casts, which a `ptr` held as an i64 would do as an integer
-		static bool bodyPrintsOrCasts(IAstNode* node);
+		bool bodyPrintsOrCasts(IAstNode* node);
 		/// Whether a body may hold a string as an address: every instruction a shuffle, `len`,
 		/// `nth`, or one the validator found takes no string, and no global but a number touched
 		bool bodyStringSafe(IAstNode* node);
-		static bool bodyReadsElements(IAstNode* node);
+		/// Whether a body uses the builtin `len` or `nth`
+		bool bodyReadsElements(IAstNode* node);
 		/// Whether a spliced generic word in a body compares values that must be numbers in native code
 		static bool bodyNeedsNumbers(IAstNode* node);
 		llvm::Type* nativeValueType(NativeParamType type);
