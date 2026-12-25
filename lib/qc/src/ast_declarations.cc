@@ -33,19 +33,28 @@ namespace Qd {
 			bool isOutput = false;
 			bool hasSeparator = false;
 			bool hasParams = false;
+			bool reportedStray = false;
 			size_t n;
 			char32_t token;
+			// Reported once per list: what follows a stray token is usually part of the same mistake.
+			// The scan goes on to the ')', so that the body is still read as one.
+			const auto reportStrayToken = [&]() {
+				if (!reportedStray) {
+					reportedStray = true;
+					const std::string text(u8t_scanner_token_text(scanner, &n));
+					errorReporter->reportError(scanner, ("Unexpected '" + text + "' in parameter list").c_str());
+				}
+			};
 			while ((token = scanTypeToken(scanner)) != U8T_EOF) {
 				if (token == ')') {
 					break;
 				}
 
 				// A brace, or a slash that starts no comment, can never appear in a parameter list,
-				// and the loop below skips tokens it does not recognise -- so `fn n(){fn(}){}}` let
-				// the signature swallow the body's braces. Everything downstream that counts braces
-				// (the formatter most of all) then disagreed with the parser about where the body
-				// was. Stop here instead, leaving the scanner on the offending token for the body
-				// parse.
+				// and carrying on past one -- as the loop below does past other stray tokens, once
+				// reported -- would let `fn n(){fn(}){}}` swallow the body's braces. Everything downstream that counts
+				// braces (the formatter most of all) then disagreed with the parser about where the body was. Stop here
+				// instead, leaving the scanner on the offending token for the body parse.
 				if (token == '{' || token == '}' || token == '/') {
 					errorReporter->reportError(scanner, "Unexpected '{', '}' or '/' in parameter list");
 					break;
@@ -85,6 +94,8 @@ namespace Qd {
 						} else {
 							func->setInputStackVariable(variable);
 						}
+					} else {
+						reportStrayToken();
 					}
 				} else if (token == U8T_IDENTIFIER) {
 					hasParams = true;
@@ -127,6 +138,10 @@ namespace Qd {
 						break;
 					}
 					addParameter(func, new AstNodeParameter("", typeStr, isOutput), isOutput, scanner, src);
+				} else if (token != ',') {
+					// A ',' is tolerated between parameters. Skipping anything else in silence read
+					// `def f(Box <i64> -- )` as taking two parameters, `Box` and `i64`.
+					reportStrayToken();
 				}
 			}
 			return hasParams && !hasSeparator;

@@ -709,6 +709,37 @@ TEST(LoneDashInParameterListIsAnError) {
 	ASSERT(ast.hasErrors(), "a '-' that is not part of '--' must be reported");
 }
 
+TEST(StrayTokenInParameterListIsAnError) {
+	// The list, and the token the one error names
+	const std::pair<const char*, const char*> lists[] = {
+			{"Box <i64> -- ", "<"},
+			{"b:Box <i64> -- ", "<"},
+			{" -- Box <i64>", "<"},
+			{"a:i64 5 -- ", "5"},
+			{"a:i64; b:i64 -- ", ";"},
+			{"*P -- ", "*"},
+			{"a:i64 = -- ", "="},
+			{"i64] -- ", "]"},
+	};
+	const auto check = [](const std::string& src, const std::string& token) {
+		Qd::Ast ast;
+		ast.generate(src.c_str(), false, nullptr);
+		ASSERT(ast.errorCount() == 1, src.c_str());
+		ASSERT(ast.getErrors()[0].message == "Unexpected '" + token + "' in parameter list", src.c_str());
+	};
+	for (const auto& [list, token] : lists) {
+		check(std::string("fn f(") + list + ") { drop }", token);
+		check(std::string("fn m() { fn(") + list + ") { drop } drop }", token);
+	}
+	// Only a named function takes a stack variable
+	check("fn m() { fn(..a -- ..a) { } drop }", ".");
+
+	Qd::Ast commas;
+	commas.generate(
+			"fn f(i64, Box<i64>, -- i64, i64) { }\nfn m() { fn(i64, i64 -- i64) { drop } drop }", false, nullptr);
+	ASSERT(!commas.hasErrors(), "a ',' between parameters is tolerated");
+}
+
 TEST(FunctionTypeKeepsEveryPartOfItsTypes) {
 	const std::pair<const char*, const char*> types[] = {
 			{"fn([]i64 -- i64)", "fn([]i64 -- i64)"},
