@@ -1,0 +1,14 @@
+enum E {
+	A /* c */ = 5
+	B // = 9
+		= /* } */ 7
+	C /* no value */
+	D = - /* minus */ 2
+}
+
+fn main() {
+	E::A print nl
+	E::B print nl
+	E::C print nl
+	E::D print nl
+}

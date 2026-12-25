@@ -36,6 +36,7 @@ namespace Qd {
 		int64_t nextValue = 0;
 		size_t slashPos = SIZE_MAX;
 		size_t lastVariantLine = 0; // for deciding whether a comment trails a variant
+		bool recovering = false;	// after an error, until the next variant: one mistake is one error
 		while ((token = u8t_scanner_scan(scanner)) != U8T_EOF) {
 			if (token == '}') {
 				break;
@@ -50,13 +51,15 @@ namespace Qd {
 				slashPos = SIZE_MAX;
 				continue;
 			}
-			if (token == '/') {
+			slashPos = SIZE_MAX;
+			const char32_t next = token == '/' ? peekNextChar(scanner, src) : 0;
+			if (next == '/' || next == '*') {
 				slashPos = u8t_scanner_token_start(scanner);
 				continue;
 			}
-			slashPos = SIZE_MAX;
 
 			if (token == U8T_IDENTIFIER) {
+				recovering = false;
 				const char* variantName = u8t_scanner_token_text(scanner, &n);
 				std::string variantNameStr(variantName);
 				lastVariantLine = currentScannerLine(scanner, src);
@@ -64,19 +67,22 @@ namespace Qd {
 				// Check for explicit value: Name = <integer>
 				bool hasExplicitValue = false;
 				std::string valueText;
-				char32_t peek = peekNextNonWhitespace(scanner, src);
-				if (peek == '=') {
-					u8t_scanner_scan(scanner); // Consume '='
-					token = u8t_scanner_scan(scanner);
+				std::string valueSource;
+				if (peekPastComments(scanner, true) == '=') {
+					const char* valueStart = scanner->_str;
+					SignatureScope value(src);
+					value.scan(scanner); // Consume '='
+					token = value.scan(scanner);
 					bool negative = false;
 					if (token == '-') {
 						negative = true;
-						token = u8t_scanner_scan(scanner);
+						token = value.scan(scanner);
 					}
 					if (noteDigitSeparator(scanner, errorReporter, src, token)) {
 						// Reported. Taking the digits before the `_` would have been a silent
 						// wrong number, and the identifier it left behind read as the next
 						// variant: `A = 1_000` compiled clean as A = 1 and a variant `_000`.
+						recovering = true;
 						continue;
 					}
 					if (token == U8T_INTEGER) {
@@ -88,24 +94,35 @@ namespace Qd {
 						if (parseIntegerLiteral(valueText, val)) {
 							hasExplicitValue = true;
 							nextValue = val;
+							lastVariantLine = currentScannerLine(scanner, src);
+							if (value.sawComment()) {
+								valueSource = std::string(valueStart, scanner->_str);
+							}
 						} else {
 							const std::string message = "Enum value '" + valueText + "' is not an integer i64 can hold";
 							errorReporter->reportError(scanner, message.c_str());
 						}
 					} else {
 						errorReporter->reportError(scanner, "Expected integer value after '=' in enum");
+						if (token == '}') {
+							break; // It closes the enum all the same
+						}
+						recovering = true;
 					}
 				}
 
 				if (hasExplicitValue) {
-					enumDecl->addVariant(variantNameStr, nextValue, valueText);
+					enumDecl->addVariant(variantNameStr, nextValue, valueText, valueSource);
 				} else {
 					enumDecl->addVariant(variantNameStr, nextValue);
 				}
 				nextValue++;
-			} else {
-				// Skip comments or unexpected tokens
-				continue;
+			} else if (!recovering) {
+				errorReporter->reportError(scanner, token == ',' ? "Commas are not used between enum variants. "
+																   "Use whitespace or newlines to separate them."
+																 : "Expected a variant name or '}' in enum");
+				// A comma stands alone; what follows it is checked on its own
+				recovering = token != ',';
 			}
 		}
 

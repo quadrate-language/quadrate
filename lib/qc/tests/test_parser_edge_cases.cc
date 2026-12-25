@@ -910,6 +910,29 @@ TEST(CommentInDeclaration) {
 	}
 }
 
+TEST(CommentAroundEnumValue) {
+	for (const std::string comment : {" ", "/* = 9 } /* , */ */", "/**/", "// = 9\n"}) {
+		const std::string text = "enum E { A" + comment + "=" + comment + "5" + comment + "B" + comment +
+								 "C =" + comment + "-" + comment + "2" + comment + "}";
+		Qd::Ast ast;
+		Qd::IAstNode* root = ast.generate(text.c_str(), false, nullptr);
+		ASSERT(root != nullptr && !ast.hasErrors() && root->childCount() == 1, text.c_str());
+		const auto& variants = static_cast<Qd::AstNodeEnumDeclaration*>(root->child(0))->variants();
+		ASSERT(variants.size() == 3, text.c_str());
+		ASSERT(variants[0].value == 5 && variants[1].value == 6 && variants[2].value == -2, text.c_str());
+	}
+}
+
+TEST(StrayTokenInEnumIsOneError) {
+	for (const char* source : {"enum E { = 5 }", "enum E { A 5 }", "enum E { A, B }", "enum E { A = 1 + 2 B }",
+				 "enum E { A = }", "enum E { A == 5 }", "enum E { A = 1.5 }", "enum E { A / = 5 }",
+				 "enum E { A = 1_000 ; }", "enum E { A /* c */ = /* d */ }"}) {
+		Qd::Ast ast;
+		ast.generate(source, false, nullptr);
+		ASSERT(ast.errorCount() == 1, source);
+	}
+}
+
 TEST(StrayTokenInFunctionTypeIsAnError) {
 	const char* sources[] = {
 			// Found by fuzz_formatter: braces and the ends of a comment inside a nested type

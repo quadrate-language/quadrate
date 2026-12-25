@@ -1,0 +1,9 @@
+enum E {
+	A /* c */ = 5
+	B = /* = 9 */ 6 // trailing
+	C // why
+	= 7 // seven
+	D   =   - /* minus */ 8
+	F /* no value */
+	G = 1
+}

@@ -14,6 +14,9 @@ namespace Qd {
 			int64_t value;
 			bool hasExplicitValue = false;
 			std::string valueText;
+			/// From after the name to the end of the value, when a comment is among them; else empty.
+			/// quadfmt writes it as it is, since the AST has no place for the comment.
+			std::string valueSource;
 		};
 
 		AstNodeEnumDeclaration(const std::string& name, bool isPublic = false)
@@ -84,11 +87,12 @@ namespace Qd {
 		}
 
 		void addVariant(const std::string& name, int64_t value) {
-			mVariants.push_back({name, value, false, std::string()});
+			mVariants.push_back({name, value, false, std::string(), std::string()});
 		}
 
-		void addVariant(const std::string& name, int64_t value, const std::string& valueText) {
-			mVariants.push_back({name, value, true, valueText});
+		void addVariant(const std::string& name, int64_t value, const std::string& valueText,
+				const std::string& valueSource = std::string()) {
+			mVariants.push_back({name, value, true, valueText, valueSource});
 		}
 
 		const std::vector<Variant>& variants() const {

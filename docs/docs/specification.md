@@ -78,7 +78,7 @@ Quadrate source files MUST be UTF-8 encoded. Identifiers MUST contain only ASCII
 */
 ```
 
-A comment MAY appear between any two tokens of a function's signature, a method's receiver included, of a `const`, `var` or `type` declaration after its keyword, and of a `struct` or `enum` declaration between its keyword and its `{`.
+A comment MAY appear between any two tokens of a function's signature, a method's receiver included, of a `const`, `var` or `type` declaration after its keyword, and of a `struct` or `enum` declaration between its keyword and its `{`, and around the `=` of an enum variant's value.
 
 ### 2.3 Tokens
 
@@ -1008,6 +1008,7 @@ Token { kind = TokenType::Int value = 42 } <<kind TokenType::Int == if { "intege
 
 Implementations MUST reject:
 - **Duplicate enum definitions**: Two enums with the same name in the same scope
+- **Unexpected tokens**: Anything in the body other than variants and comments, a comma between variants included
 - **Unknown variants**: Accessing a variant that does not exist in the enum (e.g., `Color::Yellow` when `Yellow` is not defined)
 
 ### 5.5 Type Alias Declarations

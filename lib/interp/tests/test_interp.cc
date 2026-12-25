@@ -705,11 +705,11 @@ TEST(Constants) {
 TEST(Enums) {
 	qd_interp* interp = qd_interp_create(256);
 
-	ASSERT(qd_interp_eval(interp, "enum Color { Red, Green, Blue }"), "an enum can be declared");
+	ASSERT(qd_interp_eval(interp, "enum Color { Red Green Blue }"), "an enum can be declared");
 	ASSERT(std::strcmp(top(interp, "Color::Red"), "0") == 0, "the first variant is 0");
 	ASSERT(std::strcmp(top(emptied(interp), "Color::Blue"), "2") == 0, "and they count up");
 
-	ASSERT(qd_interp_eval(interp, "enum Sig { Hup = 1, Int = 2, Kill = 9 }"), "explicit values");
+	ASSERT(qd_interp_eval(interp, "enum Sig { Hup = 1 Int = 2 Kill = 9 }"), "explicit values");
 	ASSERT(std::strcmp(top(emptied(interp), "Sig::Kill"), "9") == 0, "are used as written");
 
 	// A switch over an enum is the reason to want one

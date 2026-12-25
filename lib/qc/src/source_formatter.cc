@@ -1076,7 +1076,9 @@ namespace Qd {
 				emitBodyCommentsBefore(comments, i);
 				emitIndent();
 				mOutput << variants[i].name;
-				if (variants[i].hasExplicitValue) {
+				if (!variants[i].valueSource.empty()) {
+					mOutput << variants[i].valueSource;
+				} else if (variants[i].hasExplicitValue) {
 					mOutput << " = " << variants[i].valueText;
 				}
 				emitTrailingBodyComment(comments, i + 1);
