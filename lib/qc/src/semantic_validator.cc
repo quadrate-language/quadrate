@@ -1144,7 +1144,7 @@ namespace Qd {
 					continue;
 				}
 				const std::string& element = static_cast<AstNodeArrayLiteral*>(init)->elementType();
-				if (!element.empty() && "[]" + element != type) {
+				if (!element.empty() && resolveTypeAliasChain("[]" + element) != resolveTypeAliasChain(type)) {
 					reportError(var, (prefix + ", but its initializer makes a []" + element).c_str());
 				}
 			} else if (type.rfind("fn(", 0) == 0) {

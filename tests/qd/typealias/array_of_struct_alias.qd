@@ -1,0 +1,35 @@
+// Test: an element of `[n]A` is the struct A is an alias of, though others have the same field
+struct L {
+	x:i64 = 6
+}
+
+struct M {
+	x:i64 = 7
+}
+
+struct G<T> {
+	x:i64 = 8
+	v:T
+}
+
+type A = L
+type AA = A
+type GA = G<str>
+
+var inferred = [2]A
+var declared:[]A = [2]A
+var target:[]L = [2]A
+
+fn main() {
+	[2]A 0 nth <<x print nl
+	[2]AA 1 nth <<x print nl
+	[]GA G<str> { v = "g" } append 0 nth <<x print nl
+	[2]A -> a
+	a 0 nth 3 >>x drop
+	a 0 nth <<x print nl
+	inferred 0 nth <<x print nl
+	declared 0 nth <<x print nl
+	target 0 nth <<x print nl
+	// The two inner arrays are of one type
+	[[1]A [1]L] 1 nth 0 nth <<x print nl
+}

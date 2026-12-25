@@ -1,0 +1,14 @@
+pub struct P {
+	x:i64 = 4
+}
+
+pub struct G<T> {
+	x:i64 = 5
+}
+
+type Inner = P
+
+// The module's own alias of its struct
+pub fn inner( -- r:i64) {
+	[2]Inner 0 nth <<x
+}

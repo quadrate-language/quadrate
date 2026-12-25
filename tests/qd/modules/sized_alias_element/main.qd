@@ -1,0 +1,15 @@
+// Test: an element of `[n]A` when A is an alias of a module's struct or of a generic instance
+use shapes
+
+struct Other {
+	x:i64 = 6
+}
+
+type MP = shapes::P
+type MG = shapes::G<i64>
+
+fn main() {
+	[2]MP 0 nth <<x print nl
+	[2]MG 1 nth <<x print nl
+	shapes::inner print nl
+}

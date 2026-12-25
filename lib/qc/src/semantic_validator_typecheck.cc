@@ -1611,7 +1611,8 @@ namespace Qd {
 					checkAnonymousFunctionsWithin(arrLit, localVariables);
 					validateSizedArrayLiteral(arrLit);
 					typeCheckArraySize(arrLit, localVariables);
-					structTypeStack.push_back(arrLit->declaredArrayType());
+					// By the type an alias stands for: what reads an element looks its struct up by name
+					structTypeStack.push_back(resolveTypeAliasChain(arrLit->declaredArrayType()));
 				} else {
 					structTypeStack.push_back(typeCheckArrayElements(arrLit, localVariables));
 				}
@@ -3186,7 +3187,8 @@ namespace Qd {
 				const bool nested = element->type() == IAstNode::Type::ARRAY_LITERAL;
 				name = qdTypeName(types.back(), "", nested ? structTypes.back().c_str() : "");
 			}
-			noteElementType(name);
+			// `[[2]A [2]L]` holds two of the same type when A is an alias of L
+			noteElementType(resolveTypeAliasChain(name));
 		}
 
 		// The literal leaves one array whatever its elements did
@@ -3467,7 +3469,7 @@ namespace Qd {
 		if (auto globalIt = mGlobalVarTypes.find(name); globalIt != mGlobalVarTypes.end()) {
 			// A struct, array or function value carries its type, as a local's does, so what
 			// reads it -- `<<field`, `each`, `call` -- is checked against it
-			const std::string& type = globalIt->second;
+			const std::string type = resolveTypeAliasChain(globalIt->second);
 			const bool isFn = type.rfind("fn(", 0) == 0;
 			const bool carriesType = isFn || type.rfind("[]", 0) == 0 || isStructTypeName(type);
 			typeStack.push_back(stringToStackValueType(type));

@@ -187,6 +187,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A field of an element of `[n]A` did not compile when `A` is an alias of a struct** and another struct has a field of that name: `[2]A 0 nth <<x` was "ambiguous field". The element is now the struct the alias stands for, in a global and a nested array too, and `var g:[]L = [2]A` is accepted when `A` is an alias of `L`.
 - **`[n]G<T>` ignored the field defaults of a generic struct.** `[2]m::G<i64>`, and `[2]G<i64>` for a struct of the file itself, was "Missing field" although `G<i64> {}` compiled. The defaults are now used, and checked against the type arguments as in `G<i64> {}`.
 - **A global `[n]T` of a struct with a field that has no default compiled.** `var g = [2]Point` stopped at run time, or held a wrong value. It is the compile error it is inside a function.
 - **`--werror` failed on a warning in an installed module.** An unused parameter, an implicit cast or a `switch` that misses an enum value in a module installed by quadpm or with the toolchain is not reported now, as an unused local was not.
