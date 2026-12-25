@@ -41,7 +41,7 @@ KEYWORD(def, "Declares a function like `fn`, but each named input is bound as a 
 
 /// Inline function modifier.
 /// @example inline fn sq(x:i64 -- y:i64) { dup * }
-KEYWORD(inline, "Function modifier: every call is replaced by the function's body. Used before `fn` or `def`.")
+KEYWORD(inline, "Function modifier: asks the compiler to replace direct calls with the function's body; recursive calls and calls through a function value stay calls. Mainly useful for small generic functions. Used before `fn` or `def`.")
 
 /// Enumeration declaration keyword.
 /// @example enum Color { Red Green Blue }

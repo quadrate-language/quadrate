@@ -102,16 +102,20 @@ uses. Not spliced are a fallible `fn`, a method, a `def`, and a body with a `ret
 array literal, a struct construction, an interpolated string, or a function value that is not
 written in place for a combinator. Any such
 `inline` function is marked for LLVM to inline. A recursive call, or a call through a function
-value with `call`, is not inlined. Best suited for small wrapper functions where the call
-overhead would dominate the function body.
+value with `call`, is not inlined.
+
+Best suited for small generic `fn`s: a call to a generic function that is not spliced keeps its
+caller from compiling to native code, which is costly in a loop. Small ordinary functions rarely
+need it: at `-O2` LLVM inlines them anyway, and at `-O0` it can save some call overhead. Thin
+wrappers such as those in `sys` use it too.
 
 ```qd
 inline fn double(x:i64 -- result:i64) {
 	2 *
 }
 
-pub inline fn incr(x:i64 -- result:i64) {
-	1 +
+pub inline fn bigger<T>(a:T b:T -- m:T) {
+	dup2 > if { drop } else { nip }
 }
 ```
 

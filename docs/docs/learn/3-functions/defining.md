@@ -230,7 +230,26 @@ pub inline fn incr(x:i64 -- result:i64) {
 }
 ```
 
-Use `inline` for small helper functions where the call overhead would dominate the actual work. The standard library's `sys` module uses this for zero-overhead hardware access wrappers.
+Use `inline` mainly for small [generic](../7-advanced/generics.md) functions:
+
+```qd
+inline fn bigger<T>(a:T b:T -- m:T) {
+	dup2 > if { drop } else { nip }
+}
+
+fn largest(n:i64 -- m:i64) {
+	-> N
+	0 0 N 1 for I { I 7919 * 10007 % bigger }
+}
+
+fn main() {
+	1000 largest print nl  // 9997
+}
+```
+
+A generic function works on tagged stack values, and a call to one keeps its caller from compiling to native code as well. Without `inline`, the whole loop in `largest` would run many times slower, even at `-O2`. Write such a function as a `fn`: a generic `inline def` is not replaced early enough to help.
+
+Small ordinary functions rarely need the keyword. At `-O2` LLVM inlines them with or without it; at `-O0`, the default, it can still save some call overhead. The standard library's `sys` module uses it for its thin hardware access wrappers.
 
 ## What's next?
 
