@@ -355,10 +355,10 @@ namespace Qd {
 		return comment != nullptr;
 	}
 
-	// In scope while a function's signature is parsed, where a comment may stand between any two
-	// tokens. The type readers below are shared with struct fields, aliases and globals, which
-	// quadfmt writes back from the AST: a comment skipped there would be deleted from the file. A
-	// signature records that it had one, and quadfmt keeps its source.
+	// In scope while a function's signature, a `const`, `var` or `type`, or the head of a `struct`
+	// or `enum` is parsed, where a comment may stand between any two tokens. The type readers below
+	// are shared with struct fields, which quadfmt writes back from the AST: a comment skipped there
+	// would be deleted from the file. A scope records that it had one, and quadfmt keeps its source.
 	class SignatureScope {
 	public:
 		explicit SignatureScope(const char* src) : mSrc(src), mOuter(tCurrent) {
@@ -398,7 +398,7 @@ namespace Qd {
 		bool mSawComment = false;
 	};
 
-	// Scans the next token of a signature or a type, past any comment when in a signature
+	// Scans the next token of a declaration or a type, past any comment when in a SignatureScope
 	inline char32_t scanTypeToken(u8t_scanner* scanner) {
 		SignatureScope* signature = SignatureScope::current();
 		return signature != nullptr ? signature->scan(scanner) : u8t_scanner_scan(scanner);
@@ -423,8 +423,8 @@ namespace Qd {
 		}
 	}
 
-	// The character straight after the token just scanned, past any comment when in a signature.
-	// Whitespace is not skipped: `[10]i64 < x` is a comparison, not type arguments.
+	// The character straight after the token just scanned, past any comment when in a
+	// SignatureScope. Whitespace is not skipped: `[10]i64 < x` is a comparison, not type arguments.
 	inline char32_t peekTypeChar(u8t_scanner* scanner) {
 		return SignatureScope::current() != nullptr ? peekPastComments(scanner, false) : u8t_scanner_peek(scanner);
 	}

@@ -2,8 +2,33 @@
 #define QD_QC_AST_NODE_BASE_H
 
 #include "ast_node.h"
+#include <string>
 
 namespace Qd {
+	/**
+	 * @brief A declaration that keeps its source when it has a comment among its tokens
+	 *
+	 * The AST has no place for such a comment, so quadfmt writes this text instead of what it
+	 * would rebuild from the node. A const, var or type is kept from after its keyword to its
+	 * end, a struct or an enum from after its keyword to its `{`. Empty without a comment.
+	 */
+	class CommentedDeclaration {
+	public:
+		const std::string& commentedSource() const {
+			return mCommentedSource;
+		}
+
+		void setCommentedSource(const std::string& source) {
+			mCommentedSource = source;
+		}
+
+	protected:
+		~CommentedDeclaration() = default;
+
+	private:
+		std::string mCommentedSource;
+	};
+
 	/**
 	 * @brief Template base class for AST nodes with common parent/position handling
 	 *

@@ -1,4 +1,5 @@
 #include "ast_parse.h"
+#include <optional>
 #include <quadrate/qc/ast_node_array_literal.h>
 #include <quadrate/qc/numeric_literal.h>
 
@@ -6,7 +7,9 @@ namespace Qd {
 
 	IAstNode* parseEnumDeclaration(u8t_scanner* scanner, ErrorReporter* errorReporter, const char* src, bool isPublic) {
 		size_t n;
-		char32_t token = u8t_scanner_scan(scanner);
+		const char* start = scanner->_str;
+		std::optional<SignatureScope> signature(src);
+		char32_t token = scanTypeToken(scanner);
 		if (token != U8T_IDENTIFIER) {
 			errorReporter->reportError(scanner, "Expected enum name after 'enum'");
 			synchronize(scanner, errorReporter, src);
@@ -17,12 +20,18 @@ namespace Qd {
 		auto enumDecl = std::make_unique<AstNodeEnumDeclaration>(name, isPublic);
 		setNodePosition(enumDecl.get(), scanner, src);
 
-		token = u8t_scanner_scan(scanner);
+		token = scanTypeToken(scanner);
 		if (token != '{') {
 			errorReporter->reportError(scanner, "Expected '{' after enum name");
 			synchronize(scanner, errorReporter, src);
 			return nullptr;
 		}
+
+		if (signature->sawComment()) {
+			// Up to the '{' just scanned
+			enumDecl->setCommentedSource(std::string(start, scanner->_str - 1));
+		}
+		signature.reset();
 
 		int64_t nextValue = 0;
 		size_t slashPos = SIZE_MAX;
@@ -106,7 +115,9 @@ namespace Qd {
 	IAstNode* parseStructDeclaration(
 			u8t_scanner* scanner, ErrorReporter* errorReporter, const char* src, bool isPublic) {
 		size_t n;
-		char32_t token = u8t_scanner_scan(scanner);
+		const char* start = scanner->_str;
+		std::optional<SignatureScope> signature(src);
+		char32_t token = scanTypeToken(scanner);
 		if (token != U8T_IDENTIFIER) {
 			errorReporter->reportError(scanner, "Expected struct name after 'struct'");
 			synchronize(scanner, errorReporter, src);
@@ -118,11 +129,11 @@ namespace Qd {
 		setNodePosition(structDecl.get(), scanner, src);
 
 		// Check for generic type parameters: struct Name<T, U> { ... }
-		char32_t peek = peekNextNonWhitespace(scanner, src);
+		char32_t peek = peekPastComments(scanner, true);
 		if (peek == '<') {
-			u8t_scanner_scan(scanner); // Consume '<'
+			scanTypeToken(scanner); // Consume '<'
 			while (true) {
-				token = u8t_scanner_scan(scanner);
+				token = scanTypeToken(scanner);
 				if (token == '>') {
 					break;
 				}
@@ -131,9 +142,9 @@ namespace Qd {
 					structDecl->addTypeParam(std::string(typeParam));
 
 					// Check for comma or closing >
-					peek = peekNextNonWhitespace(scanner, src);
+					peek = peekPastComments(scanner, true);
 					if (peek == ',') {
-						u8t_scanner_scan(scanner); // Consume ','
+						scanTypeToken(scanner); // Consume ','
 					}
 				} else if (token != ',') {
 					errorReporter->reportError(scanner, "Expected type parameter or '>' in generic struct");
@@ -142,12 +153,18 @@ namespace Qd {
 			}
 		}
 
-		token = u8t_scanner_scan(scanner);
+		token = scanTypeToken(scanner);
 		if (token != '{') {
 			errorReporter->reportError(scanner, "Expected '{' after struct name");
 			synchronize(scanner, errorReporter, src);
 			return nullptr;
 		}
+
+		if (signature->sawComment()) {
+			// Up to the '{' just scanned
+			structDecl->setCommentedSource(std::string(start, scanner->_str - 1));
+		}
+		signature.reset();
 
 		// Parse struct fields
 		size_t slashPos = SIZE_MAX;
@@ -588,7 +605,9 @@ namespace Qd {
 	IAstNode* parseTypeAliasDeclaration(
 			u8t_scanner* scanner, ErrorReporter* errorReporter, const char* src, bool isPublic) {
 		size_t n;
-		char32_t token = u8t_scanner_scan(scanner);
+		const char* start = scanner->_str;
+		SignatureScope signature(src);
+		char32_t token = scanTypeToken(scanner);
 		if (token != U8T_IDENTIFIER) {
 			errorReporter->reportError(scanner, "Expected type alias name after 'type'");
 			synchronize(scanner, errorReporter, src);
@@ -601,7 +620,7 @@ namespace Qd {
 		tokenPosition(scanner, src, &nameLine, &nameColumn);
 
 		// Expect '='
-		token = u8t_scanner_scan(scanner);
+		token = scanTypeToken(scanner);
 		if (token != '=') {
 			errorReporter->reportError(scanner, "Expected '=' after type alias name");
 			synchronize(scanner, errorReporter, src);
@@ -620,6 +639,9 @@ namespace Qd {
 		auto alias = std::make_unique<AstNodeTypeAlias>(aliasName, targetType, isPublic);
 		setNodePosition(alias.get(), scanner, src);
 		alias->setNamePosition(nameLine, nameColumn);
+		if (signature.sawComment()) {
+			alias->setCommentedSource(std::string(start, scanner->_str));
+		}
 		return alias.release();
 	}
 

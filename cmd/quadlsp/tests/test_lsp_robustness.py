@@ -657,6 +657,15 @@ class Runner:
         text = "def f(foo /* foo: ) */ :fn(i64 /* ( */ -- ) -- ) {\n  foo drop\n}\n"
         self.check("renaming a parameter with a comment before its type edits its declaration and use",
                    self.ranges(rename(text, 1, 3)) == [(0, 6, 9), (1, 2, 5)])
+        # ... and so is one in another declaration
+        for declaration, use, start in (("struct /* foo */ foo /* foo */ { x:i64 }", "def f(a:foo -- ) { a drop }", 17),
+                                        ("type /* foo */ foo /* foo */ = i64", "def f(a:foo -- ) { a drop }", 15),
+                                        ("const /* foo */ foo /* foo */ = 1", "fn f() { foo drop }", 16),
+                                        ("var /* foo */ foo /* foo */ = 1", "fn f() { foo drop }", 14)):
+            at = use.index("foo")
+            response = rename("%s\n%s\n" % (declaration, use), 1, at)
+            self.check("renaming the name in '%s' leaves its comments" % declaration,
+                       self.ranges(response) == [(0, start, start + 3), (1, at, at + 3)], "got %r" % (response,))
         text = "struct P {\n  x:i64\n}\ndef (v:P) g( -- ) {\n  v drop\n}\nfn main() { P { x = 1 } g }\n"
         self.check("renaming a method leaves its receiver",
                    self.ranges(rename(text, 3, 10)) == [(3, 10, 11), (6, 24, 25)])

@@ -1,13 +1,13 @@
 #ifndef QD_QC_AST_NODE_ENUM_H
 #define QD_QC_AST_NODE_ENUM_H
 
-#include "ast_node.h"
+#include "ast_node_base.h"
 #include <cstdint>
 #include <string>
 #include <vector>
 
 namespace Qd {
-	class AstNodeEnumDeclaration : public IAstNode {
+	class AstNodeEnumDeclaration : public IAstNode, public CommentedDeclaration {
 	public:
 		struct Variant {
 			std::string name;

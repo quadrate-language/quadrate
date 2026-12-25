@@ -1,7 +1,7 @@
 #ifndef QD_QC_AST_NODE_STRUCT_DECLARATION_H
 #define QD_QC_AST_NODE_STRUCT_DECLARATION_H
 
-#include "ast_node.h"
+#include "ast_node_base.h"
 #include "ast_node_struct_field.h"
 #include <memory>
 #include <string>
@@ -14,7 +14,7 @@ namespace Qd {
 	 * Example: pub struct Vec2 { x:f64 y:f64 }
 	 * Generic: struct Pair<T, U> { first:T second:U }
 	 */
-	class AstNodeStructDeclaration : public IAstNode {
+	class AstNodeStructDeclaration : public IAstNode, public CommentedDeclaration {
 	public:
 		AstNodeStructDeclaration(const std::string& name, bool isPublic = false)
 			: mName(name), mIsPublic(isPublic), mParent(nullptr), mLine(0), mColumn(0) {

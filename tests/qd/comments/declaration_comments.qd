@@ -1,0 +1,33 @@
+type /* c */ Num /* = i32 */ = /* c */ i64
+const /* c */ One // = 2
+	= 1
+var /* c */ count /* : */ : /* { */ i64 = /* 3 */ 4
+var list /* c */ :[]i64 = [5 6]
+
+struct /* c */ P /* { */ {
+	x: i64
+}
+
+struct Box<T /* element */> // {
+{
+	v: T
+}
+
+enum /* c */ E /* { */ {
+	X = 7
+}
+
+def show(n:Num -- ) { n print nl }
+
+fn main() {
+	One show
+	count show
+	list 1 nth show
+	P {
+		x = 8
+	} <<x show
+	Box<i64> {
+		v = 9
+	} <<v show
+	E::X show
+}

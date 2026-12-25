@@ -1,0 +1,26 @@
+type /* c */ A   = i64
+type B /* = */ = fn(i64 /* { */ -- ) // trailing
+pub const /* c */ C = 1
+const D = /* one */ 1
+var /* c */ a = 1
+var b // why
+	:i64 = 2
+var p /* c */ = P { x = 1 }
+pub struct /* { */ P /* p */ {
+x:i64
+}
+struct G<T /* element */> // g {
+{
+v:T
+}
+struct /* a /* nested */ */ Q { // q
+x:i64 = 1
+}
+packed struct R /* r */ { x:i64 }
+enum /* e */ E /* { */ {
+X
+Y = 3
+}
+fn main() {
+a print
+}

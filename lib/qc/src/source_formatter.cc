@@ -701,6 +701,10 @@ namespace Qd {
 			if (node->isPublic()) {
 				mOutput << "pub ";
 			}
+			if (!node->commentedSource().empty()) {
+				mOutput << "const " << trim(node->commentedSource());
+				return;
+			}
 			mOutput << "const " << node->name() << " = " << node->value();
 		}
 
@@ -708,6 +712,10 @@ namespace Qd {
 			emitIndent();
 			if (node->isPublic()) {
 				mOutput << "pub ";
+			}
+			if (!node->commentedSource().empty()) {
+				mOutput << "var " << trim(node->commentedSource());
+				return;
 			}
 			mOutput << "var " << node->name();
 			if (node->hasExplicitType()) {
@@ -720,6 +728,10 @@ namespace Qd {
 			emitIndent();
 			if (node->isPublic()) {
 				mOutput << "pub ";
+			}
+			if (!node->commentedSource().empty()) {
+				mOutput << "type " << trim(node->commentedSource());
+				return;
 			}
 			mOutput << "type " << node->name() << " = " << node->targetType();
 		}
@@ -735,11 +747,7 @@ namespace Qd {
 				mOutput << " { " << body << " }\n";
 				return;
 			}
-			// A signature kept as written may end in a line comment, which would take the brace
-			const std::string& written = node->commentedSignature();
-			const size_t end = written.find_last_not_of(" \t\r\n");
-			const bool braceOnNextLine = end != std::string::npos && written.find('\n', end) != std::string::npos;
-			mOutput << (braceOnNextLine ? "\n{\n" : " {\n");
+			mOutput << openingBrace(node->commentedSignature());
 			mIndent++;
 			if (node->body()) {
 				emitBlockBody(node->body());
@@ -747,6 +755,13 @@ namespace Qd {
 			mIndent--;
 			emitIndent();
 			mOutput << "}\n";
+		}
+
+		// The `{` after a head kept as written, which may end in a line comment that would take it
+		static const char* openingBrace(const std::string& written) {
+			const size_t end = written.find_last_not_of(" \t\r\n");
+			const bool onNextLine = end != std::string::npos && written.find('\n', end) != std::string::npos;
+			return onNextLine ? "\n{\n" : " {\n";
 		}
 
 		// A function written on one line keeps to it, when its body, formatted, is still one line
@@ -918,8 +933,9 @@ namespace Qd {
 			if (node->isPacked()) {
 				mOutput << "packed ";
 			}
-			mOutput << "struct " << node->name();
-			if (node->isGeneric()) {
+			const std::string& written = node->commentedSource();
+			mOutput << "struct " << (written.empty() ? node->name() : trim(written));
+			if (written.empty() && node->isGeneric()) {
 				mOutput << "<";
 				const auto& tp = node->typeParams();
 				for (size_t i = 0; i < tp.size(); i++) {
@@ -930,7 +946,7 @@ namespace Qd {
 				}
 				mOutput << ">";
 			}
-			mOutput << " {\n";
+			mOutput << openingBrace(written);
 			mIndent++;
 			size_t maxNameLen = 0;
 			const bool align = mOpts.alignStructFields && fields.size() > 2;
@@ -1051,7 +1067,8 @@ namespace Qd {
 			if (node->isPublic()) {
 				mOutput << "pub ";
 			}
-			mOutput << "enum " << node->name() << " {\n";
+			const std::string& written = node->commentedSource();
+			mOutput << "enum " << (written.empty() ? node->name() : trim(written)) << openingBrace(written);
 			mIndent++;
 			const auto& variants = node->variants();
 			const auto& comments = node->bodyComments();
@@ -1787,6 +1804,22 @@ namespace Qd {
 				}
 				if (i == end) {
 					break;
+				}
+				// A comment between the keyword and the name is the declaration's own
+				if (sawKeyword && line.compare(i, 2, "/*") == 0) {
+					int depth = 0; // block comments nest
+					do {
+						if (line.compare(i, 2, "/*") == 0) {
+							depth++;
+							i += 2;
+						} else if (line.compare(i, 2, "*/") == 0) {
+							depth--;
+							i += 2;
+						} else {
+							i++;
+						}
+					} while (depth > 0 && i < end);
+					continue;
 				}
 				size_t wordStart = i;
 				while (i < end && (std::isalnum(static_cast<unsigned char>(line[i])) || line[i] == '_')) {

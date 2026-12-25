@@ -2,7 +2,10 @@
 #include <quadrate/qc/ast.h>
 #include <quadrate/qc/ast_node.h>
 #include <quadrate/qc/ast_node_anonymous_function.h>
+#include <quadrate/qc/ast_node_constant.h>
+#include <quadrate/qc/ast_node_enum.h>
 #include <quadrate/qc/ast_node_function.h>
+#include <quadrate/qc/ast_node_global_var.h>
 #include <quadrate/qc/ast_node_identifier.h>
 #include <quadrate/qc/ast_node_import.h>
 #include <quadrate/qc/ast_node_instruction.h>
@@ -841,13 +844,79 @@ TEST(CommentsInSignatures) {
 	}
 }
 
+TEST(CommentInDeclaration) {
+	// The first source is what the declaration reads as; '@' is where a comment goes
+	const std::string sources[] = {
+			"type @ A @ = @ fn(@ x:[@]i64 -- @ m::T )",
+			"const @ B @ = @ 1",
+			"const @ B @ = @ env( @ \"QD_NO_SUCH_VARIABLE\" @ , @ \"d\" @ )",
+			"var @ a @ : @ i64 @ = @ 1",
+			"var @ a @ : @ [@]i64 @ = @ [1 2]",
+			"pub struct @ P @ <T @ , @ U @ > @ { x:i64 }",
+			"enum @ E @ { X }",
+	};
+	const auto describe = [](Qd::IAstNode* node) -> std::string {
+		switch (node->type()) {
+		case Qd::IAstNode::Type::TYPE_ALIAS_DECLARATION: {
+			auto* alias = static_cast<Qd::AstNodeTypeAlias*>(node);
+			return alias->name() + "=" + alias->targetType();
+		}
+		case Qd::IAstNode::Type::CONSTANT_DECLARATION: {
+			auto* constant = static_cast<Qd::AstNodeConstant*>(node);
+			return constant->name() + "=" + constant->value();
+		}
+		case Qd::IAstNode::Type::GLOBAL_VAR_DECLARATION: {
+			auto* var = static_cast<Qd::AstNodeGlobalVar*>(node);
+			return var->name() + ":" + var->typeName() + "=" + var->sourceExpr();
+		}
+		case Qd::IAstNode::Type::STRUCT_DECLARATION: {
+			auto* decl = static_cast<Qd::AstNodeStructDeclaration*>(node);
+			std::string out = decl->name() + std::to_string(decl->fields().size());
+			for (const std::string& param : decl->typeParams()) {
+				out += " " + param;
+			}
+			return out;
+		}
+		case Qd::IAstNode::Type::ENUM_DECLARATION: {
+			auto* decl = static_cast<Qd::AstNodeEnumDeclaration*>(node);
+			return decl->name() + std::to_string(decl->variants().size());
+		}
+		default:
+			return "";
+		}
+	};
+	for (const std::string& source : sources) {
+		std::string expected;
+		for (const std::string comment : {"", "/* = { /* } */ \" \xc3\xa9 */", "/**/", "// = { \"\n"}) {
+			std::string text;
+			for (const char c : source) {
+				text += c == '@' ? comment : std::string(1, c);
+			}
+			Qd::Ast ast;
+			Qd::IAstNode* root = ast.generate(text.c_str(), false, nullptr);
+			ASSERT(root != nullptr && !ast.hasErrors() && root->childCount() == 1, text.c_str());
+			if (comment.empty()) {
+				expected = describe(root->child(0));
+				ASSERT(!expected.empty(), text.c_str());
+			}
+			ASSERT(describe(root->child(0)) == expected, text.c_str());
+		}
+	}
+	for (const char* source :
+			{"type A / = i64", "type /* A = i64", "const B / /**/ = 1", "var a / = 1", "struct P / { }"}) {
+		Qd::Ast ast;
+		ast.generate(source, false, nullptr);
+		ASSERT(ast.hasErrors(), source);
+	}
+}
+
 TEST(StrayTokenInFunctionTypeIsAnError) {
 	const char* sources[] = {
 			// Found by fuzz_formatter: braces and the ends of a comment inside a nested type
 			"fn n(){fn(--a:fn((I)I--a:fn((I/t P{}s/pub*\n%/}rI */\nfI)I){}}",
 			"fn n(){fn(--a:fn((i64)){}}",
 			"fn n(){fn(--a:fn(}){}}",
-			"type F = fn(/* { */ i64 --)",
+			"struct S { f:fn(/* { */ i64 --) }",
 			"type F = fn(i64 - i64)",
 			"type F = fn(i64 -- i64 -- i64)",
 			"type F = fn(.a --)",

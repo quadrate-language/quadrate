@@ -1,6 +1,7 @@
 #include "ast_parse.h"
 
 #include <algorithm>
+#include <optional>
 #include <quadrate/qc/ast_node_global_var.h>
 #include <quadrate/qc/ast_node_struct_construction.h>
 #include <quadrate/qc/numeric_literal.h>
@@ -35,21 +36,21 @@ namespace Qd {
 	// Returns the resolved string value, or empty string on error
 	static std::string parseConstantValue(u8t_scanner* scanner, ErrorReporter* errorReporter, const char* src) {
 		size_t n;
-		char32_t token = u8t_scanner_scan(scanner);
+		char32_t token = scanTypeToken(scanner);
 
 		// Check for env() function call
 		if (token == U8T_IDENTIFIER) {
 			const char* text = u8t_scanner_token_text(scanner, &n);
 			if (strcmp(text, "env") == 0) {
 				// Expect opening paren
-				token = u8t_scanner_scan(scanner);
+				token = scanTypeToken(scanner);
 				if (token != '(') {
 					errorReporter->reportError(scanner, "Expected '(' after 'env'");
 					return "";
 				}
 
 				// Expect environment variable name as string
-				token = u8t_scanner_scan(scanner);
+				token = scanTypeToken(scanner);
 				if (token != U8T_STRING) {
 					errorReporter->reportError(scanner, "Expected string argument for environment variable name");
 					return "";
@@ -63,13 +64,13 @@ namespace Qd {
 				}
 
 				// Check for comma (optional default value) or closing paren
-				token = u8t_scanner_scan(scanner);
+				token = scanTypeToken(scanner);
 				std::string defaultValue = "";
 				bool hasDefault = false;
 
 				if (token == ',') {
 					// Parse default value
-					token = u8t_scanner_scan(scanner);
+					token = scanTypeToken(scanner);
 					if (token != U8T_STRING) {
 						errorReporter->reportError(scanner, "Expected string for default value in env()");
 						return "";
@@ -82,7 +83,7 @@ namespace Qd {
 						defaultValue = defaultValue.substr(1, defaultValue.length() - 2);
 					}
 					hasDefault = true;
-					token = u8t_scanner_scan(scanner);
+					token = scanTypeToken(scanner);
 				}
 
 				if (token != ')') {
@@ -190,7 +191,9 @@ namespace Qd {
 	static void parseGlobalVarAfterKeyword(
 			u8t_scanner* scanner, ErrorReporter* errorReporter, const char* src, bool isPublic, AstProgram* program) {
 		size_t n;
-		char32_t token = u8t_scanner_scan(scanner);
+		const char* declarationStart = scanner->_str;
+		std::optional<SignatureScope> signature(src);
+		char32_t token = scanTypeToken(scanner);
 		if (token != U8T_IDENTIFIER) {
 			errorReporter->reportError(scanner, "Expected variable name after 'var'");
 			return;
@@ -204,16 +207,16 @@ namespace Qd {
 		size_t typeLine = 0;
 		size_t typeColumn = 0;
 
-		token = u8t_scanner_scan(scanner);
+		token = scanTypeToken(scanner);
 		if (token == ':') {
 			// Explicit type annotation, any type a parameter may have: `[]f64`, `fn(i64 -- )`
-			typeName = parseTypeFrom(u8t_scanner_scan(scanner), scanner, errorReporter);
+			typeName = parseTypeFrom(scanTypeToken(scanner), scanner, errorReporter);
 			if (typeName.empty()) {
 				return;
 			}
 			hasExplicitType = true;
 			tokenPosition(scanner, src, &typeLine, &typeColumn);
-			token = u8t_scanner_scan(scanner);
+			token = scanTypeToken(scanner);
 		}
 
 		if (token != '=') {
@@ -225,7 +228,10 @@ namespace Qd {
 		// Scan the initializer token. Identifier → const reference or struct
 		// construction; literal → inline value. `env()` is intentionally not
 		// supported here — consts can still use it.
-		token = u8t_scanner_scan(scanner);
+		token = scanTypeToken(scanner);
+		// The initializer is an expression, which reads its own comments and is kept as written
+		const bool sawComment = signature->sawComment();
+		signature.reset();
 		std::string value;		// Resolved value for codegen (empty for struct-init path).
 		std::string sourceExpr; // Original text for the formatter round-trip.
 		AstNodeStructConstruction* structInit = nullptr;
@@ -335,6 +341,9 @@ namespace Qd {
 		auto* varDecl = new AstNodeGlobalVar(varName, typeName, value.c_str(), isPublic);
 		varDecl->setSourceExpr(sourceExpr);
 		varDecl->setHasExplicitType(hasExplicitType);
+		if (sawComment) {
+			varDecl->setCommentedSource(std::string(declarationStart, scanner->_str));
+		}
 		varDecl->setNamePosition(nameLine, nameColumn);
 		varDecl->setTypePosition(typeLine, typeColumn);
 		if (structInit) {
@@ -436,14 +445,16 @@ namespace Qd {
 	static void parseConstAfterKeyword(
 			u8t_scanner* scanner, ErrorReporter* errorReporter, const char* src, bool isPublic, AstProgram* program) {
 		size_t n;
-		if (u8t_scanner_scan(scanner) != U8T_IDENTIFIER) {
+		const char* start = scanner->_str;
+		SignatureScope signature(src);
+		if (scanTypeToken(scanner) != U8T_IDENTIFIER) {
 			errorReporter->reportError(scanner, "Expected constant name after 'const'");
 			return;
 		}
 		std::string name(u8t_scanner_token_text(scanner, &n));
 		size_t nameLine, nameColumn;
 		tokenPosition(scanner, src, &nameLine, &nameColumn);
-		if (u8t_scanner_scan(scanner) != '=') {
+		if (scanTypeToken(scanner) != '=') {
 			errorReporter->reportError(scanner, "Expected '=' after constant name");
 			return;
 		}
@@ -452,6 +463,9 @@ namespace Qd {
 			AstNodeConstant* constDecl = new AstNodeConstant(name, value.c_str(), isPublic);
 			setNodePosition(constDecl, scanner, src);
 			constDecl->setNamePosition(nameLine, nameColumn);
+			if (signature.sawComment()) {
+				constDecl->setCommentedSource(std::string(start, scanner->_str));
+			}
 			addToProgram(program, constDecl);
 		}
 	}

@@ -1,11 +1,11 @@
 #ifndef QD_QC_AST_NODE_TYPE_ALIAS_H
 #define QD_QC_AST_NODE_TYPE_ALIAS_H
 
-#include "ast_node.h"
+#include "ast_node_base.h"
 #include <string>
 
 namespace Qd {
-	class AstNodeTypeAlias : public IAstNode {
+	class AstNodeTypeAlias : public IAstNode, public CommentedDeclaration {
 	public:
 		AstNodeTypeAlias(const std::string& name, const std::string& targetType, bool isPublic = false)
 			: mName(name), mTargetType(targetType), mIsPublic(isPublic), mParent(nullptr), mLine(0), mColumn(0) {

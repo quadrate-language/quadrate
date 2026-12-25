@@ -13,7 +13,7 @@ namespace Qd {
 	/// A struct-construction initializer is stored as a child AST node (see
 	/// `initializerNode`) and run inside the generated module-init sequence
 	/// before `main` executes.
-	class AstNodeGlobalVar : public AstNodeBase<IAstNode::Type::GLOBAL_VAR_DECLARATION> {
+	class AstNodeGlobalVar : public AstNodeBase<IAstNode::Type::GLOBAL_VAR_DECLARATION>, public CommentedDeclaration {
 	public:
 		AstNodeGlobalVar(const std::string& name, const std::string& typeName, const char* value, bool isPublic = false)
 			: mName(name), mTypeName(typeName), mValue(value), mSourceExpr(value), mIsPublic(isPublic) {

@@ -5,7 +5,7 @@
 #include <string>
 
 namespace Qd {
-	class AstNodeConstant : public AstNodeBase<IAstNode::Type::CONSTANT_DECLARATION> {
+	class AstNodeConstant : public AstNodeBase<IAstNode::Type::CONSTANT_DECLARATION>, public CommentedDeclaration {
 	public:
 		AstNodeConstant(const std::string& name, const char* value, bool isPublic = false)
 			: mName(name), mValue(value), mIsPublic(isPublic) {
