@@ -628,7 +628,7 @@ class Runner:
                    self.ranges(rename(text, 1, 3)) == [(0, 6, 9), (0, 17, 20), (1, 2, 5)])
 
         # A method's receiver is a local of it, declared before the method's name
-        for receiver in ("v:P", "v : P", "v:P<T>", "v:m::P", "\n  v:P"):
+        for receiver in ("v:P", "v : P", "v:P<T>", "v:m::P", "\n  v:P", "v /* v:P */ :P"):
             for name in ("g", "v"):
                 first = "struct P {\n  x:i64\n}\ndef (v:P) f( -- ) {\n  v drop\n}\n"
                 text = first + "def (%s) %s( -- ) {\n  v <<x drop\n  v drop\n}\n" % (receiver, name)
@@ -653,6 +653,10 @@ class Runner:
                                ((response or {}).get("result") or {}).get("range") ==
                                {"start": {"line": line, "character": start},
                                 "end": {"line": line, "character": start + 1}}, "got %r" % (response,))
+        # A comment in a signature is stepped over, whatever it holds
+        text = "def f(foo /* foo: ) */ :fn(i64 /* ( */ -- ) -- ) {\n  foo drop\n}\n"
+        self.check("renaming a parameter with a comment before its type edits its declaration and use",
+                   self.ranges(rename(text, 1, 3)) == [(0, 6, 9), (1, 2, 5)])
         text = "struct P {\n  x:i64\n}\ndef (v:P) g( -- ) {\n  v drop\n}\nfn main() { P { x = 1 } g }\n"
         self.check("renaming a method leaves its receiver",
                    self.ranges(rename(text, 3, 10)) == [(3, 10, 11), (6, 24, 25)])

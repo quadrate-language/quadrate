@@ -1,5 +1,6 @@
 #include "ast_parse.h"
 
+#include <optional>
 #include <type_traits>
 
 namespace Qd {
@@ -34,24 +35,24 @@ namespace Qd {
 			bool hasParams = false;
 			size_t n;
 			char32_t token;
-			while ((token = u8t_scanner_scan(scanner)) != U8T_EOF) {
+			while ((token = scanTypeToken(scanner)) != U8T_EOF) {
 				if (token == ')') {
 					break;
 				}
 
-				// A brace or a slash can never appear in a parameter list, and the loop below
-				// skips tokens it does not recognise -- so `fn n(){fn(}){}}` let the signature
-				// swallow the body's braces, and `fn a(){fn(//){` let it read a comment's `){`
-				// as parameters. Everything downstream that counts braces (the formatter most
-				// of all) then disagreed with the parser about where the body was. Stop here
-				// instead, leaving the scanner on the offending token for the body parse.
+				// A brace, or a slash that starts no comment, can never appear in a parameter list,
+				// and the loop below skips tokens it does not recognise -- so `fn n(){fn(}){}}` let
+				// the signature swallow the body's braces. Everything downstream that counts braces
+				// (the formatter most of all) then disagreed with the parser about where the body
+				// was. Stop here instead, leaving the scanner on the offending token for the body
+				// parse.
 				if (token == '{' || token == '}' || token == '/') {
 					errorReporter->reportError(scanner, "Unexpected '{', '}' or '/' in parameter list");
 					break;
 				}
 
 				if (token == '-') {
-					char32_t nextToken = u8t_scanner_scan(scanner);
+					char32_t nextToken = scanTypeToken(scanner);
 					if (nextToken == '-') {
 						isOutput = true;
 						hasSeparator = true;
@@ -90,10 +91,10 @@ namespace Qd {
 					const std::string paramNameStr(u8t_scanner_token_text(scanner, &n));
 
 					// Check if there's a type annotation
-					char32_t paramPeek = u8t_scanner_peek(scanner);
-					if (paramPeek == ':') {
+					const char32_t paramPeek = peekTypeChar(scanner);
+					if (peekPastComments(scanner, true) == ':') {
 						// Consume the ':'
-						u8t_scanner_scan(scanner);
+						scanTypeToken(scanner);
 						// A malformed type has been scanned by the time parseType reports it, so
 						// carrying on here loses whatever came next: `fn a(){def(n:}--){}}` used to
 						// lose the brace that closed the signature's block and still parse clean.
@@ -106,7 +107,7 @@ namespace Qd {
 					} else if (paramPeek == '<' && !isTypeName(paramNameStr)) {
 						// Unnamed generic type parameter (e.g., def foo(Vec<i64> -- ))
 						std::string typeStr = paramNameStr;
-						u8t_scanner_scan(scanner); // consume '<'
+						scanTypeToken(scanner); // consume '<'
 						if (!parseTypeArgumentList(scanner, errorReporter, typeStr)) {
 							break;
 						}
@@ -148,12 +149,14 @@ namespace Qd {
 		setNodePosition(func.get(), scanner, src);
 		func->setStack(isStack);
 
-		char32_t token = u8t_scanner_scan(scanner);
+		std::optional<SignatureScope> signature(src);
+		char32_t token = scanTypeToken(scanner);
 		if (token == '{') {
 			// `fn { body }`: no signature. The body works on the stack, and the validator infers
 			// its effect.
 			func->setHasSignature(false);
 			func->setStack(true);
+			signature.reset();
 			AstNodeBlock* body = new AstNodeBlock();
 			setNodePosition(body, scanner, src);
 			parseBlockBody(body, scanner, errorReporter, src);
@@ -178,10 +181,10 @@ namespace Qd {
 
 		// A '!' before the body marks the function fallible, as it does after a named function's
 		// signature.
-		token = u8t_scanner_scan(scanner);
+		token = scanTypeToken(scanner);
 		if (token == '!') {
 			func->setThrows(true);
-			token = u8t_scanner_scan(scanner);
+			token = scanTypeToken(scanner);
 		}
 
 		// Expect '{'
@@ -191,6 +194,7 @@ namespace Qd {
 		}
 
 		// Parse the body
+		signature.reset();
 		AstNodeBlock* body = new AstNodeBlock();
 		setNodePosition(body, scanner, src);
 		parseBlockBody(body, scanner, errorReporter, src);
@@ -213,14 +217,16 @@ namespace Qd {
 		size_t receiverTypeColumn = 0;
 		bool hasReceiver = false;
 
-		char32_t token = u8t_scanner_scan(scanner);
+		const char* signatureStart = scanner->_str;
+		std::optional<SignatureScope> signature(src);
+		char32_t token = scanTypeToken(scanner);
 
 		// If first token is '(', this is receiver syntax
 		if (token == '(') {
 			hasReceiver = true;
 
 			// Parse receiver name
-			token = u8t_scanner_scan(scanner);
+			token = scanTypeToken(scanner);
 			if (token != U8T_IDENTIFIER) {
 				errorReporter->reportError(scanner, "Expected receiver name after '(' in method declaration");
 				synchronize(scanner, errorReporter, src);
@@ -231,7 +237,7 @@ namespace Qd {
 			tokenPosition(scanner, src, &receiverLine, &receiverColumn);
 
 			// Expect ':'
-			token = u8t_scanner_scan(scanner);
+			token = scanTypeToken(scanner);
 			if (token != ':') {
 				errorReporter->reportError(scanner, "Expected ':' after receiver name in method declaration");
 				synchronize(scanner, errorReporter, src);
@@ -239,7 +245,7 @@ namespace Qd {
 			}
 
 			// Parse receiver type (may be qualified like module::Type)
-			token = u8t_scanner_scan(scanner);
+			token = scanTypeToken(scanner);
 			if (token != U8T_IDENTIFIER) {
 				errorReporter->reportError(scanner, "Expected receiver type after ':' in method declaration");
 				synchronize(scanner, errorReporter, src);
@@ -250,13 +256,13 @@ namespace Qd {
 
 			// Handle qualified types: module::Type
 			while (true) {
-				char32_t peek1 = u8t_scanner_peek(scanner);
+				char32_t peek1 = peekTypeChar(scanner);
 				if (peek1 == ':') {
-					u8t_scanner_scan(scanner); // consume first ':'
-					char32_t peek2 = u8t_scanner_peek(scanner);
+					scanTypeToken(scanner); // consume first ':'
+					char32_t peek2 = peekTypeChar(scanner);
 					if (peek2 == ':') {
-						u8t_scanner_scan(scanner); // consume second ':'
-						token = u8t_scanner_scan(scanner);
+						scanTypeToken(scanner); // consume second ':'
+						token = scanTypeToken(scanner);
 						if (token == U8T_IDENTIFIER) {
 							receiverType += "::" + std::string(u8t_scanner_token_text(scanner, &n));
 						} else {
@@ -273,19 +279,19 @@ namespace Qd {
 			}
 
 			// Handle generic type parameters: Type<T> or Type<T, U>
-			char32_t peekAngle = u8t_scanner_peek(scanner);
+			char32_t peekAngle = peekTypeChar(scanner);
 			if (peekAngle == '<') {
-				u8t_scanner_scan(scanner); // consume '<'
+				scanTypeToken(scanner); // consume '<'
 				while (true) {
-					token = u8t_scanner_scan(scanner);
+					token = scanTypeToken(scanner);
 					if (token == '>') {
 						break;
 					}
 					if (token == U8T_IDENTIFIER) {
 						receiverTypeParams.push_back(std::string(u8t_scanner_token_text(scanner, &n)));
-						char32_t peekComma = u8t_scanner_peek(scanner);
+						char32_t peekComma = peekTypeChar(scanner);
 						if (peekComma == ',') {
-							u8t_scanner_scan(scanner); // consume ','
+							scanTypeToken(scanner); // consume ','
 						}
 					} else if (token != ',') {
 						errorReporter->reportError(scanner, "Expected type parameter or '>' in receiver type");
@@ -296,7 +302,7 @@ namespace Qd {
 			}
 
 			// Expect ')'
-			token = u8t_scanner_scan(scanner);
+			token = scanTypeToken(scanner);
 			if (token != ')') {
 				errorReporter->reportError(scanner, "Expected ')' after receiver type in method declaration");
 				synchronize(scanner, errorReporter, src);
@@ -304,7 +310,7 @@ namespace Qd {
 			}
 
 			// Now scan the actual function name
-			token = u8t_scanner_scan(scanner);
+			token = scanTypeToken(scanner);
 		}
 
 		if (token != U8T_IDENTIFIER) {
@@ -326,11 +332,11 @@ namespace Qd {
 		}
 
 		// Check for generic type parameters: fn name<T, U>(...)
-		char32_t peek = peekNextNonWhitespace(scanner, src);
+		char32_t peek = peekPastComments(scanner, true);
 		if (peek == '<') {
-			u8t_scanner_scan(scanner); // Consume '<'
+			scanTypeToken(scanner); // Consume '<'
 			while (true) {
-				token = u8t_scanner_scan(scanner);
+				token = scanTypeToken(scanner);
 				if (token == '>') {
 					break;
 				}
@@ -339,9 +345,9 @@ namespace Qd {
 					func->addTypeParam(std::string(typeParam));
 
 					// Check for comma or closing >
-					peek = peekNextNonWhitespace(scanner, src);
+					peek = peekPastComments(scanner, true);
 					if (peek == ',') {
-						u8t_scanner_scan(scanner); // Consume ','
+						scanTypeToken(scanner); // Consume ','
 					}
 				} else if (token == '.') {
 					// A stack variable, `..a`, declared beside the type parameters
@@ -352,9 +358,9 @@ namespace Qd {
 						break;
 					}
 					func->addStackVariable(variable);
-					peek = peekNextNonWhitespace(scanner, src);
+					peek = peekPastComments(scanner, true);
 					if (peek == ',') {
-						u8t_scanner_scan(scanner); // Consume ','
+						scanTypeToken(scanner); // Consume ','
 					}
 				} else if (token != ',') {
 					errorReporter->reportError(scanner, "Expected type parameter or '>' in generic function");
@@ -363,7 +369,7 @@ namespace Qd {
 			}
 		}
 
-		token = u8t_scanner_scan(scanner);
+		token = scanTypeToken(scanner);
 		if (token != '(') {
 			errorReporter->reportError(scanner, "Expected '(' after function name");
 			synchronize(scanner, errorReporter, src);
@@ -381,10 +387,10 @@ namespace Qd {
 		// lives in the collect pass (see validateParameterBinding) rather than here.
 
 		// Check for optional '!' marker (fallible function)
-		token = u8t_scanner_scan(scanner);
+		token = scanTypeToken(scanner);
 		if (token == '!') {
 			func->setThrows(true);
-			token = u8t_scanner_scan(scanner);
+			token = scanTypeToken(scanner);
 		}
 
 		if (token != '{') {
@@ -397,6 +403,12 @@ namespace Qd {
 			synchronize(scanner, errorReporter, src);
 			return func.release();
 		}
+
+		if (signature->sawComment()) {
+			// Up to the '{' just scanned
+			func->setCommentedSignature(std::string(signatureStart, scanner->_str - 1));
+		}
+		signature.reset();
 
 		AstNodeBlock* body = new AstNodeBlock();
 		setNodePosition(body, scanner, src);

@@ -60,6 +60,40 @@ static void positionOfOffset(const std::string& text, size_t offset, size_t& lin
 	column = offset - lineStart;
 }
 
+// `text` with its comments blanked out, every other byte where it was. The searches below step from a
+// declaration's type back to its name, and a comment may stand anywhere between the two.
+static std::string withoutComments(const std::string& text) {
+	std::string blanked = text;
+	size_t depth = 0; // of nested block comments
+	bool inString = false;
+	bool inLineComment = false;
+	for (size_t i = 0; i < text.size(); i++) {
+		if (text[i] == '\n') {
+			inLineComment = false;
+		} else if (inLineComment) {
+			blanked[i] = ' ';
+		} else if (inString) {
+			if (text[i] == '\\') {
+				i++;
+			} else if (text[i] == '"') {
+				inString = false;
+			}
+		} else if (text.compare(i, 2, "/*") == 0 || (depth > 0 && text.compare(i, 2, "*/") == 0)) {
+			depth = text[i] == '/' ? depth + 1 : depth - 1;
+			blanked[i] = blanked[i + 1] = ' ';
+			i++;
+		} else if (depth > 0) {
+			blanked[i] = ' ';
+		} else if (text.compare(i, 2, "//") == 0) {
+			inLineComment = true;
+			blanked[i] = ' ';
+		} else if (text[i] == '"') {
+			inString = true;
+		}
+	}
+	return blanked;
+}
+
 static size_t lineEndOfOffset(const std::string& text, size_t offset) {
 	size_t end = text.find('\n', offset);
 	return end == std::string::npos ? text.size() : end;
@@ -109,8 +143,9 @@ static size_t findNameBeforeColon(const std::string& text, size_t typeOffset, co
 	return std::string::npos;
 }
 
-bool lspFindDeclaredName(const std::string& text, size_t& line, size_t& column, const std::string& name) {
+bool lspFindDeclaredName(const std::string& source, size_t& line, size_t& column, const std::string& name) {
 	constexpr const char* SPACE = " \t\r\n";
+	const std::string text = withoutComments(source);
 	const size_t start = offsetOfPosition(text, line, column);
 	if (start >= text.size()) {
 		return false;
@@ -367,8 +402,9 @@ static std::vector<std::pair<size_t, bool>> nodeNameOffsets(
 std::vector<NameOccurrence> QuadrateLSP::nameOccurrences(
 		const std::string& text, const std::vector<Qd::IAstNode*>& nodes, const std::string& name, bool local) {
 	std::map<size_t, bool> byOffset;
+	const std::string code = withoutComments(text);
 	for (Qd::IAstNode* node : nodes) {
-		for (const auto& [offset, declaration] : nodeNameOffsets(text, node, name, local)) {
+		for (const auto& [offset, declaration] : nodeNameOffsets(code, node, name, local)) {
 			byOffset[offset] = byOffset[offset] || declaration;
 		}
 	}
@@ -420,7 +456,7 @@ json_t* QuadrateLSP::makeNameLocation(
 	size_t line = (node && node->line() > 0) ? node->line() - 1 : 0;
 	size_t column = 0;
 	const bool local = node && node->type() == Qd::IAstNode::Type::VARIABLE_DECLARATION;
-	for (const auto& [offset, declaration] : nodeNameOffsets(text, node, name, local)) {
+	for (const auto& [offset, declaration] : nodeNameOffsets(withoutComments(text), node, name, local)) {
 		if (declaration) {
 			positionOfOffset(text, offset, line, column);
 			break;

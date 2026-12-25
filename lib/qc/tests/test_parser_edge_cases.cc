@@ -1,9 +1,13 @@
 #include <cstring>
 #include <quadrate/qc/ast.h>
 #include <quadrate/qc/ast_node.h>
+#include <quadrate/qc/ast_node_anonymous_function.h>
+#include <quadrate/qc/ast_node_function.h>
 #include <quadrate/qc/ast_node_identifier.h>
+#include <quadrate/qc/ast_node_import.h>
 #include <quadrate/qc/ast_node_instruction.h>
 #include <quadrate/qc/ast_node_loop.h>
+#include <quadrate/qc/ast_node_parameter.h>
 #include <quadrate/qc/ast_node_scoped.h>
 #include <quadrate/qc/ast_node_struct.h>
 #include <quadrate/qc/ast_node_struct_construction.h>
@@ -724,13 +728,95 @@ TEST(FunctionTypeKeepsEveryPartOfItsTypes) {
 	}
 }
 
+TEST(CommentsInSignatures) {
+	// Each `@` becomes a comment, and the signature must read as it does without
+	const char* sources[] = {
+			"def @f@(@a@:@i64@--@b@:@[@]@i64@)@{ a }",
+			"def @(@v@:@P@)@g@(@--@)@!@{ v <<x drop }",
+			"def (v:@m@::@P@<@T@,@U@>@) g( -- ) { }",
+			"fn f@<@..a@,@ T@,@U@>@(@..a@ T@ --@ ..a@ U@) { }",
+			"fn f(q:@fn@(@x@:@i64@ m@::@T@<@i64@>@ --@ *@T@)@ Vec@<@[]i64@,@T@> -- ) { }",
+			"fn m() { fn @(@a@:@i64@--@)@{ drop } def @(@a@:@i64@--@)@!@{ a drop } fn @{ } }",
+			"import \"l.so\" as \"l\" { fn @q@(@a@:@[]P@ --@ i64@)@! pub fn r( -- ) }",
+	};
+	const auto signatures = [](Qd::IAstNode* root) {
+		std::string out;
+		const auto add = [&out](const auto& params) {
+			for (const auto& param : params) {
+				out += static_cast<const Qd::AstNodeParameter*>(param.get())->displayString() + " ";
+			}
+			out += "| ";
+		};
+		Qd::IAstNode* node = root->child(0);
+		if (node->type() == Qd::IAstNode::Type::IMPORT_STATEMENT) {
+			for (const auto& func : static_cast<Qd::AstNodeImport*>(node)->functions()) {
+				out += func->name + (func->throws ? "! " : " ");
+				add(func->inputParameters);
+				add(func->outputParameters);
+			}
+			return out;
+		}
+		auto* func = static_cast<Qd::AstNodeFunctionDeclaration*>(node);
+		out += func->name() + (func->throws() ? "! " : " ") + func->receiverName() + ":" + func->receiverType() + " ";
+		for (const std::string& param : func->receiverTypeParams()) {
+			out += param + " ";
+		}
+		for (const std::string& param : func->declaredParameters()) {
+			out += param + " ";
+		}
+		out += func->inputStackVariable() + func->outputStackVariable() + " ";
+		add(func->inputParameters());
+		add(func->outputParameters());
+		for (size_t i = 0; i < func->body()->childCount(); i++) {
+			if (func->body()->child(i)->type() == Qd::IAstNode::Type::ANONYMOUS_FUNCTION) {
+				auto* inner = static_cast<Qd::AstNodeAnonymousFunction*>(func->body()->child(i));
+				out += inner->throws() ? "fn! " : "fn ";
+				add(inner->inputParameters());
+				add(inner->outputParameters());
+			}
+		}
+		return out;
+	};
+	for (const std::string source : sources) {
+		std::string expected;
+		for (const char* comment : {"", "/* a:P ) { /* } */ \" \xc3\xa9 */", "/**/", "// ) { \"\n"}) {
+			std::string text;
+			for (size_t i = 0; i < source.size(); i++) {
+				// A line comment brings whitespace, which may not stand everywhere a comment may
+				const bool tight = comment[0] == '/' && comment[1] == '/' && i + 1 < source.size() &&
+								   strchr("<!:(", source[i + 1]) != nullptr;
+				text += source[i] != '@' ? std::string(1, source[i]) : tight ? std::string("/**/") : comment;
+			}
+			Qd::Ast ast;
+			Qd::IAstNode* root = ast.generate(text.c_str(), false, nullptr);
+			ASSERT(root != nullptr && !ast.hasErrors() && root->childCount() == 1, text.c_str());
+			if (comment[0] == '\0') {
+				expected = signatures(root);
+			}
+			ASSERT(signatures(root) == expected, text.c_str());
+		}
+	}
+
+	// Whitespace may stand around the comment, and the rest is still an error
+	Qd::Ast spaced;
+	spaced.generate("def f(a /* c */ :i64 -- ) { a drop }\nstruct P { x:i64 }\ndef (v /* c */ :P) g( -- ) { v drop }",
+			false, nullptr);
+	ASSERT(!spaced.hasErrors(), "a comment between a name and its ':'");
+	for (const char* source : {"fn f(a:i64 / -- ) { }", "fn f(a:i64 / /**/ -- ) { }", "fn f(a:i64 /* -- ) { }",
+				 "def (v /* :P) g( -- ) { }"}) {
+		Qd::Ast ast;
+		ast.generate(source, false, nullptr);
+		ASSERT(ast.hasErrors(), source);
+	}
+}
+
 TEST(StrayTokenInFunctionTypeIsAnError) {
 	const char* sources[] = {
 			// Found by fuzz_formatter: braces and the ends of a comment inside a nested type
 			"fn n(){fn(--a:fn((I)I--a:fn((I/t P{}s/pub*\n%/}rI */\nfI)I){}}",
 			"fn n(){fn(--a:fn((i64)){}}",
 			"fn n(){fn(--a:fn(}){}}",
-			"fn n(){fn(--a:fn(/* { */ i64)){}}",
+			"type F = fn(/* { */ i64 --)",
 			"type F = fn(i64 - i64)",
 			"type F = fn(i64 -- i64 -- i64)",
 			"type F = fn(.a --)",
@@ -788,8 +874,8 @@ TEST(BraceInTypeArgumentsIsAnError) {
 TEST(TypeArgumentsAreWholeTypes) {
 	const char* valid[] = {"i64", "i64,str", "[]i64", "[][]mod::T", "mod::T", "fn(i64 -- i64)", "Box<[]i64>, str", "*T",
 			"*Box<i64>", "[]*mod::Box<[]str,*T>", "fn([]i64 Box<fn(mod::T<[]str> -- )> -- )"};
-	const char* invalid[] = {"", "i64 str", "i64,", ",i64", "[4]i64", "(i64)", "-i64", "mod::", "mod:T", "/* c */ i64",
-			"5", "fn(mod::T<i64 str> -- )"};
+	const char* invalid[] = {
+			"", "i64 str", "i64,", ",i64", "[4]i64", "(i64)", "-i64", "mod::", "mod:T", "5", "fn(mod::T<i64 str> -- )"};
 	auto fails = [](const char* args, bool construction) {
 		const std::string type = std::string("Box<") + args + ">";
 		const std::string src =
@@ -806,6 +892,9 @@ TEST(TypeArgumentsAreWholeTypes) {
 		ASSERT(fails(args, false), args);
 		ASSERT(fails(args, true), args);
 	}
+	// Only a signature has comments in it
+	ASSERT(!fails("/* c */ i64", false), "a comment in a signature's type arguments");
+	ASSERT(fails("/* c */ i64", true), "a comment in a construction's type arguments");
 }
 
 // `next:*Node<T>` stopped at the `<`, reported as a missing ':'

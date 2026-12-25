@@ -687,7 +687,11 @@ namespace Qd {
 				mOutput << " { " << body << " }\n";
 				return;
 			}
-			mOutput << " {\n";
+			// A signature kept as written may end in a line comment, which would take the brace
+			const std::string& written = node->commentedSignature();
+			const size_t end = written.find_last_not_of(" \t\r\n");
+			const bool braceOnNextLine = end != std::string::npos && written.find('\n', end) != std::string::npos;
+			mOutput << (braceOnNextLine ? "\n{\n" : " {\n");
 			mIndent++;
 			if (node->body()) {
 				emitBlockBody(node->body());
@@ -741,6 +745,10 @@ namespace Qd {
 			}
 			// A `def` binds its inputs; a `fn` leaves them on the stack
 			mOutput << (node->isStack() ? "fn " : "def ");
+			if (!node->commentedSignature().empty()) {
+				mOutput << trim(node->commentedSignature());
+				return;
+			}
 			if (node->hasReceiver()) {
 				mOutput << "(" << node->receiverName() << ":" << node->receiverType();
 				if (node->hasReceiverTypeParams()) {

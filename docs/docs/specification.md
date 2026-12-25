@@ -78,6 +78,8 @@ Quadrate source files MUST be UTF-8 encoded. Identifiers MUST contain only ASCII
 */
 ```
 
+A comment MAY appear between any two tokens of a function's signature, a method's receiver included.
+
 ### 2.3 Tokens
 
 #### 2.3.1 Keywords

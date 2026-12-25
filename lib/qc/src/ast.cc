@@ -483,8 +483,10 @@ namespace Qd {
 	// `fn` keyword. Null when it is malformed, which is reported.
 	static std::unique_ptr<ImportedFunction> parseImportedFunction(
 			u8t_scanner* scanner, ErrorReporter* errorReporter, const char* src, bool isPublic) {
+		// quadfmt copies an import block from the source, comments and all
+		SignatureScope signature(src);
 		size_t n;
-		if (u8t_scanner_scan(scanner) != U8T_IDENTIFIER) {
+		if (scanTypeToken(scanner) != U8T_IDENTIFIER) {
 			errorReporter->reportError(scanner, "Expected function name after 'fn'");
 			return nullptr;
 		}
@@ -503,7 +505,7 @@ namespace Qd {
 		func->line = funcLine;
 		func->column = funcColumn;
 
-		if (u8t_scanner_scan(scanner) != '(') {
+		if (scanTypeToken(scanner) != '(') {
 			errorReporter->reportError(scanner, "Expected '(' after function name");
 			return nullptr;
 		}
@@ -519,12 +521,12 @@ namespace Qd {
 		char32_t token;
 		bool isOutput = false;
 		while (true) {
-			token = u8t_scanner_scan(scanner);
+			token = scanTypeToken(scanner);
 			if (token == ')' || token == U8T_EOF) {
 				break;
 			}
 			if (token == '-') {
-				token = u8t_scanner_scan(scanner);
+				token = scanTypeToken(scanner);
 				if (token == '-') {
 					isOutput = true;
 					continue;
@@ -536,9 +538,9 @@ namespace Qd {
 			// type, so a lone identifier here can only be the type.
 			std::string paramName;
 			std::string paramType;
-			if (token == U8T_IDENTIFIER && u8t_scanner_peek(scanner) == ':') {
+			if (token == U8T_IDENTIFIER && peekPastComments(scanner, true) == ':') {
 				paramName = u8t_scanner_token_text(scanner, &n);
-				u8t_scanner_scan(scanner); // consume ':'
+				scanTypeToken(scanner); // consume ':'
 				paramType = parseType(scanner, errorReporter);
 			} else {
 				paramType = parseTypeFrom(token, scanner, errorReporter);
@@ -558,8 +560,8 @@ namespace Qd {
 		}
 
 		// An optional '!' marks it fallible
-		if (token == ')' && u8t_scanner_peek(scanner) == '!') {
-			u8t_scanner_scan(scanner);
+		if (token == ')' && peekTypeChar(scanner) == '!') {
+			scanTypeToken(scanner);
 			func->throws = true;
 		}
 		return func;

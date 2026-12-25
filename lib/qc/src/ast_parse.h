@@ -206,6 +206,27 @@ namespace Qd {
 		return false;
 	}
 
+	// The end of the block comment whose text starts at `text`, just past its opening: its closing
+	// `*/`, or the end of the source when there is none. Block comments nest.
+	inline const char* blockCommentEnd(const char* text) {
+		int nestingDepth = 1;
+		// text[1] is always safe to read while text[0] is not the NUL.
+		while (*text != '\0') {
+			if (text[0] == '/' && text[1] == '*') {
+				nestingDepth++;
+				text += 2;
+			} else if (text[0] == '*' && text[1] == '/') {
+				if (--nestingDepth == 0) {
+					break;
+				}
+				text += 2;
+			} else {
+				text++;
+			}
+		}
+		return text;
+	}
+
 	// Helper to parse a comment (// or /* */)
 	// Returns the comment node, or nullptr if not a comment
 	// firstSlashPos: character position of the first slash (SIZE_MAX if no slash was seen)
@@ -262,27 +283,8 @@ namespace Qd {
 				commentEnd++;
 			}
 		} else {
-			// Read until */ - support nested block comments
-			// Track nesting depth: /* starts a nested comment, */ ends one
-			// commentEnd[1] is always safe to read while commentEnd[0] is not the NUL.
-			int nestingDepth = 1;
-			while (*commentEnd != '\0') {
-				if (commentEnd[0] == '/' && commentEnd[1] == '*') {
-					// Nested comment start
-					nestingDepth++;
-					commentEnd += 2;
-				} else if (commentEnd[0] == '*' && commentEnd[1] == '/') {
-					// Comment end
-					nestingDepth--;
-					if (nestingDepth == 0) {
-						break; // Found the matching close
-					}
-					commentEnd += 2;
-				} else {
-					commentEnd++;
-				}
-			}
-			if (nestingDepth > 0 && gUnterminatedBlockCommentLine == 0) {
+			commentEnd = blockCommentEnd(commentStart);
+			if (*commentEnd == '\0' && gUnterminatedBlockCommentLine == 0) {
 				gUnterminatedBlockCommentLine = commentLine;
 				gUnterminatedBlockCommentColumn = commentColumn;
 			}
@@ -351,6 +353,80 @@ namespace Qd {
 		const char32_t second = u8t_scanner_scan(scanner);
 		const std::unique_ptr<AstNodeComment> comment(parseComment(scanner, src, slashPos, second));
 		return comment != nullptr;
+	}
+
+	// In scope while a function's signature is parsed, where a comment may stand between any two
+	// tokens. The type readers below are shared with struct fields, aliases and globals, which
+	// quadfmt writes back from the AST: a comment skipped there would be deleted from the file. A
+	// signature records that it had one, and quadfmt keeps its source.
+	class SignatureScope {
+	public:
+		explicit SignatureScope(const char* src) : mSrc(src), mOuter(tCurrent) {
+			tCurrent = this;
+		}
+
+		~SignatureScope() {
+			tCurrent = mOuter;
+		}
+
+		SignatureScope(const SignatureScope&) = delete;
+		SignatureScope& operator=(const SignatureScope&) = delete;
+
+		bool sawComment() const {
+			return mSawComment;
+		}
+
+		static SignatureScope* current() {
+			return tCurrent;
+		}
+
+		// Scans the next token that is not a comment
+		char32_t scan(u8t_scanner* scanner) {
+			char32_t token = u8t_scanner_scan(scanner);
+			while (skipComment(scanner, mSrc, token)) {
+				mSawComment = true;
+				token = u8t_scanner_scan(scanner);
+			}
+			return token;
+		}
+
+	private:
+		static inline thread_local SignatureScope* tCurrent = nullptr;
+
+		const char* mSrc;
+		SignatureScope* mOuter;
+		bool mSawComment = false;
+	};
+
+	// Scans the next token of a signature or a type, past any comment when in a signature
+	inline char32_t scanTypeToken(u8t_scanner* scanner) {
+		SignatureScope* signature = SignatureScope::current();
+		return signature != nullptr ? signature->scan(scanner) : u8t_scanner_scan(scanner);
+	}
+
+	// The next character that is not in a comment, or in whitespace either with `skipSpace`.
+	// Returns 0 at the end of the source. Consumes nothing.
+	inline char32_t peekPastComments(const u8t_scanner* scanner, bool skipSpace) {
+		const char* next = scanner->_str;
+		while (true) {
+			if (skipSpace) {
+				next += strspn(next, " \t\r\n");
+			}
+			if (next[0] == '/' && next[1] == '/') {
+				next += strcspn(next, "\r\n");
+			} else if (next[0] == '/' && next[1] == '*') {
+				next = blockCommentEnd(next + 2);
+				next += *next == '\0' ? 0 : 2;
+			} else {
+				return static_cast<char32_t>(static_cast<unsigned char>(*next));
+			}
+		}
+	}
+
+	// The character straight after the token just scanned, past any comment when in a signature.
+	// Whitespace is not skipped: `[10]i64 < x` is a comparison, not type arguments.
+	inline char32_t peekTypeChar(u8t_scanner* scanner) {
+		return SignatureScope::current() != nullptr ? peekPastComments(scanner, false) : u8t_scanner_peek(scanner);
 	}
 
 	// `!` (abort on failure) or `?` (propagate it) written straight after an instruction's name,
@@ -561,12 +637,12 @@ namespace Qd {
 			return false;
 		}
 		while (true) {
-			std::string typeArg = parseTypeFrom(u8t_scanner_scan(scanner), scanner, errorReporter, fnDepth);
+			std::string typeArg = parseTypeFrom(scanTypeToken(scanner), scanner, errorReporter, fnDepth);
 			if (typeArg.empty()) {
 				return false;
 			}
 			typeArgs.push_back(std::move(typeArg));
-			const char32_t token = u8t_scanner_scan(scanner);
+			const char32_t token = scanTypeToken(scanner);
 			if (token == '>') {
 				return true;
 			}
@@ -598,11 +674,11 @@ namespace Qd {
 	// Reads the rest of a stack variable, `..name`, the first '.' having been scanned. Returns
 	// it with its dots, or "" when what follows is not one.
 	inline std::string scanStackVariableTail(u8t_scanner* scanner) {
-		if (u8t_scanner_peek(scanner) != '.') {
+		if (peekTypeChar(scanner) != '.') {
 			return "";
 		}
-		u8t_scanner_scan(scanner); // the second '.'
-		if (u8t_scanner_scan(scanner) != U8T_IDENTIFIER) {
+		scanTypeToken(scanner); // the second '.'
+		if (scanTypeToken(scanner) != U8T_IDENTIFIER) {
 			return "";
 		}
 		size_t n;
@@ -612,18 +688,18 @@ namespace Qd {
 	// Appends the `::Name` half of a qualified type name, if one is written. The caller has
 	// scanned the first half. Returns false on a `::` with no name after it, having reported it.
 	inline bool parseQualifiedTypeTail(u8t_scanner* scanner, ErrorReporter* errorReporter, std::string& typeStr) {
-		if (u8t_scanner_peek(scanner) != U':') {
+		if (peekTypeChar(scanner) != U':') {
 			return true;
 		}
-		u8t_scanner_scan(scanner); // Consume first ':'
-		if (u8t_scanner_peek(scanner) != U':') {
+		scanTypeToken(scanner); // Consume first ':'
+		if (peekTypeChar(scanner) != U':') {
 			// A lone ':' after a type name is a mistake in every position a type appears, but
 			// the character is already gone; the caller's next token is what reports it.
 			return true;
 		}
-		u8t_scanner_scan(scanner); // Consume second ':'
+		scanTypeToken(scanner); // Consume second ':'
 		size_t n;
-		if (u8t_scanner_scan(scanner) != U8T_IDENTIFIER) {
+		if (scanTypeToken(scanner) != U8T_IDENTIFIER) {
 			errorReporter->reportError(scanner, "Expected a type name after '::'");
 			return false;
 		}
@@ -678,7 +754,7 @@ namespace Qd {
 			typeStr += item;
 		};
 		while (true) {
-			const char32_t token = u8t_scanner_scan(scanner);
+			const char32_t token = scanTypeToken(scanner);
 			if (token == ')') {
 				return typeStr + ")";
 			}
@@ -691,11 +767,11 @@ namespace Qd {
 				continue;
 			}
 			if (token == '-') {
-				if (hasSeparator || u8t_scanner_peek(scanner) != '-') {
+				if (hasSeparator || peekTypeChar(scanner) != '-') {
 					errorReporter->reportError(scanner, "Expected one '--' between inputs and outputs");
 					return "";
 				}
-				u8t_scanner_scan(scanner); // the second '-'
+				scanTypeToken(scanner); // the second '-'
 				hasSeparator = true;
 				append("--");
 				continue;
@@ -710,7 +786,7 @@ namespace Qd {
 				append(variable);
 				continue;
 			}
-			if (token != U8T_IDENTIFIER || u8t_scanner_peek(scanner) != ':') {
+			if (token != U8T_IDENTIFIER || peekTypeChar(scanner) != ':') {
 				const std::string type = parseTypeFrom(token, scanner, errorReporter, fnDepth + 1);
 				if (type.empty()) {
 					return "";
@@ -723,23 +799,23 @@ namespace Qd {
 			// where the type is read (splitFnType) -- or a qualified type, `mod::T`
 			size_t n;
 			std::string item = u8t_scanner_token_text(scanner, &n);
-			u8t_scanner_scan(scanner); // the ':'
-			if (u8t_scanner_peek(scanner) == ':') {
-				u8t_scanner_scan(scanner); // the second ':'
-				if (u8t_scanner_scan(scanner) != U8T_IDENTIFIER) {
+			scanTypeToken(scanner); // the ':'
+			if (peekTypeChar(scanner) == ':') {
+				scanTypeToken(scanner); // the second ':'
+				if (scanTypeToken(scanner) != U8T_IDENTIFIER) {
 					errorReporter->reportError(scanner, "Expected a type name after '::'");
 					return "";
 				}
 				item += "::";
 				item += u8t_scanner_token_text(scanner, &n);
-				if (u8t_scanner_peek(scanner) == '<') {
-					u8t_scanner_scan(scanner); // the '<'
+				if (peekTypeChar(scanner) == '<') {
+					scanTypeToken(scanner); // the '<'
 					if (!parseTypeArgumentList(scanner, errorReporter, item, fnDepth + 1)) {
 						return "";
 					}
 				}
 			} else {
-				const std::string type = parseTypeFrom(u8t_scanner_scan(scanner), scanner, errorReporter, fnDepth + 1);
+				const std::string type = parseTypeFrom(scanTypeToken(scanner), scanner, errorReporter, fnDepth + 1);
 				if (type.empty()) {
 					return "";
 				}
@@ -775,13 +851,13 @@ namespace Qd {
 		constexpr size_t kMaxArrayDepth = 64;
 		size_t arrayDepth = 0;
 		while (token == '[') {
-			const char32_t closing = u8t_scanner_scan(scanner);
+			const char32_t closing = scanTypeToken(scanner);
 			if (closing != ']') {
 				reportArrayTypeBracketError(scanner, closing, errorReporter);
 				return "";
 			}
 			++arrayDepth;
-			token = u8t_scanner_scan(scanner);
+			token = scanTypeToken(scanner);
 		}
 		if (arrayDepth > kMaxArrayDepth) {
 			// Reported after the loop rather than inside it, so a pathological type is one
@@ -797,7 +873,7 @@ namespace Qd {
 
 		const bool isPointer = token == '*';
 		if (isPointer) {
-			token = u8t_scanner_scan(scanner);
+			token = scanTypeToken(scanner);
 		}
 		if (token != U8T_IDENTIFIER) {
 			errorReporter->reportError(scanner, isPointer ? "Expected type name after '*'" : "Expected a type name");
@@ -806,16 +882,16 @@ namespace Qd {
 
 		std::string typeStr = u8t_scanner_token_text(scanner, &n);
 		// With no '(' after it, `fn` is an ordinary name, which a struct may have
-		if (!isPointer && typeStr == "fn" && u8t_scanner_peek(scanner) == '(') {
-			u8t_scanner_scan(scanner); // consume '('
+		if (!isPointer && typeStr == "fn" && peekTypeChar(scanner) == '(') {
+			scanTypeToken(scanner); // consume '('
 			const std::string fnType = parseFnTypeTail(scanner, errorReporter, fnDepth);
 			return fnType.empty() ? "" : arrayPrefix + fnType;
 		}
 		if (!parseQualifiedTypeTail(scanner, errorReporter, typeStr)) {
 			return "";
 		}
-		if (u8t_scanner_peek(scanner) == '<') {
-			u8t_scanner_scan(scanner); // consume '<'
+		if (peekTypeChar(scanner) == '<') {
+			scanTypeToken(scanner); // consume '<'
 			if (!parseTypeArgumentList(scanner, errorReporter, typeStr, fnDepth)) {
 				return "";
 			}
@@ -825,7 +901,7 @@ namespace Qd {
 
 	// Reads a type at a position where the caller has not scanned its first token yet.
 	inline std::string parseType(u8t_scanner* scanner, ErrorReporter* errorReporter) {
-		return parseTypeFrom(u8t_scanner_scan(scanner), scanner, errorReporter);
+		return parseTypeFrom(scanTypeToken(scanner), scanner, errorReporter);
 	}
 
 	// Parses the element type written hard against the `]` of an array literal, as in `[10]i64`,
@@ -1191,15 +1267,15 @@ namespace Qd {
 	inline IAstNode* tryParseAnonymousFunction(
 			u8t_scanner* scanner, ErrorReporter* errorReporter, const char* src, const char* text) {
 		if (strcmp(text, "fn") == 0 &&
-				(peekNextNonWhitespace(scanner, src) == '(' || peekNextNonWhitespace(scanner, src) == '{')) {
+				(peekPastComments(scanner, true) == '(' || peekPastComments(scanner, true) == '{')) {
 			return parseAnonymousFunction(scanner, errorReporter, src, true);
 		}
 		if (strcmp(text, "def") == 0) {
-			if (peekNextNonWhitespace(scanner, src) == '{') {
+			if (peekPastComments(scanner, true) == '{') {
 				errorReporter->reportError(scanner, "'def { }' has no inputs to bind; write 'fn { }'");
 				return parseAnonymousFunction(scanner, errorReporter, src, true);
 			}
-			if (peekNextNonWhitespace(scanner, src) != '(') {
+			if (peekPastComments(scanner, true) != '(') {
 				errorReporter->reportError(scanner, "Function declarations not allowed inside blocks. Did you mean "
 													"'def (...) { }' for an anonymous function?");
 				return nullptr;

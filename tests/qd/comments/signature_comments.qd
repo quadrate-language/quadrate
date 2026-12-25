@@ -1,0 +1,30 @@
+struct P {
+	x: i64
+}
+
+def f(a /* c */ :i64 -- ) { a print nl }
+
+def (v /* the receiver */ :P) g(n:i64 -- r:i64) {
+	v <<x n +
+}
+
+fn add(
+	i64 // left ) {
+	i64 // right
+	-- i64 /* { sum */
+) // adds
+{
+	+
+}
+
+def apply(x:i64 q:fn(i64 /* in */ -- /* out */ i64) -- r:i64) { x q call }
+
+fn main() {
+	1 f
+	P {
+		x = 2
+	} 3 g print nl
+	4 5 add print nl
+	6 fn /* c */ (i64 /* { */ -- i64) { 1 + } apply print nl
+	7 def(a /* c */ :i64 -- ) { a print nl } call
+}

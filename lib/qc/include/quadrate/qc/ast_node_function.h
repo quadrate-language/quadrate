@@ -174,6 +174,17 @@ namespace Qd {
 			mOutputStackVariable = name;
 		}
 
+		// The signature as it is written, from after the `fn` or `def` to the body's `{`, when it has
+		// a comment in it; empty otherwise. The parameters have no place for one, so quadfmt writes
+		// this instead.
+		const std::string& commentedSignature() const {
+			return mCommentedSignature;
+		}
+
+		void setCommentedSignature(const std::string& source) {
+			mCommentedSignature = source;
+		}
+
 		// What a signature shows between `<` and `>`: the stack variables, then the type
 		// parameters. Empty for a function with neither.
 		std::vector<std::string> declaredParameters() const {
@@ -268,6 +279,7 @@ namespace Qd {
 		}
 
 		std::string mName;
+		std::string mCommentedSignature;
 		std::vector<std::string> mTypeParams;
 		std::vector<std::string> mStackVariables;
 		std::string mInputStackVariable;
