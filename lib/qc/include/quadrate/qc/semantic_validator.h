@@ -458,6 +458,10 @@ namespace Qd {
 				const std::string& actualStructType);
 		void checkMissingFields(class AstNodeStructConstruction* construct, const std::string& lookupKey,
 				const std::unordered_set<std::string>& providedFields);
+		void checkGenericDefaults(class AstNodeStructConstruction* construct, const std::string& lookupKey,
+				const std::unordered_set<std::string>& providedFields);
+		StackValueType fieldDefaultType(
+				const class AstNodeStructField* field, const std::string& module, std::string& structType);
 		// `x y Point`: one value per field in `fieldOrder` consumed and checked against the field
 		// tables under `structKey`, then the struct pushed as `pushedType`. Without a field order
 		// only the struct is pushed. Messages name it `writtenName`, as the source does. Returns

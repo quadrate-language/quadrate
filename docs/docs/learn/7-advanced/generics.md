@@ -46,6 +46,8 @@ fn main() {
 }
 ```
 
+A value given to a field, or a default used for it, must have the type the arguments say: `Box<str> { value = 42 }` is an error.
+
 Write the type arguments to pass the struct to a function that declares them: `Box { value = 42 }` is a `Box` whose field can be set to a value of any type, and a `Box<i64>` parameter refuses it.
 
 ## Built-in generic operations

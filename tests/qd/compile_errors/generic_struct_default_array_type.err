@@ -1,0 +1,1 @@
+Type error in struct construction 'Bag': Field 'xs' expects []str, but got []i64

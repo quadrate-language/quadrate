@@ -1,0 +1,8 @@
+// Test: a type parameter is checked however its name is written.
+struct Box<elem> {
+	v:elem
+}
+
+fn main() {
+	Box<str> { v = 9 } <<v print nl
+}

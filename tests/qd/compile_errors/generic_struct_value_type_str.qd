@@ -1,0 +1,13 @@
+// Test: a string is no value for the field of a Box<i64>, in a generic function too.
+struct Box<T> {
+	v:T
+}
+
+fn make<T>(x:T -- b:Box<i64>) {
+	drop
+	Box<i64> { v = "s" }
+}
+
+fn main() {
+	1 make <<v print nl
+}

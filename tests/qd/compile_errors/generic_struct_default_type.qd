@@ -1,0 +1,8 @@
+// Test: a type parameter's default is checked where the struct is constructed without the field.
+struct Box<T> {
+	v:T = 9
+}
+
+fn main() {
+	Box<str> {} <<v print nl
+}

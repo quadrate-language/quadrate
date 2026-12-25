@@ -665,7 +665,7 @@ pub struct Crc32 {
 }
 ```
 
-A default value MUST leave exactly one value, of a type its field accepts in a struct construction.
+A default value MUST leave exactly one value, of a type its field accepts in a struct construction. Where the field's type names a type parameter, a construction with explicit type arguments that omits the field MUST check the default against those arguments.
 
 #### 3.6.3 Switch Behavior
 

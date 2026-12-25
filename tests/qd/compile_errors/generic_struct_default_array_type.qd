@@ -1,0 +1,8 @@
+// Test: an array default of a []T field has the element type the type argument gives.
+struct Bag<T> {
+	xs:[]T = [1 2]
+}
+
+fn main() {
+	Bag<str> {} <<xs print nl
+}

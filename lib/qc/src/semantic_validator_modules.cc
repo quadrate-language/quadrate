@@ -583,6 +583,7 @@ namespace Qd {
 			StackValueType fieldType = StackValueType::UNKNOWN;
 			std::string tracked;
 			bool isPointerField = false;
+			const bool isOwnTypeParam = isTypeParamName(typeName, structTypeParams);
 			if (typeName == "f64") {
 				fieldType = StackValueType::FLOAT;
 			} else if (typeName == "d128") {
@@ -610,15 +611,13 @@ namespace Qd {
 			} else if (isArrayTypeName(typeName) || typeName.compare(0, 3, "fn(") == 0) {
 				fieldType = StackValueType::PTR;
 				tracked = typeName;
-			} else if (looksLikeStructType(typeName)) {
+			} else if (isOwnTypeParam || looksLikeStructType(typeName)) {
 				// An unqualified struct name in a module is that module's struct: "ControlPoint" in
 				// module "spline" is "spline::ControlPoint". Not so a struct's own type parameter --
 				// qualifying `U` in `struct Pair<T, U>` to `ct::U` stopped it being recognised as a
 				// parameter, and constructing a `Pair<i64, str>` was rejected with "Field 'second'
 				// expects ct::U, but got string".
 				fieldType = StackValueType::PTR;
-				const bool isOwnTypeParam =
-						std::find(structTypeParams.begin(), structTypeParams.end(), typeName) != structTypeParams.end();
 				tracked = isOwnTypeParam ? typeName : qualify(typeName);
 			}
 			fieldTypes[field->name()] = fieldType;

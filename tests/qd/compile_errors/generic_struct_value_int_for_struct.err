@@ -1,0 +1,1 @@
+Type error in struct construction 'Box': Field 'v' expects Point, but got int

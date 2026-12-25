@@ -2871,6 +2871,7 @@ namespace Qd {
 				typeCheckFieldInit(construct, lookupKey, index, localVariables);
 			}
 			checkMissingFields(construct, lookupKey, providedFields);
+			checkGenericDefaults(construct, lookupKey, providedFields);
 		}
 
 		// An instantiated generic keeps its arguments (`Box<i64>`) so that its fields resolve
@@ -3188,13 +3189,25 @@ namespace Qd {
 			const std::string& structType, const std::string& fieldName, StackValueType expectedType,
 			StackValueType actualType, const std::string& actualStructType) {
 		std::string expectedStructType = fieldStructType(typeBaseName(structType), fieldName);
+		const std::map<std::string, std::string> bindings = receiverTypeBindings(structType);
+		const bool boundTypeParam = bindings.count(expectedStructType) > 0;
+		// `f:fn(T -- T)` of an `F<i64>` is a `fn(i64 -- i64)`
+		expectedStructType = substituteTypeParams(expectedStructType, bindings);
 		// A field of a type parameter takes whatever it is given
 		if ((!expectedStructType.empty() && isCurrentTypeParam(expectedStructType)) ||
 				actualType == StackValueType::UNKNOWN || expectedType == StackValueType::UNKNOWN) {
 			return CastDirection::NONE;
 		}
-		// `f:fn(T -- T)` of an `F<i64>` is a `fn(i64 -- i64)`
-		expectedStructType = substituteTypeParams(expectedStructType, receiverTypeBindings(structType));
+		if (boundTypeParam) {
+			// `v:T` of a `Box<str>` is a `str`, whatever the declaration recorded for a T
+			expectedType = stringToStackValueType(expectedStructType);
+			if (expectedType == StackValueType::ANY || expectedType == StackValueType::UNKNOWN) {
+				return CastDirection::NONE;
+			}
+			if (expectedType != StackValueType::PTR) {
+				expectedStructType.clear();
+			}
+		}
 		const CastDirection cast = fieldCast(actualType, expectedType);
 		// An i64 widens to a d128 exactly, and an `any` is checked when it is stored, as
 		// for an argument
@@ -3204,7 +3217,10 @@ namespace Qd {
 		}
 		const std::string prefix = where + ": Field '" + fieldName + "' ";
 		if (actualType != expectedType) {
-			if (!isImplicitCastAllowed(actualType, expectedType)) {
+			// An i64 may be an address, which a `Box<ptr>` takes and a `Box<Point>` does not
+			const bool addressAsValue = boundTypeParam && expectedType == StackValueType::PTR &&
+										resolveTypeAliasChain(expectedStructType) != "ptr";
+			if (!isImplicitCastAllowed(actualType, expectedType) || addressAsValue) {
 				std::string errorMsg =
 						"Type error in " + prefix + "expects " +
 						(expectedStructType.empty() ? stackValueTypeToString(expectedType) : expectedStructType) +
@@ -3226,6 +3242,24 @@ namespace Qd {
 			reportError(site, errorMsg.c_str());
 		}
 		return cast;
+	}
+
+	namespace {
+		// An array literal with no name in it, which means the same in any module
+		bool onlyLiterals(const IAstNode* node) {
+			if (node->type() == IAstNode::Type::LITERAL) {
+				return true;
+			}
+			if (node->type() != IAstNode::Type::ARRAY_LITERAL) {
+				return false;
+			}
+			const auto* literal = static_cast<const AstNodeArrayLiteral*>(node);
+			if (literal->hasElementType() && !isBuiltinTypeName(literal->elementType())) {
+				return false;
+			}
+			return std::all_of(literal->elements().begin(), literal->elements().end(),
+					[](const auto& element) { return onlyLiterals(element.get()); });
+		}
 	}
 
 	// Every field without a default has to be given
@@ -3256,6 +3290,94 @@ namespace Qd {
 				reportError(construct, errorMsg.c_str());
 			}
 		}
+	}
+
+	// `Box<str> {}` for a `struct Box<T> { v:T = 9 }`: the declaration takes any default for a
+	// T, so one the construction uses is checked here, against the type arguments
+	void SemanticValidator::checkGenericDefaults(AstNodeStructConstruction* construct, const std::string& lookupKey,
+			const std::unordered_set<std::string>& providedFields) {
+		const AstNodeStructDeclaration* decl =
+				construct->typeArgs().empty() ? nullptr : findStructDeclaration(lookupKey);
+		const auto* fieldTypes = lookupStructFieldTypes(lookupKey);
+		if (decl == nullptr || fieldTypes == nullptr) {
+			return;
+		}
+		const std::string structType = lookupKey + typeArgListOf(construct->typeArgs());
+		const auto bindings = receiverTypeBindings(structType);
+		const size_t colon = lookupKey.rfind("::");
+		const std::string module = colon == std::string::npos ? "" : lookupKey.substr(0, colon);
+		for (const auto& field : decl->fields()) {
+			const std::string declared = fieldStructType(lookupKey, field->name());
+			auto typeIt = fieldTypes->find(field->name());
+			if (!field->hasDefaultValue() || providedFields.count(field->name()) || typeIt == fieldTypes->end() ||
+					substituteTypeParams(declared, bindings) == declared) {
+				continue;
+			}
+			// The default may name the parameter as well, `xs:[]T = []T`
+			std::string valueStructType;
+			const StackValueType valueType = fieldDefaultType(field.get(), module, valueStructType);
+			construct->setDefaultCast(field->name(),
+					checkFieldValue(construct, "struct construction '" + construct->structName() + "'", structType,
+							field->name(), typeIt->second, valueType, substituteTypeParams(valueStructType, bindings)));
+		}
+	}
+
+	// The type of the value a field's default leaves. `module` is the one that declares the
+	// struct, empty for this file: a default's names are that module's. UNKNOWN when they
+	// cannot be resolved from here.
+	StackValueType SemanticValidator::fieldDefaultType(
+			const AstNodeStructField* field, const std::string& module, std::string& structType) {
+		structType.clear();
+		const auto& nodes = field->defaultValue();
+		if (nodes.size() != 1) {
+			return StackValueType::UNKNOWN;
+		}
+		IAstNode* value = nodes.front().get();
+		if (!module.empty() && value->type() != IAstNode::Type::LITERAL) {
+			std::string name;
+			if (value->type() == IAstNode::Type::IDENTIFIER) {
+				name = static_cast<AstNodeIdentifier*>(value)->name();
+			} else if (value->type() == IAstNode::Type::SCOPED_IDENTIFIER) {
+				const auto* scoped = static_cast<AstNodeScopedIdentifier*>(value);
+				name = scoped->scope() + "::" + scoped->name();
+			} else if (!onlyLiterals(value)) {
+				return StackValueType::UNKNOWN;
+			}
+			if (!name.empty()) {
+				// The module's own name first, then one it qualifies with a module it uses
+				std::vector<std::string> candidates{module + "::" + name};
+				if (name.find("::") != std::string::npos) {
+					candidates.push_back(name);
+				}
+				for (const std::string& candidate : candidates) {
+					const size_t split = candidate.rfind("::");
+					if (const auto type = scopedConstantType(candidate.substr(0, split), candidate.substr(split + 2))) {
+						return *type;
+					}
+					auto sigIt = mFunctionSignatures.find(candidate);
+					if (sigIt != mFunctionSignatures.end() && sigIt->second.produces.size() == 1) {
+						auto stIt = sigIt->second.producesStructTypes.find(0);
+						if (stIt != sigIt->second.producesStructTypes.end()) {
+							structType = stIt->second;
+						}
+						return sigIt->second.produces.front();
+					}
+				}
+				return StackValueType::UNKNOWN;
+			}
+		}
+
+		// What is wrong with the default itself is reported at its declaration
+		std::vector<StackValueType> types;
+		std::vector<std::string> structTypes;
+		mInferringEffect++;
+		const bool countable = typeCheckExpression(value->parent(), nodes, {}, types, structTypes);
+		mInferringEffect--;
+		if (!countable || types.size() != 1) {
+			return StackValueType::UNKNOWN;
+		}
+		structType = structTypes.empty() ? "" : structTypes.back();
+		return types.back();
 	}
 
 	std::vector<std::string> SemanticValidator::fieldNames(const AstNodeStructDeclaration* structDecl) {

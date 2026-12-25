@@ -1,0 +1,14 @@
+pub const Limit = 7
+
+pub struct Box<T> {
+	v:T = Limit
+	xs:[]T = [1 2]
+}
+
+pub struct Made<T> {
+	v:T = five
+}
+
+pub fn five( -- r:i64) {
+	5
+}

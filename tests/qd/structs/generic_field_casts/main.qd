@@ -1,0 +1,45 @@
+// Test: a value or default of a type parameter's field is converted to the type argument
+use gd
+
+const Limit = "main's own"
+
+struct Box<T> {
+	v:T = 9
+}
+
+struct Pair<A, B> {
+	a:A
+	b:B = 2
+}
+
+struct Point {
+	x:i64
+}
+
+fn wrap<T>(x:T -- b:Box<T>) {
+	-> x
+	Box<T> { v = x }
+}
+
+fn half(x:f64 -- ) {
+	0.5 + print nl
+}
+
+fn main() {
+	Box<f64> { v = 3 } <<v half
+	Box<f64> {} <<v half
+	Box<d128> {} <<v print nl
+	Box<i64> {} <<v print nl
+	Box<str> { v = "s" } <<v print nl
+	Box<Point> { v = Point { x = 4 } } <<v <<x print nl
+	Box<[]i64> { v = [1 2] } <<v print nl
+	Pair<str, f64> { a = "p" } -> p
+	p <<a print nl
+	p <<b half
+	"w" wrap <<v print nl
+	gd::Box<f64> { xs = [1.5] } <<v half
+	gd::Box<i64> {} -> g
+	g <<v print nl
+	g <<xs print nl
+	gd::Made<f64> {} <<v half
+}

@@ -5,6 +5,7 @@
 #include "ast_types.h"
 #include <memory>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace Qd {
@@ -113,6 +114,17 @@ namespace Qd {
 			mFieldInits[index].cast = cast;
 		}
 
+		// What a default needs to fit a field whose type the type arguments give, set by the
+		// validator: `v:T = 9` is an f64 in a `Box<f64> {}`
+		CastDirection defaultCast(const std::string& fieldName) const {
+			auto it = mDefaultCasts.find(fieldName);
+			return it != mDefaultCasts.end() ? it->second : CastDirection::NONE;
+		}
+
+		void setDefaultCast(const std::string& fieldName, CastDirection cast) {
+			mDefaultCasts[fieldName] = cast;
+		}
+
 		const std::vector<std::string>& typeArgs() const {
 			return mTypeArgs;
 		}
@@ -121,6 +133,7 @@ namespace Qd {
 		std::string mStructName;
 		std::vector<std::string> mTypeArgs;
 		std::vector<StructFieldInit> mFieldInits;
+		std::unordered_map<std::string, CastDirection> mDefaultCasts;
 		IAstNode* mParent;
 		size_t mLine;
 		size_t mColumn;

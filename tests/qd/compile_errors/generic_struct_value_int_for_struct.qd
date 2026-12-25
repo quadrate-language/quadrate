@@ -1,0 +1,12 @@
+// Test: an integer is no value for a field whose type argument is a struct.
+struct Point {
+	x:i64
+}
+
+struct Box<T> {
+	v:T
+}
+
+fn main() {
+	Box<Point> { v = 9 } <<v <<x print nl
+}

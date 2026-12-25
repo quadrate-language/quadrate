@@ -1,0 +1,8 @@
+// Test: a value of a type parameter's field has the type the type argument gives.
+struct Box<T> {
+	v:T
+}
+
+fn main() {
+	Box<str> { v = 9 } <<v print nl
+}

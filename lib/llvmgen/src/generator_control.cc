@@ -939,6 +939,9 @@ namespace Qd {
 				} else if (!field.defaultValue.empty()) {
 					// Use default value for this field
 					generateFieldDefault(layout, field, ctx);
+					if (const CastDirection cast = construct->defaultCast(field.name); cast != CastDirection::NONE) {
+						generateCastInstructions({cast}, structName + "." + field.name, false, ctx);
+					}
 				} else {
 					// Missing field with no default - should have been caught by semantic validator
 					std::cerr << "Error: Missing field initializer for '" << field.name << "' in struct " << structName
