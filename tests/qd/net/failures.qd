@@ -1,7 +1,20 @@
 // Test: net failures reach `!` and `switch`, and writing to a peer that has gone fails the
 // send instead of killing the program with SIGPIPE
 use net
+use rand
 use time
+
+// Listen on a random free port: on a fixed one, two test runs at the same time collided
+fn listen_somewhere( -- server:i64 port:i64)! {
+	0 50 1 for i {
+		rand::secure_i64 6000 % 26000 + -> port
+		port net::listen switch {
+			Ok { port return }
+			_ { drop err drop2 }
+		}
+	}
+	"no free port found" net::ErrListen panic
+}
 
 fn main() {
 	// set_timeout pushed a failure status without setting the error, so `!` let it pass
@@ -14,8 +27,8 @@ fn main() {
 		_ { drop err -> code drop "bad port: " print code net::ErrInvalidArg == print nl }
 	}
 
-	18791 net::listen! -> server
-	"127.0.0.1" 18791 net::connect! -> client
+	listen_somewhere! -> port -> server
+	"127.0.0.1" port net::connect! -> client
 	server net::accept! -> peer
 	peer net::close
 

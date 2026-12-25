@@ -102,46 +102,68 @@ openssl req -new -x509 -newkey rsa:2048 -nodes -days 1 -keyout "$CERT_DIR/rogue.
 echo -e "${GREEN}done${NC}"
 
 # Step 2: Start OpenSSL server
-# A random port nothing listens on, as in run_http_test.sh
+echo -n "Starting TLS server... "
+
+# Start server in background, requiring client certificates. -Verify alone lets a certificate
+# that does not verify through; -verify_return_error refuses it. -www answers a GET with a
+# status page, and goes on to the next connection after a refused one.
+# Usage: start_server PORT
+start_server() {
+    openssl s_server -accept "$1" \
+        -cert "$CERT_DIR/server.crt" \
+        -key "$CERT_DIR/server.key" \
+        -CAfile "$CERT_DIR/ca.crt" \
+        -Verify 1 \
+        -verify_return_error \
+        -www \
+        > "$CERT_DIR/server.log" 2>&1 &
+    SERVER_PID=$!
+}
+
+# Wait up to 20 seconds for the server to print ACCEPT, which it does once it listens.
+# Fails if it exits or never gets there
+server_ready() {
+    for _ in $(seq 1 200); do
+        if grep -q '^ACCEPT' "$CERT_DIR/server.log"; then
+            return 0
+        fi
+        kill -0 "$SERVER_PID" 2>/dev/null || return 1
+        sleep 0.1
+    done
+    return 1
+}
+
+# A random port nothing listens on, as in run_http_test.sh: on a fixed one, two runs at the
+# same time (parallel worktrees or CI jobs) collided. Another process can still take the port
+# before the server does, so a failed bind tries the next one.
 PORT=""
 for _ in $(seq 1 50); do
     candidate=$((20000 + RANDOM % 12000))
-    if ! (exec 3<> "/dev/tcp/127.0.0.1/$candidate") 2>/dev/null; then
+    if (exec 3<> "/dev/tcp/127.0.0.1/$candidate") 2>/dev/null; then
+        continue
+    fi
+    start_server "$candidate"
+    if server_ready; then
         PORT=$candidate
         break
     fi
+    kill "$SERVER_PID" 2>/dev/null || true
+    wait "$SERVER_PID" 2>/dev/null || true
+    SERVER_PID=""
+    if ! grep -qi "address already in use" "$CERT_DIR/server.log"; then
+        echo -e "${RED}FAIL${NC}"
+        echo "Server failed to start. Log:"
+        cat "$CERT_DIR/server.log"
+        exit 1
+    fi
 done
+
 if [ -z "$PORT" ]; then
     echo -e "${RED}FAIL${NC}: no free port found"
     exit 1
 fi
 
-echo -n "Starting TLS server (port $PORT)... "
-
-# Start server in background, requiring client certificates. -Verify alone lets a certificate
-# that does not verify through; -verify_return_error refuses it. -www answers a GET with a
-# status page, and goes on to the next connection after a refused one.
-openssl s_server -accept $PORT \
-    -cert "$CERT_DIR/server.crt" \
-    -key "$CERT_DIR/server.key" \
-    -CAfile "$CERT_DIR/ca.crt" \
-    -Verify 1 \
-    -verify_return_error \
-    -www \
-    > "$CERT_DIR/server.log" 2>&1 &
-SERVER_PID=$!
-
-# Wait for server to start
-sleep 1
-
-if ! kill -0 $SERVER_PID 2>/dev/null; then
-    echo -e "${RED}FAIL${NC}"
-    echo "Server failed to start. Log:"
-    cat "$CERT_DIR/server.log"
-    exit 1
-fi
-
-echo -e "${GREEN}done${NC} (PID: $SERVER_PID)"
+echo -e "${GREEN}done${NC} (port $PORT, PID: $SERVER_PID)"
 
 # Step 3: Create test programs
 echo -n "Creating test programs... "
