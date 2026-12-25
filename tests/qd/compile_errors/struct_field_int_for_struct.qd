@@ -1,0 +1,14 @@
+// Test: an integer is no value for a struct field.
+struct Point {
+	x: i64
+}
+
+struct Plain {
+	p: Point
+}
+
+fn main() {
+	Plain {
+		p = 9
+	} <<p <<x print nl
+}

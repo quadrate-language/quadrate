@@ -1,0 +1,1 @@
+Type error in struct declaration 'Plain': Field 'p' expects Point, but got int

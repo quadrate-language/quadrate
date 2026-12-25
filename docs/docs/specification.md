@@ -652,9 +652,9 @@ B <<next <<value print nl   // 10 — follow pointer chain
 ```
 
 A `*T` field holds either a `T`, as a counted reference the field owns (§11.2.2), or `null`;
-an implementation MUST reject any other `ptr` stored into it (§3.2.1). `*T` is valid only as the
-type of a struct field, and MUST be rejected as the type of a parameter, an output, a local or a
-global, where the struct type `T` itself is written.
+an implementation MUST reject any other `ptr`, and any integer, stored into it (§3.2.1). `*T` is
+valid only as the type of a struct field, and MUST be rejected as the type of a parameter, an
+output, a local or a global, where the struct type `T` itself is written.
 
 `null` MAY also be used as a default value in struct field definitions:
 

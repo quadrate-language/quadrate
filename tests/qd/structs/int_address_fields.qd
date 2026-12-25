@@ -1,0 +1,31 @@
+// Test: an integer is an address where a field is a raw ptr or an open type parameter.
+type Raw = ptr
+
+struct Buf {
+	p: ptr = 0
+	q: Raw
+}
+
+struct Box<T> {
+	v: T
+}
+
+struct Cell<elem> {
+	v: elem
+}
+
+fn main() {
+	Buf {
+		q = 0
+	} -> B
+	B <<p null == print nl
+	B 0 >>p 0 >>q <<q null == print nl
+	0 0 Buf <<p null == print nl
+	Box<ptr> { v = 0 } 0 >>v <<v null == print nl
+	Box {
+		v = 7
+	} <<v print nl
+	Cell {
+		v = 8
+	} <<v print nl
+}

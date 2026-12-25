@@ -98,6 +98,7 @@ namespace Qd {
 		void checkPointerElement(IAstNode* node, const char* op, const std::string& arrayType, StackValueType valType,
 				const std::string& valueType, bool reportErrors);
 		bool isPointerField(const std::string& structName, const std::string& fieldName) const;
+		bool fieldTakesAddress(const std::string& structType, const std::string& declared) const;
 
 		// Whether a value must be rejected where a field declared `expected` is being written,
 		// and if so why. The one rule the four places that write a field share; see the

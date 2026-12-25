@@ -1,0 +1,12 @@
+// Test: an integer is no value for an array field, given by position.
+struct Point {
+	x: i64
+}
+
+struct Plain {
+	xs: []Point
+}
+
+fn main() {
+	9 Plain <<xs len print nl
+}

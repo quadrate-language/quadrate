@@ -552,6 +552,21 @@ namespace Qd {
 		return true;
 	}
 
+	// Whether an i64 may be stored in a pointer field declared `declared`. It may be an address,
+	// which a raw `ptr` takes; as a struct, an array or a function it is only a crash when the
+	// field is read. A type parameter the construction leaves open takes any value.
+	bool SemanticValidator::fieldTakesAddress(const std::string& structType, const std::string& declared) const {
+		if (declared.empty() || resolveTypeAliasChain(declared) == "ptr") {
+			return true;
+		}
+		if (!typeArgsOf(structType).empty()) {
+			return false;
+		}
+		const auto* decl = findStructDeclaration(structType);
+		return decl != nullptr &&
+			   std::find(decl->typeParams().begin(), decl->typeParams().end(), declared) != decl->typeParams().end();
+	}
+
 	// Warns when a `switch` whose every arm names a variant of one enum leaves some variant
 	// unhandled and has no `_` arm -- the arm was probably forgotten, and with no `_` nothing runs.
 	//
@@ -3217,9 +3232,8 @@ namespace Qd {
 		}
 		const std::string prefix = where + ": Field '" + fieldName + "' ";
 		if (actualType != expectedType) {
-			// An i64 may be an address, which a `Box<ptr>` takes and a `Box<Point>` does not
-			const bool addressAsValue = boundTypeParam && expectedType == StackValueType::PTR &&
-										resolveTypeAliasChain(expectedStructType) != "ptr";
+			const bool addressAsValue =
+					expectedType == StackValueType::PTR && !fieldTakesAddress(structType, expectedStructType);
 			if (!isImplicitCastAllowed(actualType, expectedType) || addressAsValue) {
 				std::string errorMsg =
 						"Type error in " + prefix + "expects " +
@@ -3659,12 +3673,16 @@ namespace Qd {
 								 valueType != StackValueType::TYPEVAR;
 				// An i64 widens to a d128 exactly, as an argument does
 				const bool widens = valueType == StackValueType::INT && expected == StackValueType::D128;
-				if (checkable && valueType != expected && !widens && !isImplicitCastAllowed(valueType, expected)) {
+				const bool addressAsValue =
+						expected == StackValueType::PTR && !fieldTakesAddress(structType, fieldOwnType);
+				if (checkable && valueType != expected && !widens &&
+						(!isImplicitCastAllowed(valueType, expected) || addressAsValue)) {
 					std::string msg = "Type error in field set '>>" + fieldName + "': field '" + fieldName +
-									  "' of struct '" + structType + "' is " + stackValueTypeToString(expected) +
+									  "' of struct '" + structType + "' is " +
+									  (addressAsValue ? fieldOwnType : stackValueTypeToString(expected)) +
 									  ", but the value is " + stackValueTypeToString(valueType);
 					reportError(fieldSet, msg.c_str());
-				} else if (checkable && expected == StackValueType::PTR) {
+				} else if (checkable && valueType == expected && expected == StackValueType::PTR) {
 					// Both are pointers, which is where the coarse compare above stops. The
 					// field's own type is what separates them, and `>>field` is a definite
 					// assignment like a struct construction, so it gets the same rule.

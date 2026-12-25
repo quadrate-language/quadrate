@@ -1,0 +1,12 @@
+// Test: an integer is no default for a struct field.
+struct Point {
+	x: i64
+}
+
+struct Plain {
+	p: Point = 9
+}
+
+fn main() {
+	Plain {} <<p <<x print nl
+}

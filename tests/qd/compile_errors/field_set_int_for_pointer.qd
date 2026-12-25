@@ -1,0 +1,14 @@
+// Test: an integer cannot be set in a *T field.
+struct Point {
+	x: i64
+}
+
+struct Plain {
+	p: *Point
+}
+
+fn main() {
+	Plain {
+		p = null
+	} 9 >>p <<p <<x print nl
+}

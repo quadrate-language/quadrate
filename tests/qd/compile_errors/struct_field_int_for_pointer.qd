@@ -1,0 +1,14 @@
+// Test: a *T field holds a T or null, not an integer.
+struct Point {
+	x: i64
+}
+
+struct Plain {
+	p: *Point
+}
+
+fn main() {
+	Plain {
+		p = 9
+	} <<p <<x print nl
+}

@@ -9,8 +9,8 @@ struct Holder { buf:ptr  xs:[]i64  cb:fn(i64 -- i64)  inner:Node }
 def double(x:i64 -- r:i64) { x 2 * }
 
 fn main() {
-	Node { value = 1 next = 0 } -> a
-	Node { value = 2 next = 0 } -> b
+	Node { value = 1 next = null } -> a
+	Node { value = 2 next = null } -> b
 	a b >>next drop
 
 	32 mem::alloc! -> p

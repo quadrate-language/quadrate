@@ -1,0 +1,12 @@
+// Test: an integer is no value for a function field.
+struct Point {
+	x: i64
+}
+
+struct Plain {
+	f: fn(i64 -- i64)
+}
+
+fn main() {
+	1 Plain { f = 9 } <<f call print nl
+}

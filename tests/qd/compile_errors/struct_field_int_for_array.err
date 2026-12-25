@@ -1,0 +1,1 @@
+Type error in struct construction 'Plain': Field 'xs' expects []Point, but got int
