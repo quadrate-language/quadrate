@@ -21,7 +21,8 @@ namespace Qd {
 
 	/// Where to look, beyond the fixed places every search tries
 	struct ModuleSearch {
-		/// The directory of the file that wrote the `use`
+		/// For a `use name`, the program's directory, whichever of its files wrote the `use`; for a
+		/// `use "file.qd"`, the directory of the file that wrote it
 		std::string sourceDir;
 		/// Further directories for a `use "file.qd"`, after sourceDir: the importing module's own
 		std::vector<std::string> fileSearchDirs;

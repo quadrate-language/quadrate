@@ -1,0 +1,8 @@
+// Test: a module is looked for in the program's directory, not in that of the module that uses
+// it, so cfg/en is not found. That is reported, not the type errors the unknown names lead to.
+use cfg
+
+fn main() {
+	cfg::config -> c
+	c <<xs len print nl
+}

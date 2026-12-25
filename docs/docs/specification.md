@@ -1756,7 +1756,7 @@ When `use modulename` is encountered, the first of these that holds `.qd` files 
 module, and every tool -- the compiler, the language server, the REPL -- searches in this
 order:
 
-1. `modulename/` beside the file that wrote the `use`
+1. `modulename/` in the program's directory, the one that holds the file being compiled
 2. Each include path (`-I`, and the local dependencies `qd.json` names): the path itself when
    its `qd.json` names the module, else `modulename/` in it
 3. The installed packages, in `$QUADRATE_PATH`, else `$XDG_DATA_HOME/quadrate/modules`, else
@@ -1766,6 +1766,11 @@ order:
 5. `share/quadrate/modulename/` beside the compiler's installation
 6. `~/quadrate/modulename/`
 7. The system's `share/quadrate/modulename/`
+
+The program's directory is the same for every `use` in the program, one in a module's file
+too, so a name means one module throughout. A module's own directory is not searched: with
+`use en` in `cfg/module.qd`, `en/` belongs beside `cfg/`, not in it. A tool given a module's
+file by itself takes that file's directory as the program's.
 
 A namespace that more than one installed package declares is an error, which names each
 package by its full path: `use "github.com/user/repo"` selects one, and its words go under

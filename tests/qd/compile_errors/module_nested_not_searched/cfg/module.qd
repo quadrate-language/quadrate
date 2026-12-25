@@ -1,0 +1,11 @@
+use en
+
+pub struct Config {
+	xs: []i64
+}
+
+pub fn config( -- c:Config) {
+	Config {
+		xs = [en::Limit 1]
+	}
+}

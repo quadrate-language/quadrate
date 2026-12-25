@@ -355,6 +355,19 @@ static bool validateModuleFile(const Options& opts, Timer& timer, const std::str
 	return true;
 }
 
+// Reports that the module `importer` uses is missing, or that several packages claim its name
+static void reportUnresolvedModule(
+		const std::string& importer, const std::string& moduleName, const ResolvedModule& resolved) {
+	if (resolved.ambiguous.empty()) {
+		printError(importer + ": Module '" + moduleName + "' not found in any search path");
+		return;
+	}
+	printError(importer + ": Ambiguous module '" + moduleName + "': multiple installed packages claim this namespace");
+	for (const auto& claim : resolved.ambiguous) {
+		printNote("claimed by " + claim);
+	}
+}
+
 // Loads every module the main sources use, and the modules those use, into `parsedModules`.
 // False, with the problem reported, when one does not compile.
 static bool loadImportedModules(const Options& opts, Timer& timer, std::vector<ParsedModule>& parsedModules) {
@@ -446,16 +459,7 @@ static bool loadImportedModules(const Options& opts, Timer& timer, std::vector<P
 			// It reports a missing module only for the main file's own `use`. Skipped here, one
 			// that another file uses, or needs for its $"...", reached code generation as calls
 			// of functions that nothing defines.
-			const std::string& importer = moduleToImporter[moduleName];
-			if (!resolved.ambiguous.empty()) {
-				printError(importer + ": Ambiguous module '" + moduleName +
-						   "': multiple installed packages claim this namespace");
-				for (const auto& claim : resolved.ambiguous) {
-					printNote("claimed by " + claim);
-				}
-			} else {
-				printError(importer + ": Module '" + moduleName + "' not found in any search path");
-			}
+			reportUnresolvedModule(moduleToImporter[moduleName], moduleName, resolved);
 			return false;
 		}
 		// A full-path import resolves, and the validator checks the program against it, but
@@ -496,6 +500,20 @@ static bool loadImportedModules(const Options& opts, Timer& timer, std::vector<P
 				return false;
 			}
 
+			// A module it uses that does not exist is reported first: validation does not report
+			// it, only the type errors its unknown names lead to
+			const std::vector<std::string> fileImports = collectImportedModules(root);
+			for (const auto& imported : fileImports) {
+				if (isQdFile(imported) || processedModules.count(imported)) {
+					continue;
+				}
+				const ResolvedModule importedFiles = findModuleFiles(imported, sourceDirectory);
+				if (importedFiles.files.empty()) {
+					reportUnresolvedModule(moduleFilePath, imported, importedFiles);
+					return false;
+				}
+			}
+
 			// Checked before code generation sees it
 			if (!validateModuleFile(opts, timer, moduleName, moduleFilePath, moduleFilePaths, root, buffer,
 						sourceDirectory, alreadyValidated, isInDirectory(moduleFilePath, mainFileDirs))) {
@@ -518,7 +536,7 @@ static bool loadImportedModules(const Options& opts, Timer& timer, std::vector<P
 			parsedMod.packageDirectory = packageDir;
 			parsedMod.root = root;
 			// Note: parsedMod.ast is nullptr - AST ownership is held by the global cache
-			parsedMod.importedModules = collectImportedModules(root);
+			parsedMod.importedModules = fileImports;
 			parsedMod.hasFFIImports = hasFFIImportsInAST(root);
 			parsedMod.hasNativeStdlibModules = hasNativeStdlibImports(parsedMod.importedModules);
 			// Check if this module should be merged into main namespace (by package name)
@@ -551,7 +569,9 @@ static bool loadImportedModules(const Options& opts, Timer& timer, std::vector<P
 						// File imports use the importing module's source directory
 						moduleToSourceDir[transitiveModule] = moduleFileSourceDir;
 					} else {
-						// Regular module imports get their own package and search from original source dir
+						// Regular module imports get their own package, and are looked for in the
+						// program's directory whichever file uses them: a namespace is one module
+						// throughout a program (specification 9.2)
 						moduleToPackage[transitiveModule] = transitiveModule;
 						moduleToSourceDir[transitiveModule] = sourceDirectory;
 					}

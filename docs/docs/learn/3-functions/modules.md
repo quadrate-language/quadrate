@@ -273,8 +273,10 @@ fn square(x:f64 -- result:f64) {
 
 ## Module search path
 
-Quadrate looks for a module beside the file that writes the `use` first, then in the `-I`
-paths and `qd.json` dependencies, the packages quadpm installed, and the standard library.
+Quadrate looks for a module in the program's directory first, the one that holds the file you
+compile, then in the `-I` paths and `qd.json` dependencies, the packages quadpm installed, and
+the standard library. This goes for a `use` in a module's file too: a module that `mymath/`
+uses belongs beside `mymath/`, not inside it.
 [Specification §9.2](../../specification.md#92-module-resolution) gives the full order.
 
 ## Conventions

@@ -181,6 +181,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A module that another module uses and that does not exist is reported as missing.** With `use en` in `cfg/module.qd` and no `en` to be found, cfg was checked first, and the error could be about a type, such as `expects []i64, but got []any`. The specification and the guide also said that a module's `use` looks beside the module's own file; it looks in the program's directory, so that a name means one module throughout a program, and they now say so.
 - **An internal error while generating a struct did not fail the compilation.** For an unknown struct type, a missing field initializer or a struct with no cloner, `quadc` printed the error and still wrote a binary whose stack was wrong. No program is known to reach these.
 - **A module was not checked against the modules it uses from the program's directory.** With `cfg/` and `en/` beside `main.qd` and `use en` in cfg, `en::Limit` and a call of `en::seven` had no known type while cfg was checked: type errors with them were missed, and `[en::Limit 1]` was refused as a `[]i64`. A module's `use` is now looked for where compiling it does.
 - **A lambda captures a variable whose name is also a constant's.** Inside a lambda the constant was read instead, so with `const K = 9`, `3 -> K fn ( -- ) { K print } call` printed 9 rather than 3. The same held for a variable with a struct's name and a `for` iterator with a function's.
