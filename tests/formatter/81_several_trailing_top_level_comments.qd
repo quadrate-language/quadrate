@@ -1,0 +1,14 @@
+use fmt /* a */ // b
+use bits
+// on str
+use str /* a *//* b */ // c
+use os /* a */ /* b
+	still b */
+const A = 1 /* a */ // b
+const B = 2 /* a */ /* b */ // c
+// own line
+var v = 3 /* a */ // b
+pub type T = i64 /* a */ // b
+const C = 4 /* a */ /* b
+	still b */
+const D = 5 /* a */ // b

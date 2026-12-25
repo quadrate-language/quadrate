@@ -201,17 +201,18 @@ namespace Qd {
 				}
 
 				addTopLevelSpacing(prevType, curType, prevLine, node->line());
-				AstNodeComment* trailing = nullptr;
-				if (i + 1 < children.size() && takesTrailingComment(node)) {
-					trailing = trailingCommentOf(node, children[i + 1]);
-				}
 				emitTopLevelNode(node);
 				if (takesTrailingComment(node)) {
-					emitTrailingComment(trailing);
+					// A block comment may be followed by more comments on the same line
+					while (i + 1 < children.size()) {
+						AstNodeComment* trailing = trailingCommentOf(node, children[i + 1]);
+						if (!trailing) {
+							break;
+						}
+						emitTrailingComment(trailing);
+						i++;
+					}
 					mOutput << "\n";
-				}
-				if (trailing) {
-					i++;
 				}
 				prevType = curType;
 				// An import is spaced as a `use` is, by the blank lines after it, not those inside it
@@ -393,7 +394,7 @@ namespace Qd {
 		struct UseUnit {
 			AstNodeUse* use = nullptr;
 			std::vector<AstNodeComment*> leading;
-			AstNodeComment* trailing = nullptr;
+			std::vector<AstNodeComment*> trailing;
 		};
 
 		static bool takesTrailingComment(IAstNode* node) {
@@ -423,9 +424,6 @@ namespace Qd {
 		}
 
 		void emitTrailingComment(AstNodeComment* comment) {
-			if (!comment) {
-				return;
-			}
 			if (comment->commentType() == AstNodeComment::CommentType::BLOCK) {
 				mOutput << " /*" << comment->text() << "*/";
 			} else {
@@ -450,10 +448,10 @@ namespace Qd {
 				if (child->type() != IAstNode::Type::COMMENT) {
 					break;
 				}
-				if (pending.empty() && !units.empty() && !units.back().trailing) {
+				if (pending.empty() && !units.empty()) {
 					AstNodeComment* trailing = trailingCommentOf(units.back().use, child);
 					if (trailing) {
-						units.back().trailing = trailing;
+						units.back().trailing.push_back(trailing);
 						last = j;
 						continue;
 					}
@@ -501,7 +499,9 @@ namespace Qd {
 					emitComment(c);
 				}
 				emitUse(unit.use);
-				emitTrailingComment(unit.trailing);
+				for (auto* c : unit.trailing) {
+					emitTrailingComment(c);
+				}
 				mOutput << "\n";
 			}
 		}
