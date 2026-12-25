@@ -668,6 +668,64 @@ class Runner:
             self.check("renaming a receiver leaves sibling files alone", list(changes) == [main_uri],
                        "got %r" % (response,))
 
+        # A variable is renamed where it is in scope, an anonymous function's own and a captured one
+        # included: from each `@` exactly the `@`s are edited, and every plain `foo` is something else
+        for marked in (
+                "fn main() { 1 def(@:i64 -- ) { @ drop } call }\n",
+                "fn main() { [1] def(@:[]i64 -- ) { @ drop } call }\n",
+                "fn main() { &g def(a:i64 @:fn(foo:i64 -- ) -- ) { a @ call } call }\n",
+                "fn main() { 1 fn(@:i64 -- ) { drop } call }\n",
+                "fn main() { 1 def(@:i64 -- @:i64) { @ } call drop }\n",
+                # Captures, also through a function in between and one that assigns the name
+                "def f(@:i64 -- ) {\n  fn { @ drop } call @ drop\n}\n",
+                "fn main() {\n  1 -> @\n  fn { fn { @ drop } call } call\n}\n",
+                "fn main() { 1 def(@:i64 -- ) { fn { @ drop } call } call }\n",
+                "fn main() {\n  1 -> @\n  fn { @ 1 + -> @ } call @ drop\n}\n",
+                "fn main() {\n  1 -> @\n  fn { 1 if { 2 -> @ } @ drop } call\n}\n",
+                # Shadowing, seen from the inner variable and from the outer one
+                "fn main() {\n  1 -> foo foo def(@:i64 -- ) { @ drop } call foo drop\n}\n",
+                "fn main() {\n  1 -> @ @ def(foo:i64 -- ) { foo drop } call @ drop\n}\n",
+                "def f(@:i64 -- ) {\n  @ def(foo:[]i64 -- ) { fn { foo drop } call } call @ drop\n}\n",
+                "fn main() {\n  1 -> foo\n  fn { 2 -> @ @ drop } call foo drop\n}\n",
+                "fn main() {\n  1 -> @\n  fn { 2 -> foo foo drop } call @ drop\n}\n",
+                "fn main() {\n  1 def(@:i64 -- ) { @ drop } call\n  1 def(foo:i64 -- ) { foo drop } call\n}\n",
+                # Against a function of the name
+                "fn foo() { }\nfn main() { foo 1 def(@:i64 -- ) { @ drop } call foo }\n",
+                "fn @() { }\nfn main() { @ 1 def(foo:i64 -- ) { foo drop } call fn { @ } call }\n",
+                "fn @() { }\ndef f(foo:i64 -- ) { foo drop }\nfn main() { 1 f @ }\n",
+                "test \"t\" { 1 def(@:i64 -- ) { @ drop } call }\n"):
+            expected = []
+            for number, line in enumerate(marked.split("\n")):
+                column = 0
+                for part in line.split("@")[:-1]:
+                    column += len(part)
+                    expected.append((number, column, column + 3))
+                    column += 3
+            text = marked.replace("@", "foo")
+            for line, start, _ in expected:
+                response = rename(text, line, start + 1)
+                self.check("renaming foo at %d:%d edits only its variable in %r" % (line, start, marked),
+                           self.ranges(response) == expected, "got %r" % (response,))
+            for method in ("documentHighlight", "references"):
+                response = self.answer([did_open(uri=uri, text=text),
+                                        self.request(2, "textDocument/" + method,
+                                                     self.at(uri, expected[-1][0], expected[-1][1] + 1,
+                                                             context={"includeDeclaration": True}))], 2)
+                self.check("%s of foo finds only its variable in %r" % (method, marked),
+                           self.ranges(response) == expected, "got %r" % (response,))
+        with tempfile.TemporaryDirectory() as directory:
+            text = "fn %s() { 1 def(foo:i64 -- ) { foo drop } call }\n"
+            for name in ("main.qd", "other.qd"):
+                with open(os.path.join(directory, name), "w") as f:
+                    f.write(text % name[0])
+            main_uri = "file://" + os.path.join(directory, "main.qd")
+            response = self.answer([did_open(uri=main_uri, text=text % "m"),
+                                    self.request(2, "textDocument/rename",
+                                                 dict(self.at(main_uri, 0, 32), newName="zz"))], 2)
+            changes = ((response or {}).get("result") or {}).get("changes") or {}
+            self.check("renaming an anonymous function's parameter leaves sibling files alone",
+                       list(changes) == [main_uri], "got %r" % (response,))
+
         # A struct is renamed wherever a type names it, `@` marking each place
         for kind in ("@", "[]@", "[][]@", "[ ] @", "*@", "[]*@", "ct::Vec<@>", "ct::Vec<[]@>", "Two< @ , []@ >",
                      "Two<Two<@,PP>,@>", "fn(@ -- )", "fn(P:@, b:[]@ -- @)", "[]fn(fn(@ -- P:i64) -- @)",

@@ -10,13 +10,16 @@
 #include <map>
 #include <quadrate/cli/file_utils.h>
 #include <quadrate/qc/ast.h>
+#include <quadrate/qc/ast_node_anonymous_function.h>
 #include <quadrate/qc/ast_node_constant.h>
 #include <quadrate/qc/ast_node_enum.h>
 #include <quadrate/qc/ast_node_field_access.h>
 #include <quadrate/qc/ast_node_field_set.h>
 #include <quadrate/qc/ast_node_function.h>
+#include <quadrate/qc/ast_node_global_var.h>
 #include <quadrate/qc/ast_node_identifier.h>
 #include <quadrate/qc/ast_node_import.h>
+#include <quadrate/qc/ast_node_instruction.h>
 #include <quadrate/qc/ast_node_local.h>
 #include <quadrate/qc/ast_node_parameter.h>
 #include <quadrate/qc/ast_node_scoped.h>
@@ -241,10 +244,9 @@ static std::vector<std::pair<size_t, bool>> nodeNameOffsets(
 		break;
 	case Qd::IAstNode::Type::VARIABLE_DECLARATION: {
 		Qd::AstNodeParameter* param = static_cast<Qd::AstNodeParameter*>(node);
-		if (param->name() == name) {
+		if (local) {
 			add(findNameBeforeColon(text, base, name), true);
-		}
-		if (!local) {
+		} else {
 			for (size_t offset : typeNameOffsets(text, base, param->typeString(), name)) {
 				add(offset, false);
 			}
@@ -327,16 +329,29 @@ std::vector<NameOccurrence> QuadrateLSP::nameOccurrences(
 	return occurrences;
 }
 
+static bool occurrenceContains(const NameOccurrence& occurrence, size_t line, size_t character) {
+	return occurrence.line == line && occurrence.column <= character &&
+		   character <= occurrence.column + occurrence.length;
+}
+
 std::vector<NameOccurrence> QuadrateLSP::findNameOccurrences(const std::string& text, Qd::IAstNode* root,
 		const std::string& word, size_t line, size_t character, bool* isLocal) {
-	Qd::AstNodeFunctionDeclaration* containingFunc = findContainingFunction(root, line + 1, character + 1);
-	bool local = containingFunc && isLocalVariableOrParameter(containingFunc, word);
-	if (isLocal) {
-		*isLocal = local;
+	const std::vector<std::vector<Qd::IAstNode*>> groups = nameGroups(root, word);
+	for (size_t i = 1; i < groups.size(); i++) {
+		std::vector<NameOccurrence> occurrences = nameOccurrences(text, groups[i], word, true);
+		if (std::any_of(occurrences.begin(), occurrences.end(), [&](const NameOccurrence& occurrence) {
+				return occurrenceContains(occurrence, line, character);
+			})) {
+			if (isLocal) {
+				*isLocal = true;
+			}
+			return occurrences;
+		}
 	}
-	std::vector<Qd::IAstNode*> references;
-	findIdentifiersInNode(local ? containingFunc : root, word, references, local);
-	return nameOccurrences(text, references, word, local);
+	if (isLocal) {
+		*isLocal = false;
+	}
+	return nameOccurrences(text, groups[0], word, false);
 }
 
 static json_t* makeLocationAt(const std::string& uri, size_t line, size_t column, size_t length) {
@@ -350,7 +365,8 @@ json_t* QuadrateLSP::makeNameLocation(
 		const std::string& uri, const std::string& text, Qd::IAstNode* node, const std::string& name) {
 	size_t line = (node && node->line() > 0) ? node->line() - 1 : 0;
 	size_t column = 0;
-	for (const auto& [offset, declaration] : nodeNameOffsets(text, node, name)) {
+	const bool local = node && node->type() == Qd::IAstNode::Type::VARIABLE_DECLARATION;
+	for (const auto& [offset, declaration] : nodeNameOffsets(text, node, name, local)) {
 		if (declaration) {
 			positionOfOffset(text, offset, line, column);
 			break;
@@ -370,95 +386,166 @@ json_t* QuadrateLSP::makeNameLocationAt(
 	return makeLocationAt(uri, lspLine, lspColumn, name.size());
 }
 
-void QuadrateLSP::findIdentifiersInNode(Qd::IAstNode* node, const std::string& targetName,
-		std::vector<Qd::IAstNode*>& results, bool includeParameters) {
-	if (!node) {
-		return;
-	}
-
-	// Check if this node is a function declaration matching our target
-	if (node->type() == Qd::IAstNode::Type::FUNCTION_DECLARATION) {
-		Qd::AstNodeFunctionDeclaration* funcDecl = static_cast<Qd::AstNodeFunctionDeclaration*>(node);
-		bool isReceiver = includeParameters && funcDecl->hasReceiver() && funcDecl->receiverName() == targetName;
-		if (funcDecl->name() == targetName || isReceiver) {
-			results.push_back(node);
+namespace {
+	// Sorts the nodes that spell a name by what it means there. Follows the validator's scoping: a
+	// variable is in scope from its `->` to the end of the block, and an anonymous function captures
+	// what it reads before binding it.
+	class NameGrouper {
+	public:
+		NameGrouper(Qd::IAstNode* root, const std::string& name) : mName(name) {
+			for (Qd::IAstNode* child : root->children()) {
+				if (child && child->type() == Qd::IAstNode::Type::GLOBAL_VAR_DECLARATION &&
+						static_cast<Qd::AstNodeGlobalVar*>(child)->name() == name) {
+					mIsGlobalVar = true;
+				}
+			}
+			size_t binding = GLOBAL;
+			walk(root, GLOBAL, binding);
 		}
-	}
-	// Check if this node is a local variable declaration (-> varname)
-	else if (node->type() == Qd::IAstNode::Type::LOCAL) {
-		Qd::AstNodeLocal* local = static_cast<Qd::AstNodeLocal*>(node);
-		// Check all names in the local (supports -> a b c syntax)
-		for (const std::string& name : local->names()) {
-			if (name == targetName) {
-				results.push_back(node);
+
+		std::vector<std::vector<Qd::IAstNode*>> take() {
+			return std::move(mGroups);
+		}
+
+	private:
+		static constexpr size_t GLOBAL = 0;
+
+		// `own` is the group of the enclosing function's variable of the name, and `binding` the one the
+		// name stands for at this point: that, an outer function's, or GLOBAL
+		void walk(Qd::IAstNode* node, size_t own, size_t& binding) {
+			if (!node) {
+				return;
+			}
+			switch (node->type()) {
+			case Qd::IAstNode::Type::FUNCTION_DECLARATION: {
+				auto* func = static_cast<Qd::AstNodeFunctionDeclaration*>(node);
+				addIf(func->name() == mName, node, GLOBAL);
+				walkFunction(func, func->hasReceiver() && func->receiverName() == mName, binding);
+				return;
+			}
+			case Qd::IAstNode::Type::ANONYMOUS_FUNCTION:
+				walkFunction(static_cast<Qd::AstNodeAnonymousFunction*>(node), false, binding);
+				return;
+			case Qd::IAstNode::Type::TEST_DECLARATION: {
+				size_t inner = binding;
+				walkChildren(node, newGroup(), inner);
+				return;
+			}
+			case Qd::IAstNode::Type::FOR_STATEMENT:
+			case Qd::IAstNode::Type::LOOP_STATEMENT:
+			case Qd::IAstNode::Type::SWITCH_STATEMENT:
+			case Qd::IAstNode::Type::IF_STATEMENT:
+			case Qd::IAstNode::Type::BLOCK: {
+				size_t inner = binding;
+				walkChildren(node, own, inner);
+				return;
+			}
+			case Qd::IAstNode::Type::LOCAL: {
+				const auto& names = static_cast<Qd::AstNodeLocal*>(node)->names();
+				if (std::find(names.begin(), names.end(), mName) != names.end()) {
+					// A store to a global binds nothing
+					if (!mIsGlobalVar) {
+						binding = own;
+					}
+					mGroups[binding].push_back(node);
+				}
+				return;
+			}
+			case Qd::IAstNode::Type::IDENTIFIER:
+				addIf(static_cast<Qd::AstNodeIdentifier*>(node)->name() == mName, node, binding);
+				break;
+			case Qd::IAstNode::Type::INSTRUCTION:
+				// The parser makes an instruction of a builtin's name, also where a variable has it
+				addIf(binding != GLOBAL && static_cast<Qd::AstNodeInstruction*>(node)->name() == mName, node, binding);
+				break;
+			case Qd::IAstNode::Type::SCOPED_IDENTIFIER: {
+				auto* scoped = static_cast<Qd::AstNodeScopedIdentifier*>(node);
+				addIf(scoped->name() == mName || scoped->scope() + "::" + scoped->name() == mName, node, GLOBAL);
 				break;
 			}
+			case Qd::IAstNode::Type::STRUCT_DECLARATION:
+				addIf(static_cast<Qd::AstNodeStructDeclaration*>(node)->name() == mName, node, GLOBAL);
+				break;
+			case Qd::IAstNode::Type::STRUCT_FIELD: {
+				auto* field = static_cast<Qd::AstNodeStructField*>(node);
+				addIf(field->name() == mName || !typeNameIndexes(field->typeName(), mName).empty(), node, GLOBAL);
+				break;
+			}
+			case Qd::IAstNode::Type::STRUCT_CONSTRUCTION: {
+				auto* construction = static_cast<Qd::AstNodeStructConstruction*>(node);
+				const auto& inits = construction->fieldInits();
+				addIf(construction->structName() == mName ||
+								std::any_of(inits.begin(), inits.end(),
+										[&](const auto& init) { return init.fieldName == mName; }),
+						node, GLOBAL);
+				break;
+			}
+			case Qd::IAstNode::Type::FIELD_ACCESS:
+				addIf(static_cast<Qd::AstNodeFieldAccess*>(node)->fieldName() == mName, node, GLOBAL);
+				break;
+			default:
+				break;
+			}
+			walkChildren(node, own, binding);
 		}
-	}
-	// Check if this node is an identifier matching our target
-	else if (node->type() == Qd::IAstNode::Type::IDENTIFIER) {
-		Qd::AstNodeIdentifier* ident = static_cast<Qd::AstNodeIdentifier*>(node);
-		if (ident->name() == targetName) {
-			results.push_back(node);
-		}
-	} else if (node->type() == Qd::IAstNode::Type::SCOPED_IDENTIFIER) {
-		Qd::AstNodeScopedIdentifier* scoped = static_cast<Qd::AstNodeScopedIdentifier*>(node);
-		std::string fullName = scoped->scope() + "::" + scoped->name();
-		if (fullName == targetName || scoped->name() == targetName) {
-			results.push_back(node);
-		}
-	}
-	// Check if this node is a struct declaration
-	else if (node->type() == Qd::IAstNode::Type::STRUCT_DECLARATION) {
-		Qd::AstNodeStructDeclaration* structDecl = static_cast<Qd::AstNodeStructDeclaration*>(node);
-		if (structDecl->name() == targetName) {
-			results.push_back(node);
-		}
-	}
-	// Check if this node is a struct field
-	else if (node->type() == Qd::IAstNode::Type::STRUCT_FIELD) {
-		Qd::AstNodeStructField* field = static_cast<Qd::AstNodeStructField*>(node);
-		if (field->name() == targetName) {
-			results.push_back(node);
-		}
-		// Also check if the field's type matches (for struct type renaming)
-		if (!typeNameIndexes(field->typeName(), targetName).empty()) {
-			results.push_back(node);
-		}
-	}
-	// Check if this node is a struct construction (e.g., Point { x = 1 })
-	else if (node->type() == Qd::IAstNode::Type::STRUCT_CONSTRUCTION) {
-		Qd::AstNodeStructConstruction* construction = static_cast<Qd::AstNodeStructConstruction*>(node);
-		if (construction->structName() == targetName) {
-			results.push_back(node);
-		}
-		// Also check field initializers for field name rename
-		for (const auto& fieldInit : construction->fieldInits()) {
-			if (fieldInit.fieldName == targetName) {
-				results.push_back(node); // We'll handle field init positions specially
+
+		void walkChildren(Qd::IAstNode* node, size_t own, size_t& binding) {
+			for (Qd::IAstNode* child : node->children()) {
+				walk(child, own, binding);
 			}
 		}
-	}
-	// Check if this node is a field access (e.g., p <<x)
-	else if (node->type() == Qd::IAstNode::Type::FIELD_ACCESS) {
-		Qd::AstNodeFieldAccess* access = static_cast<Qd::AstNodeFieldAccess*>(node);
-		if (access->fieldName() == targetName) {
-			results.push_back(node);
-		}
-	}
-	// Check if this node is a parameter/variable declaration with matching name or type
-	else if (node->type() == Qd::IAstNode::Type::VARIABLE_DECLARATION) {
-		Qd::AstNodeParameter* param = static_cast<Qd::AstNodeParameter*>(node);
-		if (includeParameters ? param->name() == targetName
-							  : !typeNameIndexes(param->typeString(), targetName).empty()) {
-			results.push_back(node);
-		}
-	}
 
-	// Recursively search children
-	for (size_t i = 0; i < node->childCount(); i++) {
-		findIdentifiersInNode(node->child(i), targetName, results, includeParameters);
-	}
+		template <typename Function>
+		void walkFunction(Function* func, bool isReceiver, size_t outer) {
+			const size_t own = newGroup();
+			size_t binding = outer;
+			if (isReceiver) {
+				mGroups[own].push_back(func);
+				binding = own;
+			}
+			for (const auto* params : {&func->inputParameters(), &func->outputParameters()}) {
+				for (const auto& node : *params) {
+					auto* param = static_cast<Qd::AstNodeParameter*>(node.get());
+					addIf(!typeNameIndexes(param->typeString(), mName).empty(), param, GLOBAL);
+					if (param->name() == mName) {
+						mGroups[own].push_back(param);
+						// The names of outputs, and of a `fn`'s inputs, are documentation
+						if (params == &func->inputParameters() && !func->isStack()) {
+							binding = own;
+						}
+					}
+				}
+			}
+
+			const size_t outerSize = mGroups[outer].size();
+			walk(func->body(), own, binding);
+			// A `->` in a function that also captures the name may store to the captured variable,
+			// so the two are kept together
+			if (outer != GLOBAL && mGroups[outer].size() != outerSize) {
+				mGroups[outer].insert(mGroups[outer].end(), mGroups[own].begin(), mGroups[own].end());
+				mGroups[own].clear();
+			}
+		}
+
+		size_t newGroup() {
+			mGroups.emplace_back();
+			return mGroups.size() - 1;
+		}
+
+		void addIf(bool matches, Qd::IAstNode* node, size_t group) {
+			if (matches) {
+				mGroups[group].push_back(node);
+			}
+		}
+
+		const std::string& mName;
+		bool mIsGlobalVar = false;
+		std::vector<std::vector<Qd::IAstNode*>> mGroups{1};
+	};
+}
+
+std::vector<std::vector<Qd::IAstNode*>> QuadrateLSP::nameGroups(Qd::IAstNode* root, const std::string& name) {
+	return NameGrouper(root, name).take();
 }
 
 // Find the function declaration that contains the given line/column position
@@ -486,64 +573,6 @@ Qd::AstNodeFunctionDeclaration* QuadrateLSP::findContainingFunction(Qd::IAstNode
 	};
 	search(root);
 	return best;
-}
-
-// Check if a name is a local variable or parameter within a function
-bool QuadrateLSP::isLocalVariableOrParameter(Qd::IAstNode* funcNode, const std::string& name) {
-	if (!funcNode || funcNode->type() != Qd::IAstNode::Type::FUNCTION_DECLARATION) {
-		return false;
-	}
-
-	Qd::AstNodeFunctionDeclaration* func = static_cast<Qd::AstNodeFunctionDeclaration*>(funcNode);
-
-	if (func->hasReceiver() && func->receiverName() == name) {
-		return true;
-	}
-
-	// Check input parameters
-	for (const auto& param : func->inputParameters()) {
-		if (param->type() == Qd::IAstNode::Type::VARIABLE_DECLARATION) {
-			const Qd::AstNodeParameter* p = static_cast<const Qd::AstNodeParameter*>(param.get());
-			if (p->name() == name) {
-				return true;
-			}
-		}
-	}
-
-	// Check output parameters
-	for (const auto& param : func->outputParameters()) {
-		if (param->type() == Qd::IAstNode::Type::VARIABLE_DECLARATION) {
-			const Qd::AstNodeParameter* p = static_cast<const Qd::AstNodeParameter*>(param.get());
-			if (p->name() == name) {
-				return true;
-			}
-		}
-	}
-
-	// Check for local variable declarations (-> varname) within the function body
-	std::function<bool(Qd::IAstNode*)> searchLocals = [&](Qd::IAstNode* node) -> bool {
-		if (!node) {
-			return false;
-		}
-
-		if (node->type() == Qd::IAstNode::Type::LOCAL) {
-			Qd::AstNodeLocal* local = static_cast<Qd::AstNodeLocal*>(node);
-			for (const std::string& localName : local->names()) {
-				if (localName == name) {
-					return true;
-				}
-			}
-		}
-
-		for (size_t i = 0; i < node->childCount(); i++) {
-			if (searchLocals(node->child(i))) {
-				return true;
-			}
-		}
-		return false;
-	};
-
-	return searchLocals(func->body());
 }
 
 Qd::AstNodeLocal* QuadrateLSP::findLocalDeclaration(
@@ -1206,16 +1235,14 @@ void QuadrateLSP::handleDefinition(const std::string& id, const std::string& uri
 				// If no function or import found, try searching for local variable declarations
 				if (json_is_null(result)) {
 					// Find the identifier node at the cursor position
-					std::vector<Qd::IAstNode*> identifiers;
-					findIdentifiersInNode(root, word, identifiers);
-
-					// Find the identifier at the requested line
 					Qd::IAstNode* targetIdentifier = nullptr;
-					for (auto* node : identifiers) {
-						size_t nodeLine = (node->line() > 0) ? node->line() - 1 : 0;
-						if (nodeLine == line && node->type() == Qd::IAstNode::Type::IDENTIFIER) {
-							targetIdentifier = node;
-							break;
+					for (const auto& group : nameGroups(root, word)) {
+						for (Qd::IAstNode* node : group) {
+							size_t nodeLine = (node->line() > 0) ? node->line() - 1 : 0;
+							if (!targetIdentifier && nodeLine == line &&
+									node->type() == Qd::IAstNode::Type::IDENTIFIER) {
+								targetIdentifier = node;
+							}
 						}
 					}
 
@@ -1519,11 +1546,6 @@ static bool isValidIdentifier(const std::string& name) {
 	return std::all_of(name.begin(), name.end(), isIdentifierChar);
 }
 
-static bool occurrenceContains(const NameOccurrence& occurrence, size_t line, size_t character) {
-	return occurrence.line == line && occurrence.column <= character &&
-		   character <= occurrence.column + occurrence.length;
-}
-
 bool QuadrateLSP::findRenameTarget(const std::string& documentText, size_t line, size_t character, std::string& word,
 		std::vector<NameOccurrence>& occurrences, bool& isLocal, std::string& error) {
 	word = documentText.empty() ? "" : getWordAtPosition(documentText, line, character);
@@ -1637,9 +1659,7 @@ void QuadrateLSP::handleRename(
 				continue;
 			}
 
-			std::vector<Qd::IAstNode*> siblingRefs;
-			findIdentifiersInNode(siblingRoot, word, siblingRefs);
-			addEdits(siblingUri, nameOccurrences(siblingText, siblingRefs, word, false));
+			addEdits(siblingUri, nameOccurrences(siblingText, nameGroups(siblingRoot, word)[0], word, false));
 		}
 	}
 

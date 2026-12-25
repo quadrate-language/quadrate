@@ -297,8 +297,9 @@ private:
 	void handleLinkedEditingRange(const std::string& id, const std::string& uri, size_t line, size_t character);
 
 	// Navigation helpers (implemented in lsp_navigation.cc)
-	void findIdentifiersInNode(Qd::IAstNode* node, const std::string& targetName, std::vector<Qd::IAstNode*>& results,
-			bool includeParameters = false);
+	// The nodes that spell `name`: first those where it is no local or parameter, then those of each
+	// function's variable of the name, a captured one with the function that declares it. Groups may be empty.
+	std::vector<std::vector<Qd::IAstNode*>> nameGroups(Qd::IAstNode* root, const std::string& name);
 
 	std::vector<NameOccurrence> nameOccurrences(
 			const std::string& text, const std::vector<Qd::IAstNode*>& nodes, const std::string& name, bool local);
@@ -311,7 +312,6 @@ private:
 	json_t* makeNameLocationAt(
 			const std::string& uri, const std::string& text, size_t line, size_t column, const std::string& name);
 	Qd::AstNodeFunctionDeclaration* findContainingFunction(Qd::IAstNode* root, size_t line, size_t column);
-	bool isLocalVariableOrParameter(Qd::IAstNode* funcNode, const std::string& name);
 	Qd::AstNodeLocal* findLocalDeclaration(Qd::IAstNode* startNode, const std::string& varName, size_t requestLine);
 	json_t* findDefinitionInModule(
 			const std::string& modulePath, const std::string& symbolName, const std::string& symbolType);
