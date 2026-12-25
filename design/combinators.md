@@ -106,8 +106,11 @@ resolved it to a method.
 Ten common words became reserved. A function in a program can no longer take any builtin's
 name: it never could in effect, since a call by that name ran the builtin, and the tests and the
 manual had several that did nothing. A module's function still may (`mem::free`), being called
-qualified, and so may a method. qdos's calculator word `times`, multiplication, became
-`multiply`, and its triangle solver `tri` became `triangle`.
+qualified. A method may only take the name of a builtin that means nothing on a struct, such as
+`len`, `append`, `each` or `map`, and only with a number of inputs that keeps its receiver out of
+a place where a struct may already stand (specification §7.4); any other builtin's name, such as
+`dip`, `keep` or `times`, is a compile error. qdos's calculator word `times`, multiplication,
+became `multiply`, and its triangle solver `tri` became `triangle`.
 
 ## What does not change
 
