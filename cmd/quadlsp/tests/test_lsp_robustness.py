@@ -594,6 +594,39 @@ class Runner:
             self.check("parameter references honour includeDeclaration=%s" % include,
                        self.ranges(response) == expected, "got %r" % (response,))
 
+        # A parameter or field is recorded at the last token of its type
+        for kind in ("[]i64", "[][]i64", "fn(i64 -- i64)", "fn(foo:i64 -- foo:i64)", "fn(fn(i64 -- ) -- )",
+                     "[]fn(foo:i64 -- )", "ct::Vec<i64>", "ct::Vec<[]i64>", "*i64"):
+            for before in ("", "a:fn(foo:i64 -- ) "):
+                text = "def f(%sfoo:%s -- ) {\n  foo drop\n}\n" % (before, kind)
+                start = 6 + len(before)
+                expected = [(0, start, start + 3), (1, 2, 5)]
+                what = "%sfoo:%s" % (before, kind)
+                for line, character in ((1, 3), (0, start + 1)):
+                    response = rename(text, line, character)
+                    self.check("renaming %s from line %d edits its declaration and use" % (what, line),
+                               self.ranges(response) == expected, "got %r" % (response,))
+                response = self.answer([did_open(uri=uri, text=text),
+                                        self.request(2, "textDocument/references",
+                                                     self.at(uri, 1, 3, context={"includeDeclaration": True}))], 2)
+                self.check("references of %s include its declaration" % what,
+                           self.ranges(response) == expected, "got %r" % (response,))
+                response = self.answer([did_open(uri=uri, text=text),
+                                        self.request(2, "textDocument/definition", self.at(uri, 1, 3))], 2)
+                self.check("definition of %s covers exactly its name" % what,
+                           ((response or {}).get("result") or {}).get("range") ==
+                           {"start": {"line": 0, "character": start}, "end": {"line": 0, "character": start + 3}},
+                           "got %r" % (response,))
+
+            text = "struct P {\n  foo:%s\n}\ndef f(p:P -- ) {\n  p <<foo drop\n}\n" % kind
+            response = rename(text, 4, 7)
+            self.check("renaming field foo:%s edits its declaration and use" % kind,
+                       self.ranges(response) == [(1, 2, 5), (4, 6, 9)], "got %r" % (response,))
+
+        text = "def f(foo:i64 -- foo:[]i64) {\n  foo drop\n}\n"
+        self.check("renaming an input and an output of one name edits both",
+                   self.ranges(rename(text, 1, 3)) == [(0, 6, 9), (0, 17, 20), (1, 2, 5)])
+
         text = "fn helper() { }\nfn main() { helper }\n"
         for bad in ("not valid!", "1abc", "print", "fn", "i64"):
             response = rename(text, 1, 13, bad)

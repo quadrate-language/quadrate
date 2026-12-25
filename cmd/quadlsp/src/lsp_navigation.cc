@@ -80,19 +80,26 @@ static size_t findNameForward(const std::string& text, const std::string& name, 
 	return std::string::npos;
 }
 
+// Back from the last token of a type to the nearest `name:`, stepping over the parentheses of a
+// function type, whose own parameters may have the same name.
 static size_t findNameBeforeColon(const std::string& text, size_t typeOffset, const std::string& name) {
-	size_t pos = typeOffset;
-	while (pos > 0 && (text[pos - 1] == ' ' || text[pos - 1] == '\t')) {
-		pos--;
-	}
-	if (pos > 0 && text[pos - 1] == ':') {
-		pos--;
-	}
-	while (pos > 0 && (text[pos - 1] == ' ' || text[pos - 1] == '\t')) {
-		pos--;
-	}
-	if (pos >= name.size() && nameAtOffset(text, pos - name.size(), name)) {
-		return pos - name.size();
+	size_t depth = 0;
+	for (size_t pos = std::min(typeOffset + 1, text.size()); pos-- > 0;) {
+		if (text[pos] == ')') {
+			depth++;
+		} else if (text[pos] == '(') {
+			if (depth == 0) {
+				break;
+			}
+			depth--;
+		} else if (text[pos] == '{' || text[pos] == '}') {
+			break;
+		} else if (depth == 0 && nameAtOffset(text, pos, name)) {
+			size_t colon = text.find_first_not_of(" \t\r\n", pos + name.size());
+			if (colon != std::string::npos && text[colon] == ':' && text.compare(colon, 2, "::") != 0) {
+				return pos;
+			}
+		}
 	}
 	return std::string::npos;
 }
@@ -152,7 +159,7 @@ static size_t findNameOnLine(const std::string& text, size_t offset, const std::
 
 // Byte offsets of every place `node` spells `name`, from the node's recorded
 // position. Declarations of parameters and struct fields are recorded at the
-// type, so their names are found just before the colon.
+// last token of the type, so their names are searched for backwards from there.
 static std::vector<std::pair<size_t, bool>> nodeNameOffsets(
 		const std::string& text, Qd::IAstNode* node, const std::string& name) {
 	std::vector<std::pair<size_t, bool>> offsets;
