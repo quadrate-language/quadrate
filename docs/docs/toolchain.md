@@ -239,7 +239,7 @@ Language Server Protocol implementation for IDE integration. Provides:
 
 | Area | Provided |
 |------|----------|
-| Diagnostics | Syntax and semantic errors as you type |
+| Diagnostics | Syntax and semantic errors and `quadlint` warnings, on open, on save and when typing pauses |
 | Completion | Builtins, keywords, user functions and stdlib names |
 | Hover | Signatures and documentation |
 | Navigation | Go to definition, find references, document and workspace symbols |

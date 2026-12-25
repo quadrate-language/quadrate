@@ -3677,7 +3677,8 @@ void printHelp() {
 			.section("Options")
 			.standardOptions()
 			.section("Features")
-			.item("Diagnostics", "Syntax and semantic errors as you type")
+			.item("Diagnostics",
+					"Syntax and semantic errors and quadlint warnings, on open, on save and when typing pauses")
 			.item("Completion", "Builtins, keywords, user functions and stdlib names")
 			.item("Hover", "Signatures and documentation")
 			.item("Navigation", "Go to definition, find references, document and workspace symbols")
