@@ -306,6 +306,8 @@ private:
 			Qd::IAstNode* root, const std::string& name, const std::function<bool()>& isGlobalElsewhere = nullptr);
 	// Whether a file sharing a program with the document declares a global variable of the name
 	bool isGlobalInOtherFile(const std::string& uri, const std::string& name);
+	// Location of the `var` that declares the name in such a file, or null
+	json_t* findGlobalInOtherFile(const std::string& uri, const std::string& name);
 
 	std::vector<NameOccurrence> nameOccurrences(
 			const std::string& text, const std::vector<Qd::IAstNode*>& nodes, const std::string& name, bool local);
@@ -314,6 +316,9 @@ private:
 	bool findRenameTarget(const std::string& uri, const std::string& documentText, size_t line, size_t character,
 			std::string& word, std::vector<NameOccurrence>& occurrences, bool& isLocal, std::string& error);
 	json_t* findLocalDefinition(const std::string& uri, const std::string& text, Qd::IAstNode* root,
+			const std::string& word, size_t line, size_t character);
+	// Location of the `var` that a use of, or a store to, a global at the position refers to, or null
+	json_t* findGlobalDefinition(const std::string& uri, const std::string& text, Qd::IAstNode* root,
 			const std::string& word, size_t line, size_t character);
 	json_t* makeNameLocation(
 			const std::string& uri, const std::string& text, Qd::IAstNode* node, const std::string& name);

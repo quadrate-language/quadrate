@@ -542,7 +542,8 @@ static json_t* makeLocationAt(const std::string& uri, size_t line, size_t column
 
 json_t* QuadrateLSP::findLocalDefinition(const std::string& uri, const std::string& text, Qd::IAstNode* root,
 		const std::string& word, size_t line, size_t character) {
-	const std::vector<std::vector<Qd::IAstNode*>> groups = nameGroups(root, word);
+	const std::vector<std::vector<Qd::IAstNode*>> groups =
+			nameGroups(root, word, [&] { return isGlobalInOtherFile(uri, word); });
 	for (size_t i = 1; i < groups.size(); i++) {
 		const std::vector<NameOccurrence> occurrences = nameOccurrences(text, groups[i], word, true);
 		const auto target = std::find_if(occurrences.begin(), occurrences.end(),
@@ -596,29 +597,58 @@ json_t* QuadrateLSP::makeNameLocationAt(
 	return makeLocationAt(uri, lspLine, lspColumn, name.size());
 }
 
-static bool declaresGlobalVar(Qd::IAstNode* root, const std::string& name) {
+static Qd::IAstNode* findGlobalVar(Qd::IAstNode* root, const std::string& name) {
 	const auto& children = root->children();
-	return std::any_of(children.begin(), children.end(), [&](Qd::IAstNode* child) {
+	const auto found = std::find_if(children.begin(), children.end(), [&](Qd::IAstNode* child) {
 		return child && child->type() == Qd::IAstNode::Type::GLOBAL_VAR_DECLARATION &&
 			   static_cast<Qd::AstNodeGlobalVar*>(child)->name() == name;
 	});
+	return found == children.end() ? nullptr : *found;
 }
 
-bool QuadrateLSP::isGlobalInOtherFile(const std::string& uri, const std::string& name) {
+json_t* QuadrateLSP::findGlobalInOtherFile(const std::string& uri, const std::string& name) {
 	const std::string filePath = lspUriToPath(uri);
 	if (filePath.empty()) {
-		return false;
+		return json_null();
 	}
-	const std::vector<std::string> paths = qdcli::getProgramQdFiles(filePath);
-	return std::any_of(paths.begin(), paths.end(), [&](const std::string& path) {
-		const std::string text = getDocumentText(lspPathToUri(path));
+	for (const std::string& path : qdcli::getProgramQdFiles(filePath)) {
+		const std::string otherUri = lspPathToUri(path);
+		const std::string text = getDocumentText(otherUri);
 		if (text.find(name) == std::string::npos) { // Spares parsing most files
-			return false;
+			continue;
 		}
 		Qd::Ast ast;
 		Qd::IAstNode* root = ast.generate(text.c_str(), false, nullptr);
-		return root && declaresGlobalVar(root, name);
+		if (Qd::IAstNode* var = root ? findGlobalVar(root, name) : nullptr) {
+			return makeNameLocation(otherUri, text, var, name);
+		}
+	}
+	return json_null();
+}
+
+bool QuadrateLSP::isGlobalInOtherFile(const std::string& uri, const std::string& name) {
+	json_t* location = findGlobalInOtherFile(uri, name);
+	const bool found = !json_is_null(location);
+	json_decref(location);
+	return found;
+}
+
+json_t* QuadrateLSP::findGlobalDefinition(const std::string& uri, const std::string& text, Qd::IAstNode* root,
+		const std::string& word, size_t line, size_t character) {
+	// A field, type or function of the name is something else
+	std::vector<Qd::IAstNode*> nodes = nameGroups(root, word, [&] { return isGlobalInOtherFile(uri, word); })[0];
+	std::erase_if(nodes, [](Qd::IAstNode* node) {
+		return node->type() != Qd::IAstNode::Type::IDENTIFIER && node->type() != Qd::IAstNode::Type::LOCAL;
 	});
+	const std::vector<NameOccurrence> occurrences = nameOccurrences(text, nodes, word, false);
+	if (std::none_of(occurrences.begin(), occurrences.end(),
+				[&](const NameOccurrence& occurrence) { return occurrenceContains(occurrence, line, character); })) {
+		return json_null();
+	}
+	if (Qd::IAstNode* var = findGlobalVar(root, word)) {
+		return makeNameLocation(uri, text, var, word);
+	}
+	return findGlobalInOtherFile(uri, word);
 }
 
 namespace {
@@ -629,7 +659,7 @@ namespace {
 	public:
 		NameGrouper(Qd::IAstNode* root, const std::string& name, const std::function<bool()>& isGlobalElsewhere)
 			: mName(name), mIsGlobalElsewhere(isGlobalElsewhere) {
-			if (declaresGlobalVar(root, name)) {
+			if (findGlobalVar(root, name)) {
 				mIsGlobalVar = true;
 			}
 			size_t binding = GLOBAL;
@@ -1424,6 +1454,9 @@ void QuadrateLSP::handleDefinition(const std::string& id, const std::string& uri
 			if (root && root->type() == Qd::IAstNode::Type::PROGRAM) {
 				// A local hides a function or struct of its name
 				result = findLocalDefinition(uri, documentText, root, word, line, character);
+				if (json_is_null(result)) {
+					result = findGlobalDefinition(uri, documentText, root, word, line, character);
+				}
 				if (!json_is_null(result)) {
 					sendResult(id, result);
 					return;

@@ -832,6 +832,43 @@ class Runner:
                        {"start": {"line": to_line, "character": start},
                         "end": {"line": to_line, "character": start + 3}}, "got %r" % (response,))
 
+        # A `->` to a global is a store: from each `^` definition goes to the `@`, in any file of the program
+        for files in (
+                {"main.qd": "var @foo = 1\nfn main() { 2 -> ^foo ^foo drop }\n"},
+                {"main.qd": "fn main() { 2 -> ^foo\n ^foo drop fn { ^foo drop } call }\nvar @foo = 1\n"},
+                {"main.qd": "var @foo = 1\ndef g(foo:i64 -- ) { foo -> ^foo foo drop }\nfn main() { 1 g }\n"},
+                {"main.qd": "struct P { x:i64 }\nvar @foo = P { x = 1 }\n"
+                            "fn main() { P { x = 2 } -> ^foo ^foo <<x drop }\n"},
+                {"lib.qd": "var @foo = 1\n", "main.qd": "fn main() { 2 -> ^foo ^foo drop }\n"},
+                {"lib.qd": "fn f() { 2 -> ^foo ^foo drop }\n", "main.qd": "var @foo = 1\nfn main() { f ^foo drop }\n"},
+                # No global of the program: the `->` declares a local
+                {"lib.qd": "const foo = 1\n", "main.qd": "fn main() { 2 -> @foo ^foo drop }\n"},
+                {"tool.qd": "var foo = 1\nfn main() { }\n", "main.qd": "fn main() { 2 -> @foo ^foo drop }\n"}):
+            with tempfile.TemporaryDirectory() as directory:
+                target, uses = None, []
+                for name, marked in files.items():
+                    (Path(directory) / name).write_text(marked.replace("@", "").replace("^", ""))
+                    for number, line in enumerate(marked.split("\n")):
+                        column = 0
+                        for char in line:
+                            if char == "@":
+                                target = (name, number, column)
+                            elif char == "^":
+                                uses.append((name, number, column))
+                            else:
+                                column += 1
+                for name, line, character in uses:
+                    file_uri = "file://" + os.path.join(directory, name)
+                    text = files[name].replace("@", "").replace("^", "")
+                    response = self.answer([did_open(uri=file_uri, text=text),
+                                            self.request(2, "textDocument/definition",
+                                                         self.at(file_uri, line, character + 1))], 2)
+                    location = (response or {}).get("result") or {}
+                    start = (location.get("range") or {}).get("start") or {}
+                    self.check("definition of foo at %s:%d:%d is its declaration in %r" % (name, line, character, files),
+                               (os.path.basename(location.get("uri", "")), start.get("line"),
+                                start.get("character")) == target, "got %r" % (response,))
+
         with tempfile.TemporaryDirectory() as directory:
             text = "fn %s() { 1 def(foo:i64 -- ) { foo drop } call }\n"
             for name in ("main.qd", "other.qd"):
