@@ -500,7 +500,7 @@ namespace Qd {
 				for (auto* c : unit.leading) {
 					emitComment(c);
 				}
-				emitUseModule(unit.use->module());
+				emitUse(unit.use);
 				emitTrailingComment(unit.trailing);
 				mOutput << "\n";
 			}
@@ -528,8 +528,11 @@ namespace Qd {
 			return false;
 		}
 
-		void emitUseModule(const std::string& mod) {
-			if (useModuleNeedsQuotes(mod)) {
+		void emitUse(const AstNodeUse* node) {
+			const std::string& mod = node->module();
+			if (!node->commentedSource().empty()) {
+				mOutput << "use " << trim(node->commentedSource());
+			} else if (useModuleNeedsQuotes(mod)) {
 				mOutput << "use \"" << mod << "\"";
 			} else {
 				mOutput << "use " << mod;
@@ -546,7 +549,7 @@ namespace Qd {
 				emitComment(static_cast<AstNodeComment*>(node));
 				break;
 			case IAstNode::Type::USE_STATEMENT:
-				emitUseModule(static_cast<AstNodeUse*>(node)->module());
+				emitUse(static_cast<AstNodeUse*>(node));
 				mOutput << "\n";
 				break;
 			case IAstNode::Type::IMPORT_STATEMENT:
@@ -696,11 +699,20 @@ namespace Qd {
 		// Constant
 		// ============================================================
 
+		// `pub` and `other`, or the modifiers as written when there is a comment after one
+		template <typename Declaration>
+		void emitModifiers(const Declaration* node, const char* other = "") {
+			const std::string& written = node->commentedModifiers();
+			if (!written.empty()) {
+				mOutput << trim(written) << (endsInNewline(written) ? "\n" : " ");
+				return;
+			}
+			mOutput << (node->isPublic() ? "pub " : "") << other;
+		}
+
 		void emitConstant(AstNodeConstant* node) {
 			emitIndent();
-			if (node->isPublic()) {
-				mOutput << "pub ";
-			}
+			emitModifiers(node);
 			if (!node->commentedSource().empty()) {
 				mOutput << "const " << trim(node->commentedSource());
 				return;
@@ -710,9 +722,7 @@ namespace Qd {
 
 		void emitGlobalVar(AstNodeGlobalVar* node) {
 			emitIndent();
-			if (node->isPublic()) {
-				mOutput << "pub ";
-			}
+			emitModifiers(node);
 			if (!node->commentedSource().empty()) {
 				mOutput << "var " << trim(node->commentedSource());
 				return;
@@ -726,9 +736,7 @@ namespace Qd {
 
 		void emitTypeAlias(AstNodeTypeAlias* node) {
 			emitIndent();
-			if (node->isPublic()) {
-				mOutput << "pub ";
-			}
+			emitModifiers(node);
 			if (!node->commentedSource().empty()) {
 				mOutput << "type " << trim(node->commentedSource());
 				return;
@@ -759,9 +767,13 @@ namespace Qd {
 
 		// The `{` after a head kept as written, which may end in a line comment that would take it
 		static const char* openingBrace(const std::string& written) {
+			return endsInNewline(written) ? "\n{\n" : " {\n";
+		}
+
+		// Whether a line ends after the last thing in `written`
+		static bool endsInNewline(const std::string& written) {
 			const size_t end = written.find_last_not_of(" \t\r\n");
-			const bool onNextLine = end != std::string::npos && written.find('\n', end) != std::string::npos;
-			return onNextLine ? "\n{\n" : " {\n";
+			return end != std::string::npos && written.find('\n', end) != std::string::npos;
 		}
 
 		// A function written on one line keeps to it, when its body, formatted, is still one line
@@ -800,12 +812,7 @@ namespace Qd {
 		}
 
 		void emitFunctionSignature(AstNodeFunctionDeclaration* node) {
-			if (node->isPublic()) {
-				mOutput << "pub ";
-			}
-			if (node->isInline()) {
-				mOutput << "inline ";
-			}
+			emitModifiers(node, node->isInline() ? "inline " : "");
 			// A `def` binds its inputs; a `fn` leaves them on the stack
 			mOutput << (node->isStack() ? "fn " : "def ");
 			if (!node->commentedSignature().empty()) {
@@ -927,12 +934,7 @@ namespace Qd {
 			}
 
 			emitIndent();
-			if (node->isPublic()) {
-				mOutput << "pub ";
-			}
-			if (node->isPacked()) {
-				mOutput << "packed ";
-			}
+			emitModifiers(node, node->isPacked() ? "packed " : "");
 			const std::string& written = node->commentedSource();
 			mOutput << "struct " << (written.empty() ? node->name() : trim(written));
 			if (written.empty() && node->isGeneric()) {
@@ -962,7 +964,9 @@ namespace Qd {
 				emitBodyCommentsBefore(comments, i);
 				const auto& f = fields[i];
 				emitIndent();
-				if (align) {
+				if (!f->commentedSource().empty()) {
+					mOutput << f->name() << f->commentedSource();
+				} else if (align) {
 					mOutput << f->name() << ":";
 					size_t padding = maxNameLen - f->name().length() + 1;
 					for (size_t p = 0; p < padding; p++) {
@@ -1064,9 +1068,7 @@ namespace Qd {
 
 		void emitEnumDecl(AstNodeEnumDeclaration* node) {
 			emitIndent();
-			if (node->isPublic()) {
-				mOutput << "pub ";
-			}
+			emitModifiers(node);
 			const std::string& written = node->commentedSource();
 			mOutput << "enum " << (written.empty() ? node->name() : trim(written)) << openingBrace(written);
 			mIndent++;
@@ -1096,7 +1098,9 @@ namespace Qd {
 
 		void emitTestDecl(AstNodeTest* node) {
 			emitIndent();
-			mOutput << "test \"" << node->name() << "\" {\n";
+			const std::string& written = node->commentedSource();
+			mOutput << "test " << (written.empty() ? "\"" + node->name() + "\"" : trim(written))
+					<< openingBrace(written);
 			mIndent++;
 			if (node->body()) {
 				emitBlockBody(node->body());
@@ -1800,6 +1804,8 @@ namespace Qd {
 			}
 			size_t i = 0;
 			bool sawKeyword = false;
+			bool sawPub = false;
+			bool sawPacked = false;
 			while (i < end) {
 				while (i < end && std::isspace(static_cast<unsigned char>(line[i]))) {
 					i++;
@@ -1807,8 +1813,8 @@ namespace Qd {
 				if (i == end) {
 					break;
 				}
-				// A comment between the keyword and the name is the declaration's own
-				if (sawKeyword && line.compare(i, 2, "/*") == 0) {
+				// A comment after a modifier or the keyword is the declaration's own
+				if ((sawPub || sawPacked || sawKeyword) && line.compare(i, 2, "/*") == 0) {
 					int depth = 0; // block comments nest
 					do {
 						if (line.compare(i, 2, "/*") == 0) {
@@ -1833,15 +1839,22 @@ namespace Qd {
 				std::string word = line.substr(wordStart, i - wordStart);
 				if (word == "struct") {
 					sawKeyword = true;
-				} else if (word != "pub" && word != "packed") {
+				} else if (word == "pub") {
+					sawPub = true;
+				} else if (word == "packed") {
+					sawPacked = true;
+				} else {
 					return false;
 				}
 			}
-			// The keyword has to be on this line too: a struct's position is its name, and in
-			// `struct\nP{e:i=c}` the copy would have started below the `struct`. An import's
-			// position is its keyword.
-			return sawKeyword ||
-				   (node->type() == IAstNode::Type::IMPORT_STATEMENT && trim(line.substr(0, end)).empty());
+			// An import's position is its keyword
+			if (node->type() == IAstNode::Type::IMPORT_STATEMENT) {
+				return trim(line.substr(0, end)).empty();
+			}
+			// The keyword and the modifiers have to be on this line too: a struct's position is its
+			// name, and in `struct\nP{e:i=c}` the copy would have started below the `struct`
+			const auto* decl = static_cast<const AstNodeStructDeclaration*>(node);
+			return sawKeyword && sawPub == decl->isPublic() && sawPacked == decl->isPacked();
 		}
 
 		// Find a block's own `{` and its matching `}` by scanning source, skipping

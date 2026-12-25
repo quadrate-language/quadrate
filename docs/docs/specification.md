@@ -78,7 +78,7 @@ Quadrate source files MUST be UTF-8 encoded. Identifiers MUST contain only ASCII
 */
 ```
 
-A comment MAY appear between any two tokens of a function's signature, a method's receiver included, of a `const`, `var` or `type` declaration after its keyword, and of a `struct` or `enum` declaration between its keyword and its `{`, and around the `=` of an enum variant's value.
+A comment MAY appear between any two tokens of a declaration: after a modifier such as `pub` or `packed`, in a function's signature, a method's receiver included, in a `use`, `const`, `var` or `type` declaration, between the keyword and the `{` of a `struct`, `enum`, `test` or `import`, in a struct field, and around the `=` of an enum variant's value.
 
 ### 2.3 Tokens
 

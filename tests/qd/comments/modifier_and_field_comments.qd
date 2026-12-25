@@ -1,0 +1,39 @@
+use /* c */ bits
+use // fmt
+	strconv
+
+pub /* c */ type Num = i64
+pub // const
+const One = 1
+pub /* var */ var count:i64 = 2
+
+pub /* c */ packed /* fn */ struct P {
+	x /* y */ :i64
+	y // :str
+		: /* { */ i64 /* = 9 */ = /* 8 */ 4
+	z: i64 /* c */ = - /* c */ 5
+}
+
+pub /* c */ enum E {
+	X = 6
+}
+
+pub /* c */ inline /* def */ fn seven( -- r:i64) { 7 }
+
+inline // fn
+def show(n:Num -- ) { n print nl }
+
+fn main() {
+	One show
+	count show
+	P {
+		x = 3
+	} -> p
+	p <<x show
+	p <<y show
+	p <<z show
+	E::X show
+	seven show
+	12 10 bits::and show
+	"9" strconv::atoi! show
+}

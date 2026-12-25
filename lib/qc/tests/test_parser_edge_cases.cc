@@ -14,7 +14,9 @@
 #include <quadrate/qc/ast_node_scoped.h>
 #include <quadrate/qc/ast_node_struct.h>
 #include <quadrate/qc/ast_node_struct_construction.h>
+#include <quadrate/qc/ast_node_test.h>
 #include <quadrate/qc/ast_node_type_alias.h>
+#include <quadrate/qc/ast_node_use.h>
 #include <quadrate/qc/ast_printer.h>
 #include <quadrate/qc/numeric_literal.h>
 #include <unit-check/uc.h>
@@ -854,6 +856,18 @@ TEST(CommentInDeclaration) {
 			"var @ a @ : @ [@]i64 @ = @ [1 2]",
 			"pub struct @ P @ <T @ , @ U @ > @ { x:i64 }",
 			"enum @ E @ { X }",
+			"pub @ type A = i64",
+			"pub @ const B = 1",
+			"pub @ var a = 1",
+			"pub @ enum E { X }",
+			"pub @ inline @ fn f( -- ) { }",
+			"inline @ def f( -- ) { }",
+			"pub @ packed @ struct P { x @ : @ i64 y @ : @ [@]i64 @ = @ [1 2] z:i64 @ = @ - @ 5 }",
+			"struct S { f:fn(@ i64 @ -- @ ) @ }",
+			"use @ fmt",
+			"use @ \"a b.qd\"",
+			"test @ \"x\" @ { }",
+			"import @ \"libx.a\" @ as @ \"x\" @ { pub @ inline @ fn f( -- ) }",
 	};
 	const auto describe = [](Qd::IAstNode* node) -> std::string {
 		switch (node->type()) {
@@ -871,7 +885,11 @@ TEST(CommentInDeclaration) {
 		}
 		case Qd::IAstNode::Type::STRUCT_DECLARATION: {
 			auto* decl = static_cast<Qd::AstNodeStructDeclaration*>(node);
-			std::string out = decl->name() + std::to_string(decl->fields().size());
+			std::string out = decl->name() + (decl->isPublic() ? " pub" : "") + (decl->isPacked() ? " packed" : "");
+			for (const auto& field : decl->fields()) {
+				out += " " + field->name() + ":" + field->typeName() + "=" +
+					   std::to_string(field->defaultValue().size());
+			}
 			for (const std::string& param : decl->typeParams()) {
 				out += " " + param;
 			}
@@ -880,6 +898,18 @@ TEST(CommentInDeclaration) {
 		case Qd::IAstNode::Type::ENUM_DECLARATION: {
 			auto* decl = static_cast<Qd::AstNodeEnumDeclaration*>(node);
 			return decl->name() + std::to_string(decl->variants().size());
+		}
+		case Qd::IAstNode::Type::FUNCTION_DECLARATION: {
+			auto* func = static_cast<Qd::AstNodeFunctionDeclaration*>(node);
+			return func->name() + (func->isPublic() ? " pub" : "") + (func->isInline() ? " inline" : "");
+		}
+		case Qd::IAstNode::Type::USE_STATEMENT:
+			return static_cast<Qd::AstNodeUse*>(node)->module();
+		case Qd::IAstNode::Type::TEST_DECLARATION:
+			return static_cast<Qd::AstNodeTest*>(node)->name();
+		case Qd::IAstNode::Type::IMPORT_STATEMENT: {
+			auto* import = static_cast<Qd::AstNodeImport*>(node);
+			return import->library() + " " + import->namespaceName() + std::to_string(import->functions().size());
 		}
 		default:
 			return "";
@@ -902,8 +932,9 @@ TEST(CommentInDeclaration) {
 			ASSERT(describe(root->child(0)) == expected, text.c_str());
 		}
 	}
-	for (const char* source :
-			{"type A / = i64", "type /* A = i64", "const B / /**/ = 1", "var a / = 1", "struct P / { }"}) {
+	for (const char* source : {"type A / = i64", "type /* A = i64", "const B / /**/ = 1", "var a / = 1",
+				 "struct P / { }", "pub / type A = i64", "use / fmt", "test / \"x\" { }", "struct P { x / :i64 }",
+				 "pub /* c */ use fmt", "packed /* c */ fn f( -- ) { }"}) {
 		Qd::Ast ast;
 		ast.generate(source, false, nullptr);
 		ASSERT(ast.hasErrors(), source);
@@ -939,7 +970,6 @@ TEST(StrayTokenInFunctionTypeIsAnError) {
 			"fn n(){fn(--a:fn((I)I--a:fn((I/t P{}s/pub*\n%/}rI */\nfI)I){}}",
 			"fn n(){fn(--a:fn((i64)){}}",
 			"fn n(){fn(--a:fn(}){}}",
-			"struct S { f:fn(/* { */ i64 --) }",
 			"type F = fn(i64 - i64)",
 			"type F = fn(i64 -- i64 -- i64)",
 			"type F = fn(.a --)",

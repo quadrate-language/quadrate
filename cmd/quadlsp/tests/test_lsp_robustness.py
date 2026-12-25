@@ -661,11 +661,24 @@ class Runner:
         for declaration, use, start in (("struct /* foo */ foo /* foo */ { x:i64 }", "def f(a:foo -- ) { a drop }", 17),
                                         ("type /* foo */ foo /* foo */ = i64", "def f(a:foo -- ) { a drop }", 15),
                                         ("const /* foo */ foo /* foo */ = 1", "fn f() { foo drop }", 16),
-                                        ("var /* foo */ foo /* foo */ = 1", "fn f() { foo drop }", 14)):
+                                        ("var /* foo */ foo /* foo */ = 1", "fn f() { foo drop }", 14),
+                                        ("pub /* foo */ const foo = 1", "fn f() { foo drop }", 20),
+                                        ("struct P { foo /* foo: */ :i64 }", "fn f() { P { foo = 1 } drop }", 11)):
             at = use.index("foo")
             response = rename("%s\n%s\n" % (declaration, use), 1, at)
             self.check("renaming the name in '%s' leaves its comments" % declaration,
                        self.ranges(response) == [(0, start, start + 3), (1, at, at + 3)], "got %r" % (response,))
+        with tempfile.TemporaryDirectory() as directory:
+            os.mkdir(os.path.join(directory, "other"))
+            with open(os.path.join(directory, "other", "other.qd"), "w") as f:
+                f.write("pub fn g( -- ) { }\n")
+            uri = "file://" + os.path.join(directory, "main.qd")
+            text = "use /* other /* */ */ other\nfn main() { }\n"
+            response = self.answer([did_open(uri=uri, text=text),
+                                    self.request(2, "textDocument/definition", self.at(uri, 0, 24))], 2)
+            self.check("definition of a module with a comment after its 'use' opens it",
+                       str(((response or {}).get("result") or {}).get("uri")).endswith("/other/other.qd"),
+                       "got %r" % (response,))
         text = "struct P {\n  x:i64\n}\ndef (v:P) g( -- ) {\n  v drop\n}\nfn main() { P { x = 1 } g }\n"
         self.check("renaming a method leaves its receiver",
                    self.ranges(rename(text, 3, 10)) == [(3, 10, 11), (6, 24, 25)])

@@ -6,13 +6,37 @@
 
 namespace Qd {
 	/**
+	 * @brief A declaration that keeps its modifiers as written when there is a comment after one
+	 *
+	 * The text from the first of `pub`, `inline` and `packed` to the declaration's keyword, which
+	 * quadfmt writes instead of the modifiers. Empty without a comment.
+	 */
+	class CommentedModifiers {
+	public:
+		const std::string& commentedModifiers() const {
+			return mCommentedModifiers;
+		}
+
+		void setCommentedModifiers(const std::string& source) {
+			mCommentedModifiers = source;
+		}
+
+	protected:
+		~CommentedModifiers() = default;
+
+	private:
+		std::string mCommentedModifiers;
+	};
+
+	/**
 	 * @brief A declaration that keeps its source when it has a comment among its tokens
 	 *
 	 * The AST has no place for such a comment, so quadfmt writes this text instead of what it
-	 * would rebuild from the node. A const, var or type is kept from after its keyword to its
-	 * end, a struct or an enum from after its keyword to its `{`. Empty without a comment.
+	 * would rebuild from the node. A const, var, type or use is kept from after its keyword to its
+	 * end, a struct, an enum or a test from after its keyword to its `{`, and a struct's field from
+	 * after its name to the end of its type. Empty without a comment.
 	 */
-	class CommentedDeclaration {
+	class CommentedDeclaration : public CommentedModifiers {
 	public:
 		const std::string& commentedSource() const {
 			return mCommentedSource;

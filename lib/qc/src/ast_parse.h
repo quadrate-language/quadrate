@@ -355,10 +355,10 @@ namespace Qd {
 		return comment != nullptr;
 	}
 
-	// In scope while a function's signature, a `const`, `var` or `type`, or the head of a `struct`
-	// or `enum` is parsed, where a comment may stand between any two tokens. The type readers below
-	// are shared with struct fields, which quadfmt writes back from the AST: a comment skipped there
-	// would be deleted from the file. A scope records that it had one, and quadfmt keeps its source.
+	// In scope while the tokens of a declaration outside its body are parsed (its modifiers, a
+	// function's signature, a struct's field), where a comment may stand between any two. quadfmt
+	// writes a declaration back from the AST, which would delete a skipped comment from the file, so
+	// a scope records that it had one, and quadfmt keeps its source.
 	class SignatureScope {
 	public:
 		explicit SignatureScope(const char* src) : mSrc(src), mOuter(tCurrent) {

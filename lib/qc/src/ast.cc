@@ -23,7 +23,7 @@ namespace Qd {
 		size_t n;
 		while (text != nullptr && strcmp(text, "inline") == 0) {
 			isInline = true;
-			token = u8t_scanner_scan(scanner);
+			token = scanTypeToken(scanner);
 			if (token != U8T_IDENTIFIER) {
 				return nullptr;
 			}
@@ -479,7 +479,9 @@ namespace Qd {
 	static void parseUseAfterKeyword(
 			u8t_scanner* scanner, ErrorReporter* errorReporter, const char* src, AstProgram* program) {
 		size_t n;
-		char32_t token = u8t_scanner_scan(scanner);
+		const char* start = scanner->_str;
+		SignatureScope declaration(src);
+		char32_t token = scanTypeToken(scanner);
 		std::string moduleName;
 		if (token == U8T_STRING) {
 			noteUnterminatedString(scanner, src);
@@ -487,8 +489,8 @@ namespace Qd {
 		} else if (token == U8T_IDENTIFIER) {
 			moduleName = u8t_scanner_token_text(scanner, &n);
 			if (u8t_scanner_peek(scanner) == static_cast<char32_t>('.')) {
-				u8t_scanner_scan(scanner);
-				if (u8t_scanner_scan(scanner) == U8T_IDENTIFIER &&
+				scanTypeToken(scanner);
+				if (scanTypeToken(scanner) == U8T_IDENTIFIER &&
 						strcmp(u8t_scanner_token_text(scanner, &n), "qd") == 0) {
 					moduleName += ".qd";
 				}
@@ -500,6 +502,9 @@ namespace Qd {
 		if (!moduleName.empty()) {
 			AstNodeUse* useStmt = new AstNodeUse(moduleName.c_str());
 			setNodePosition(useStmt, scanner, src);
+			if (declaration.sawComment()) {
+				useStmt->setCommentedSource(std::string(start, scanner->_str));
+			}
 			addToProgram(program, useStmt);
 		}
 	}
@@ -600,28 +605,31 @@ namespace Qd {
 		setNodePosition(&position, scanner, src);
 
 		size_t n;
-		if (u8t_scanner_scan(scanner) != U8T_STRING) {
+		// quadfmt copies the block from the source, comments and all
+		std::optional<SignatureScope> head(src);
+		if (scanTypeToken(scanner) != U8T_STRING) {
 			errorReporter->reportError(scanner, "Expected library name (string) after 'import'");
 			return;
 		}
 		noteUnterminatedString(scanner, src);
 		std::string library = unquoted(u8t_scanner_token_text(scanner, &n));
 
-		if (u8t_scanner_scan(scanner) != U8T_IDENTIFIER || strcmp(u8t_scanner_token_text(scanner, &n), "as") != 0) {
+		if (scanTypeToken(scanner) != U8T_IDENTIFIER || strcmp(u8t_scanner_token_text(scanner, &n), "as") != 0) {
 			errorReporter->reportError(scanner, "Expected 'as' after library name");
 			return;
 		}
-		if (u8t_scanner_scan(scanner) != U8T_STRING) {
+		if (scanTypeToken(scanner) != U8T_STRING) {
 			errorReporter->reportError(scanner, "Expected namespace name (string) after 'as'");
 			return;
 		}
 		noteUnterminatedString(scanner, src);
 		std::string namespaceName = unquoted(u8t_scanner_token_text(scanner, &n));
 
-		if (u8t_scanner_scan(scanner) != '{') {
+		if (scanTypeToken(scanner) != '{') {
 			errorReporter->reportError(scanner, "Expected '{' after namespace name");
 			return;
 		}
+		head.reset();
 
 		AstNodeImport* importStmt = new AstNodeImport(library, namespaceName);
 		importStmt->setPosition(position.line(), position.column());
@@ -648,14 +656,15 @@ namespace Qd {
 
 			// [pub] [inline] fn. `inline` is accepted for consistency but is a
 			// no-op here: an imported function has no body to inline.
+			SignatureScope declaration(src);
 			bool isPublic = false;
 			const char* keyword = token == U8T_IDENTIFIER ? u8t_scanner_token_text(scanner, &n) : nullptr;
 			if (keyword != nullptr && strcmp(keyword, "pub") == 0) {
 				isPublic = true;
-				keyword = u8t_scanner_scan(scanner) == U8T_IDENTIFIER ? u8t_scanner_token_text(scanner, &n) : nullptr;
+				keyword = scanTypeToken(scanner) == U8T_IDENTIFIER ? u8t_scanner_token_text(scanner, &n) : nullptr;
 			}
 			if (keyword != nullptr && strcmp(keyword, "inline") == 0) {
-				keyword = u8t_scanner_scan(scanner) == U8T_IDENTIFIER ? u8t_scanner_token_text(scanner, &n) : nullptr;
+				keyword = scanTypeToken(scanner) == U8T_IDENTIFIER ? u8t_scanner_token_text(scanner, &n) : nullptr;
 			}
 			// Anything else used to be skipped a token at a time, so a typo such as
 			// `fm` dropped its declaration without a word.
@@ -684,11 +693,14 @@ namespace Qd {
 		static const char* const AFTER_PUB =
 				"Expected 'fn', 'def', 'struct', 'enum', 'type', 'const', or 'var' after 'pub'";
 		size_t n;
+		const size_t start = fastCharToByteOffset(src, u8t_scanner_token_start(scanner));
+		const size_t declaredBefore = program->childCount();
+		std::optional<SignatureScope> modifiers(src);
 		char32_t token = U8T_IDENTIFIER;
 		bool isPublic = false;
 		if (strcmp(text, "pub") == 0) {
 			isPublic = true;
-			token = u8t_scanner_scan(scanner);
+			token = scanTypeToken(scanner);
 			if (token != U8T_IDENTIFIER) {
 				errorReporter->reportError(scanner, AFTER_PUB);
 				synchronize(scanner, errorReporter, src);
@@ -700,6 +712,7 @@ namespace Qd {
 		// Modifiers apply to a `fn` only. `pub` used to accept them before anything,
 		// so `pub inline struct` and `pub packed fn` compiled with the modifier dropped.
 		bool isInline = false;
+		bool isPacked = false;
 		if (strcmp(text, "inline") == 0) {
 			text = consumeFunctionModifiers(scanner, text, token, isInline);
 			if (text == nullptr || (strcmp(text, "fn") != 0 && strcmp(text, "def") != 0)) {
@@ -708,19 +721,23 @@ namespace Qd {
 				return;
 			}
 		} else if (strcmp(text, "packed") == 0) {
-			if (u8t_scanner_scan(scanner) != U8T_IDENTIFIER ||
-					strcmp(u8t_scanner_token_text(scanner, &n), "struct") != 0) {
+			token = scanTypeToken(scanner);
+			text = u8t_scanner_token_text(scanner, &n);
+			if (token != U8T_IDENTIFIER || strcmp(text, "struct") != 0) {
 				errorReporter->reportError(scanner, "Expected 'struct' after 'packed'");
 				synchronize(scanner, errorReporter, src);
 				return;
 			}
-			IAstNode* structDecl = parseStructDeclaration(scanner, errorReporter, src, isPublic);
-			if (structDecl != nullptr) {
-				static_cast<AstNodeStructDeclaration*>(structDecl)->setPacked(true);
-			}
-			addToProgram(program, structDecl);
-			return;
+			isPacked = true;
 		}
+
+		std::string commentedModifiers;
+		if (modifiers->sawComment()) {
+			// Up to the keyword just scanned
+			const size_t keyword = fastCharToByteOffset(src, u8t_scanner_token_start(scanner));
+			commentedModifiers = std::string(src + start, keyword - start);
+		}
+		modifiers.reset();
 
 		if (strcmp(text, "fn") == 0 || strcmp(text, "def") == 0) {
 			// A `fn` leaves its inputs on the stack; a `def` binds them to their names
@@ -732,7 +749,11 @@ namespace Qd {
 			}
 			addToProgram(program, func);
 		} else if (strcmp(text, "struct") == 0) {
-			addToProgram(program, parseStructDeclaration(scanner, errorReporter, src, isPublic));
+			IAstNode* structDecl = parseStructDeclaration(scanner, errorReporter, src, isPublic);
+			if (structDecl != nullptr) {
+				static_cast<AstNodeStructDeclaration*>(structDecl)->setPacked(isPacked);
+			}
+			addToProgram(program, structDecl);
 		} else if (strcmp(text, "enum") == 0) {
 			addToProgram(program, parseEnumDeclaration(scanner, errorReporter, src, isPublic));
 		} else if (strcmp(text, "type") == 0) {
@@ -754,6 +775,13 @@ namespace Qd {
 			std::string msg = "Unexpected identifier '" + std::string(text) +
 							  "' at top level. Expected 'fn', 'def', 'struct', 'const', 'use', or 'test'";
 			errorReporter->reportError(scanner, msg.c_str());
+		}
+
+		if (!commentedModifiers.empty() && program->childCount() > declaredBefore) {
+			auto* declared = dynamic_cast<CommentedModifiers*>(program->child(program->childCount() - 1));
+			if (declared != nullptr) {
+				declared->setCommentedModifiers(commentedModifiers);
+			}
 		}
 	}
 

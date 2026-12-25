@@ -31,11 +31,29 @@ std::optional<std::pair<size_t, size_t>> lspFindUseModuleSpan(const std::string&
 		return std::nullopt;
 	}
 	pos += 3;
-	if (pos >= line.size() || !isSpace(line[pos])) {
-		return std::nullopt;
+	const size_t afterUse = pos;
+	while (pos < line.size()) {
+		if (isSpace(line[pos])) {
+			pos++;
+		} else if (line.compare(pos, 2, "/*") == 0) {
+			int depth = 0; // block comments nest
+			do {
+				if (line.compare(pos, 2, "/*") == 0) {
+					depth++;
+					pos += 2;
+				} else if (line.compare(pos, 2, "*/") == 0) {
+					depth--;
+					pos += 2;
+				} else {
+					pos++;
+				}
+			} while (depth > 0 && pos < line.size());
+		} else {
+			break;
+		}
 	}
-	while (pos < line.size() && isSpace(line[pos])) {
-		pos++;
+	if (pos == afterUse || line.compare(pos, 2, "//") == 0) {
+		return std::nullopt;
 	}
 	if (pos < line.size() && line[pos] == '"') {
 		size_t start = pos + 1;

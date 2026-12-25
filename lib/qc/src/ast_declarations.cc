@@ -437,7 +437,9 @@ namespace Qd {
 	}
 
 	IAstNode* parseTestDeclaration(u8t_scanner* scanner, ErrorReporter* errorReporter, const char* src) {
-		char32_t token = u8t_scanner_scan(scanner);
+		const char* start = scanner->_str;
+		std::optional<SignatureScope> head(src);
+		char32_t token = scanTypeToken(scanner);
 		if (token != U8T_STRING) {
 			errorReporter->reportError(scanner, "Expected test name (string) after 'test'");
 			synchronize(scanner, errorReporter, src);
@@ -456,12 +458,18 @@ namespace Qd {
 		auto test = std::make_unique<AstNodeTest>(testName);
 		setNodePosition(test.get(), scanner, src);
 
-		token = u8t_scanner_scan(scanner);
+		token = scanTypeToken(scanner);
 		if (token != '{') {
 			errorReporter->reportError(scanner, "Expected '{' after test name");
 			synchronize(scanner, errorReporter, src);
 			return nullptr;
 		}
+
+		if (head->sawComment()) {
+			// Up to the '{' just scanned
+			test->setCommentedSource(std::string(start, scanner->_str - 1));
+		}
+		head.reset();
 
 		AstNodeBlock* body = new AstNodeBlock();
 		setNodePosition(body, scanner, src);

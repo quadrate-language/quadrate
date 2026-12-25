@@ -1,14 +1,14 @@
 #ifndef QD_QC_AST_NODE_FUNCTION_H
 #define QD_QC_AST_NODE_FUNCTION_H
 
-#include "ast_node.h"
+#include "ast_node_base.h"
 #include "ast_node_parameter.h"
 #include <memory>
 #include <string>
 #include <vector>
 
 namespace Qd {
-	class AstNodeFunctionDeclaration : public IAstNode {
+	class AstNodeFunctionDeclaration : public IAstNode, public CommentedModifiers {
 	public:
 		AstNodeFunctionDeclaration(const std::string& name, bool isPublic = false)
 			: mName(name), mParent(nullptr), mThrows(false), mIsPublic(isPublic), mLine(0), mColumn(0) {

@@ -1,12 +1,12 @@
 #ifndef QD_QC_AST_NODE_TEST_H
 #define QD_QC_AST_NODE_TEST_H
 
-#include "ast_node.h"
+#include "ast_node_base.h"
 #include <memory>
 #include <string>
 
 namespace Qd {
-	class AstNodeTest : public IAstNode {
+	class AstNodeTest : public IAstNode, public CommentedDeclaration {
 	public:
 		AstNodeTest(const std::string& name) : mName(name), mParent(nullptr), mLine(0), mColumn(0) {
 		}

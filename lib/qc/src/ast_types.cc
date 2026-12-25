@@ -215,13 +215,15 @@ namespace Qd {
 				lastFieldLine = currentScannerLine(scanner, src);
 
 				// Expect ':' and then type
-				token = u8t_scanner_scan(scanner);
+				const char* afterName = scanner->_str;
+				std::optional<SignatureScope> declaration(src);
+				token = scanTypeToken(scanner);
 				if (token != ':') {
 					errorReporter->reportError(scanner, "Expected ':' after field name");
 					continue;
 				}
 
-				const std::string fieldType = parseTypeFrom(u8t_scanner_scan(scanner), scanner, errorReporter);
+				const std::string fieldType = parseTypeFrom(scanTypeToken(scanner), scanner, errorReporter);
 				if (fieldType.empty()) {
 					continue;
 				}
@@ -229,16 +231,19 @@ namespace Qd {
 				AstNodeStructField* field = new AstNodeStructField(fieldNameStr, fieldType);
 				setNodePosition(field, scanner, src);
 				field->setParent(structDecl.get());
+				if (declaration->sawComment()) {
+					field->setCommentedSource(std::string(afterName, scanner->_str));
+				}
+				lastFieldLine = currentScannerLine(scanner, src);
 
 				// Check for default value: field:type = expr
 				// The value is one literal, name or array literal, not an expression
-				char32_t peekDefault = peekNextNonWhitespace(scanner, src);
-				if (peekDefault == '=') {
-					u8t_scanner_scan(scanner); // Consume '='
+				if (peekPastComments(scanner, true) == '=') {
+					scanTypeToken(scanner); // Consume '='
 
 					std::vector<IAstNode*> defaultNodes;
 
-					char32_t valToken = u8t_scanner_scan(scanner);
+					char32_t valToken = scanTypeToken(scanner);
 					if (noteDigitSeparator(scanner, errorReporter, src, valToken)) {
 						// Reported; the field keeps no default rather than the digits before
 						// the `_`.
@@ -254,6 +259,7 @@ namespace Qd {
 					} else if (valToken == U8T_IDENTIFIER || valToken == '[') {
 						// A name, `Limit` or `en::Color::Green`, or an array, `[]i64`, `[4]i64` or
 						// `[1 2 3]`, read as it is anywhere else
+						declaration.reset(); // an expression reads its own comments
 						const size_t errorsBefore = errorReporter->errorCount();
 						std::unique_ptr<IAstNode> value(
 								parseBlockStatement(valToken, scanner, errorReporter, &n, src, false));
@@ -270,7 +276,7 @@ namespace Qd {
 						}
 					} else if (valToken == '-') {
 						// Negative number
-						char32_t numToken = u8t_scanner_scan(scanner);
+						char32_t numToken = scanTypeToken(scanner);
 						if (noteDigitSeparator(scanner, errorReporter, src, numToken)) {
 							// Reported, as above.
 						} else if (numToken == U8T_INTEGER || numToken == U8T_FLOAT) {

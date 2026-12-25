@@ -1,0 +1,36 @@
+use /* z */   strconv
+use // why
+	fmt // trailing
+use bits
+use /* p */ "a b/c.qd"
+pub /* c */ type A   = i64
+pub   /* a /* nested */ */ const B   = 1
+pub // why
+	var c   = 2
+pub /* c */ packed /* d */ struct P { x:i64 }
+packed // why
+struct Q {
+x /* c */ :i64
+longer:i64 // trailing
+y : /* d */ [ /* e */ ]i64 // y
+z // why
+	:i64 // z
+}
+pub /* c */ struct R {
+x /* c */ :i64 = 1
+y:i64 /* d */ = /* e */ -2
+}
+pub /* c */ enum E { X }
+pub /* c */ inline /* d */ fn f( -- ) { }
+inline // why
+def g(x:i64 -- ) {
+x drop
+}
+test /* c */ "x" { }
+test "y" /* { */ // {
+{
+1 drop
+}
+import /* c */ "libx.a" /* d */ as /* e */ "x" /* f */ {
+	pub /* g */ fn h(x:i64)
+}

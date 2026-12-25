@@ -1,11 +1,11 @@
 #ifndef QD_QC_AST_NODE_USE_H
 #define QD_QC_AST_NODE_USE_H
 
-#include "ast_node.h"
+#include "ast_node_base.h"
 #include <string>
 
 namespace Qd {
-	class AstNodeUse : public IAstNode {
+	class AstNodeUse : public IAstNode, public CommentedDeclaration {
 	public:
 		AstNodeUse(const std::string& module) : mModule(module), mParent(nullptr), mLine(0), mColumn(0) {
 		}

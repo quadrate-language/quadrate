@@ -1,7 +1,7 @@
 #ifndef QD_QC_AST_NODE_STRUCT_FIELD_H
 #define QD_QC_AST_NODE_STRUCT_FIELD_H
 
-#include "ast_node.h"
+#include "ast_node_base.h"
 #include "ast_types.h"
 #include <memory>
 #include <string>
@@ -13,7 +13,7 @@ namespace Qd {
 	 *
 	 * Example: x:i64 or x:i64 = 42
 	 */
-	class AstNodeStructField : public IAstNode {
+	class AstNodeStructField : public IAstNode, public CommentedDeclaration {
 	public:
 		AstNodeStructField(const std::string& name, const std::string& typeName)
 			: mName(name), mTypeName(typeName), mParent(nullptr), mLine(0), mColumn(0) {
