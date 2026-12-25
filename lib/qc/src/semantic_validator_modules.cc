@@ -311,7 +311,10 @@ namespace Qd {
 			}
 		}
 
-		registerModuleDefinitions(moduleName, moduleAstRoot, mergeIntoMain);
+		{
+			const FileScope scope(*this, filePath, source);
+			registerModuleDefinitions(moduleName, moduleAstRoot, mergeIntoMain);
+		}
 
 		// Collect public imported functions from the module
 		std::unordered_map<std::string, ImportedFunctionInfo> moduleImports;
@@ -338,6 +341,7 @@ namespace Qd {
 
 		// Analyze function signatures for module functions
 		// We use a simplified analysis since we don't need iterative convergence for modules
+		const FileScope scope(*this, filePath, source);
 		analyzeModuleFunctionSignatures(moduleAstRoot, moduleName, mergeIntoMain);
 	}
 
@@ -700,10 +704,8 @@ namespace Qd {
 											  ? static_cast<AstNodeIdentifier*>(node)->name()
 											  : static_cast<AstNodeInstruction*>(node)->name();
 			if (imports.find(name) != imports.end()) {
-				// Reported without a node: the position belongs to the module's source, but the
-				// reporter names the file being compiled, so anchoring it here would point the
-				// caret at an unrelated line of the importing program. The module and line go in
-				// the text instead.
+				// Reported without a node, on the file being compiled: the position belongs to the
+				// module's source, so the module and line go in the text instead.
 				std::string err = "in module '";
 				err += moduleName;
 				err += "' (line ";

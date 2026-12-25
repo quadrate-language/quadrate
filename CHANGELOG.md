@@ -188,6 +188,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`quadlsp` showed a sibling file's errors in the open document**, at the sibling's line numbers. A document now shows only its own errors. `quadc` likewise named the program's file for an unknown parameter type or a bad struct field in a sibling or module; it now names the file the error is in.
 - **`quadlsp` reported a neighbouring file's symbols as undefined in a document not saved to disk yet.** Which files belong to an open document's program now follows from its open text, not from the file on disk.
 - **`quadlint`, `quaddoc` and `quadlsp` took `const A = env("X")` for a parse error unless `X` was set**: `quadlint` checked nothing else in the file, `quaddoc` left the constant out, and `quadlsp` lost the file's symbols. They no longer depend on the environment, and `quadlsp` shows no diagnostic for the variable. `quadc` still reports it.
 - **`quadfmt` could not format a file with `const A = env("X")` unless `X` was set**: it said "failed to parse". Formatting, `--uses` and format in `quadlsp` no longer depend on the environment. `quadc` still reports the missing variable.

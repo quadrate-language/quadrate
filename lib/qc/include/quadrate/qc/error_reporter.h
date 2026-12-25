@@ -13,6 +13,7 @@ namespace Qd {
 		size_t line;
 		size_t column;
 		std::string message;
+		std::string file; // The file the position is in, as the validator was given it; empty from the parser
 	};
 
 	class ErrorReporter {

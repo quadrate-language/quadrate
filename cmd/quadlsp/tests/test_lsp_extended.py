@@ -140,6 +140,35 @@ class ExtendedLSPTester:
             hover = next((r.get("result") for r in responses if r.get("id") == 2), None)
             self.assert_test('env("QD_TEST_UNSET")' in str(hover), f"Hover finds the module's constant: {hover}")
 
+    def test_other_files_errors(self):
+        """An error in a sibling or a module is not shown in the open document; its own is"""
+        print("\n=== Testing Errors In Other Files ===")
+
+        others = {
+            "type error in a sibling": ("lib.qd", '\n\n\n\n\nfn f( -- x:i64) { "a" 1.0 - }\n'),
+            "unknown type in a sibling's signature": ("lib.qd", "\n\n\nfn f(x:Nope -- ) { drop }\n"),
+            "duplicate field in a sibling": ("lib.qd", "\n\n\nstruct S { a:i64 a:i64 }\n"),
+            "unknown type in a module's signature": ("m/module.qd", "\n\n\npub fn f(x:Nope -- ) { drop }\n"),
+        }
+        for what, (name, source) in others.items():
+            with tempfile.TemporaryDirectory() as root:
+                os.makedirs(os.path.join(root, "m"))
+                with open(os.path.join(root, name), "w") as f:
+                    f.write(source)
+                use = "use m\n" if name.startswith("m/") else ""
+                uri = f"file://{root}/main.qd"
+                for body, expected in (("1 print", []), ("nosuch", [len(use.splitlines())])):
+                    text = f"{use}fn main() {{ {body} }}\n"
+                    with open(os.path.join(root, "main.qd"), "w") as f:
+                        f.write(text)
+                    published = self.published(self.survives([
+                        did_open(uri, text),
+                        {"jsonrpc": "2.0", "id": 2, "method": "shutdown"},
+                        {"jsonrpc": "2.0", "method": "exit"}], f"Server handles {what}"), uri)
+                    lines = [d["range"]["start"]["line"] for d in published[-1]
+                             if d["severity"] == 1] if published else None
+                    self.assert_test(lines == expected, f"{what}, '{body}': errors at {expected}: {published}")
+
     def test_initialize_twice(self):
         """Test calling initialize twice"""
         print("\n=== Testing Duplicate Initialize ===")
@@ -439,6 +468,7 @@ class ExtendedLSPTester:
         # Protocol tests
         self.test_initialize_twice()
         self.test_unset_env_constant()
+        self.test_other_files_errors()
         self.test_request_without_id()
 
         # Completion tests

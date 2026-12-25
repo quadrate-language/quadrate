@@ -1262,9 +1262,13 @@ void QuadrateLSP::validateDocument(const std::string& uri) {
 	if (root && !ast.hasErrors()) {
 		Qd::SemanticValidator validator;
 		validator.setStoreErrors(true);
-		runSemanticValidator(validator, root, lspUriToPath(uri), documents_[uri]);
-		if (validator.errorCount() > 0) {
-			diagnostics.errors = validator.getErrors();
+		const std::string path = lspUriToPath(uri);
+		runSemanticValidator(validator, root, path, documents_[uri]);
+		// An error in a sibling file or a module has its position there, not in this document
+		for (const Qd::ErrorInfo& error : validator.getErrors()) {
+			if (error.file == path) {
+				diagnostics.errors.push_back(error);
+			}
 		}
 	}
 

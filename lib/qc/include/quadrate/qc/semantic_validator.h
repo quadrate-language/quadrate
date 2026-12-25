@@ -209,7 +209,8 @@ namespace Qd {
 			mStoreErrors = store;
 		}
 
-		// Get stored errors (only available when setStoreErrors(true) was called)
+		// Get stored errors (only available when setStoreErrors(true) was called). They include those
+		// in sibling files and modules: `file` tells them from the validated file's own.
 		const std::vector<ErrorInfo>& getErrors() const {
 			return mStoredErrors;
 		}
@@ -938,6 +939,30 @@ namespace Qd {
 		// These are automatically merged into the main namespace
 		std::vector<std::string> mSiblingFiles;
 		std::string mDisplayFilename;
+
+		// While it lives, errors are reported in another file: the one whose AST is being walked.
+		// Both strings must outlive it.
+		class FileScope {
+		public:
+			FileScope(SemanticValidator& validator, const std::string& filename, const std::string& source)
+				: mValidator(validator), mSavedFilename(validator.mFilename), mSavedSource(validator.mSource) {
+				validator.mFilename = filename.c_str();
+				validator.mSource = source.c_str();
+			}
+
+			~FileScope() {
+				mValidator.mFilename = mSavedFilename;
+				mValidator.mSource = mSavedSource;
+			}
+
+			FileScope(const FileScope&) = delete;
+			FileScope& operator=(const FileScope&) = delete;
+
+		private:
+			SemanticValidator& mValidator;
+			const char* mSavedFilename;
+			const char* mSavedSource;
+		};
 
 		const char* displayFilename() const {
 			return mDisplayFilename.empty() ? mFilename : mDisplayFilename.c_str();

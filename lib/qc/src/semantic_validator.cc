@@ -337,6 +337,7 @@ namespace Qd {
 			err.line = node ? node->line() : 0;
 			err.column = node ? node->column() : 0;
 			err.message = message;
+			err.file = mFilename ? mFilename : "";
 			if (hint) {
 				err.message += " (hint: ";
 				err.message += hint;
@@ -567,7 +568,7 @@ namespace Qd {
 			return pa.stem().string() < pb.stem().string();
 		});
 
-		std::vector<std::pair<std::string, IAstNode*>> siblingAsts;
+		std::vector<std::pair<std::string, const ParsedModuleAst*>> siblingAsts;
 		for (const auto& siblingFile : sortedSiblings) {
 			std::filesystem::path p(siblingFile);
 			std::string moduleName = p.stem().string();
@@ -610,7 +611,10 @@ namespace Qd {
 				// What an imported module gets besides this is for its `import` blocks, and is left
 				// out on purpose: those functions are looked up by module name, and a sibling is
 				// not used through one. Its own calls of them are checked by checkMergedFile.
-				registerModuleDefinitions(moduleName, moduleAstRoot, true);
+				{
+					const FileScope scope(*this, siblingFile, source);
+					registerModuleDefinitions(moduleName, moduleAstRoot, true);
+				}
 
 				// Cache the AST and source for pass 2 and type checking in pass 3c
 				ParsedModuleAst cached;
@@ -618,11 +622,12 @@ namespace Qd {
 				cached.root = moduleAstRoot;
 				cached.source = source;
 				cached.filePath = siblingFile;
-				mParsedModuleAsts[siblingFile] = std::move(cached);
+				ParsedModuleAst& parsed = mParsedModuleAsts[siblingFile];
+				parsed = std::move(cached);
 				// Add to parse order so type checking happens in Pass 3c
 				mParsedModuleOrder.push_back(siblingFile);
 
-				siblingAsts.push_back({moduleName, moduleAstRoot});
+				siblingAsts.push_back({moduleName, &parsed});
 			}
 		}
 
@@ -638,8 +643,9 @@ namespace Qd {
 		if (debugSibling && !siblingAsts.empty()) {
 			std::cerr << "[DEBUG SIBLING] Pass 2: analyze function signatures" << std::endl;
 		}
-		for (const auto& [moduleName, moduleAstRoot] : siblingAsts) {
-			analyzeModuleFunctionSignatures(moduleAstRoot, moduleName, true);
+		for (const auto& [moduleName, parsed] : siblingAsts) {
+			const FileScope scope(*this, parsed->filePath, parsed->source);
+			analyzeModuleFunctionSignatures(parsed->root, moduleName, true);
 		}
 	}
 
@@ -764,8 +770,6 @@ namespace Qd {
 
 	void SemanticValidator::typeCheckMergedModules() {
 		static bool debug = std::getenv("QUADC_DEBUG_MERGE") != nullptr;
-		const char* savedFilename = mFilename;
-		const char* savedSource = mSource;
 		mCheckingMergedFile = true;
 		for (const auto& filePath : mParsedModuleOrder) {
 			// Skip standard library modules (they're in share/quadrate, dist/share/quadrate, or data/quadrate on Haiku)
@@ -814,15 +818,12 @@ namespace Qd {
 				auto astIt = mParsedModuleAsts.find(filePath);
 				if (astIt != mParsedModuleAsts.end() && astIt->second.root) {
 					// Set filename/source context so errors point to the sibling file
-					mFilename = astIt->second.filePath.c_str();
-					mSource = astIt->second.source.c_str();
+					const FileScope scope(*this, astIt->second.filePath, astIt->second.source);
 					checkMergedFile(astIt->second.root);
 				}
 			}
 		}
 		mCheckingMergedFile = false;
-		mFilename = savedFilename;
-		mSource = savedSource;
 	}
 
 	size_t SemanticValidator::validate(IAstNode* program, const char* filename, bool isModuleFile, bool werror) {
