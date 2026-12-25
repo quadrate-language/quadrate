@@ -157,11 +157,58 @@ static size_t findNameOnLine(const std::string& text, size_t offset, const std::
 	return found;
 }
 
+// Indexes in `type`, a type as the parser spells it, where `name` is a type: not the name of a function
+// type's parameter, a stack variable, a module, or another module's type of that name.
+static std::vector<size_t> typeNameIndexes(const std::string& type, const std::string& name) {
+	std::vector<size_t> indexes;
+	for (size_t pos = findNameForward(type, name, 0, type.size()); pos != std::string::npos;
+			pos = findNameForward(type, name, pos + 1, type.size())) {
+		const size_t end = pos + name.size();
+		const std::string before = type.substr(pos < 2 ? 0 : pos - 2, pos < 2 ? pos : 2);
+		if (before != "::" && before != ".." && (end >= type.size() || type[end] != ':')) {
+			indexes.push_back(pos);
+		}
+	}
+	return indexes;
+}
+
+// Byte offsets of the uses of `name` in the type whose last token is at `lastToken`. The parser's
+// spelling `type` differs from the source only in spaces and commas, so the two are walked back together.
+static std::vector<size_t> typeNameOffsets(
+		const std::string& text, size_t lastToken, const std::string& type, const std::string& name) {
+	const std::vector<size_t> indexes = typeNameIndexes(type, name);
+	std::vector<size_t> offsets;
+	if (indexes.empty() || lastToken >= text.size()) {
+		return offsets;
+	}
+	auto isFiller = [](char c) { return c == ',' || std::isspace(static_cast<unsigned char>(c)); };
+	size_t pos = lastToken + 1;
+	while (isIdentifierChar(text[lastToken]) && pos < text.size() && isIdentifierChar(text[pos])) {
+		pos++;
+	}
+	for (size_t i = type.size(); i-- > 0;) {
+		if (isFiller(type[i])) {
+			continue;
+		}
+		while (pos > 0 && isFiller(text[pos - 1])) {
+			pos--;
+		}
+		if (pos == 0 || text[--pos] != type[i]) {
+			break;
+		}
+		if (std::binary_search(indexes.begin(), indexes.end(), i)) {
+			offsets.push_back(pos);
+		}
+	}
+	return offsets;
+}
+
 // Byte offsets of every place `node` spells `name`, from the node's recorded
 // position. Declarations of parameters and struct fields are recorded at the
 // last token of the type, so their names are searched for backwards from there.
+// With `local`, `name` is a local's or parameter's, and a type of that name is something else.
 static std::vector<std::pair<size_t, bool>> nodeNameOffsets(
-		const std::string& text, Qd::IAstNode* node, const std::string& name) {
+		const std::string& text, Qd::IAstNode* node, const std::string& name, bool local = false) {
 	std::vector<std::pair<size_t, bool>> offsets;
 	if (!node || node->line() == 0) {
 		return offsets;
@@ -188,8 +235,10 @@ static std::vector<std::pair<size_t, bool>> nodeNameOffsets(
 		if (param->name() == name) {
 			add(findNameBeforeColon(text, base, name), true);
 		}
-		if (param->typeString() == name) {
-			add(findNameOnLine(text, base, name), false);
+		if (!local) {
+			for (size_t offset : typeNameOffsets(text, base, param->typeString(), name)) {
+				add(offset, false);
+			}
 		}
 		break;
 	}
@@ -198,8 +247,8 @@ static std::vector<std::pair<size_t, bool>> nodeNameOffsets(
 		if (field->name() == name) {
 			add(findNameBeforeColon(text, base, name), true);
 		}
-		if (field->typeName() == name) {
-			add(findNameOnLine(text, base, name), false);
+		for (size_t offset : typeNameOffsets(text, base, field->typeName(), name)) {
+			add(offset, false);
 		}
 		break;
 	}
@@ -251,10 +300,10 @@ static std::vector<std::pair<size_t, bool>> nodeNameOffsets(
 }
 
 std::vector<NameOccurrence> QuadrateLSP::nameOccurrences(
-		const std::string& text, const std::vector<Qd::IAstNode*>& nodes, const std::string& name) {
+		const std::string& text, const std::vector<Qd::IAstNode*>& nodes, const std::string& name, bool local) {
 	std::map<size_t, bool> byOffset;
 	for (Qd::IAstNode* node : nodes) {
-		for (const auto& [offset, declaration] : nodeNameOffsets(text, node, name)) {
+		for (const auto& [offset, declaration] : nodeNameOffsets(text, node, name, local)) {
 			byOffset[offset] = byOffset[offset] || declaration;
 		}
 	}
@@ -278,7 +327,7 @@ std::vector<NameOccurrence> QuadrateLSP::findNameOccurrences(const std::string& 
 	}
 	std::vector<Qd::IAstNode*> references;
 	findIdentifiersInNode(local ? containingFunc : root, word, references, local);
-	return nameOccurrences(text, references, word);
+	return nameOccurrences(text, references, word, local);
 }
 
 static json_t* makeLocationAt(const std::string& uri, size_t line, size_t column, size_t length) {
@@ -363,7 +412,7 @@ void QuadrateLSP::findIdentifiersInNode(Qd::IAstNode* node, const std::string& t
 			results.push_back(node);
 		}
 		// Also check if the field's type matches (for struct type renaming)
-		if (field->typeName() == targetName) {
+		if (!typeNameIndexes(field->typeName(), targetName).empty()) {
 			results.push_back(node);
 		}
 	}
@@ -387,10 +436,11 @@ void QuadrateLSP::findIdentifiersInNode(Qd::IAstNode* node, const std::string& t
 			results.push_back(node);
 		}
 	}
-	// Check if this node is a parameter/variable declaration with matching type
+	// Check if this node is a parameter/variable declaration with matching name or type
 	else if (node->type() == Qd::IAstNode::Type::VARIABLE_DECLARATION) {
 		Qd::AstNodeParameter* param = static_cast<Qd::AstNodeParameter*>(node);
-		if (param->typeString() == targetName || (includeParameters && param->name() == targetName)) {
+		if (includeParameters ? param->name() == targetName
+							  : !typeNameIndexes(param->typeString(), targetName).empty()) {
 			results.push_back(node);
 		}
 	}
@@ -1568,7 +1618,7 @@ void QuadrateLSP::handleRename(
 
 			std::vector<Qd::IAstNode*> siblingRefs;
 			findIdentifiersInNode(siblingRoot, word, siblingRefs);
-			addEdits(siblingUri, nameOccurrences(siblingText, siblingRefs, word));
+			addEdits(siblingUri, nameOccurrences(siblingText, siblingRefs, word, false));
 		}
 	}
 

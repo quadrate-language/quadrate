@@ -301,7 +301,7 @@ private:
 			bool includeParameters = false);
 
 	std::vector<NameOccurrence> nameOccurrences(
-			const std::string& text, const std::vector<Qd::IAstNode*>& nodes, const std::string& name);
+			const std::string& text, const std::vector<Qd::IAstNode*>& nodes, const std::string& name, bool local);
 	std::vector<NameOccurrence> findNameOccurrences(const std::string& text, Qd::IAstNode* root,
 			const std::string& word, size_t line, size_t character, bool* isLocal = nullptr);
 	bool findRenameTarget(const std::string& documentText, size_t line, size_t character, std::string& word,

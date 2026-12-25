@@ -627,6 +627,38 @@ class Runner:
         self.check("renaming an input and an output of one name edits both",
                    self.ranges(rename(text, 1, 3)) == [(0, 6, 9), (0, 17, 20), (1, 2, 5)])
 
+        # A struct is renamed wherever a type names it, `@` marking each place
+        for kind in ("@", "[]@", "[][]@", "[ ] @", "*@", "[]*@", "ct::Vec<@>", "ct::Vec<[]@>", "Two< @ , []@ >",
+                     "Two<Two<@,PP>,@>", "fn(@ -- )", "fn(P:@, b:[]@ -- @)", "[]fn(fn(@ -- P:i64) -- @)",
+                     "fn(..P @ -- ..P)", "fn(m::P -- @)", "fn(\n  @\n  -- @)"):
+            for form in ("struct @ {\n  x:i64\n}\ndef f(a:%s b:@ -- ) {\n  a drop b drop\n}\n",
+                         "struct @ {\n  x:i64\n}\ndef f(b:@ -- a:%s) {\n  b drop\n}\n",
+                         "struct @ {\n  x:i64\n}\nstruct Q {\n  P:%s\n  b:@\n}\n"):
+                marked = form % kind
+                expected = []
+                for number, line in enumerate(marked.split("\n")):
+                    parts = line.split("@")
+                    column = 0
+                    for part in parts[:-1]:
+                        column += len(part)
+                        expected.append((number, column, column + 1))
+                        column += 1
+                if "  P:" in form:  # a field of the struct's name is renamed with it
+                    expected = sorted(expected + [(4, 2, 3)])
+                text = marked.replace("@", "P")
+                response = rename(text, 0, 7)
+                self.check("renaming a struct edits it in %r" % text, self.ranges(response) == expected,
+                           "got %r" % (response,))
+        text = "struct P {\n  x:i64\n}\ndef f(a:[]P -- ) {\n  a drop\n}\n"
+        self.check("renaming a struct from inside an array type",
+                   self.ranges(rename(text, 3, 10)) == [(0, 7, 8), (3, 10, 11)])
+        text = "struct P {\n  x:i64\n}\ndef f([]P -- P) {\n  0 nth\n}\n"
+        self.check("renaming a struct edits unnamed parameters",
+                   self.ranges(rename(text, 0, 7)) == [(0, 7, 8), (3, 8, 9), (3, 13, 14)])
+        text = "struct P {\n  x:i64\n}\ndef f(P:[]P -- ) {\n  P drop\n}\n"
+        self.check("renaming a parameter leaves the struct of its name in its type",
+                   self.ranges(rename(text, 4, 2)) == [(3, 6, 7), (4, 2, 3)])
+
         text = "fn helper() { }\nfn main() { helper }\n"
         for bad in ("not valid!", "1abc", "print", "fn", "i64"):
             response = rename(text, 1, 13, bad)
