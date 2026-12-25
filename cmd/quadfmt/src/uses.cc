@@ -594,6 +594,7 @@ static UsesPlan planUseStatements(const std::string& source, const IAstNode* roo
 
 UsesResult fixUses(const std::string& source, const std::string& filename, std::string& out) {
 	Ast ast;
+	ast.setAllowUnsetEnv(true);
 	IAstNode* root = ast.generate(source.c_str(), false, filename.c_str());
 	if (!root || ast.hasErrors()) {
 		return UsesResult::ParseError;
@@ -608,6 +609,7 @@ UsesResult fixUses(const std::string& source, const std::string& filename, std::
 	// The rewrite edits lines of text, so confirm it says what the plan meant: the
 	// result parses and uses exactly the modules the plan kept and added.
 	Ast check;
+	check.setAllowUnsetEnv(true);
 	IAstNode* checkRoot = check.generate(plan.result.c_str(), false, filename.c_str());
 	if (!checkRoot || check.hasErrors()) {
 		return UsesResult::Unsafe;

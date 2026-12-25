@@ -103,9 +103,21 @@ namespace Qd {
 			mDefaultFloatD128 = on;
 		}
 
+		/**
+		 * @brief Accept `const A = env("X")` when X is not set, with an empty string as its value
+		 *
+		 * For a tool that works on the source and does not run it, such as a formatter: whether
+		 * the file is valid must not depend on the environment. Off by default, so that compiling
+		 * reports the missing variable. Applies to the parses this Ast does after it is set.
+		 */
+		void setAllowUnsetEnv(bool on) {
+			mAllowUnsetEnv = on;
+		}
+
 	private:
 		std::unique_ptr<IAstNode> mRoot; ///< Root node of the AST
 		bool mDefaultFloatD128 = false;	 ///< See setDefaultFloatD128()
+		bool mAllowUnsetEnv = false;	 ///< See setAllowUnsetEnv()
 		size_t mErrorCount = 0;			 ///< Number of errors encountered
 		std::vector<ErrorInfo> mErrors;	 ///< Detailed error information
 	};

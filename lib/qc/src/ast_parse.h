@@ -505,6 +505,9 @@ namespace Qd {
 	// Ast::setDefaultFloatD128. Set by Ast::generate for the length of one parse.
 	inline thread_local bool parseFloatsAsD128 = false;
 
+	// Ast::setAllowUnsetEnv. Set by Ast::generate for the length of one parse.
+	inline thread_local bool parseAllowsUnsetEnv = false;
+
 	// Takes the `d` that makes the number just scanned a d128 literal, as in `0.1d`. Returns
 	// true, having appended the `d` to `text`, when there is one -- or when floats default to
 	// d128 and this is one, which is then spelled as if the `d` had been written. A number run

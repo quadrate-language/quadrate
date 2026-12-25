@@ -4,6 +4,7 @@ const C = env("PATH", "é")
 const D = 0.10d
 const E = "a\"b"
 const F = 0x1F
+const G   =   env( "QUADFMT_TEST_UNSET" )  // no default
 fn main() {
 A print B print C print
 }

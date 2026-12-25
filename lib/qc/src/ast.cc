@@ -99,6 +99,8 @@ namespace Qd {
 				} else if (hasDefault) {
 					// Wrap default in quotes so LLVM generator knows it's a string
 					return "\"" + defaultValue + "\"";
+				} else if (parseAllowsUnsetEnv) {
+					return "\"\"";
 				} else {
 					std::string errorMsg = "Environment variable '" + envName + "' is not set and no default provided";
 					errorReporter->reportError(scanner, errorMsg.c_str());
@@ -815,18 +817,20 @@ namespace Qd {
 
 	IAstNode* Ast::generate(const char* src, bool dumpTokens, const char* filename) {
 		// For this parse only, however it returns
-		struct FloatDefault {
-			explicit FloatDefault(bool on) {
-				parseFloatsAsD128 = on;
+		struct ParseOptions {
+			ParseOptions(bool floatsAsD128, bool allowUnsetEnv) {
+				parseFloatsAsD128 = floatsAsD128;
+				parseAllowsUnsetEnv = allowUnsetEnv;
 			}
 
-			~FloatDefault() {
+			~ParseOptions() {
 				parseFloatsAsD128 = false;
+				parseAllowsUnsetEnv = false;
 			}
 
-			FloatDefault(const FloatDefault&) = delete;
-			FloatDefault& operator=(const FloatDefault&) = delete;
-		} floatDefault(mDefaultFloatD128);
+			ParseOptions(const ParseOptions&) = delete;
+			ParseOptions& operator=(const ParseOptions&) = delete;
+		} parseOptions(mDefaultFloatD128, mAllowUnsetEnv);
 
 		ErrorReporter errorReporter(src, filename);
 		errorReporter.setStoreErrors(true);

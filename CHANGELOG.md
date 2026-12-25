@@ -188,6 +188,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`quadfmt` could not format a file with `const A = env("X")` unless `X` was set**: it said "failed to parse". Formatting, `--uses` and format in `quadlsp` no longer depend on the environment. `quadc` still reports the missing variable.
 - **`quaddoc` published the value `pub const Key = env("SEC", "d")` resolved to**, so the pages depended on the environment they were built in and could contain a secret. The initializer is now shown as written, as it is in `quadlsp`'s hover and completion.
 - **`quadfmt` replaced `const A = env("X", "d")` with the value it resolved to**, the default or whatever the environment held when the file was formatted, which changed the program and could write a secret into the source. The initializer is now kept as written.
 - **quadfmt left any file with an `import` block unformatted**, without saying so. The rest of the file is now formatted, and the ` -- ` it adds to an imported function's signature no longer lands in a comment such as `// see (x)`, or misses all but the last function on a line.

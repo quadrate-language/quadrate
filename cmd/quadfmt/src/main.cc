@@ -84,6 +84,7 @@ static bool formatText(const std::string& source, const std::string& name, const
 
 	// Validate the output by parsing it.
 	Ast validationAst;
+	validationAst.setAllowUnsetEnv(true);
 	IAstNode* validationRoot = validationAst.generate(out.c_str(), false, name.c_str());
 	if (validationRoot && !validationAst.hasErrors()) {
 		return true;
@@ -98,6 +99,7 @@ static bool formatText(const std::string& source, const std::string& name, const
 
 	// Distinguish parse errors in the source from formatter bugs.
 	Ast sourceAst;
+	sourceAst.setAllowUnsetEnv(true);
 	sourceAst.generate(source.c_str(), false, name.c_str());
 	if (sourceAst.hasErrors()) {
 		std::cerr << "quadfmt: " << name << ": failed to parse (contains errors)\n";

@@ -2219,6 +2219,7 @@ namespace Qd {
 
 	std::string formatSource(const std::string& source, const FormatOptions& opts) {
 		Ast ast;
+		ast.setAllowUnsetEnv(true);
 		IAstNode* root = ast.generate(source.c_str(), false, nullptr);
 
 		if (!root || ast.hasErrors()) {

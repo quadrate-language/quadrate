@@ -29,6 +29,7 @@ QUADDOC="${QUADDOC:-$PROJECT_ROOT/$BUILD_DIR/cmd/quaddoc/quaddoc}"
 QUADREPL="${QUADREPL:-$PROJECT_ROOT/$BUILD_DIR/cmd/quadrepl/quadrepl}"
 QUADFMT="${QUADFMT:-$PROJECT_ROOT/$BUILD_DIR/cmd/quadfmt/quadfmt}"
 QUADLINT="${QUADLINT:-$PROJECT_ROOT/$BUILD_DIR/cmd/quadlint/quadlint}"
+QUADC="${QUADC:-$PROJECT_ROOT/$BUILD_DIR/cmd/quadc/quadc}"
 
 # The tools resolve the runtime and the stdlib relative to their own location. Run from the
 # build tree there is nothing beside them, and they fall through to ~/.local/lib and
@@ -617,6 +618,17 @@ fi
 
 expect_rc "stdin formatting exits 0" 0 sh -c "'$QUADFMT' - < '$WORK_DIR/fmt.qd'"
 
+# env() of an unset variable is an error to compile, not to format
+printf 'const A=env("QUADFMT_TEST_UNSET")\n\nfn main() {\n\tA "b" strings::concat print\n}\n' > "$WORK_DIR/env.qd"
+out=$("$QUADFMT" --uses "$WORK_DIR/env.qd" 2>&1 || true)
+if [[ "$out" == *'use strings'* && "$out" == *'const A = env("QUADFMT_TEST_UNSET")'* ]]; then
+    pass "--uses formats env() of an unset variable"; else
+    fail "--uses formats env() of an unset variable" "got '$out'"; fi
+out=$("$QUADC" "$WORK_DIR/env.qd" -o "$WORK_DIR/env" 2>&1 || true)
+if [[ "$out" == *"'QUADFMT_TEST_UNSET' is not set and no default"* ]]; then
+    pass "quadc reports env() of an unset variable"; else
+    fail "quadc reports env() of an unset variable" "got '$out'"; fi
+
 # An editor replaces its buffer with our stdout, so unparseable input must come
 # back unchanged rather than as nothing.
 out=$(printf 'fn main() { @@@ }\n' | "$QUADFMT" - 2>/dev/null || true)
@@ -646,7 +658,6 @@ expect_contains     "migrate makes a binding fn def"    "def sq(x:i64" "$QUADFMT
 echo ""
 echo "=== quadc output naming ==="
 
-QUADC="${QUADC:-$PROJECT_ROOT/$BUILD_DIR/cmd/quadc/quadc}"
 mkdir -p "$WORK_DIR/nameA" "$WORK_DIR/nameB"
 printf 'fn main() { "A" print nl }\n' > "$WORK_DIR/nameA/alpha.qd"
 printf 'fn main() { "B" print nl }\n' > "$WORK_DIR/nameB/beta.qd"

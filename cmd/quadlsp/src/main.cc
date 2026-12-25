@@ -1326,6 +1326,7 @@ bool QuadrateLSP::formatDocument(const std::string& uri, const std::string& sour
 	}
 	try {
 		Qd::Ast sourceAst;
+		sourceAst.setAllowUnsetEnv(true);
 		Qd::IAstNode* sourceRoot = sourceAst.generate(source.c_str(), false, nullptr);
 		if (!sourceRoot || sourceAst.hasErrors()) {
 			return false;
@@ -1346,6 +1347,7 @@ bool QuadrateLSP::formatDocument(const std::string& uri, const std::string& sour
 		}
 
 		Qd::Ast formattedAst;
+		formattedAst.setAllowUnsetEnv(true);
 		Qd::IAstNode* formattedRoot = formattedAst.generate(formatted.c_str(), false, nullptr);
 		return formattedRoot && !formattedAst.hasErrors();
 	} catch (const std::exception&) {

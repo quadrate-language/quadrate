@@ -102,10 +102,21 @@ openssl req -new -x509 -newkey rsa:2048 -nodes -days 1 -keyout "$CERT_DIR/rogue.
 echo -e "${GREEN}done${NC}"
 
 # Step 2: Start OpenSSL server
-echo -n "Starting TLS server (port 18443)... "
+# A random port nothing listens on, as in run_http_test.sh
+PORT=""
+for _ in $(seq 1 50); do
+    candidate=$((20000 + RANDOM % 12000))
+    if ! (exec 3<> "/dev/tcp/127.0.0.1/$candidate") 2>/dev/null; then
+        PORT=$candidate
+        break
+    fi
+done
+if [ -z "$PORT" ]; then
+    echo -e "${RED}FAIL${NC}: no free port found"
+    exit 1
+fi
 
-# Find an available port (use fixed port for simplicity, high port to avoid conflicts)
-PORT=18443
+echo -n "Starting TLS server (port $PORT)... "
 
 # Start server in background, requiring client certificates. -Verify alone lets a certificate
 # that does not verify through; -verify_return_error refuses it. -www answers a GET with a
