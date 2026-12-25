@@ -10,6 +10,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+# Only a hung server should reach this: a busy machine can take seconds to start one.
+TIMEOUT = 30
+
 class LSPFeatureTester:
     def __init__(self, lsp_path):
         self.lsp_path = lsp_path
@@ -17,7 +20,7 @@ class LSPFeatureTester:
         self.passed = 0
         self.failed = 0
 
-    def send_request(self, request_dict, timeout=2):
+    def send_request(self, request_dict, timeout=TIMEOUT):
         """Send a JSON-RPC request to the LSP server and get response"""
         request_json = json.dumps(request_dict)
         message = f"Content-Length: {len(request_json)}\r\n\r\n{request_json}"

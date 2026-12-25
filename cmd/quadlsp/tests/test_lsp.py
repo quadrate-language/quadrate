@@ -8,6 +8,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+# Only a hung server should reach this: a busy machine can take seconds to start one.
+TIMEOUT = 30
+
 class LSPTester:
     def __init__(self, lsp_path):
         self.lsp_path = lsp_path
@@ -25,7 +28,7 @@ class LSPTester:
                 [self.lsp_path],
                 input=message.encode(),
                 capture_output=True,
-                timeout=2
+                timeout=TIMEOUT
             )
 
             # Parse response

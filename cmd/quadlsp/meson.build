@@ -25,7 +25,7 @@ if get_option('build_tests')
 		test('test_lsp',
 			test_lsp_script,
 			depends: [quadlsp_exe],
-			timeout: 30
+			timeout: 120
 		)
 	endif
 
