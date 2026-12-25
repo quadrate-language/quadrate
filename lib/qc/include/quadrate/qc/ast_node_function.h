@@ -240,6 +240,20 @@ namespace Qd {
 			mReceiverColumn = column;
 		}
 
+		// Where the first token of the receiver's type is written; 0 if unknown
+		size_t receiverTypeLine() const {
+			return mReceiverTypeLine;
+		}
+
+		size_t receiverTypeColumn() const {
+			return mReceiverTypeColumn;
+		}
+
+		void setReceiverTypePosition(size_t line, size_t column) {
+			mReceiverTypeLine = line;
+			mReceiverTypeColumn = column;
+		}
+
 	private:
 		static std::vector<std::string> itemsOf(
 				const std::vector<std::unique_ptr<IAstNode>>& params, const std::string& variable) {
@@ -276,6 +290,8 @@ namespace Qd {
 		bool mHasReceiver = false;
 		size_t mReceiverLine = 0;
 		size_t mReceiverColumn = 0;
+		size_t mReceiverTypeLine = 0;
+		size_t mReceiverTypeColumn = 0;
 	};
 }
 

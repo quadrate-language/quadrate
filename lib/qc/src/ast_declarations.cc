@@ -209,6 +209,8 @@ namespace Qd {
 		std::vector<std::string> receiverTypeParams;
 		size_t receiverLine = 0;
 		size_t receiverColumn = 0;
+		size_t receiverTypeLine = 0;
+		size_t receiverTypeColumn = 0;
 		bool hasReceiver = false;
 
 		char32_t token = u8t_scanner_scan(scanner);
@@ -244,6 +246,7 @@ namespace Qd {
 				return nullptr;
 			}
 			receiverType = u8t_scanner_token_text(scanner, &n);
+			tokenPosition(scanner, src, &receiverTypeLine, &receiverTypeColumn);
 
 			// Handle qualified types: module::Type
 			while (true) {
@@ -319,6 +322,7 @@ namespace Qd {
 		if (hasReceiver) {
 			func->setReceiver(receiverName, receiverType, receiverTypeParams);
 			func->setReceiverPosition(receiverLine, receiverColumn);
+			func->setReceiverTypePosition(receiverTypeLine, receiverTypeColumn);
 		}
 
 		// Check for generic type parameters: fn name<T, U>(...)

@@ -763,6 +763,9 @@ class Runner:
                      "fn f() {\n  B<@> { v = @ { x = 1 } } drop\n}",
                      "fn f() {\n  m::Two< []@ , B<@>> { v = [1]@ w = m::B<fn(P:@ -- @)> { } } drop\n}",
                      "fn f() {\n  @<@> { } drop B<m::P> { } drop\n}",
+                     "def (v:@) g( -- ) {\n  v <<x drop\n}", "def (v : @<T>) g(a:@ -- b:[]@) {\n  a drop [1]@\n}",
+                     "pub def (P:@) g( -- ) {\n  P <<x drop\n}", "def (v :\n  @) g( -- ) {\n  v drop\n}",
+                     "def (v:m::P) g(a:@ -- ) {\n  a drop\n}", "def (v:@) f( -- ) { v drop } def (w:@) g( -- ) { w drop }",
                      "import \"l.so\" as \"l\" {\n  fn q(a:[]@ @ -- P:B<@>)\n  pub fn r( -- *@)!\n}"):
             marked = "// \u00e5\nstruct @ {\n  x:i64\n}\n%s\n" % form
             expected = []
@@ -783,6 +786,9 @@ class Runner:
                                                  self.at(uri, line, character, context={"includeDeclaration": True}))], 2)
             self.check("references from the last use in %r" % text, self.ranges(response) == expected,
                        "got %r" % (response,))
+        text = "struct P {\n  x:i64\n}\ndef (P:P) g( -- ) {\n  P drop\n}\n"
+        self.check("renaming a receiver leaves the struct of its name in its type",
+                   self.ranges(rename(text, 4, 2)) == [(3, 5, 6), (4, 2, 3)])
         text = "struct P {\n  x:i64\n}\ndef f(P:[]P -- ) {\n  P drop\n}\n"
         self.check("renaming a parameter leaves the struct of its name in its type",
                    self.ranges(rename(text, 4, 2)) == [(3, 6, 7), (4, 2, 3)])

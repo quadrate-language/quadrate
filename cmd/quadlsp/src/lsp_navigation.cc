@@ -258,8 +258,15 @@ static std::vector<std::pair<size_t, bool>> nodeNameOffsets(
 		if (local && func->hasReceiver() && func->receiverName() == name) {
 			size_t offset = offsetOfPosition(text, func->receiverLine() - 1, func->receiverColumn() - 1);
 			add(findNameOnLine(text, offset, name), true);
-		} else {
+			break;
+		}
+		if (func->name() == name) {
 			add(findNameOnLine(text, base, name), true);
+		}
+		// A module's type is not matched, so the type is the one token at its position
+		if (!local && func->receiverTypeLine() > 0) {
+			addTypeUses(offsetOfPosition(text, func->receiverTypeLine() - 1, func->receiverTypeColumn() - 1),
+					func->receiverType());
 		}
 		break;
 	}
@@ -466,7 +473,7 @@ namespace {
 			switch (node->type()) {
 			case Qd::IAstNode::Type::FUNCTION_DECLARATION: {
 				auto* func = static_cast<Qd::AstNodeFunctionDeclaration*>(node);
-				addIf(func->name() == mName, node, GLOBAL);
+				addIf(func->name() == mName || !typeNameIndexes(func->receiverType(), mName).empty(), node, GLOBAL);
 				walkFunction(func, func->hasReceiver() && func->receiverName() == mName, binding);
 				return;
 			}
