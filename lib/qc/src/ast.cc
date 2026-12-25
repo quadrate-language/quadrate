@@ -576,6 +576,10 @@ namespace Qd {
 	// `import "libname.so" as "namespace" { fn ... }`, after the `import` keyword
 	static void parseImportAfterKeyword(
 			u8t_scanner* scanner, ErrorReporter* errorReporter, const char* src, AstProgram* program) {
+		// Positioned at the keyword, which is the current token: quadfmt copies the block from there
+		AstNodeImport position("", "");
+		setNodePosition(&position, scanner, src);
+
 		size_t n;
 		if (u8t_scanner_scan(scanner) != U8T_STRING) {
 			errorReporter->reportError(scanner, "Expected library name (string) after 'import'");
@@ -601,7 +605,7 @@ namespace Qd {
 		}
 
 		AstNodeImport* importStmt = new AstNodeImport(library, namespaceName);
-		setNodePosition(importStmt, scanner, src);
+		importStmt->setPosition(position.line(), position.column());
 
 		size_t slashPos = SIZE_MAX;
 		bool skipping = false; // past an error, to the next declaration

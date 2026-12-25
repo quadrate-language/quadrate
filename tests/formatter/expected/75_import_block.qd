@@ -1,0 +1,32 @@
+use io
+use strings
+import "l(1).so" as "l" {
+	// see (x)
+	fn q(i64 -- )
+	pub fn a(x:i64 -- )   // see (x)
+	/* fn not_code(i64)
+	   fn nor_this(i64) */
+	fn b(i64 -- ) fn c(i64 -- )! fn d(i64 -- i64)
+
+	fn e()
+	fn f( -- i64)
+	fn g(cb:fn(i64 -- i64) -- )
+	fn h(x:i64 /* (x) */ -- )
+	fn i(
+		x:i64 // first
+		y:i64
+	-- )
+}
+// about main
+fn main() {
+	1 drop
+}
+
+import
+	"m.so" as "m" {
+	fn r(i64 -- )
+}
+
+fn after() {
+	2 drop
+}

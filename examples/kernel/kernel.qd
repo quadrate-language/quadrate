@@ -56,6 +56,7 @@ fn vga_clear() { 0 VgaCols VgaRows * fn { dup blank 1 + } times drop }
 
 // The cell a row below, moved up into this one
 fn lift(i:i64 -- ) { dup VgaCols + cell 0 sys::ld16 swap cell 0 rot sys::st16 }
+
 fn vga_scroll() {
 	0 VgaCols VgaRows 1 - * fn { dup lift 1 + } times drop
 	VgaRows 1 - VgaCols * VgaCols fn { dup blank 1 + } times drop
@@ -99,6 +100,7 @@ fn gate_low(handler:i64 -- d:i64) {
 	dup 0xFFFF bits::and swap 16 bits::shr 0xFFFF bits::and 48 bits::shl bits::or
 	SegKcode 16 bits::shl bits::or IdtPresentInt32 40 bits::shl bits::or
 }
+
 fn gate_high(handler:i64 -- d:i64) { 32 bits::shr 0xFFFFFFFF bits::and }
 fn idt_entry(handler:i64 addr:i64 -- ) { over gate_low over 0 rot sys::st64 swap gate_high swap 8 + 0 rot sys::st64 }
 

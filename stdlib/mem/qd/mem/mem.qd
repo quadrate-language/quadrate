@@ -40,7 +40,7 @@ pub const AnySize = 16
 /// @field base ptr The first slot, or null when count is 0
 /// @field count i64 Number of slots, `AnySize` bytes each
 pub struct Slots {
-	base:  ptr
+	base: ptr
 	count: i64
 }
 

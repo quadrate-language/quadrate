@@ -214,7 +214,9 @@ namespace Qd {
 					i++;
 				}
 				prevType = curType;
-				prevLine = node->line();
+				// An import is spaced as a `use` is, by the blank lines after it, not those inside it
+				prevLine = node->type() == IAstNode::Type::IMPORT_STATEMENT ? scanBlockRange(node->line(), 0).closeLine
+																			: node->line();
 			}
 
 			if (!commentBuffer.empty()) {
@@ -613,35 +615,81 @@ namespace Qd {
 				mBailOut = true;
 				return;
 			}
-			size_t endLine = range.closeLine;
 
-			// Emit lines from source, normalizing fn signatures for --
-			for (size_t i = startLine; i <= endLine; i++) {
-				// Only as far as the block's own `}`, as in emitStructDecl: whatever follows
-				// it on that line is the next declaration, and is emitted as itself.
-				std::string line = i == endLine ? getSourceLine(i).substr(0, range.closeCol + 1) : getSourceLine(i);
+			// Only as far as the block's own `}`, as in emitStructDecl: whatever follows
+			// it on that line is the next declaration, and is emitted as itself.
+			std::string block;
+			for (size_t i = startLine; i < range.closeLine; i++) {
+				block += getSourceLine(i) + "\n";
+			}
+			block += getSourceLine(range.closeLine).substr(0, range.closeCol + 1);
+			mOutput << separateImportSignatures(block) << "\n";
+		}
 
-				// Check if this line has a fn declaration without --
-				// Pattern: "pub fn name(params)" or "fn name(params)" where params exist but no --
-				size_t fnPos = line.find("fn ");
-				if (fnPos != std::string::npos) {
-					size_t parenOpen = line.find('(', fnPos);
-					size_t parenClose = line.rfind(')');
-					if (parenOpen != std::string::npos && parenClose != std::string::npos && parenClose > parenOpen) {
-						std::string sig = line.substr(parenOpen + 1, parenClose - parenOpen - 1);
-						std::string trimmedSig = trim(sig);
-						// If there are params but no --, add it
-						if (!trimmedSig.empty() && trimmedSig.find("--") == std::string::npos) {
-							// Has inputs, no outputs, no -- : add " -- " before closing paren
-							std::string before = line.substr(0, parenClose);
-							std::string after = line.substr(parenClose);
-							line = before + " -- " + after;
+		// Adds the ` -- ` to each signature of an import block that has inputs and nothing else.
+		// The block is read as a whole, since a signature or a comment may span lines and a line
+		// may hold several signatures. A parenthesis in a comment or a string is text.
+		static std::string separateImportSignatures(const std::string& block) {
+			std::string result;
+			bool inStr = false;
+			int parenDepth = 0;
+			bool hasParams = false;
+			bool hasSeparator = false;
+			for (size_t i = 0; i < block.length(); i++) {
+				const char c = block[i];
+				if (!inStr && block.compare(i, 2, "//") == 0) {
+					const size_t end = std::min(block.find('\n', i), block.length());
+					result += block.substr(i, end - i);
+					i = end - 1;
+					continue;
+				}
+				if (!inStr && block.compare(i, 2, "/*") == 0) {
+					int commentDepth = 0; // block comments nest
+					size_t end = i;
+					do {
+						if (block.compare(end, 2, "/*") == 0) {
+							commentDepth++;
+							end += 2;
+						} else if (block.compare(end, 2, "*/") == 0) {
+							commentDepth--;
+							end += 2;
+						} else {
+							end++;
+						}
+					} while (commentDepth > 0 && end < block.length());
+					result += block.substr(i, end - i);
+					i = end - 1;
+					continue;
+				}
+				if (quoteToggles(block, i, inStr)) {
+					inStr = !inStr;
+				} else if (inStr) {
+					// text
+				} else if (c == '(') {
+					if (parenDepth++ == 0) {
+						hasParams = false;
+						hasSeparator = false;
+					}
+				} else if (c == ')') {
+					if (--parenDepth == 0 && hasParams && !hasSeparator) {
+						const size_t end = result.find_last_not_of(" \t");
+						if (result[end] == '\n') {
+							result += "-- "; // the `)` is on a line of its own
+						} else {
+							result.erase(end + 1);
+							result += " -- ";
 						}
 					}
+				} else if (parenDepth > 0 && !std::isspace(static_cast<unsigned char>(c))) {
+					hasParams = true;
+					// One inside a parameter's own `fn(...)` type separates that type's lists
+					if (parenDepth == 1 && block.compare(i, 2, "--") == 0) {
+						hasSeparator = true;
+					}
 				}
-
-				mOutput << line << "\n";
+				result += c;
 			}
+			return result;
 		}
 
 		// ============================================================
@@ -1748,15 +1796,17 @@ namespace Qd {
 					return false; // punctuation: something else on the line
 				}
 				std::string word = line.substr(wordStart, i - wordStart);
-				if (word == "struct" || word == "import") {
+				if (word == "struct") {
 					sawKeyword = true;
 				} else if (word != "pub" && word != "packed") {
 					return false;
 				}
 			}
-			// The keyword has to be on this line too: the node's position is its name, and
-			// in `struct\nP{e:i=c}` the copy would have started below the `struct`.
-			return sawKeyword;
+			// The keyword has to be on this line too: a struct's position is its name, and in
+			// `struct\nP{e:i=c}` the copy would have started below the `struct`. An import's
+			// position is its keyword.
+			return sawKeyword ||
+				   (node->type() == IAstNode::Type::IMPORT_STATEMENT && trim(line.substr(0, end)).empty());
 		}
 
 		// Find a block's own `{` and its matching `}` by scanning source, skipping
