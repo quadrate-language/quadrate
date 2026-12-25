@@ -4,4 +4,5 @@ fn main() {
 	5 -> n
 	def (n:i64 -- r:i64) { n } -> f
 	9 f call print nl
+	n print nl
 }

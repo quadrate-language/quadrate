@@ -1098,3 +1098,75 @@ TEST(SwitchLabelOnAnyIsAccepted) {
 									 "fn main() { 1 f }\n");
 	ASSERT(errors.empty(), "the type of an any value is not known until it runs");
 }
+
+// Locals nothing reads
+
+// The warnings of a program whose main() holds `body`, with a global `total` beside it
+static std::vector<Qd::ErrorInfo> unusedIn(const std::string& body) {
+	return validateCodeWarnings(("var total:i64 = 0\nstruct P { x:i64 }\nfn main() {\n" + body + "\n}\n").c_str());
+}
+
+TEST(UnusedLocalTypoIsWarnedAbout) {
+	auto w = unusedIn("\t0 -> counter\n\t5 -> countr\n\tcounter print nl");
+	ASSERT_EQ(static_cast<int>(w.size()), 1, "only the typo should warn");
+	ASSERT(w[0].message == "Unused local variable 'countr'", "should name the local");
+	ASSERT_EQ(static_cast<int>(w[0].line), 5, "should be at the binding's line");
+	ASSERT_EQ(static_cast<int>(w[0].column), 4, "should be at the binding's column");
+}
+
+TEST(UnusedLocalIsNotAnErrorWithoutWerror) {
+	ASSERT(validateCodeErrors("fn main() { 5 -> x }\n").empty(), "a warning should not fail the program");
+}
+
+TEST(UnusedLocalIsReportedOnceAtItsFirstBinding) {
+	auto w = unusedIn("\t1 -> x\n\t2 -> x");
+	ASSERT_EQ(static_cast<int>(w.size()), 1, "a rebind should not warn again");
+	ASSERT_EQ(static_cast<int>(w[0].line), 4, "should be at the first binding");
+}
+
+TEST(UnusedLocalInNestedBodiesIsWarnedAbout) {
+	ASSERT(hasError(unusedIn("1 if { 2 -> x }"), "Unused local variable 'x'"), "in an if");
+	ASSERT(hasError(unusedIn("0 3 1 for i { i -> x }"), "Unused local variable 'x'"), "in a for");
+	ASSERT(hasError(unusedIn("defer { 2 -> x }"), "Unused local variable 'x'"), "in a defer");
+	ASSERT(hasError(unusedIn("fn { 2 -> x } call"), "Unused local variable 'x'"), "in an anonymous function");
+	ASSERT(hasError(validateCodeWarnings("test \"t\" { 2 -> x }\n"), "Unused local variable 'x'"), "in a test");
+	ASSERT(hasError(validateCodeWarnings("struct P { x:i64 }\npub fn (p:P) m( -- ) { 2 -> x }\n"),
+				   "Unused local variable 'x'"),
+			"in a method");
+}
+
+TEST(UnusedLocalShadowedInAnonymousFunctionIsWarnedAbout) {
+	auto w = unusedIn("\t1 -> x\n\tfn { 2 -> x x print } call");
+	ASSERT_EQ(static_cast<int>(w.size()), 1, "the anonymous function reads its own x");
+	ASSERT_EQ(static_cast<int>(w[0].line), 4, "the enclosing function's x is unused");
+}
+
+TEST(ReadLocalsAreNotWarnedAbout) {
+	auto clean = [](const std::string& body) { return !hasError(unusedIn(body), "Unused local"); };
+	ASSERT(clean("1 -> _x"), "an underscore says it is deliberate");
+	ASSERT(clean("1 -> _"), "a discard");
+	ASSERT(clean("1 -> x fn { x print } call"), "captured");
+	ASSERT(clean("1 -> x fn { fn { x print } call } call"), "captured two deep");
+	ASSERT(clean("1 -> x fn { x 1 + -> x } call"), "captured, then shadowed");
+	ASSERT(clean("1 -> x $\"is {x}\" print"), "interpolated");
+	ASSERT(clean("1 -> x defer { x print }"), "read in a defer");
+	ASSERT(clean("0 -> k loop { k 3 < while k 1 + -> k }"), "read in a loop, before its rebind");
+	ASSERT(clean("0 -> n 0 3 1 for i { n i + -> n } n print"), "read after a loop");
+	ASSERT(clean("1 -> x 1 if { 1 if { x print } }"), "read in a nested block");
+	ASSERT(clean("1 -> x P { x = x } -> p p <<x print"), "read in a struct construction");
+	ASSERT(clean("1 -> x [x 2] len print"), "read in an array literal");
+	ASSERT(clean("5 -> total"), "a store to a global");
+	ASSERT(clean("fn { 5 -> total } call"), "a store to a global in an anonymous function");
+	ASSERT(clean("5 -> dup dup print"), "named like a builtin");
+	ASSERT(clean("5 -> dup fn { dup print } call"), "named like a builtin and captured");
+}
+
+TEST(UnusedLocalNamedLikeABuiltinIsWarnedAbout) {
+	ASSERT(hasError(unusedIn("5 -> dup"), "Unused local variable 'dup'"), "nothing reads it");
+}
+
+TEST(ReboundParameterIsReportedOnlyAsAParameter) {
+	auto w = validateCodeWarnings("def f(n:i64 -- ) { 5 -> n }\nfn main() { 1 f }\n");
+	ASSERT_EQ(static_cast<int>(w.size()), 1, "once");
+	ASSERT(hasError(w, "Unused parameter 'n'"), "as the parameter it is");
+}

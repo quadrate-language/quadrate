@@ -56,13 +56,13 @@ test "is_stdin returns exact boolean" {
 }
 
 test "width matches size cols" {
-	tty::size -> cols -> rows
+	tty::size -> cols drop
 	tty::width -> width
 	width cols testing::assert_eq
 }
 
 test "height matches size rows" {
-	tty::size -> cols -> rows
+	tty::size drop -> rows
 	tty::height -> height
 	height rows testing::assert_eq
 }
@@ -177,12 +177,12 @@ test "all stream detections work" {
 // Non-negative dimension tests with different approaches
 
 test "size rows is not negative" {
-	tty::size -> cols -> rows
+	tty::size drop -> rows
 	rows -1 > testing::assert_true
 }
 
 test "size cols is not negative" {
-	tty::size -> cols -> rows
+	tty::size -> cols drop
 	cols -1 > testing::assert_true
 }
 

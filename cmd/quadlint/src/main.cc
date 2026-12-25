@@ -25,6 +25,7 @@
 #include <quadrate/qc/ast_node_struct.h>
 #include <quadrate/qc/colors.h>
 #include <quadrate/qc/numeric_literal.h>
+#include <quadrate/qc/unused_locals.h>
 #include <set>
 #include <string>
 #include <unordered_map>
@@ -302,58 +303,6 @@ void mergeSiblingSymbols(const std::string& filename, FileSymbols& symbols, Symb
 		}
 		symbols.calls.insert(sibling->calls.begin(), sibling->calls.end());
 		symbols.globals.insert(sibling->globals.begin(), sibling->globals.end());
-	}
-}
-
-// Recursively collect all local variable bindings
-void collectLocalBindings(IAstNode* node, std::unordered_map<std::string, IAstNode*>& locals,
-		const std::unordered_set<std::string>& globals) {
-	if (!node) {
-		return;
-	}
-
-	if (node->type() == IAstNode::Type::LOCAL) {
-		AstNodeLocal* local = static_cast<AstNodeLocal*>(node);
-		// Skip "_" which is the discard operator (intentionally unused), and stores to globals
-		const std::string& name = local->name();
-		if (name != "_" && globals.find(name) == globals.end() && name.find("::") == std::string::npos) {
-			locals[name] = node;
-		}
-	}
-
-	for (size_t i = 0; i < node->childCount(); i++) {
-		collectLocalBindings(node->child(i), locals, globals);
-	}
-}
-
-// Recursively collect all variable usages
-// Takes the set of known local variable names to detect instruction nodes that shadow them
-void collectVariableUsages(
-		IAstNode* node, std::unordered_set<std::string>& usages, const std::unordered_set<std::string>& localNames) {
-	if (!node) {
-		return;
-	}
-
-	if (node->type() == IAstNode::Type::IDENTIFIER) {
-		AstNodeIdentifier* ident = static_cast<AstNodeIdentifier*>(node);
-		usages.insert(ident->name());
-	}
-
-	// Check instruction nodes - if the name matches a local variable, it's a variable reference
-	// (variable names can shadow builtin instruction names like 'inc', 'dec', 'add', etc.)
-	if (node->type() == IAstNode::Type::INSTRUCTION) {
-		AstNodeInstruction* instr = static_cast<AstNodeInstruction*>(node);
-		const std::string& name = instr->name();
-		if (localNames.find(name) != localNames.end()) {
-			usages.insert(name);
-		}
-	}
-
-	// Don't traverse into LOCAL nodes themselves (the binding), only their children
-	if (node->type() != IAstNode::Type::LOCAL) {
-		for (size_t i = 0; i < node->childCount(); i++) {
-			collectVariableUsages(node->child(i), usages, localNames);
-		}
 	}
 }
 
@@ -1117,53 +1066,18 @@ std::vector<LintIssue> lintFile(
 			}
 		}
 
-		// Check for unused local variables (per-function scope)
+		// Check for unused local variables, by the rule quadc warns by
 		if (!opts.noUnusedVariables) {
-			// Process each function separately to respect scoping
-			for (size_t i = 0; i < root->childCount(); i++) {
-				IAstNode* child = root->child(i);
-				if (child && child->type() == IAstNode::Type::FUNCTION_DECLARATION) {
-					std::unordered_map<std::string, IAstNode*> locals;
-					std::unordered_set<std::string> usages;
-
-					// Collect locals and usages only within this function
-					collectLocalBindings(child, locals, symbols.globals);
-
-					// Also register named function parameters as implicit locals
-					Qd::AstNodeFunctionDeclaration* func = static_cast<Qd::AstNodeFunctionDeclaration*>(child);
-					for (size_t j = 0; !func->isStack() && j < func->inputParameters().size(); j++) {
-						Qd::AstNodeParameter* param =
-								static_cast<Qd::AstNodeParameter*>(func->inputParameters()[j].get());
-						if (param->hasName() && param->name()[0] != '_') {
-							locals[param->name()] = param;
-						}
-					}
-
-					// Build set of local variable names for instruction shadowing detection
-					std::unordered_set<std::string> localNames;
-					for (const auto& pair : locals) {
-						localNames.insert(pair.first);
-					}
-
-					collectVariableUsages(child, usages, localNames);
-
-					for (const auto& pair : locals) {
-						const std::string& varName = pair.first;
-						IAstNode* varNode = pair.second;
-
-						// Check if variable is used within this function
-						if (usages.find(varName) == usages.end()) {
-							LintIssue issue;
-							issue.filename = filename;
-							issue.line = varNode->line();
-							issue.column = varNode->column();
-							issue.message = "Unused local variable '" + varName + "'";
-							issue.level = "warning";
-							issue.rule = "unused-variables";
-							issues.push_back(issue);
-						}
-					}
-				}
+			const auto isGlobal = [&symbols](const std::string& name) { return symbols.globals.count(name) > 0; };
+			for (const UnusedBinding& binding : findUnusedBindings(root, isGlobal)) {
+				LintIssue issue;
+				issue.filename = filename;
+				issue.line = binding.node->line();
+				issue.column = binding.node->column();
+				issue.message = "Unused local variable '" + binding.name + "'";
+				issue.level = "warning";
+				issue.rule = "unused-variables";
+				issues.push_back(issue);
 			}
 		}
 

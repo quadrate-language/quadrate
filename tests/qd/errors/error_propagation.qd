@@ -14,10 +14,10 @@ def foo(x:i64 -- result:i64)! {
 fn main() {
 	5 foo switch {
 		Ok { -> r "5 -> " print r print nl }
-		_ { drop err -> c -> m "error: " print m print nl }
+		_ { drop err drop -> m "error: " print m print nl }
 	}
 	-5 foo switch {
 		Ok { -> r "-5 -> " print r print nl }
-		_ { drop err -> c -> m "error: " print m print nl }
+		_ { drop err drop -> m "error: " print m print nl }
 	}
 }

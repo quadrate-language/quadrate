@@ -18,12 +18,12 @@ fn main() {
 	// Success path - defer runs after function body
 	5 with_defer switch {
 		Ok { "result: " print print nl }
-		_ { drop err -> c -> m "error: " print m print nl }
+		_ { drop err drop -> m "error: " print m print nl }
 	}
 
 	// Error path - defer still runs
 	-1 with_defer switch {
 		Ok { "result: " print print nl }
-		_ { drop err -> c -> m "error: " print m print nl }
+		_ { drop err drop -> m "error: " print m print nl }
 	}
 }

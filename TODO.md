@@ -113,16 +113,6 @@ through them.
       and returns nothing; `Vec::push!` writes through the receiver and returns it. Every one
       needs a different call-site shape, and none of the differences carries meaning.
 
-- [ ] **R66 -- `->` both declares and assigns, and an unused local is silent.**
-
-          0 -> counter
-          5 -> countr     // typo: silently a new local, no warning
-          counter print nl
-
-      compiles clean. An unused *parameter* is a warning (`Unused parameter 'y'`), so the two
-      halves of the same idea are policed differently. A rebind that does not match an existing
-      local is the single most likely typo in the language and nothing reports it.
-
 ## Correctness and safety
 
 Found 2026-09-21. Each of these was reproduced against `quad 0.5.0`; the programs are short

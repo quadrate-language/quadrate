@@ -12,11 +12,11 @@ fn main() {
 	// Success path
 	5 wrapper switch {
 		Ok { "5 -> " print print nl }
-		_ { drop err -> c -> m "error: " print m print nl }
+		_ { drop err drop -> m "error: " print m print nl }
 	}
 	// Error path
 	-3 wrapper switch {
 		Ok { "-3 -> " print print nl }
-		_ { drop err -> c -> m "error: " print m print nl }
+		_ { drop err drop -> m "error: " print m print nl }
 	}
 }

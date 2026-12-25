@@ -51,7 +51,7 @@ fn main() {
 	// Test 4: String error codes
 	"hello" 100 1 strings::substring switch {
 		Ok {
-			-> part
+			drop
 			"FAIL: should be out of bounds" print nl
 		}
 		_ {

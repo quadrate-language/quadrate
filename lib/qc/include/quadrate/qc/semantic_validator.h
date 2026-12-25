@@ -297,6 +297,9 @@ namespace Qd {
 		void typeCheckMergedModules();
 		// Reference and type checks of one merged file, with its own `use` and `import` in scope
 		void checkMergedFile(IAstNode* root);
+		// Warns about the locals of a file's functions and tests that nothing reads. `imported` is
+		// whether the program only uses the file; one it does not own is left alone.
+		void warnUnusedLocals(const IAstNode* root, bool imported);
 		// Reports a function, constant or var whose bare name would run a builtin instead
 		bool checkNotBuiltinName(const IAstNode* node);
 		bool checkMethodNotBuiltinName(const AstNodeFunctionDeclaration* func);

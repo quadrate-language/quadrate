@@ -1,0 +1,5 @@
+tests/linter/unused_variables/scopes.qd:6:4: warning: Unused local variable 'countr'
+tests/linter/unused_variables/scopes.qd:17:4: warning: Unused local variable 'shadowed'
+tests/linter/unused_variables/scopes.qd:22:4: warning: Unused local variable 'in_test'
+
+3 issues found

@@ -1,0 +1,23 @@
+// Test: the reads that count as uses, and a typo among them. quadc warns by the same rule.
+use testing
+
+fn main() {
+	0 -> counter
+	5 -> countr
+	counter print nl
+	1 -> _deliberate
+	2 -> captured
+	fn { captured print nl } call
+	"you" -> who
+	$"hi {who}" print nl
+	3 -> deferred
+	defer { deferred print nl }
+	4 -> dup
+	dup print nl
+	5 -> shadowed
+	fn { 6 -> shadowed shadowed print nl } call
+}
+
+test "locals of a test" {
+	1 -> in_test
+}

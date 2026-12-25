@@ -127,7 +127,7 @@ test "channel::buffered try_recv success" {
 
 test "channel::buffered try_recv empty" {
 	2 thread::chan_buffered! -> ch
-	ch try_recv -> success -> val
+	ch try_recv -> success drop
 	success 0 testing::assert_eq
 	ch release
 }
@@ -304,7 +304,7 @@ test "channel::try operations on closed" {
 	ch close
 	ch 42 try_send -> sent
 	sent 0 testing::assert_eq
-	ch try_recv -> success -> val
+	ch try_recv -> success drop
 	success 0 testing::assert_eq
 	ch release
 }

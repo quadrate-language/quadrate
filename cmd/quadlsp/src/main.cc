@@ -1268,23 +1268,8 @@ void QuadrateLSP::validateDocument(const std::string& uri) {
 
 	// Run quadlint if enabled and no parse/semantic errors, but not on a module installed elsewhere
 	// -- where quadpm installed it, or the standard library. ~/quadrate is the user's own.
-	bool isExternalModule = false;
-	std::string filePath = lspUriToPath(uri);
-	if (!filePath.empty()) {
-		std::vector<std::string> installed = Qd::moduleRoots();
-		const char* home = getenv("HOME");
-		installed.erase(std::remove(installed.begin(), installed.end(), home ? std::string(home) + "/quadrate" : ""),
-				installed.end());
-		installed.push_back(Qd::packagesDirectory());
-		std::error_code ec;
-		const std::string canonicalFile = std::filesystem::weakly_canonical(filePath, ec).string();
-		for (const auto& dir : installed) {
-			const std::string installedDir = std::filesystem::weakly_canonical(dir, ec).string();
-			if (!dir.empty() && !ec && canonicalFile.compare(0, installedDir.size() + 1, installedDir + "/") == 0) {
-				isExternalModule = true;
-			}
-		}
-	}
+	const std::string filePath = lspUriToPath(uri);
+	const bool isExternalModule = !filePath.empty() && Qd::isInstalledFile(filePath);
 
 	const bool lint = lintEnabled_ && !isExternalModule && root && !ast.hasErrors();
 	if (!lint) {

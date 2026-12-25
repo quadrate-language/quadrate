@@ -1,5 +1,5 @@
-tests/linter/unused_variables/multiple_unused.qd:6:5: warning: Unused local variable 'unused_three'
-tests/linter/unused_variables/multiple_unused.qd:5:5: warning: Unused local variable 'unused_two'
 tests/linter/unused_variables/multiple_unused.qd:3:5: warning: Unused local variable 'unused_one'
+tests/linter/unused_variables/multiple_unused.qd:5:5: warning: Unused local variable 'unused_two'
+tests/linter/unused_variables/multiple_unused.qd:6:5: warning: Unused local variable 'unused_three'
 
 3 issues found

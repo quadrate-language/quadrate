@@ -126,14 +126,14 @@ test "os::list directory" {
 	tmpdir "/sub2" strings::concat -> sub2
 	sub1 os::mkdir!
 	sub2 os::mkdir!
-	tmpdir os::list! -> count -> entries
+	tmpdir os::list! -> count drop
 	count 2 testing::assert_eq
 	tmpdir os::rmdir!
 }
 
 test "os::list empty directory" {
 	os::mktemp! -> tmpdir
-	tmpdir os::list! -> count -> entries
+	tmpdir os::list! -> count drop
 	count 0 testing::assert_eq
 	tmpdir os::rmdir!
 }
@@ -155,7 +155,7 @@ test "os::exec captures output" {
 }
 
 test "os::exec exit code" {
-	"exit 42" os::exec! -> exitcode -> stdout
+	"exit 42" os::exec! -> exitcode drop
 	exitcode 42 testing::assert_eq
 }
 
@@ -242,7 +242,7 @@ test "os::glob matches files" {
 	"touch " f2 strings::concat os::system drop
 	"touch " f3 strings::concat os::system drop
 
-	tmpdir "/*.txt" strings::concat os::glob! -> count -> entries
+	tmpdir "/*.txt" strings::concat os::glob! -> count drop
 	count 2 testing::assert_eq
 
 	tmpdir os::rmdir!
@@ -259,7 +259,7 @@ test "os::copy onto itself fails and keeps the contents" {
 	file link os::copy ok testing::assert_false
 	link file os::copy ok testing::assert_false
 
-	"cat " file strings::concat os::exec! -> code -> contents
+	"cat " file strings::concat os::exec! drop -> contents
 	contents "keep" testing::assert_eq
 
 	tmpdir os::rmdir!
@@ -275,7 +275,7 @@ test "os::list and os::walk fail on an unreadable directory" {
 
 		locked os::list switch {
 			Ok { drop2 false testing::assert_true }
-			_ { drop2 err -> code -> msg code os::ErrPermission testing::assert_eq }
+			_ { drop2 err -> code drop code os::ErrPermission testing::assert_eq }
 		}
 		locked fn (path:str is_dir:i64 depth:i64 -- ) { drop2 drop } os::walk ok testing::assert_false
 		tmpdir fn (path:str is_dir:i64 depth:i64 -- ) { drop2 drop } os::walk ok testing::assert_false
@@ -289,7 +289,7 @@ test "os::walk goes on when its callback removes a directory" {
 	os::mktemp! -> tmpdir
 	tmpdir "/sub/deep" strings::concat os::mkdir!
 	tmpdir fn (path:str is_dir:i64 depth:i64 -- ) { drop2 os::rmdir! } os::walk!
-	tmpdir os::list! -> count -> entries
+	tmpdir os::list! -> count drop
 	count 0 testing::assert_eq
 	tmpdir os::rmdir!
 }

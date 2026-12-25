@@ -26,18 +26,18 @@ fn main() {
 	// A missing directory is ErrNotFound, not ErrPermission
 	"no_such_dir/x.txt" "data" io::write_file switch {
 		Ok { "wrote?" print nl }
-		_ { err -> code -> msg "write_file" code report }
+		_ { err -> code drop "write_file" code report }
 	}
 	"no_such_dir/x.txt" io::Read io::open switch {
 		Ok { -> g g io::close "opened?" print nl }
-		_ { drop err -> code -> msg "open" code report }
+		_ { drop err -> code drop "open" code report }
 	}
 
 	// A full disk shows when the file is closed; that write used to report success
 	"/dev/full" os::exists if {
 		"/dev/full" "data" io::write_file switch {
 			Ok { "full: ok?" print nl }
-			_ { err -> code -> msg "full" code report }
+			_ { err -> code drop "full" code report }
 		}
 	} else {
 		"full: ErrWrite" print nl

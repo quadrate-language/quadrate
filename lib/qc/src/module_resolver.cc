@@ -227,6 +227,23 @@ namespace Qd {
 		return roots;
 	}
 
+	bool isInstalledFile(const std::string& path) {
+		std::vector<std::string> installed = moduleRoots();
+		const char* home = std::getenv("HOME");
+		std::erase(installed, home ? std::string(home) + "/quadrate" : "");
+		installed.push_back(packagesDirectory());
+		std::error_code ec;
+		const std::string file = fs::weakly_canonical(path, ec).string();
+		if (ec) {
+			return false;
+		}
+		return std::any_of(installed.begin(), installed.end(), [&file](const std::string& directory) {
+			std::error_code dirEc;
+			const std::string prefix = fs::weakly_canonical(directory, dirEc).string() + "/";
+			return !directory.empty() && !dirEc && file.compare(0, prefix.size(), prefix) == 0;
+		});
+	}
+
 	std::vector<std::string> moduleFiles(const std::string& directory) {
 		std::vector<std::string> files;
 		std::error_code ec;

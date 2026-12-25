@@ -21,7 +21,7 @@ fn main() {
 		}
 		_ {
 			drop
-			err -> code -> msg
+			err -> code drop
 			"error " print code print nl
 		}
 	}

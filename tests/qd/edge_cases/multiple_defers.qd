@@ -8,7 +8,7 @@ fn main() {
 	Point {
 		x = 1.0
 		y = 2.0
-	} -> p1
+	} -> _p1
 	defer {
 		"Defer p1" print nl
 	}
@@ -16,7 +16,7 @@ fn main() {
 	Point {
 		x = 3.0
 		y = 4.0
-	} -> p2
+	} -> _p2
 	defer {
 		"Defer p2" print nl
 	}
@@ -24,7 +24,7 @@ fn main() {
 	Point {
 		x = 5.0
 		y = 6.0
-	} -> p3
+	} -> _p3
 	defer {
 		"Defer p3" print nl
 	}

@@ -856,6 +856,10 @@ Variables MUST be stored in function-local allocas and MAY be referenced multipl
 
 **Note**: Each `->` MUST bind exactly one value. Multiple values require multiple `->` operators.
 
+`->` declares a local when the name is new and assigns to it otherwise, so a misspelt assignment
+declares another one. A local that nothing reads is diagnosed: a warning, not an error, so the
+program still compiles. A name starting with `_` is deliberately unused and is not.
+
 ---
 
 ## 5. Syntax and Grammar

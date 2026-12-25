@@ -176,39 +176,39 @@ test "rand::int with max 0 returns 0" {
 // The first draw from this seed is the smallest i64, whose negation is itself.
 test "rand::int and rand::float with the smallest raw value" {
 	-2304153747003006976 rand::with_seed -> rng
-	rng rand::next -> raw -> rng2
+	rng rand::next -> raw drop
 	raw 1 63 bits::shl testing::assert_eq
-	rng 100 rand::int -> n -> rng2
+	rng 100 rand::int -> n drop
 	n 0 testing::assert_eq
-	rng rand::float -> f -> rng2
+	rng rand::float -> f drop
 	f 0.0 == testing::assert_true
 }
 
 // The first draw from this seed is the largest i64, which rounds up to 2^63 as f64.
 test "rand::float with the largest raw value is below 1.0" {
 	6428963211352451637 rand::with_seed -> rng
-	rng rand::next -> raw -> rng2
+	rng rand::next -> raw drop
 	raw 9223372036854775807 testing::assert_eq
-	rng rand::float -> f -> rng2
+	rng rand::float -> f drop
 	f 1.0 < testing::assert_true
 	f 0.9999999999999999 >= testing::assert_true
-	rng 0.0 10.0 rand::float_range -> r -> rng2
+	rng 0.0 10.0 rand::float_range -> r drop
 	r 10.0 < testing::assert_true
 }
 
 // The first draw from this seed is 2^63 - 512, the smallest value that rounds up to 2^63.
 test "rand::float with the smallest raw value that rounds up is below 1.0" {
 	6606015030623963668 rand::with_seed -> rng
-	rng rand::next -> raw -> rng2
+	rng rand::next -> raw drop
 	raw 9223372036854775296 testing::assert_eq
-	rng rand::float -> f -> rng2
+	rng rand::float -> f drop
 	f 1.0 < testing::assert_true
 }
 
 // 2 - 2^-53 is halfway between the largest f64 below 2.0 and 2.0, and rounds to 2.0.
 test "rand::float_range is below max when the sum rounds up" {
 	6428963211352451637 rand::with_seed -> rng
-	rng 1.0 2.0 rand::float_range -> f -> rng2
+	rng 1.0 2.0 rand::float_range -> f drop
 	f 1.0 >= testing::assert_true
 	f 2.0 < testing::assert_true
 }

@@ -33,7 +33,7 @@ test "json::get_string" {
 }
 
 test "json::get_string missing key" {
-	"name" "Alice" make_json_string "missing" json::get_string -> found -> val
+	"name" "Alice" make_json_string "missing" json::get_string -> found drop
 	found testing::assert_false
 }
 
@@ -91,7 +91,7 @@ test "json::get_int" {
 }
 
 test "json::get_int missing key" {
-	"count" 42 make_json_int "missing" json::get_int -> found -> val
+	"count" 42 make_json_int "missing" json::get_int -> found drop
 	found testing::assert_false
 }
 
@@ -138,7 +138,7 @@ test "json::array_get_int" {
 }
 
 test "json::array_get_int out of bounds" {
-	"[10, 20, 30]" 5 json::array_get_int -> found -> val
+	"[10, 20, 30]" 5 json::array_get_int -> found drop
 	found testing::assert_false
 }
 

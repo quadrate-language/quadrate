@@ -19,6 +19,7 @@ qc_sources = files(
 		'src/semantic_validator_combinators.cc',
 		'src/semantic_validator_instructions.cc',
 		'src/module_resolver.cc',
+		'src/unused_locals.cc',
 )
 
 qc_inc = include_directories('include')

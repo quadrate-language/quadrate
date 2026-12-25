@@ -161,6 +161,10 @@ quadc --dump-tokens hello.qd -o /tmp/hello # Show the token stream
 reads `1.5` as `1.5d` in the files named on the command line, but not in the modules they
 import. Integer literals stay `i64` and widen where they meet a `d128`.
 
+`quadc` warns about a parameter or a local that nothing reads, which is what a misspelt
+assignment (`5 -> countr`) makes. Start the name with `_` when it is meant to be unused, or `drop`
+the value.
+
 ## quadfmt
 
 Code formatter that enforces consistent style across your codebase.

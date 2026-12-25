@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`quadc` warns about a local nothing reads (R66)**: `Unused local variable 'countr'`, at the `->` that binds it, and an error with `--werror`. `->` both declares and assigns, so a misspelt assignment made a new local without a word. A read in a nested block, a `defer`, an interpolated string or an anonymous function that captures the local counts; a store to a global is not a local; a name starting with `_` is deliberately unused. A module installed by quadpm or with the toolchain is not reported on. `quadlint` warns by the same rule, so it now also checks `test` blocks and anonymous functions, skips every `_` name rather than `_` alone, and reports in source order.
 - **`var p = null`** declares a `ptr` global that starts empty (`var p:ptr = null` too). `null` was refused as a var initializer, and the initializer is required, so there was no way to write one.
 - **`[n]fn(...)`**: a table of function values, set and called by index. A `[]ptr` holds raw memory only, so this is where one goes.
 - **`math::v3_add`, `v3_sub`, `v3_scale`, `v3_dot`, `v3_cross`, `v3_length`, `v3_length_sq` and `v3_normalize`**: 3D vectors as three f64s on the stack, `( ax ay az bx by bz -- x y z )`. Native code, no allocation: the fast way for inner loops.

@@ -484,6 +484,47 @@ else
 fi
 
 # ===================================================================
+# A local nothing reads is a warning, and an error with --werror
+# ===================================================================
+printf 'fn main() {\n\t0 -> counter\n\t5 -> countr\n\tcounter print nl\n}\n' > typo.qd
+output=$("$QUADC" -r typo.qd 2>&1)
+status=$?
+if [[ $status -eq 0 && "$output" == *"typo.qd:3:4: warning: Unused local variable 'countr'"* &&
+        "$output" != *"'counter'"* ]]; then
+    pass "a misspelt assignment is warned about"
+else
+    fail "a misspelt assignment was not warned about" "$output"
+fi
+rm -f typo_out
+output=$("$QUADC" --werror typo.qd -o typo_out 2>&1)
+status=$?
+if [[ $status -ne 0 && ! -e typo_out && "$output" == *"typo.qd:3:4: error: Unused local variable 'countr'"* ]]; then
+    pass "--werror makes an unused local an error"
+else
+    fail "--werror did not make an unused local an error (exit $status)" "$output"
+fi
+
+# A module of the program's own is warned about; one quadpm installed is not the user's to fix
+mkdir -p own_locals packages/their_locals packages/_namespaces
+printf 'pub fn f( -- r:i64) {\n\t1 -> own\n\t2\n}\n' > own_locals/own_locals.qd
+printf 'pub fn f( -- r:i64) {\n\t1 -> theirs\n\t3\n}\n' > packages/their_locals/their_locals.qd
+ln -s "$PWD/packages/their_locals" packages/_namespaces/their_locals
+printf 'use own_locals\nfn main() {\n\town_locals::f print nl\n}\n' > use_own.qd
+printf 'use their_locals\nfn main() {\n\ttheir_locals::f print nl\n}\n' > use_theirs.qd
+output=$("$QUADC" -r use_own.qd 2>&1)
+if [[ "$output" == *"own_locals.qd:2:4: warning: Unused local variable 'own'"* ]]; then
+    pass "an unused local in the program's own module is warned about"
+else
+    fail "an unused local in the program's own module was not warned about" "$output"
+fi
+output=$(QUADRATE_PATH="$PWD/packages" "$QUADC" --werror -r use_theirs.qd 2>&1)
+if [[ "$output" == "3" ]]; then
+    pass "an unused local in an installed module is not reported"
+else
+    fail "an unused local in an installed module was reported" "$output"
+fi
+
+# ===================================================================
 # --target reaches the clang that links
 # ===================================================================
 # Without it clang linked for the host and rejected the target's object file. A stand-in clang

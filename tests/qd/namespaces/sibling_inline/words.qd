@@ -6,4 +6,4 @@ inline fn dup3(a:i64 b:i64 c:i64 -- a:i64 b:i64 c:i64 a:i64 b:i64 c:i64) { pick 
 inline fn based(n:i64 -- m:i64) { Base + }
 inline fn spread(a:i64 b:i64 c:i64 -- s:i64) { dup3 + + rrot4 drop2 drop }
 inline fn squares(a:i64 b:i64 -- s:i64) { -> b -> a  a a * b b * + }
-inline fn pick_first<T>(x:T y:T -- z:T) { -> y -> x  x }
+inline fn pick_first<T>(x:T y:T -- z:T) { -> _y -> x  x }

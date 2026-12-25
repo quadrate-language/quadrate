@@ -151,7 +151,6 @@ pub fn (d:Deque<T>) pop_front<T>( -- val:T d2:Deque<T>)! {
 
 	d <<data -> Data
 	d <<head -> Head
-	d <<tail -> Tail
 	d <<cap -> Cap
 
 	Data Head mem::AnySize * mem::get_any -> Val
@@ -173,7 +172,6 @@ pub fn (d:Deque<T>) pop_back<T>( -- val:T d2:Deque<T>)! {
 	}
 
 	d <<data -> Data
-	d <<head -> Head
 	d <<tail -> Tail
 	d <<cap -> Cap
 

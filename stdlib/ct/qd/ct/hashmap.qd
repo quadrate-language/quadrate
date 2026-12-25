@@ -149,7 +149,7 @@ def rehash(old_keys:ptr old_values:ptr old_states:ptr old_cap:i64 new_cap:i64 --
 				old_values I mem::AnySize * mem::get_any -> Value
 
 				KeyPtr strings::from_ptr -> Key
-				NewKeys NewStates new_cap Key find_slot -> Found -> Slot
+				NewKeys NewStates new_cap Key find_slot drop -> Slot
 
 				KeyPtr NewKeys Slot 8 * mem::set_ptr
 				Value NewValues Slot mem::AnySize * mem::set_any
@@ -210,7 +210,7 @@ pub def (m:Map<V>) insert<V>(key:str value:V -- m2:Map<V>)! {
 		// character in it was copied short and truncated mid-character.
 		key strings::byte_len -> KLen
 		KLen 1 + mem::alloc? -> KeyBuf
-		key mem::from_string -> TmpLen -> TmpBuf
+		key mem::from_string drop -> TmpBuf
 		KeyBuf TmpBuf KLen mem::copy
 		0 KeyBuf KLen mem::set_byte  // null terminate
 		TmpBuf mem::free
@@ -262,8 +262,8 @@ pub def (m:Map<V>) has<V>(key:str -- exists:i64) {
 	} else {
 		m <<keys -> Keys
 		m <<states -> States
-		Keys States Cap key find_slot -> Found -> Slot
-		// Slot is unused, Found indicates if key exists
+		Keys States Cap key find_slot -> Found drop
+		// Found indicates if key exists
 		Found
 	}
 }

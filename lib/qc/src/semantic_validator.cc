@@ -37,6 +37,7 @@
 #include <quadrate/qc/numeric_literal.h>
 #include <quadrate/qc/semantic_validator.h>
 #include <quadrate/qc/string_literal.h>
+#include <quadrate/qc/unused_locals.h>
 #include <unordered_set>
 
 namespace Qd {
@@ -725,6 +726,7 @@ namespace Qd {
 		}
 		// The `import` blocks stay in scope: a call of an imported function is typed from them
 		typeCheckFunction(root);
+		warnUnusedLocals(root, true);
 
 		mImportedLibraries = savedLibraries;
 		mImportedLibraryFunctions = savedLibraryFunctions;
@@ -734,6 +736,19 @@ namespace Qd {
 			} else {
 				mFunctionSignatures.erase(name);
 			}
+		}
+	}
+
+	void SemanticValidator::warnUnusedLocals(const IAstNode* root, bool imported) {
+		const auto isGlobal = [this](const std::string& name) { return mDefinedGlobalVars.count(name) > 0; };
+		std::vector<UnusedBinding> unused = findUnusedBindings(root, isGlobal);
+		// warnUnusedParams has reported the parameters
+		std::erase_if(unused, [](const UnusedBinding& binding) { return binding.isParameter; });
+		if (unused.empty() || (imported && mFilename && isInstalledFile(mFilename))) {
+			return;
+		}
+		for (const UnusedBinding& binding : unused) {
+			reportWarning(binding.node, ("Unused local variable '" + binding.name + "'").c_str());
 		}
 	}
 
@@ -838,6 +853,7 @@ namespace Qd {
 		// Pass 3b: Type check using function signatures
 		checkGlobalInitializers(program);
 		typeCheckFunction(program);
+		warnUnusedLocals(program, isModuleFile);
 
 		// Pass 3c: Type check merged module functions
 		// Merged modules (local file imports that merge into main namespace) need

@@ -23,18 +23,18 @@ fn main() {
 	// Errors at i=5
 	10 sum_parsed switch {
 		Ok { "sum(0..9): " print print nl }
-		_ { drop err -> c -> m "failed: " print m print nl }
+		_ { drop err drop -> m "failed: " print m print nl }
 	}
 
 	// Completes without hitting bad case (0..4)
 	5 sum_parsed switch {
 		Ok { "sum(0..4): " print print nl }
-		_ { drop err -> c -> m "failed: " print m print nl }
+		_ { drop err drop -> m "failed: " print m print nl }
 	}
 
 	// Errors at i=5 (barely hitting it)
 	6 sum_parsed switch {
 		Ok { "sum(0..5): " print print nl }
-		_ { drop err -> c -> m "failed: " print m print nl }
+		_ { drop err drop -> m "failed: " print m print nl }
 	}
 }

@@ -124,7 +124,7 @@ def set_rehash(old_keys:ptr old_states:ptr old_cap:i64 new_cap:i64 -- new_keys:p
 				old_keys I 8 * mem::get_ptr -> KeyPtr
 
 				KeyPtr strings::from_ptr -> Key
-				NewKeys NewStates new_cap Key set_find_slot -> Found -> Slot
+				NewKeys NewStates new_cap Key set_find_slot drop -> Slot
 
 				KeyPtr NewKeys Slot 8 * mem::set_ptr
 				1 NewStates Slot 8 * mem::set_i64
@@ -177,7 +177,7 @@ pub def (s:Set) add(key:str -- s2:Set)! {
 		// Bytes, not characters -- see the same case in hashmap.qd.
 		key strings::byte_len -> KLen
 		KLen 1 + mem::alloc? -> KeyBuf
-		key mem::from_string -> TmpLen -> TmpBuf
+		key mem::from_string drop -> TmpBuf
 		KeyBuf TmpBuf KLen mem::copy
 		0 KeyBuf KLen mem::set_byte
 		TmpBuf mem::free
@@ -204,7 +204,7 @@ pub def (s:Set) contains(key:str -- exists:i64) {
 	} else {
 		s <<keys -> Keys
 		s <<states -> States
-		Keys States Cap key set_find_slot -> Found -> Slot
+		Keys States Cap key set_find_slot -> Found drop
 		Found
 	}
 }

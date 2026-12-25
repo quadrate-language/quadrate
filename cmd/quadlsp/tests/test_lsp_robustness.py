@@ -638,6 +638,18 @@ class Runner:
             self.check("closing a document clears its diagnostics", session.diagnostics() == [])
             self.check("a closed document is not validated later", session.diagnostics(1) is None)
 
+        # The validator warns about these too, for quadc; here only quadlint's warning is shown
+        quadlint = next((p for p in (Path(self.lsp).parent / "quadlint",
+                                     Path(self.lsp).parent.parent / "quadlint" / "quadlint") if p.exists()), None)
+        if quadlint is None:
+            print("  (skipped: no quadlint beside quadlsp)")
+        else:
+            with Session(self.lsp, {"enabled": True, "path": str(quadlint.resolve())}) as session:
+                session.send(did_open(text="fn main() {\n\t0 -> counter\n\t5 -> countr\n\tcounter print\n}\n"))
+                got = [session.diagnostics(), session.diagnostics()]
+                self.check("an unused local is reported once",
+                           got == [[], ["Unused local variable 'countr'"]], "got %r" % (got,))
+
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)
             (tmp / "tmp").mkdir()

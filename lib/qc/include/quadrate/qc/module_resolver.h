@@ -60,6 +60,10 @@ namespace Qd {
 	/// ~/quadrate, and the system's share/quadrate. Only those that exist.
 	std::vector<std::string> moduleRoots();
 
+	/// Whether a file is a module installed for programs to use, by quadpm or as the standard
+	/// library, rather than the user's own code. ~/quadrate itself is the user's.
+	bool isInstalledFile(const std::string& path);
+
 	/// A module directory's source files: every *.qd but the *_test.qd, sorted
 	std::vector<std::string> moduleFiles(const std::string& directory);
 
