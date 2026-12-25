@@ -48,7 +48,7 @@ calls into libc, so `use io` (and friends) is a compile error. Your own file imp
 operations — `set_byte`/`get_byte`, `set_i64`/`get_i64`, `set_f64`/`get_f64`,
 `set_ptr`/`get_ptr`, the sized `set_i8`…`get_u32` accessors, `copy`, `zero`, `fill`,
 `ptr_add`, `is_null`, `is_not_null`. The allocating half (`alloc`, `realloc`, `free`,
-`to_string`, `from_string`) lives in `libmem.a` and is simply not linked, so reaching for
+`to_string`, `from_string`, `new_slots`) lives in `libmem.a` and is simply not linked, so reaching for
 it is a link error rather than a silent heap dependency.
 
 **Rejected builtins** — `print`, `dump`, `nl`, `panic`,

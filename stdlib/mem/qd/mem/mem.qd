@@ -17,6 +17,7 @@
 /// doccheck: page-setup 0 -> Idx
 /// doccheck: page-setup 4 -> Len
 /// doccheck: page-setup 42 -> Elem
+/// doccheck: page-setup 1 mem::new_slots! -> Storage
 
 /// Allocation failure error code
 pub const ErrAlloc = 2
@@ -28,6 +29,20 @@ pub const ErrInvalidArg = 3
 /// A container over a type parameter sizes its storage with this rather than with `sizeof<T>`,
 /// since one body has to hold every T.
 pub const AnySize = 16
+
+/// Storage for `count` tagged slots (see `set_any`) with a reference count of its own.
+///
+/// A plain `alloc` buffer has to be freed by hand. A struct with a `Slots` field does not: the
+/// field holds a reference like any other, and when the last one goes the slots are cleared and
+/// `base` is freed. Make one with `new_slots` -- a `Slots` literal, or a `clone` of one, frees
+/// nothing. Its owner may reallocate `base`, storing the new address and count back with the
+/// added slots zeroed, and must not `mem::free` it.
+/// @field base ptr The first slot, or null when count is 0
+/// @field count i64 Number of slots, `AnySize` bytes each
+pub struct Slots {
+	base:  ptr
+	count: i64
+}
 
 import "libmem.a" as "mem" {
 	/// Allocate memory.
@@ -146,6 +161,20 @@ import "libmem.a" as "mem" {
 	/// @return value any Stored value
 	/// @example Buf Idx mem::AnySize * mem::get_any -> Elem
 	pub fn get_any(address:ptr offset:i64 -- value:any)
+
+	/// Allocate `count` zeroed slots that are released with the last reference to them.
+	/// Fails with ErrAlloc when there is no memory, ErrInvalidArg on a negative or too large count.
+	/// @param count i64 Number of slots, 0 for none yet
+	/// @return slots Slots Counted storage
+	/// @example 8 mem::new_slots! -> Storage
+	pub fn new_slots(count:i64 -- slots:Slots)!
+
+	/// Whether anything holds these slots besides the one field or local they were read from.
+	/// Pass the value straight from that place: a second name for it is a second holder.
+	/// @param slots Slots Counted storage
+	/// @return shared i64 1 if there is another holder, 0 if not
+	/// @example Storage mem::slots_shared print nl  // 0
+	pub fn slots_shared(slots:Slots -- shared:i64)
 
 	/// Release what the slot holds and zero it.
 	/// @param address ptr Base address

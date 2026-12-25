@@ -435,6 +435,61 @@ TEST(AllocAlignedTest) {
 	destroy_test_context(ctx);
 }
 
+// The slots own what they hold, and give it back with the last reference to them
+TEST(NewSlotsReleaseTest) {
+	qd_context* ctx = create_test_context();
+	qd_push_i(ctx, 4);
+	ASSERT_EQ(usr_mem_new_slots(ctx), 0, "new_slots should succeed");
+
+	qd_stack_element_t elem;
+	qd_stack_pop(ctx->st, &elem);
+	ASSERT_EQ((int)elem.value.i, 1, "new_slots status should be Ok");
+	qd_stack_pop(ctx->st, &elem);
+	ASSERT_EQ(elem.ptr_kind, QD_PTR_STRUCT, "slots should be pushed as a counted struct");
+	void* slots = elem.value.p;
+	void* base = *(void**)slots;
+
+	void* held = qd_struct_alloc(8, NULL);
+	qd_struct_retain(held); // one for the slot, one to look at it with
+	qd_push_struct(ctx, held);
+	qd_push_p(ctx, base);
+	qd_push_i(ctx, 48);
+	usr_mem_set_any(ctx);
+
+	// One holder and the argument's own reference, then two holders
+	qd_struct_retain(slots);
+	qd_push_struct(ctx, slots);
+	usr_mem_slots_shared(ctx);
+	qd_stack_pop(ctx->st, &elem);
+	ASSERT_EQ((int)elem.value.i, 0, "one holder is not shared");
+	qd_struct_retain(slots);
+	qd_struct_retain(slots);
+	qd_push_struct(ctx, slots);
+	usr_mem_slots_shared(ctx);
+	qd_stack_pop(ctx->st, &elem);
+	ASSERT_EQ((int)elem.value.i, 1, "two holders are shared");
+
+	qd_struct_release(slots);
+	ASSERT_EQ((int)atomic_load(&qd_struct_get_header(held)->refcount), 2, "the slots are still held");
+	qd_struct_release(slots);
+	ASSERT_EQ((int)atomic_load(&qd_struct_get_header(held)->refcount), 1, "the last release clears the slots");
+	qd_struct_release(held);
+	destroy_test_context(ctx);
+}
+
+TEST(NewSlotsInvalidCountTest) {
+	qd_context* ctx = create_test_context();
+	const int64_t counts[] = {-1, INT64_MAX};
+	for (size_t i = 0; i < 2; i++) {
+		qd_push_i(ctx, counts[i]);
+		ASSERT(usr_mem_new_slots(ctx) != 0, "a count out of range should fail");
+		qd_stack_element_t status;
+		qd_stack_pop(ctx->st, &status);
+		ASSERT_EQ((int)status.value.i, 3, "and say it is an invalid argument");
+	}
+	destroy_test_context(ctx);
+}
+
 // Main - required for test executable
 int main(void) {
 	return UC_PrintResults();

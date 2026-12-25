@@ -1,19 +1,20 @@
 /// Generic container types: Vec, Map, Set, Queue, Deque and Pair.
 ///
-/// A container is created with a struct literal whose fields are all zero or null; there is no
-/// constructor function, and the first insertion allocates. A method that changes a container
+/// An empty Vec is `ct::Vec<i64> {}`. The other containers are created with a struct literal whose
+/// fields are all zero or null. The first insertion allocates. A method that changes a container
 /// returns it, and that result must be used: chain the next call on it (`10 push! 20 push!`)
-/// or re-bind it (`V 10 push! -> V`). Call `release` on a Vec, Map, Set, Queue or Deque when
-/// done to free its memory.
+/// or re-bind it (`V 10 push! -> V`).
+///
+/// A Vec frees its memory, and gives back its elements, when the last reference to it goes; its
+/// `release` only does so sooner. Call `release` on a Map, Set, Queue or Deque when done: nothing
+/// else frees its memory.
 ///
 /// Example:
 ///   use ct
 ///
 ///   fn main() {
-///   	ct::Vec<i64> { data = null len = 0 cap = 0 }
-///   	10 push! 20 push!
-///   	dup 0 get! print nl                     // 10
-///   	release
+///   	ct::Vec<i64> {} 10 push! 20 push!
+///   	0 get! print nl                         // 10
 ///
 ///   	ct::Map<i64> { keys = null values = null states = null len = 0 cap = 0 }
 ///   	"alice" 42 insert!
@@ -39,7 +40,7 @@
 ///   	unpack swap print " " print print nl    // "42 hello"
 ///   }
 /// doccheck: page-context
-/// doccheck: page-setup ct::Vec<i64> { data = null len = 0 cap = 0 } -> V
+/// doccheck: page-setup ct::Vec<i64> {} -> V
 /// doccheck: page-setup ct::Map<i64> { keys = null values = null states = null len = 0 cap = 0 } -> M
 /// doccheck: page-setup ct::Set { keys = null states = null len = 0 cap = 0 } -> S
 /// doccheck: page-setup ct::Queue<i64> { data = null head = 0 tail = 0 len = 0 cap = 0 } -> Q

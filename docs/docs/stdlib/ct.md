@@ -2,7 +2,7 @@
 
 <!-- doccheck: page-context use ct -->
 
-<!-- doccheck: page-setup ct::Vec<i64> { data = null len = 0 cap = 0 } -> V -->
+<!-- doccheck: page-setup ct::Vec<i64> {} -> V -->
 
 <!-- doccheck: page-setup ct::Map<i64> { keys = null values = null states = null len = 0 cap = 0 } -> M -->
 
@@ -16,11 +16,14 @@
 
 Generic container types: Vec, Map, Set, Queue, Deque and Pair.
 
-A container is created with a struct literal whose fields are all zero or null; there is no
-constructor function, and the first insertion allocates. A method that changes a container
+An empty Vec is `ct::Vec<i64> {}`. The other containers are created with a struct literal whose
+fields are all zero or null. The first insertion allocates. A method that changes a container
 returns it, and that result must be used: chain the next call on it (`10 push! 20 push!`)
-or re-bind it (`V 10 push! -> V`). Call `release` on a Vec, Map, Set, Queue or Deque when
-done to free its memory.
+or re-bind it (`V 10 push! -> V`).
+
+A Vec frees its memory, and gives back its elements, when the last reference to it goes; its
+`release` only does so sooner. Call `release` on a Map, Set, Queue or Deque when done: nothing
+else frees its memory.
 
 **Example:**
 
@@ -28,10 +31,8 @@ done to free its memory.
 use ct
 
 fn main() {
-	ct::Vec<i64> { data = null len = 0 cap = 0 }
-	10 push! 20 push!
-	dup 0 get! print nl                     // 10
-	release
+	ct::Vec<i64> {} 10 push! 20 push!
+	0 get! print nl                         // 10
 
 	ct::Map<i64> { keys = null values = null states = null len = 0 cap = 0 }
 	"alice" 42 insert!
@@ -562,13 +563,13 @@ S "alice" remove! -> S  // re-bind the returned set
 
 ## Vec
 
-Dynamic array (vector) structure.
+Dynamic array (vector) structure. `Vec<T> {}` is an empty one.
 
 ### Struct
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `data` | `ptr` | Pointer to contiguous element storage |
+| `data` | `*Slots` | Element storage (`mem::Slots`), null until the first push |
 | `len` | `i64` | Current number of elements (0 to cap) |
 | `cap` | `i64` | Allocated capacity in elements |
 
@@ -660,7 +661,7 @@ V 42 push! -> V  // re-bind the returned vector
 
 #### `fn` release
 
-Free the vector's memory. IMPORTANT: Always call this when done with a vector to prevent memory leaks. After calling release, the vector should not be used.
+Free the vector's memory now, leaving the vector empty. Optional: the memory is freed anyway when the last reference to the vector goes. Every name for this vector sees it emptied; a `clone` keeps its elements. Releasing twice is harmless, and pushing to a released vector starts it afresh.
 
 **Signature:** `(v:Vec<T>) release<T>()`
 
@@ -674,7 +675,7 @@ V release
 
 #### `fn` reset
 
-Remove all elements, keeping allocated capacity. Useful for reusing a vector without reallocating.
+Remove all elements, keeping allocated capacity. Useful for reusing a vector without reallocating. The one exception is a vector that shares its storage with a `clone`: it leaves the storage to the clone and starts from capacity 0.
 
 **Signature:** `(v:Vec<T>) reset<T>( -- v2:Vec<T>)`
 

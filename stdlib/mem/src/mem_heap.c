@@ -134,6 +134,7 @@ int usr_mem_from_string(qd_context* ctx) {
 // upper half over the tag, and read back as its coefficient: 1.25d came out as 125.
 
 #define MEM_ANY_TAG_OFFSET 8
+#define MEM_ANY_SIZE 16 // mem::AnySize
 
 // The tag is the value's stack type, and for a pointer its kind in the byte above it. The kind
 // used to be dropped, so every element a container read back was a pointer of unknown kind,
@@ -282,4 +283,61 @@ int usr_mem_clear_any(qd_context* ctx) {
 	mem_release_slot(slot);
 	memset(slot, 0, 16);
 	return 0;
+}
+
+// --- Counted slots: tagged slots that go with the last reference to them ---
+
+/** Laid out as the Quadrate struct `Slots`: two fields, each on an 8-byte boundary */
+typedef struct {
+	_Alignas(8) void* base;
+	_Alignas(8) int64_t count;
+} mem_slots_t;
+
+// Runs when the last reference goes, wherever that is: a struct field, a local, a stack slot
+static void slots_destroy(void* data) {
+	mem_slots_t* slots = data;
+	char* base = slots->base;
+	if (base == NULL) {
+		return;
+	}
+	for (int64_t i = 0; i < slots->count; i++) {
+		mem_release_slot(base + (i * MEM_ANY_SIZE));
+	}
+	free(base);
+}
+
+// Stack signature: ( count:i64 -- slots:Slots )!
+int usr_mem_new_slots(qd_context* ctx) {
+	int64_t count;
+	qd_args(ctx, "mem::new_slots", "i", &count);
+	if (count < 0 || count > INT64_MAX / MEM_ANY_SIZE) {
+		return qd_fail(ctx, MEM_ERR_INVALID_ARG, "mem::new_slots: slot count out of range");
+	}
+	mem_slots_t* slots = qd_struct_alloc(sizeof(mem_slots_t), slots_destroy);
+	if (slots == NULL) {
+		return qd_fail(ctx, MEM_ERR_ALLOC, "mem::new_slots: out of memory");
+	}
+	if (count > 0) {
+		slots->base = calloc((size_t)count, MEM_ANY_SIZE);
+		if (slots->base == NULL) {
+			qd_struct_release(slots);
+			return qd_fail(ctx, MEM_ERR_ALLOC, "mem::new_slots: out of memory");
+		}
+		slots->count = count;
+	}
+	qd_push_struct(ctx, slots);
+	return qd_push_i(ctx, MEM_ERR_OK);
+}
+
+// Stack signature: ( slots:Slots -- shared:i64 )
+int usr_mem_slots_shared(qd_context* ctx) {
+	void* slots;
+	qd_args(ctx, "mem::slots_shared", "p", &slots);
+	if (slots == NULL) {
+		return qd_push_i(ctx, 0);
+	}
+	// One reference is the argument's own, one is the place it was read from
+	const size_t holders = atomic_load(&qd_struct_get_header(slots)->refcount);
+	qd_struct_release(slots);
+	return qd_push_i(ctx, holders > 2);
 }

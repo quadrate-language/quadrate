@@ -120,6 +120,121 @@ test "Vec pop all" {
 	v release
 }
 
+struct VecItem {
+	n:     i64
+	label: str
+}
+
+struct VecHolder {
+	v: ct::Vec<str>
+}
+
+def vec_of_two<T>(a:T b:T -- v:ct::Vec<T>)! {
+	ct::Vec<T> {} a push! b push!
+}
+
+// Releases the vector it is given, then drops its own reference to it
+def release_and_drop(v:ct::Vec<str> -- ) {
+	v release
+	v release
+}
+
+test "Vec constructor" {
+	ct::Vec<i64> {} -> v
+	v length 0 testing::assert_eq
+	v capacity 0 testing::assert_eq
+	v is_empty testing::assert_true
+	v 7 push! 8 push! drop
+	v 1 get! 8 testing::assert_eq
+
+	// The element type of a generic function's vector is its caller's
+	"a" "b" vec_of_two! 1 get! "b" testing::assert_eq
+	1.5 2.5 vec_of_two! 0 get! 1.5 testing::assert_eq
+
+}
+
+test "Vec growth keeps counted elements" {
+	ct::Vec<str> {} -> v
+	0 100 1 for i {
+		v i strconv::itoa push! drop
+	}
+	v length 100 testing::assert_eq
+	0 100 1 for i {
+		v i get! i strconv::itoa testing::assert_eq
+	}
+}
+
+test "Vec second name is the same vector" {
+	ct::Vec<str> {} "a" push! -> v
+	v -> w
+	0 20 1 for i {
+		w "x" push! drop
+	}
+	v length 21 testing::assert_eq
+	v 0 "b" set! drop
+	w 0 get! "b" testing::assert_eq
+	v release
+	w length 0 testing::assert_eq
+	w is_empty testing::assert_true
+}
+
+test "Vec clone is a vector of its own" {
+	ct::Vec<str> {} "a" push! "b" push! -> v
+
+	v clone -> c
+	c "c" push! drop
+	c 0 "z" set! drop
+	v length 2 testing::assert_eq
+	v 0 get! "a" testing::assert_eq
+	c length 3 testing::assert_eq
+	c 0 get! "z" testing::assert_eq
+
+	// A pop, a reset and a release each leave the other its elements
+	v clone -> p
+	p pop! drop "b" testing::assert_eq
+	v 1 get! "b" testing::assert_eq
+	p "again" push! drop
+	v 1 get! "b" testing::assert_eq
+	v clone -> r
+	r reset length 0 testing::assert_eq
+	v 0 get! "a" testing::assert_eq
+	v clone -> k
+	v release
+	k 1 get! "b" testing::assert_eq
+	0 20 1 for i {
+		k "more" push! drop
+	}
+	k length 22 testing::assert_eq
+}
+
+test "Vec elements outlive the vector" {
+	ct::Vec<VecItem> {} VecItem { n = 1 label = 1 strconv::itoa } push! -> v
+	v 0 get! -> item
+	v release
+	item <<label "1" testing::assert_eq
+
+	// A vector of vectors, and one in a struct field
+	ct::Vec<ct::Vec<str>> {} "a" "b" vec_of_two! push! -> nested
+	nested 0 get! -> inner
+	nested release
+	inner 1 get! "b" testing::assert_eq
+	VecHolder { v = inner } <<v 0 get! "a" testing::assert_eq
+
+	ct::Vec<[]i64> {} [1 2 3] push! 0 get! len 3 testing::assert_eq
+}
+
+test "Vec release then drop" {
+	ct::Vec<str> {} "a" push! -> v
+	v release_and_drop
+	v length 0 testing::assert_eq
+	v capacity 0 testing::assert_eq
+	// It can be filled again
+	v "b" push! drop
+	v 0 get! "b" testing::assert_eq
+	v release_and_drop
+	ct::Vec<str> {} release
+}
+
 test "Deque basic" {
 	Deque<i64> { data = null len = 0 cap = 0 head = 0 tail = 0 } -> d
 	d 10 push_back! -> d

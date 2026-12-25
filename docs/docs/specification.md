@@ -2571,6 +2571,8 @@ Low-level memory.
   an array (§3.5.1)
 - `set_any`, `get_any`, `clear_any` — a tagged slot that keeps the value's type and owns a
   reference to it (§11.2.2); the way to keep a struct, an array or a string in raw memory
+- `new_slots!`, `slots_shared` — tagged slots in a counted `Slots` struct, which MUST be cleared
+  and freed when the last reference to it is released
 - `copy`, `zero`, `fill`
 
 ### 13.9 decimal
@@ -2596,7 +2598,8 @@ The `decimal` module: IEEE 754-2008 decimal128 operations on `d128` beyond the o
 - `bits` - Bit manipulation utilities
 - `bytes` - Byte buffer operations
 - `crypto` - Cryptographic hashes (SHA-256, SHA-512, MD5, CRC32)
-- `ct` - Generic containers (Vec, Map, Set, Queue, Deque)
+- `ct` - Generic containers (Vec, Map, Set, Queue, Deque). A `Vec` MUST release its elements and
+  its memory with the last reference to it; the others need an explicit `release`
 - `error` - Errors as values: the `Error` struct, holding a failure's message and code
 - `flag` - Command-line flag parsing
 - `fuzzy` - Fuzzy string matching (Levenshtein distance)

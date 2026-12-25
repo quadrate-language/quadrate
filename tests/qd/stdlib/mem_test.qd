@@ -231,3 +231,32 @@ test "mem::to_string and from_string keep a NUL byte" {
 	buf 2 mem::get_byte 98 testing::assert_eq
 	buf mem::free
 }
+
+struct SlotsOwner {
+	slots: *mem::Slots
+}
+
+test "mem::new_slots goes with its last reference" {
+	SlotsOwner { slots = 4 mem::new_slots! } -> a
+	a <<slots <<count 4 testing::assert_eq
+	"held" a <<slots <<base mem::AnySize mem::set_any
+	a <<slots <<base mem::AnySize mem::get_any "held" testing::assert_eq
+	a <<slots <<base 0 mem::get_any 0 testing::assert_eq
+
+	a <<slots mem::slots_shared 0 testing::assert_eq
+	a clone -> b
+	a <<slots mem::slots_shared 1 testing::assert_eq
+	a null >>slots drop
+	b <<slots mem::slots_shared 0 testing::assert_eq
+	b <<slots <<base mem::AnySize mem::get_any "held" testing::assert_eq
+
+	0 mem::new_slots! <<base null == testing::assert_true
+}
+
+test "mem::new_slots refuses a negative count" {
+	-1 mem::new_slots switch {
+		Ok { drop 0 testing::assert_true }
+		mem::ErrInvalidArg { drop err drop drop }
+		_ { drop err drop drop 0 testing::assert_true }
+	}
+}

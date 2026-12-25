@@ -10,9 +10,10 @@
 //
 // ## Creating a Vector
 //
-// Create an empty vector with zero initialization:
+// Every field has a default, so an empty literal is the constructor. It names the element type,
+// which nothing else about an empty vector could give:
 //
-//     Vec<i64> { data = null len = 0 cap = 0 } -> V
+//     Vec<i64> {} -> V
 //
 // ## Basic Operations
 //
@@ -35,20 +36,61 @@
 //
 // ## Memory Management
 //
-// Always call release when done to free memory:
+// The vector's memory goes with the last reference to it, elements included. `release` frees it
+// sooner:
 //
 //     V release
+//
+// A second name for a vector (`V -> W`) is the same vector. `V clone` is a vector of its own: the
+// two share storage until one is written to.
 
 use mem
 
-/// Dynamic array (vector) structure.
-/// @field data ptr Pointer to contiguous element storage
+/// Dynamic array (vector) structure. `Vec<T> {}` is an empty one.
+/// @field data *Slots Element storage (`mem::Slots`), null until the first push
 /// @field len i64 Current number of elements (0 to cap)
 /// @field cap i64 Allocated capacity in elements
 pub struct Vec<T> {
-	data: ptr
-	len:  i64
-	cap:  i64
+	data: *mem::Slots = null
+	len:  i64 = 0
+	cap:  i64 = 0
+}
+
+// Storage of this vector's own with room for need elements, stored in the vector: a `clone`
+// shares the storage until one of the two writes, and the writer then takes a copy. Growing
+// storage that nothing else holds keeps the elements where they are, or moves them as they are.
+def (v:Vec<T>) reserve<T>(need:i64 -- )! {
+	v <<cap -> Cap
+	need Cap > if {
+		Cap 0 == if { 8 } else { Cap 2 * } -> Cap
+	}
+
+	v <<data null == if {
+		v Cap mem::new_slots? >>data Cap >>cap drop
+		return
+	}
+
+	// Asked before Data names the storage: a local is a holder too
+	v <<data mem::slots_shared -> Shared
+	v <<data -> Data
+	Shared if {
+		v <<len -> Len
+		Cap mem::new_slots? -> Fresh
+		0 Len 1 for i {
+			Data <<base i mem::AnySize * mem::get_any Fresh <<base i mem::AnySize * mem::set_any
+		}
+		v Fresh >>data Cap >>cap drop
+	} else {
+		Data <<count -> Old
+		Cap Old > if {
+			Data <<base Cap mem::AnySize * mem::realloc? -> Base
+			// The new slots are zeroed: set_any releases what a slot held, and a zeroed one
+			// holds nothing
+			Base Old mem::AnySize * mem::ptr_add Cap Old - mem::AnySize * mem::zero
+			Data Base >>base Cap >>count drop
+			v Cap >>cap drop
+		}
+	}
 }
 
 /// Push an element to the end of the vector.
@@ -57,27 +99,14 @@ pub struct Vec<T> {
 /// @example V 42 push! -> V  // re-bind the returned vector
 pub def (v:Vec<T>) push<T>(elem:T -- v2:Vec<T>)! {
 	v <<len -> Len
-	v <<cap -> Cap
-	v <<data -> Data
-
-	// Grow capacity if full. The new slots are zeroed: set_any reads the slot it is about to
-	// overwrite to release what was there, and a zeroed slot reads as the integer 0, which
-	// holds nothing.
-	Len Cap >= if {
-		Cap 0 == if { 8 } else { Cap 2 * } -> NewCap
-		Data NewCap mem::AnySize * mem::realloc? -> Data
-		Data Cap mem::AnySize * mem::ptr_add NewCap Cap - mem::AnySize * mem::zero
-		NewCap -> Cap
+	Len v <<cap >= v <<data mem::slots_shared or if {
+		v Len 1 + reserve?
 	}
+	elem v <<data <<base Len mem::AnySize * mem::set_any
 
-	// Store element at end
-	elem Data Len mem::AnySize * mem::set_any
-
-	// Written through the receiver, and the receiver is what comes back. A Vec is a reference
-	// (3.2.1), so returning a *new* struct over the same buffer left every earlier copy live
-	// and pointing at a buffer the next grow reallocates and `release` frees: a use-after-free
-	// and a double-free reachable without touching `mem`.
-	v Data >>data Cap >>cap Len 1 + >>len
+	// Written through the receiver, and the receiver is what comes back: a Vec is a reference
+	// (3.2.1), and every name for this one has to see the new length.
+	v Len 1 + >>len
 }
 
 /// Pop and return the last element.
@@ -86,15 +115,19 @@ pub def (v:Vec<T>) push<T>(elem:T -- v2:Vec<T>)! {
 /// @example V pop! -> Elem V2
 pub fn (v:Vec<T>) pop<T>( -- elem:T v2:Vec<T>)! {
 	v <<len -> Len
-	v <<data -> Data
 
 	Len 0 <= if {
 		"pop: vector is empty" 1 panic
 	}
 
 	// Get last element, then let the slot go: the element that came off is the caller's now.
-	Data Len 1 - mem::AnySize * mem::get_any -> Elem
-	Data Len 1 - mem::AnySize * mem::clear_any
+	// Storage a `clone` shares still has that element in the other vector, so it stays there.
+	v <<data mem::slots_shared -> Shared
+	v <<data <<base -> Base
+	Base Len 1 - mem::AnySize * mem::get_any -> Elem
+	Shared 0 == if {
+		Base Len 1 - mem::AnySize * mem::clear_any
+	}
 
 	Elem
 	v Len 1 - >>len
@@ -104,14 +137,11 @@ pub fn (v:Vec<T>) pop<T>( -- elem:T v2:Vec<T>)! {
 /// Panics if index is out of bounds (< 0 or >= len).
 /// @example V 0 get! -> First
 pub def (v:Vec<T>) get<T>(idx:i64 -- elem:T)! {
-	v <<len -> Len
-	v <<data -> Data
-
-	idx 0 < idx Len >= or if {
+	idx 0 < idx v <<len >= or if {
 		"get: index out of bounds" 1 panic
 	}
 
-	Data idx mem::AnySize * mem::get_any
+	v <<data <<base idx mem::AnySize * mem::get_any
 }
 
 /// Set element at index.
@@ -119,14 +149,14 @@ pub def (v:Vec<T>) get<T>(idx:i64 -- elem:T)! {
 /// Returns the updated vector which must be captured.
 /// @example V 0 100 set! -> V  // re-bind the returned vector
 pub def (v:Vec<T>) set<T>(idx:i64 elem:T -- v2:Vec<T>)! {
-	v <<len -> Len
-	v <<data -> Data
-
-	idx 0 < idx Len >= or if {
+	idx 0 < idx v <<len >= or if {
 		"set: index out of bounds" 1 panic
 	}
 
-	elem Data idx mem::AnySize * mem::set_any
+	v <<data mem::slots_shared if {
+		v v <<len reserve?
+	}
+	elem v <<data <<base idx mem::AnySize * mem::set_any
 
 	v
 }
@@ -152,34 +182,29 @@ pub fn (v:Vec<T>) is_empty<T>( -- b:i64) {
 }
 
 /// Remove all elements, keeping allocated capacity.
-/// Useful for reusing a vector without reallocating.
+/// Useful for reusing a vector without reallocating. The one exception is a vector that shares
+/// its storage with a `clone`: it leaves the storage to the clone and starts from capacity 0.
 /// @example V reset -> V  // re-bind the returned vector
 pub fn (v:Vec<T>) reset<T>( -- v2:Vec<T>) {
-	v <<len -> Len
-	v <<data -> Data
-	// Let go of every element: the slots are about to be reused, and a string or a struct in
-	// one is the vector's to release.
-	0 Len 1 for i {
-		Data i mem::AnySize * mem::clear_any
+	v <<data mem::slots_shared if {
+		// The elements are a `clone`'s as well: leave it the storage and start without
+		v null >>data 0 >>cap drop
+	} else {
+		// Let go of every element: the slots are about to be reused, and a string or a struct
+		// in one is the vector's to release.
+		v <<len -> Len
+		0 Len 1 for i {
+			v <<data <<base i mem::AnySize * mem::clear_any
+		}
 	}
 	v 0 >>len
 }
 
-/// Free the vector's memory.
-/// IMPORTANT: Always call this when done with a vector
-/// to prevent memory leaks. After calling release,
-/// the vector should not be used.
+/// Free the vector's memory now, leaving the vector empty.
+/// Optional: the memory is freed anyway when the last reference to the vector goes. Every name
+/// for this vector sees it emptied; a `clone` keeps its elements. Releasing twice is harmless,
+/// and pushing to a released vector starts it afresh.
 /// @example V release
 pub fn (v:Vec<T>) release<T>() {
-	v <<data -> Data
-	v <<len -> Len
-	Data 0 != if {
-		0 Len 1 for i {
-			Data i mem::AnySize * mem::clear_any
-		}
-		Data mem::free
-	}
-	// Cleared so a second `release` is a no-op rather than a double free: nothing stops a
-	// caller holding two names for one container, and the freed buffer is what both hold.
 	v null >>data 0 >>len 0 >>cap drop
 }

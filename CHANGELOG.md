@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`ct::Vec<i64> {}` creates an empty vector, and a vector frees itself.** Its fields have defaults, so the literal no longer has to spell out `data = null len = 0 cap = 0`, which still compiles. The storage and the elements go when the last reference to the vector does; `release` is optional, frees them sooner, and is harmless before the vector is dropped. Creating and dropping 300,000 small vectors peaked at 40 MB and now peaks at 1.5 MB. `ct::Map`, `Set`, `Queue` and `Deque` still need `release`.
+- **`mem::new_slots` and `mem::slots_shared`**: storage for `set_any` slots in a counted `mem::Slots` struct, cleared and freed with the last reference to it, for a container that needs no `release`. `ct::Vec` is built on it.
 - **`quadc` warns about a local nothing reads (R66)**: `Unused local variable 'countr'`, at the `->` that binds it, and an error with `--werror`. `->` both declares and assigns, so a misspelt assignment made a new local without a word. A read in a nested block, a `defer`, an interpolated string or an anonymous function that captures the local counts; a store to a global is not a local; a name starting with `_` is deliberately unused. A module installed by quadpm or with the toolchain is not reported on. `quadlint` warns by the same rule, so it now also checks `test` blocks and anonymous functions, skips every `_` name rather than `_` alone, and reports in source order.
 - **`var p = null`** declares a `ptr` global that starts empty (`var p:ptr = null` too). `null` was refused as a var initializer, and the initializer is required, so there was no way to write one.
 - **`[n]fn(...)`**: a table of function values, set and called by index. A `[]ptr` holds raw memory only, so this is where one goes.
@@ -77,6 +79,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **`ct::Vec`'s `data` field is a `*mem::Slots`, not a `ptr`.** Code that read the buffer through `<<data` reads `<<data <<base`.
 - **Breaking: a method cannot take the name of a builtin that callers rely on.** `fn (a:A) drop( -- )` is a compile error at the declaration, in a program or an imported module, and so is `dup`, `print`, `free`, `clone` and every other builtin but those that mean nothing on a struct: `len`, `neg`, `nth`, `set`, `append`, `all`, `any`, `each`, `filter`, `find`, `fold`, `index`, `map` and `scan`. Even those are refused when the number of inputs would put the receiver where a struct may already be, as in a method `append` with no inputs, which `arr elem append` would have run (R51).
 - **Breaking: `free` on `sb::StringBuilder`, `log::Logger` and `thread`'s `Mutex`, `Channel`, `WaitGroup`, `Once`, `Barrier` and `RwLock` is `release`**, as in `ct` and `crypto`. `sb::free` and `log::free` are errors now, but **`m free` still compiles**: it is the builtin, which releases the struct and not the lock, buffer or logger behind it, so search for it when upgrading.
 - **`regex::compile` and `regex::is_match` are fallible**, and fail with `regex::ErrSyntax` on a malformed pattern. They ignored the rest of it: `a**b` compiled as `a*`, and an unclosed `(` or `[` was accepted. Callers now write `regex::compile!`, or `?`, or check `ok`.
@@ -183,6 +186,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A `clone` of a `ct::Vec` could use freed memory.** The two shared one buffer that each reallocated and freed as its own. They still share it, counted, until one of them is written to, and the writer then takes a copy; releasing one leaves the other its elements.
 - **`len`, `nth`, `set` and `append` took a struct or a function value for an array.** They read its memory as an array header: `P len` on a struct crashed, and `len` on a `ct::Vec` gave its capacity. So did the combinators that walk an array, such as `each` and `any`. All are now compile errors, and `len` on a container points to its `length` method.
 - **A struct elsewhere on the stack no longer breaks a builtin its type has a method for.** With a `StringBuilder` under them, `[1 2] 3 append` was an error asking for the receiver, because the type has an `append`. The name is the method's only with the receiver in its place.
 - **A module that another module uses and that does not exist is reported as missing.** With `use en` in `cfg/module.qd` and no `en` to be found, cfg was checked first, and the error could be about a type, such as `expects []i64, but got []any`. The specification and the guide also said that a module's `use` looks beside the module's own file; it looks in the program's directory, so that a name means one module throughout a program, and they now say so.

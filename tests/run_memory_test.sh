@@ -268,6 +268,40 @@ fn main(--) {
 	acc print nl
 }' 20000 4096
 
+# A Vec nobody releases. Its storage is counted, so it goes with the last reference, and what
+# the elements hold goes with it: on its own, as a clone that took a copy, nested, and released
+# by hand before it is dropped.
+check_flat "vec_without_release" 'use ct
+use strconv
+
+struct Item {
+	n:     i64
+	label: str
+}
+
+fn round( -- n:i64) {
+	ct::Vec<str> {} -> v
+	ct::Vec<Item> {} -> vi
+	0 20 1 for i {
+		v i strconv::itoa push! drop
+		vi Item { n = i label = i strconv::itoa } push! drop
+	}
+	v clone -> shared
+	v clone "own" push! -> copied
+	v pop! drop drop
+	ct::Vec<ct::Vec<str>> {} copied push! -> nested
+	shared release
+	v length vi length + nested 0 get! length +
+}
+
+fn main(--) {
+	0 -> acc
+	0 @N@ 1 for i {
+		round acc + -> acc
+	}
+	acc print nl
+}' 20000 4096
+
 # The places that hold a reference, one program each: an array, a closure's captured block, a
 # deferred block, a generic struct field and a plain string field overwritten in a loop.
 # Specification 11.2.2 states the contract they share; this is what checks they all keep it.

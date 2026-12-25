@@ -152,11 +152,11 @@ enough to be inlined here.
       The receiver mentions `T` to the left of the `<T>` that introduces it. Nothing else in
       the grammar reads right-to-left like this.
 
-- [ ] **R71 -- `ct::Vec` has no constructor and requires manual release.** Callers write
-      `Vec<i64> { data = null len = 0 cap = 0 }` by hand and must remember `release`, in a
-      language whose §11 promises automatic reference counting. A `Vec<T> new` plus a
-      destructor would remove both. `release` is idempotent now, so releasing twice is a no-op
-      rather than a double free, but nothing stops a caller forgetting it entirely.
+- [ ] **R71 -- `ct::Map`, `Set`, `Queue` and `Deque` have no constructor and require manual
+      release.** Done for `ct::Vec`: `Vec<i64> {}` constructs, and the storage is a counted
+      `mem::Slots` that goes with the last reference. `Queue` and `Deque` keep their elements in
+      tagged slots as `Vec` did, so the same field type fits; `Map` and `Set` also hold raw key
+      copies and a state array, which `Slots` does not cover as they are.
 
 ## Specification
 

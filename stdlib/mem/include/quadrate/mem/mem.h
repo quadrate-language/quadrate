@@ -13,6 +13,15 @@ int usr_mem_alloc(qd_context* ctx);
 int usr_mem_realloc(qd_context* ctx);
 int usr_mem_alloc_aligned(qd_context* ctx);
 
+// Tagged slots: a value of any type, with its type
+int usr_mem_set_any(qd_context* ctx);
+int usr_mem_get_any(qd_context* ctx);
+int usr_mem_clear_any(qd_context* ctx);
+
+// Tagged slots with a reference count of their own, cleared and freed with the last reference
+int usr_mem_new_slots(qd_context* ctx);
+int usr_mem_slots_shared(qd_context* ctx);
+
 // Byte operations
 int usr_mem_set_byte(qd_context* ctx);
 int usr_mem_get_byte(qd_context* ctx);
