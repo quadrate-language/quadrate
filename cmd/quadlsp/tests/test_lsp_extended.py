@@ -6,8 +6,10 @@ Bad framing, unknown methods and huge documents are in test_lsp_robustness.py.
 """
 
 import json
+import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 # Only a hung server should reach this: a busy machine can take seconds to start one.
@@ -112,6 +114,31 @@ class ExtendedLSPTester:
         """The diagnostics list of each publishDiagnostics sent for uri, in order"""
         return [r["params"]["diagnostics"] for r in responses
                 if r.get("method") == "textDocument/publishDiagnostics" and r["params"]["uri"] == uri]
+
+    def test_unset_env_constant(self):
+        """env() of an unset variable is no error, in the document, a sibling or a module"""
+        print("\n=== Testing env() Of An Unset Variable ===")
+
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "envmod"))
+            for name, constant in (("envmod/module.qd", "KEY"), ("sibling.qd", "SIB")):
+                with open(os.path.join(root, name), "w") as f:
+                    f.write(f'pub const {constant} = env("QD_TEST_UNSET")\n')
+            uri = f"file://{root}/main.qd"
+            text = ('use envmod\n\nconst A = env("QD_TEST_UNSET")\n\nfn main() {\n'
+                    '\tA print\n\tSIB print\n\tenvmod::KEY print\n}\n')
+            with open(os.path.join(root, "main.qd"), "w") as f:
+                f.write(text)
+            responses = self.survives([
+                did_open(uri, text),
+                {"jsonrpc": "2.0", "id": 2, "method": "textDocument/hover", "params": {
+                    "textDocument": {"uri": uri}, "position": {"line": 7, "character": 10}}},
+                {"jsonrpc": "2.0", "id": 3, "method": "shutdown"},
+                {"jsonrpc": "2.0", "method": "exit"}], "Server handles the document")
+            published = self.published(responses, uri)
+            self.assert_test(bool(published) and not any(published), f"No diagnostics: {published}")
+            hover = next((r.get("result") for r in responses if r.get("id") == 2), None)
+            self.assert_test('env("QD_TEST_UNSET")' in str(hover), f"Hover finds the module's constant: {hover}")
 
     def test_initialize_twice(self):
         """Test calling initialize twice"""
@@ -411,6 +438,7 @@ class ExtendedLSPTester:
 
         # Protocol tests
         self.test_initialize_twice()
+        self.test_unset_env_constant()
         self.test_request_without_id()
 
         # Completion tests

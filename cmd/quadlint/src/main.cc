@@ -254,6 +254,7 @@ public:
 		try {
 			std::string source = qdcli::readFile(path);
 			Ast ast;
+			ast.setAllowUnsetEnv(true);
 			IAstNode* root = ast.generate(source.c_str(), false, path.c_str());
 			if (root && !ast.hasErrors()) {
 				symbols = std::make_unique<FileSymbols>(collectFileSymbols(root));
@@ -1001,6 +1002,7 @@ std::vector<LintIssue> lintFile(
 		// Read and parse file
 		std::string source = qdcli::readFile(filename);
 		Ast ast;
+		ast.setAllowUnsetEnv(true);
 		IAstNode* root = ast.generate(source.c_str(), false, filename.c_str());
 
 		if (!root || ast.hasErrors()) {

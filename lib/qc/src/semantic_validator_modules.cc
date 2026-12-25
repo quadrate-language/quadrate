@@ -268,6 +268,7 @@ namespace Qd {
 
 		// Parse the module file to AST - use unique_ptr so we can cache it
 		auto moduleAst = std::make_unique<Ast>();
+		moduleAst->setAllowUnsetEnv(mAllowUnsetEnv);
 		IAstNode* moduleAstRoot = moduleAst->generate(source.c_str(), false, filePath.c_str());
 		printTiming("astGenerate");
 		if (!moduleAstRoot) {

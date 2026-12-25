@@ -706,6 +706,7 @@ static Module parseModule(const std::string& path) {
 	DocIndex docs = collectDocs(content);
 
 	Qd::Ast ast;
+	ast.setAllowUnsetEnv(true);
 	Qd::IAstNode* root = ast.generate(content.c_str(), false, path.c_str());
 	if (!root) {
 		return mod;

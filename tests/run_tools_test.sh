@@ -251,6 +251,15 @@ expect_contains "a literal constant keeps its value" \
                 "<code>Limit</code> = <code>42</code>" cat "$WORK_DIR/docsenv/envconst.html"
 expect_not_contains "an env() value is not published" "hunter2" cat "$WORK_DIR/docsenv/envconst.html"
 
+# Nor does the page depend on the variable being set.
+mkdir -p "$WORK_DIR/src/envunset"
+printf '/// Key\npub const Key = env("QD_TEST_UNSET")\n' > "$WORK_DIR/src/envunset/module.qd"
+expect_not_contains "env() of an unset variable is no parse warning" "warning" \
+                "$QUADDOC" -o "$WORK_DIR/docsenv" "$WORK_DIR/src/envunset"
+expect_contains "env() of an unset variable is documented" \
+                "<code>Key</code> = <code>env(&quot;QD_TEST_UNSET&quot;)</code>" \
+                cat "$WORK_DIR/docsenv/envunset.html"
+
 # A file that does not parse is reported rather than published half-empty.
 mkdir -p "$WORK_DIR/src/broken"
 printf '/// Broken.\n\npub def ok(x:i64 -- y:i64) {\n\tx\n}\n\npub fn bad(  {\n' \
@@ -652,6 +661,15 @@ out=$("$QUADC" "$WORK_DIR/env.qd" -o "$WORK_DIR/env" 2>&1 || true)
 if [[ "$out" == *"'QUADFMT_TEST_UNSET' is not set and no default"* ]]; then
     pass "quadc reports env() of an unset variable"; else
     fail "quadc reports env() of an unset variable" "got '$out'"; fi
+
+# quadlint lints such a file, and reads the calls in a sibling that has one
+mkdir -p "$WORK_DIR/lintenv"
+printf 'const A = env("QD_TEST_UNSET")\n\nfn unused() {\n}\n\nfn helper() {\n}\n' > "$WORK_DIR/lintenv/a.qd"
+printf 'const B = env("QD_TEST_UNSET")\n\nfn main() {\n\thelper\n}\n' > "$WORK_DIR/lintenv/b.qd"
+out=$("$QUADLINT" "$WORK_DIR/lintenv/a.qd" 2>&1 || true)
+if [[ "$out" == *"'unused'"* && "$out" != *"QD_TEST_UNSET"* && "$out" != *"'helper'"* ]]; then
+    pass "quadlint lints a file with env() of an unset variable"; else
+    fail "quadlint lints a file with env() of an unset variable" "got '$out'"; fi
 
 # An editor replaces its buffer with our stdout, so unparseable input must come
 # back unchanged rather than as nothing.

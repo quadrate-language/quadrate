@@ -318,7 +318,7 @@ void QuadrateLSP::handleCompletion(const std::string& id, const std::string& uri
 	}
 
 	// What is being completed is usually not finished, so the parse is used as far as it got
-	Qd::Ast ast;
+	SourceAst ast;
 	Qd::IAstNode* root = documentText.empty() ? nullptr : ast.generate(documentText.c_str(), false, nullptr);
 
 	json_t* items = json_array();
@@ -735,7 +735,7 @@ StructInfo lspMakeStructInfo(const Qd::AstNodeStructDeclaration* structNode) {
 std::vector<FunctionInfo> QuadrateLSP::extractModuleFunctions(const std::string& modulePath) {
 	std::vector<FunctionInfo> functions;
 
-	Qd::Ast ast;
+	SourceAst ast;
 	Qd::IAstNode* root = lspParseModuleFile(modulePath, ast);
 	if (!root) {
 		return functions;
@@ -774,7 +774,7 @@ std::vector<FunctionInfo> QuadrateLSP::extractModuleFunctions(const std::string&
 std::vector<StructInfo> QuadrateLSP::extractModuleStructs(const std::string& modulePath) {
 	std::vector<StructInfo> structs;
 
-	Qd::Ast ast;
+	SourceAst ast;
 	Qd::IAstNode* root = lspParseModuleFile(modulePath, ast);
 	if (!root) {
 		return structs;
@@ -801,7 +801,7 @@ std::vector<StructInfo> QuadrateLSP::extractModuleStructs(const std::string& mod
 std::vector<ConstantInfo> QuadrateLSP::extractModuleConstants(const std::string& modulePath) {
 	std::vector<ConstantInfo> constants;
 
-	Qd::Ast ast;
+	SourceAst ast;
 	Qd::IAstNode* root = lspParseModuleFile(modulePath, ast);
 	if (!root) {
 		return constants;

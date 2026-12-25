@@ -582,6 +582,7 @@ namespace Qd {
 
 				// Parse and collect definitions only (no signature analysis yet)
 				auto moduleAst = std::make_unique<Ast>();
+				moduleAst->setAllowUnsetEnv(mAllowUnsetEnv);
 				IAstNode* moduleAstRoot = moduleAst->generate(source.c_str(), false, siblingFile.c_str());
 				if (!moduleAstRoot) {
 					continue;

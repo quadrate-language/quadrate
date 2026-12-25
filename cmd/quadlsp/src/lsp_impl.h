@@ -105,10 +105,19 @@ FunctionInfo lspMakeImportedFunctionInfo(const Qd::ImportedFunction& func, const
 // signature and 0-based line
 StructInfo lspMakeStructInfo(const Qd::AstNodeStructDeclaration* structNode);
 
+// The Ast the server parses with. What it says about a file must not depend on the environment
+// the editor was started in, so `env("X")` with X unset is no error, in diagnostics either.
+class SourceAst : public Qd::Ast {
+public:
+	SourceAst() {
+		setAllowUnsetEnv(true);
+	}
+};
+
 // Read a module file from disk (regular files only, via qdcli::readFile) and parse it into
 // `ast`. Returns the PROGRAM root, or nullptr if the file cannot be read or has parse errors.
 // The source text is stored in `text` when given, for mapping nodes back to positions.
-Qd::IAstNode* lspParseModuleFile(const std::string& path, Qd::Ast& ast, std::string* text = nullptr);
+Qd::IAstNode* lspParseModuleFile(const std::string& path, SourceAst& ast, std::string* text = nullptr);
 
 // Where a symbol's name is spelled in a document, as a byte range on one line
 struct NameOccurrence {

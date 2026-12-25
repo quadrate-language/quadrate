@@ -617,7 +617,7 @@ json_t* QuadrateLSP::findGlobalInOtherFile(const std::string& uri, const std::st
 		if (text.find(name) == std::string::npos) { // Spares parsing most files
 			continue;
 		}
-		Qd::Ast ast;
+		SourceAst ast;
 		Qd::IAstNode* root = ast.generate(text.c_str(), false, nullptr);
 		if (Qd::IAstNode* var = root ? findGlobalVar(root, name) : nullptr) {
 			return makeNameLocation(otherUri, text, var, name);
@@ -990,7 +990,7 @@ json_t* QuadrateLSP::findDefinitionInModule(
 	// Search all files for the symbol
 	for (const auto& searchPath : filesToSearch) {
 		std::string moduleText;
-		Qd::Ast ast;
+		SourceAst ast;
 		Qd::IAstNode* root = lspParseModuleFile(searchPath, ast, &moduleText);
 		if (!root) {
 			continue;
@@ -1054,7 +1054,7 @@ json_t* QuadrateLSP::findDefinitionInModule(
 
 json_t* QuadrateLSP::findMethodInModule(const std::string& modulePath, const std::string& methodName) {
 	std::string moduleText;
-	Qd::Ast ast;
+	SourceAst ast;
 	Qd::IAstNode* root = lspParseModuleFile(modulePath, ast, &moduleText);
 	if (!root) {
 		return json_null();
@@ -1307,7 +1307,7 @@ json_t* QuadrateLSP::handleFieldAccessDefinition(
 			std::string modulePath = resolveModulePath(moduleName, sourceDir);
 			if (!modulePath.empty()) {
 				std::string moduleContent;
-				Qd::Ast moduleAst;
+				SourceAst moduleAst;
 				Qd::IAstNode* moduleRoot = lspParseModuleFile(modulePath, moduleAst, &moduleContent);
 				if (moduleRoot) {
 					// Find the struct in the module
@@ -1381,7 +1381,7 @@ json_t* QuadrateLSP::handleFieldAccessDefinition(
 					for (const auto& entry : std::filesystem::directory_iterator(sourceDir)) {
 						if (entry.path().extension() == ".qd" &&
 								entry.path().string() != lspUriToPath(uri)) { // Skip current file
-							Qd::Ast fileAst;
+							SourceAst fileAst;
 							Qd::IAstNode* fileRoot = lspParseModuleFile(entry.path().string(), fileAst);
 							if (fileRoot) {
 								std::string fileUri = lspPathToUri(entry.path().string());
@@ -1446,7 +1446,7 @@ void QuadrateLSP::handleDefinition(const std::string& id, const std::string& uri
 
 		if (!word.empty()) {
 			// Parse the document
-			Qd::Ast ast;
+			SourceAst ast;
 			Qd::IAstNode* root = ast.generate(documentText.c_str(), false, nullptr);
 
 			// Note: We proceed even with AST errors for some lookups (like imported module methods)
@@ -1703,7 +1703,7 @@ void QuadrateLSP::handleFoldingRange(const std::string& id, const std::string& u
 
 	if (!documentText.empty()) {
 		// Parse the document
-		Qd::Ast ast;
+		SourceAst ast;
 		Qd::IAstNode* root = ast.generate(documentText.c_str(), false, nullptr);
 
 		if (root && !ast.hasErrors() && root->type() == Qd::IAstNode::Type::PROGRAM) {
@@ -1827,7 +1827,7 @@ void QuadrateLSP::handleDocumentHighlight(
 
 	std::string word = documentText.empty() ? "" : getWordAtPosition(documentText, line, character);
 	if (!word.empty()) {
-		Qd::Ast ast;
+		SourceAst ast;
 		Qd::IAstNode* root = ast.generate(documentText.c_str(), false, nullptr);
 
 		if (root && !ast.hasErrors()) {
@@ -1854,7 +1854,7 @@ void QuadrateLSP::handleReferences(
 
 	std::string word = documentText.empty() ? "" : getWordAtPosition(documentText, line, character);
 	if (!word.empty()) {
-		Qd::Ast ast;
+		SourceAst ast;
 		Qd::IAstNode* root = ast.generate(documentText.c_str(), false, nullptr);
 
 		if (root && !ast.hasErrors()) {
@@ -1896,7 +1896,7 @@ bool QuadrateLSP::findRenameTarget(const std::string& uri, const std::string& do
 		return false;
 	}
 
-	Qd::Ast ast;
+	SourceAst ast;
 	Qd::IAstNode* root = ast.generate(documentText.c_str(), false, nullptr);
 	if (!root || ast.hasErrors()) {
 		error = "Cannot rename while the document has errors";
@@ -2003,7 +2003,7 @@ void QuadrateLSP::handleRename(
 				continue;
 			}
 
-			Qd::Ast ast;
+			SourceAst ast;
 			Qd::IAstNode* root = ast.generate(text.c_str(), false, nullptr);
 			if (!root || ast.hasErrors()) {
 				continue;

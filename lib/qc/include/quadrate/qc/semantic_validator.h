@@ -253,6 +253,11 @@ namespace Qd {
 			mFreestandingMode = enabled;
 		}
 
+		// Ast::setAllowUnsetEnv() for the sibling files and modules the validator parses itself.
+		void setAllowUnsetEnv(bool on) {
+			mAllowUnsetEnv = on;
+		}
+
 		// Set source text for error context printing
 		void setSource(const char* source) {
 			mSource = source;
@@ -891,6 +896,9 @@ namespace Qd {
 
 		// Freestanding mode: see setFreestandingMode().
 		bool mFreestandingMode = false;
+
+		// See setAllowUnsetEnv().
+		bool mAllowUnsetEnv = false;
 
 		// Whether we're currently type checking inside a loop body
 		// When true, type errors are suppressed (but method calls are still marked)

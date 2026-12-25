@@ -323,7 +323,7 @@ std::string QuadrateLSP::getDocumentText(const std::string& uri) {
 	}
 }
 
-Qd::IAstNode* lspParseModuleFile(const std::string& path, Qd::Ast& ast, std::string* text) {
+Qd::IAstNode* lspParseModuleFile(const std::string& path, SourceAst& ast, std::string* text) {
 	std::string source;
 	try {
 		source = qdcli::readFile(path);
@@ -1242,6 +1242,7 @@ static void runSemanticValidator(Qd::SemanticValidator& validator, Qd::IAstNode*
 	if (!siblingFiles.empty()) {
 		validator.setSiblingFiles(siblingFiles);
 	}
+	validator.setAllowUnsetEnv(true);
 	validator.validate(root, filePath.c_str(), false, false);
 }
 
@@ -1252,7 +1253,7 @@ void QuadrateLSP::validateDocument(const std::string& uri) {
 	cancelDiagnostics(uri);
 	DocumentDiagnostics& diagnostics = diagnostics_[uri];
 
-	Qd::Ast ast;
+	SourceAst ast;
 	Qd::IAstNode* root = ast.generate(documents_[uri].c_str(), false, nullptr);
 	diagnostics.errors = ast.getErrors();
 
@@ -1325,8 +1326,7 @@ bool QuadrateLSP::formatDocument(const std::string& uri, const std::string& sour
 		return false;
 	}
 	try {
-		Qd::Ast sourceAst;
-		sourceAst.setAllowUnsetEnv(true);
+		SourceAst sourceAst;
 		Qd::IAstNode* sourceRoot = sourceAst.generate(source.c_str(), false, nullptr);
 		if (!sourceRoot || sourceAst.hasErrors()) {
 			return false;
@@ -1346,8 +1346,7 @@ bool QuadrateLSP::formatDocument(const std::string& uri, const std::string& sour
 			return false;
 		}
 
-		Qd::Ast formattedAst;
-		formattedAst.setAllowUnsetEnv(true);
+		SourceAst formattedAst;
 		Qd::IAstNode* formattedRoot = formattedAst.generate(formatted.c_str(), false, nullptr);
 		return formattedRoot && !formattedAst.hasErrors();
 	} catch (const std::exception&) {
@@ -1522,7 +1521,7 @@ void QuadrateLSP::handleInlayHints(const std::string& id, const std::string& uri
 
 	if (!documentText.empty()) {
 		// Parse the document to get AST
-		Qd::Ast ast;
+		SourceAst ast;
 		Qd::IAstNode* astRoot = ast.generate(documentText.c_str(), false, nullptr);
 
 		if (astRoot && !ast.hasErrors()) {
@@ -3061,7 +3060,7 @@ static std::string toLowerAscii(std::string text) {
 
 std::vector<WorkspaceSymbol> QuadrateLSP::extractWorkspaceSymbols(const std::string& text) {
 	std::vector<WorkspaceSymbol> symbols;
-	Qd::Ast ast;
+	SourceAst ast;
 	Qd::IAstNode* root = ast.generate(text.c_str(), false, nullptr);
 	for (const FunctionInfo& func : extractFunctions(root)) {
 		symbols.push_back({func.name, toLowerAscii(func.name), 12, func.line}); // Function
@@ -3212,7 +3211,7 @@ static json_t* hoverForFunction(const FunctionInfo& func, const std::string& mod
 // module file at `modulePath`. Returns nullptr if the module declares no such symbol.
 static json_t* hoverForModuleSymbol(
 		const std::string& modulePath, const std::string& moduleName, const std::string& symbolName) {
-	Qd::Ast ast;
+	SourceAst ast;
 	Qd::IAstNode* root = lspParseModuleFile(modulePath, ast);
 	if (!root) {
 		return nullptr;
@@ -3385,7 +3384,7 @@ void QuadrateLSP::handleSignatureHelp(const std::string& id, const std::string& 
 						std::string modulePath = resolveModulePath(moduleName, sourceDir);
 
 						if (!modulePath.empty()) {
-							Qd::Ast ast;
+							SourceAst ast;
 							Qd::IAstNode* root = lspParseModuleFile(modulePath, ast);
 							if (root) {
 								for (size_t i = 0; i < root->childCount(); i++) {
@@ -3448,7 +3447,7 @@ void QuadrateLSP::handleDocumentSymbols(const std::string& id, const std::string
 
 	if (!documentText.empty()) {
 		// Parse the document
-		Qd::Ast ast;
+		SourceAst ast;
 		Qd::IAstNode* root = ast.generate(documentText.c_str(), false, nullptr);
 
 		if (root && !ast.hasErrors() && root->type() == Qd::IAstNode::Type::PROGRAM) {
@@ -3567,7 +3566,7 @@ void QuadrateLSP::handleDocumentSymbols(const std::string& id, const std::string
 }
 
 std::vector<FunctionInfo> QuadrateLSP::extractFunctions(const std::string& text) {
-	Qd::Ast ast;
+	SourceAst ast;
 	return extractFunctions(ast.generate(text.c_str(), false, nullptr));
 }
 
@@ -3613,7 +3612,7 @@ std::vector<FunctionInfo> QuadrateLSP::extractFunctions(Qd::IAstNode* root) {
 }
 
 std::vector<StructInfo> QuadrateLSP::extractStructs(const std::string& text) {
-	Qd::Ast ast;
+	SourceAst ast;
 	return extractStructs(ast.generate(text.c_str(), false, nullptr));
 }
 
