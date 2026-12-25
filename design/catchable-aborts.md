@@ -35,7 +35,7 @@ same message instead and keeps its context.
 | `nth` on an array or a `str` | index below 0 or past the end | aborts | error |
 | `set` | index below 0 or past the end | aborts | error |
 | `/`, `%` on `i64` | divisor 0 | aborts; a literal `0` is a compile error | error, literal or not |
-| `bits::shl`, `bits::shr` | count outside 0..63 | aborts | error, as `__shl`; the `bits::` names do not resolve |
+| `bits::shl`, `bits::shr` | count outside 0..63 | aborts | error |
 | `[n]T` | negative `n` | aborts | error |
 | `call` | an entry of `[n]fn(...)` never filled | aborts | not reachable: such an array is refused |
 | `panic` | a computed code of 0 | aborts | error |
@@ -59,9 +59,8 @@ Two things found on the way matter to the choice:
   instruction, and only `call` and the combinators check it. `A 9 nth?` in a fallible function
   reads as if it propagates, and aborts. On a function that is not fallible the same suffix is an
   error.
-- **The interpreter has no error channel.** `"boom" 7 panic 99` goes on and pushes `99`, `!` and `?`
-  are ignored, and a call to a fallible function leaves no status, so `0 h ok` fails with "'ok'
-  needs 1 value". Anything defined in terms of `ok` or `?` has nothing to agree with there yet.
+- **The interpreter had no error channel.** `"boom" 7 panic 99` went on and pushed `99`, `!` and `?`
+  were ignored, and a call to a fallible function left no status. Since fixed: it follows §10.
 
 ## How the aborts are raised
 
@@ -279,8 +278,7 @@ And where the index cannot be wrong, nothing changes:
    the same pattern. This proposes none of them until something needs one.
 5. **Should float division have a checked form?** This proposes not: `inf` is defined, and
    `math::is_finite` tests for it. `checked::div` takes `i64` only.
-6. **Does the interpreter get an error channel?** Not needed for A. Without it, no fallible function
-   works there, which is a gap of its own.
+6. **Does the interpreter get an error channel?** Yes, since fixed, though A did not need it.
 
 ## Not in scope
 

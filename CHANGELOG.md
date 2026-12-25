@@ -189,6 +189,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The interpreter ran fallible functions wrongly.** `panic` did not leave the function, `!` and `?` were ignored, a bare call left no status, and `err` was always empty. They now follow the specification; a failed `!` ends the evaluation with the message. `panic` or `?` outside a fallible function, `!` or `?` on something that cannot fail, and an `if` straight after a bare fallible call are refused.
+- **`bits::and`, `bits::or`, `bits::xor`, `bits::not`, `bits::shl` and `bits::shr` were "not defined" in the interpreter.**
 - **Recovering from a fatal error left the functions it unwound on the call stack**, so a host using `qd_recovery_arm()` around compiled code got later stack traces naming functions that were gone. Unwinding now restores the depth. That it also leaks those functions' locals and skips their `defer`s is now documented, in `runtime.h` and the embedding guide.
 - **Calling an unfilled `[n]fn(...)` entry said "Expected a function value, got raw memory"**. It is now the "NULL function value" the specification requires.
 - **`quadlsp` showed a sibling file's errors in the open document**, at the sibling's line numbers. A document now shows only its own errors. `quadc` likewise named the program's file for an unknown parameter type or a bad struct field in a sibling or module; it now names the file the error is in.

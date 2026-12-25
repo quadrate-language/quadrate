@@ -137,6 +137,21 @@ qd_interp_eval(interp, "fn norm2(x:i64 y:i64 -- r:i64) { -> Y -> X  X X * Y Y * 
 written, so its spelling decides its type, and an enum's variants are reachable
 as `Colour::Red` — including as `switch` case labels.
 
+## Fallible functions
+
+A function marked `!` works as specification §10 has it: `panic` leaves it at once, a bare call
+leaves its results and a status, and `?` passes the failure on. `!` on a call that fails ends the
+evaluation, where a compiled program would exit:
+
+```c
+qd_interp_eval(interp, "fn half(x:i64 -- r:i64)! { dup 2 % if { \"odd\" 7 panic } 2 / }");
+qd_interp_eval(interp, "3 half");       // 0 7: a zero result and the status
+qd_interp_eval(interp, "3 half!");      // false; qd_interp_error() is "half: odd"
+```
+
+A registered native that returns non-zero ends the evaluation whether or not `!` follows it, so `?`
+on one is refused. Calling a native clears the error `err` reads.
+
 ## Execution limits
 
 Interpreted code is typed by people, who write unbounded loops, and nothing can
@@ -155,7 +170,8 @@ bounded separately, since each level costs a C stack frame in the walk.
 Builtin instructions, literals, registered native functions, control flow
 (`if`/`else`, `loop`, `for`, `break`, `continue`, `return`, `switch`), named
 locals and parameters, `const` and `enum` declarations, `cast<T>`, array
-literals and Quadrate-defined functions.
+literals and Quadrate-defined functions, fallible ones included. The bitwise words are there as
+`bits::and`, `bits::shl` and so on, with no `use bits`.
 
 `defer`, structs, methods, anonymous functions and module imports are not
 interpreted. Each is refused by name — `a method cannot be interpreted yet` —

@@ -124,8 +124,8 @@ namespace {
 				{"nl", {qd_nl, 0}},
 
 				// Errors
-				{"err", {qd_err, 1}},
-				{"panic", {qd_panic, 1}},
+				{"err", {qd_err, 0}},
+				{"panic", {qd_panic, 2}},
 		};
 		return table;
 	}
@@ -136,7 +136,15 @@ enum class Flow {
 	Normal,
 	Break,
 	Continue,
-	Return
+	Return,
+	Fail ///< `panic`, or `?` on a call that failed: leaves the function as a failure
+};
+
+// What a call says about its failure: nothing, which leaves a status, `!` or `?`
+enum class OnError {
+	Status,
+	Abort,
+	Propagate
 };
 
 // A value bound to a name by '-> x', by a named parameter, or by a 'for'
@@ -193,6 +201,7 @@ struct qd_interp {
 	std::vector<Frame> frames;
 
 	size_t call_depth = 0;
+	bool in_fallible = false;  ///< Whether the function being run is marked `!`
 	size_t eval_depth = 0;	   ///< qd_interp_eval() calls in progress; more than one when a native evaluates
 	std::string last_declared; ///< Name the most recent eval declared, if any
 };
@@ -200,11 +209,57 @@ struct qd_interp {
 namespace {
 
 	bool evalNode(qd_interp* interp, const Qd::IAstNode* node);
-	bool evalNative(qd_interp* interp, const std::string& name);
+	bool evalNative(qd_interp* interp, const std::string& name, OnError onError);
+
+	template <typename Call>
+	OnError onErrorOf(const Call* call) {
+		if (call->abortOnError()) {
+			return OnError::Abort;
+		}
+		return call->propagateOnError() ? OnError::Propagate : OnError::Status;
+	}
+
+	// `!` and `?` say what to do about a failure, so on anything that cannot fail they are a mistake
+	bool refuseOnError(qd_interp* interp, const std::string& name, OnError onError) {
+		if (onError == OnError::Status) {
+			return false;
+		}
+		interp->error = std::string("cannot use '") + (onError == OnError::Abort ? "!" : "?") + "' on '" + name +
+						"', which is not a fallible function";
+		return true;
+	}
+
+	// The function a bare fallible call names, or null. Its status is 0 on success, so an `if`
+	// straight after it would take its first arm when the call failed; the compiler refuses that.
+	const std::string* bareFallibleCall(const qd_interp* interp, const Qd::IAstNode* node) {
+		if (node->type() != Qd::IAstNode::Type::IDENTIFIER) {
+			return nullptr;
+		}
+		const auto* call = static_cast<const Qd::AstNodeIdentifier*>(node);
+		const std::string& name = call->name();
+		if (onErrorOf(call) != OnError::Status || interp->frames.back().count(name) != 0 ||
+				interp->constants.count(name) != 0) {
+			return nullptr;
+		}
+		const auto declared = interp->functions.find(name);
+		if (declared == interp->functions.end() ||
+				!static_cast<const Qd::AstNodeFunctionDeclaration*>(declared->second.node)->throws()) {
+			return nullptr;
+		}
+		return &name;
+	}
 
 	bool evalChildren(qd_interp* interp, const Qd::IAstNode* node) {
 		const size_t count = node->childCount();
 		for (size_t i = 0; i < count; i++) {
+			if (i > 0 && node->child(i)->type() == Qd::IAstNode::Type::IF_STATEMENT) {
+				if (const std::string* name = bareFallibleCall(interp, node->child(i - 1))) {
+					interp->error = "'" + *name +
+									"' leaves a status that is 0 on success; test it with 'ok' or 'fail' " +
+									"before 'if'";
+					return false;
+				}
+			}
 			if (!evalNode(interp, node->child(i))) {
 				return false;
 			}
@@ -223,10 +278,8 @@ namespace {
 			interp->error = "'if' needs a condition on the stack";
 			return false;
 		}
-		qd_clear_error(interp->ctx);
 		if (qd_pop_i(interp->ctx, &condition) != 0) {
-			const char* message = qd_error_message(interp->ctx);
-			interp->error = (message != nullptr) ? message : "'if' condition must be an integer";
+			interp->error = "'if' condition must be an integer";
 			return false;
 		}
 
@@ -247,11 +300,8 @@ namespace {
 			interp->error = std::string("'") + node->keyword() + "' needs a flag on the stack";
 			return false;
 		}
-		qd_clear_error(interp->ctx);
 		if (qd_pop_i(interp->ctx, &flag) != 0) {
-			const char* message = qd_error_message(interp->ctx);
-			interp->error =
-					(message != nullptr) ? message : std::string("'") + node->keyword() + "' flag must be an integer";
+			interp->error = std::string("'") + node->keyword() + "' flag must be an integer";
 			return false;
 		}
 		if ((flag != 0) == node->breakWhen()) {
@@ -277,8 +327,8 @@ namespace {
 			interp->flow = Flow::Normal;
 			return true;
 		}
-		// A return leaves the loop and the function with it, so the flow stands
-		stop = (interp->flow == Flow::Return);
+		// A return or a failure leaves the loop and the function with it, so the flow stands
+		stop = (interp->flow != Flow::Normal);
 		return true;
 	}
 
@@ -625,6 +675,9 @@ namespace {
 				if (!evalNode(interp, node.get())) {
 					return false;
 				}
+				if (interp->flow != Flow::Normal) {
+					return true; // the size's own call failed, and `?` leaves the function
+				}
 			}
 			qd_stack_element_t element;
 			if (qd_stack_pop(interp->ctx->st, &element) != QD_STACK_OK) {
@@ -819,6 +872,28 @@ namespace {
 		return nullptr;
 	}
 
+	bool runBuiltin(qd_interp* interp, const std::string& name, const BuiltinOp& op) {
+		// Refuse rather than let the runtime end the process
+		const size_t depth = static_cast<size_t>(qd_stack_size(interp->ctx->st));
+		if (depth < op.arity) {
+			interp->error = "'" + name + "' needs " + std::to_string(op.arity) +
+							(op.arity == 1 ? " value, " : " values, ") + std::to_string(depth) + " on the stack";
+			return false;
+		}
+
+		// A failed call's error stays for `err` to read, so its message is not this op's
+		const bool pending = interp->ctx->has_error != 0;
+		if (!pending) {
+			qd_clear_error(interp->ctx);
+		}
+		if (op.fn(interp->ctx) != 0) {
+			const char* message = pending ? nullptr : qd_error_message(interp->ctx);
+			interp->error = (message != nullptr) ? message : ("'" + name + "' failed");
+			return false;
+		}
+		return true;
+	}
+
 	bool evalInstruction(qd_interp* interp, const Qd::AstNodeInstruction* instruction) {
 		// A local that shares a builtin's name is the local, as it is in the compiled tier, unless
 		// lowering found no such local in scope
@@ -826,6 +901,9 @@ namespace {
 			const Frame& frame = interp->frames.back();
 			const auto local = frame.find(instruction->name());
 			if (local != frame.end()) {
+				if (refuseOnError(interp, instruction->name(), onErrorOf(instruction))) {
+					return false;
+				}
 				if (!pushLocal(interp, local->second)) {
 					interp->error = "stack overflow";
 					return false;
@@ -873,21 +951,20 @@ namespace {
 			return false;
 		}
 
-		const BuiltinOp& op = (cast.fn != nullptr) ? cast : found->second;
-
-		// Refuse rather than let the runtime end the process
-		const size_t depth = static_cast<size_t>(qd_stack_size(interp->ctx->st));
-		if (depth < op.arity) {
-			interp->error = "'" + instruction->name() + "' needs " + std::to_string(op.arity) +
-							(op.arity == 1 ? " value, " : " values, ") + std::to_string(depth) + " on the stack";
+		if (refuseOnError(interp, instruction->name(), onErrorOf(instruction))) {
 			return false;
 		}
 
-		qd_clear_error(interp->ctx);
-		if (op.fn(interp->ctx) != 0) {
-			const char* message = qd_error_message(interp->ctx);
-			interp->error = (message != nullptr) ? message : ("'" + instruction->name() + "' failed");
+		const bool panics = instruction->name() == "panic";
+		if (panics && !interp->in_fallible) {
+			interp->error = "'panic' can only be used inside a fallible function, one marked '!' after its signature";
 			return false;
+		}
+		if (!runBuiltin(interp, instruction->name(), (cast.fn != nullptr) ? cast : found->second)) {
+			return false;
+		}
+		if (panics) {
+			interp->flow = Flow::Fail;
 		}
 		return true;
 	}
@@ -1013,6 +1090,16 @@ namespace {
 		}
 	}
 
+	bool haveArguments(qd_interp* interp, const std::string& name, size_t count) {
+		const size_t depth = static_cast<size_t>(qd_stack_size(interp->ctx->st));
+		if (depth < count) {
+			interp->error = "'" + name + "' needs " + std::to_string(count) + (count == 1 ? " value, " : " values, ") +
+							std::to_string(depth) + " on the stack";
+			return false;
+		}
+		return true;
+	}
+
 	// Arguments arrive on the stack, and stay there for the body to read positionally --
 	// the rule the type checker states in semantic_validator_typecheck.cc -- unless the
 	// function is `def`, which binds them into the frame and takes them off the stack.
@@ -1022,10 +1109,7 @@ namespace {
 			return true;
 		}
 
-		const size_t depth = static_cast<size_t>(qd_stack_size(interp->ctx->st));
-		if (depth < inputs.size()) {
-			interp->error = "'" + name + "' needs " + std::to_string(inputs.size()) +
-							(inputs.size() == 1 ? " value, " : " values, ") + std::to_string(depth) + " on the stack";
+		if (!haveArguments(interp, name, inputs.size())) {
 			return false;
 		}
 
@@ -1042,19 +1126,88 @@ namespace {
 		return true;
 	}
 
-	bool callFunction(qd_interp* interp, const std::string& name, const Qd::IAstNode* decl) {
+	// The zero value of a declared result, as the compiled tier's failure exit pushes it. An enum's
+	// is the integer 0, and so is that of a type this tier cannot know.
+	bool pushZeroValue(qd_interp* interp, const std::string& type) {
+		if (type == "f64") {
+			return qd_push_f(interp->ctx, 0.0) == 0;
+		}
+		if (type == "d128") {
+			return qd_push_d(interp->ctx, qd_d128_from_i64(0)) == 0;
+		}
+		if (type == "str") {
+			return qd_push_s(interp->ctx, "") == 0;
+		}
+		if (type == "ptr" || type.compare(0, 1, "[") == 0 || type.compare(0, 1, "*") == 0 ||
+				type.compare(0, 3, "fn(") == 0) {
+			return qd_push_p(interp->ctx, nullptr) == 0;
+		}
+		return qd_push_i(interp->ctx, 0) == 0;
+	}
+
+	// What a fallible call leaves (specification §10.3). `target` is the depth its caller expects
+	// below the results.
+	bool finishFallibleCall(qd_interp* interp, const std::string& name, const Qd::AstNodeFunctionDeclaration* function,
+			OnError onError, bool failed, size_t target) {
+		if (!failed) {
+			qd_clear_error(interp->ctx); // a failure the body dealt with is not this call's
+			return onError != OnError::Status || qd_push_i(interp->ctx, 0) == 0;
+		}
+
+		if (onError == OnError::Abort) {
+			const char* message = qd_error_message(interp->ctx);
+			interp->error = name + ": " + ((message != nullptr) ? message : "failed");
+			return false;
+		}
+		if (onError == OnError::Propagate) {
+			interp->flow = Flow::Fail; // the enclosing function's own exit settles the stack
+			return true;
+		}
+
+		qd_stack_truncate(interp->ctx, static_cast<int64_t>(target));
+		for (const auto& output : function->outputParameters()) {
+			if (!pushZeroValue(interp, static_cast<const Qd::AstNodeParameter*>(output.get())->typeString())) {
+				interp->error = "stack overflow";
+				return false;
+			}
+		}
+		return qd_push_i(interp->ctx, qd_error_code(interp->ctx)) == 0;
+	}
+
+	bool callFunction(qd_interp* interp, const std::string& name, const Qd::IAstNode* decl, OnError onError) {
+		const auto* function = static_cast<const Qd::AstNodeFunctionDeclaration*>(decl);
+		const bool fallible = function->throws();
+		if (!fallible && refuseOnError(interp, name, onError)) {
+			return false;
+		}
+		if (onError == OnError::Propagate && !interp->in_fallible) {
+			interp->error = "cannot use '?' on '" + name + "' here: the enclosing function must be fallible";
+			return false;
+		}
 		if (interp->call_depth >= QD_INTERP_MAX_CALL_DEPTH) {
 			interp->error = "'" + name + "' recursed too deeply";
 			return false;
 		}
 
-		const auto* function = static_cast<const Qd::AstNodeFunctionDeclaration*>(decl);
 		const Qd::IAstNode* body = function->body();
 		if (body == nullptr) {
 			interp->error = "'" + name + "' has no body";
 			return false;
 		}
 
+		size_t target = 0;
+		if (fallible) {
+			const size_t depth = static_cast<size_t>(qd_stack_size(interp->ctx->st));
+			const size_t inputs = function->inputParameters().size();
+			if (!haveArguments(interp, name, inputs)) {
+				return false;
+			}
+			target = depth - inputs;
+			qd_clear_error(interp->ctx);
+		}
+
+		const bool outer = interp->in_fallible;
+		interp->in_fallible = fallible;
 		interp->frames.emplace_back();
 		interp->call_depth++;
 		bool ok = bindParameters(interp, name, function);
@@ -1063,20 +1216,28 @@ namespace {
 		}
 		interp->call_depth--;
 		dropFrame(interp);
+		interp->in_fallible = outer;
 
-		// A break or a return inside a function does not escape it
+		// A break, a return or a failure inside a function does not escape it
+		const bool failed = interp->flow == Flow::Fail;
 		interp->flow = Flow::Normal;
-		return ok;
+		if (!ok || !fallible) {
+			return ok;
+		}
+		return finishFallibleCall(interp, name, function, onError, failed, target);
 	}
 
 	// Resolve a name written in source: a local, then a constant, then a
-	// declared function, then a registered native.
-	bool evalName(qd_interp* interp, const std::string& name) {
+	// declared function, then a builtin with a scoped spelling, then a registered native.
+	bool evalName(qd_interp* interp, const std::string& name, OnError onError) {
 		// Scoped: a call below pushes a frame, which may move this one
 		{
 			const Frame& frame = interp->frames.back();
 			const auto local = frame.find(name);
 			if (local != frame.end()) {
+				if (refuseOnError(interp, name, onError)) {
+					return false;
+				}
 				if (!pushLocal(interp, local->second)) {
 					interp->error = "stack overflow";
 					return false;
@@ -1087,6 +1248,9 @@ namespace {
 
 		const auto constant = interp->constants.find(name);
 		if (constant != interp->constants.end()) {
+			if (refuseOnError(interp, name, onError)) {
+				return false;
+			}
 			if (!pushConstantValue(interp, constant->second)) {
 				interp->error = "stack overflow";
 				return false;
@@ -1097,17 +1261,29 @@ namespace {
 		// A declared word shadows a registered native.
 		const auto declared = interp->functions.find(name);
 		if (declared != interp->functions.end()) {
-			return callFunction(interp, name, declared->second.node);
+			return callFunction(interp, name, declared->second.node, onError);
 		}
-		return evalNative(interp, name);
+
+		// `bits::and` parses as a scoped name, not as an instruction
+		const auto builtin = opTable().find(name);
+		if (builtin != opTable().end()) {
+			return !refuseOnError(interp, name, onError) && runBuiltin(interp, builtin->first, builtin->second);
+		}
+		return evalNative(interp, name, onError);
 	}
 
-	bool evalNative(qd_interp* interp, const std::string& name) {
+	bool evalNative(qd_interp* interp, const std::string& name, OnError onError) {
 		qd_native_callback fn = nullptr;
 		void* userdata = nullptr;
 		size_t arity = 0;
 		if (!qd_native_lookup(interp->ctx, name.c_str(), &fn, &userdata, &arity)) {
 			interp->error = "'" + name + "' is not defined";
+			return false;
+		}
+
+		// A native's failure ends the evaluation, which is what `!` asks for and `?` does not
+		if (onError == OnError::Propagate) {
+			interp->error = "cannot use '?' on '" + name + "': a native function's failure ends the evaluation";
 			return false;
 		}
 
@@ -1340,12 +1516,14 @@ namespace {
 			recordEnum(interp, static_cast<const Qd::AstNodeEnumDeclaration*>(node));
 			return true;
 
-		case Type::IDENTIFIER:
-			return evalName(interp, static_cast<const Qd::AstNodeIdentifier*>(node)->name());
+		case Type::IDENTIFIER: {
+			const auto* identifier = static_cast<const Qd::AstNodeIdentifier*>(node);
+			return evalName(interp, identifier->name(), onErrorOf(identifier));
+		}
 
 		case Type::SCOPED_IDENTIFIER: {
 			const auto* scoped = static_cast<const Qd::AstNodeScopedIdentifier*>(node);
-			return evalName(interp, scoped->scope() + "::" + scoped->name());
+			return evalName(interp, scoped->scope() + "::" + scoped->name(), onErrorOf(scoped));
 		}
 
 		default: {
@@ -1427,6 +1605,7 @@ namespace {
 		interp->error.clear();
 		interp->last_declared.clear();
 		interp->flow = Flow::Normal;
+		interp->in_fallible = false;
 
 		// A declaration parses as a program; anything else as a function body.
 		const bool declares = startsWithDeclaration(source);
@@ -1663,6 +1842,7 @@ bool qd_interp_eval(qd_interp* interp, const char* source) {
 	}
 
 	const Flow flow = interp->flow;
+	const bool fallible = interp->in_fallible;
 	const size_t calls = interp->call_depth;
 	const size_t frames = interp->frames.size();
 	interp->frames.emplace_back();
@@ -1673,6 +1853,7 @@ bool qd_interp_eval(qd_interp* interp, const char* source) {
 		dropFrame(interp);
 	}
 	interp->flow = flow;
+	interp->in_fallible = fallible;
 	interp->call_depth = calls;
 	return ok;
 }

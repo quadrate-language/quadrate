@@ -1156,6 +1156,112 @@ TEST(UndeclaredFunctionsStopBeingCallable) {
 	qd_interp_destroy(interp);
 }
 
+TEST(PanicLeavesTheFunction) {
+	qd_interp* interp = qd_interp_create(256);
+	ASSERT(qd_interp_eval(interp, "def g(z:i64 -- r:i64)! { \"boom\" 7 panic 99 }"), "declare");
+	ASSERT(qd_interp_eval(interp, "def deep(z:i64 -- r:i64)! { 1 2 loop { 0 3 1 for i { \"in\" 8 panic } } 99 }"),
+			"declare one that fails inside loops");
+
+	// Results, zeroed, then the status; nothing the body left or meant to do
+	ASSERT(std::strcmp(top(emptied(interp), "5 0 g"), "7") == 0, "the status is the code");
+	ASSERT(qd_interp_depth(interp) == 3, "over a result and what the caller had");
+	ASSERT(std::strcmp(top(interp, "drop"), "0") == 0, "the result is zero");
+	ASSERT(std::strcmp(top(interp, "drop"), "5") == 0, "the caller's value is untouched");
+	ASSERT(std::strcmp(top(emptied(interp), "0 deep"), "8") == 0, "panic leaves loops too");
+	ASSERT(qd_interp_depth(interp) == 2, "and what the body had pushed is gone");
+
+	ASSERT(!qd_interp_eval(emptied(interp), "\"boom\" 7 panic"), "panic outside a fallible function is refused");
+	ASSERT(std::strstr(qd_interp_error(interp), "fallible") != nullptr, "and says why");
+	ASSERT(qd_interp_eval(interp, "fn plain( -- ) { \"boom\" 7 panic }"), "declare");
+	ASSERT(!qd_interp_eval(emptied(interp), "plain"), "in a function not marked '!' too");
+	ASSERT(qd_interp_eval(interp, "fn short( -- )! { 7 panic }"), "declare");
+	ASSERT(!qd_interp_eval(emptied(interp), "short"), "panic takes two values");
+	ASSERT(std::strstr(qd_interp_error(interp), "needs 2 values") != nullptr, "and says so");
+	ASSERT(!qd_interp_eval(emptied(interp), "g"), "a fallible call checks its arguments");
+	ASSERT(std::strstr(qd_interp_error(interp), "needs 1 value") != nullptr, "and says so");
+
+	qd_interp_destroy(interp);
+}
+
+TEST(FallibleCallsLeaveAStatus) {
+	qd_interp* interp = qd_interp_create(256);
+	ASSERT(qd_interp_eval(interp, "fn divide(a:i64 b:i64 -- r:i64)! { dup 0 == if { \"by zero\" -1 panic } / }"),
+			"declare the specification's example");
+
+	ASSERT(std::strcmp(top(emptied(interp), "10 2 divide"), "0") == 0, "Ok on success");
+	ASSERT(std::strcmp(top(interp, "drop"), "5") == 0, "over the result");
+	ASSERT(std::strcmp(top(emptied(interp), "10 0 divide ok if { 1 } else { drop 2 }"), "2") == 0, "ok and if");
+	ASSERT(std::strcmp(top(emptied(interp), "10 0 divide switch { Ok { 1 } -1 { 2 } _ { 3 } }"), "2") == 0, "switch");
+	ASSERT(std::strcmp(top(emptied(interp), "10 0 divide -> Status -> Q Status"), "-1") == 0, "bound to a name");
+
+	ASSERT(std::strcmp(top(emptied(interp), "10 0 divide ok if { } else { err }"), "-1") == 0, "err has the code");
+	ASSERT(std::strcmp(top(interp, "drop"), "\"by zero\"") == 0, "and the message");
+	ASSERT(std::strcmp(top(emptied(interp), "err"), "0") == 0, "reading it cleared it");
+	ASSERT(std::strcmp(top(emptied(interp), "10 0 divide 4 2 divide err"), "0") == 0, "as does a later success");
+
+	ASSERT(!qd_interp_eval(emptied(interp), "10 0 divide if { 1 }"), "an if on the bare status is refused");
+	ASSERT(std::strstr(qd_interp_error(interp), "'ok'") != nullptr, "and says what to write");
+
+	// Zero values by type
+	ASSERT(qd_interp_eval(interp, "fn many( -- a:f64 b:str c:ptr d:[]i64 e:d128 f:bool)! { \"no\" 3 panic }"),
+			"declare");
+	ASSERT(qd_interp_eval(emptied(interp), "many"), "fails with a status");
+	const qd_interp_value_type types[] = {QD_INTERP_VALUE_INT, QD_INTERP_VALUE_INT, QD_INTERP_VALUE_D128,
+			QD_INTERP_VALUE_PTR, QD_INTERP_VALUE_PTR, QD_INTERP_VALUE_STR, QD_INTERP_VALUE_FLOAT};
+	ASSERT(qd_interp_depth(interp) == 7, "six results and a status");
+	for (size_t i = 0; i < 7; i++) {
+		qd_interp_value value;
+		ASSERT(qd_interp_peek(interp, i, &value) && value.type == types[i], "each result has its declared type");
+	}
+
+	qd_interp_destroy(interp);
+}
+
+TEST(AbortAndPropagate) {
+	qd_interp* interp = qd_interp_create(256);
+	ASSERT(qd_interp_eval(interp, "def h(z:i64 -- r:i64)! { z 0 == if { \"boom\" 7 panic } z }"), "declare");
+	ASSERT(qd_interp_eval(interp, "def outer(z:i64 -- r:i64)! { 1 2 z h? 2 * -> R drop drop R }"), "declare");
+	ASSERT(qd_interp_eval(interp, "def handled(z:i64 -- r:i64)! { z h drop drop 5 }"), "declare");
+
+	ASSERT(std::strcmp(top(emptied(interp), "4 h!"), "4") == 0, "'!' leaves the result");
+	ASSERT(qd_interp_depth(interp) == 1, "and no status");
+	ASSERT(!qd_interp_eval(emptied(interp), "0 h! 3"), "and ends the evaluation on a failure");
+	ASSERT(std::strcmp(qd_interp_error(interp), "h: boom") == 0, "with the message");
+	ASSERT(std::strcmp(top(emptied(interp), "2 3 +"), "5") == 0, "and the interpreter carries on");
+
+	ASSERT(std::strcmp(top(emptied(interp), "4 outer!"), "8") == 0, "'?' leaves the result");
+	ASSERT(std::strcmp(top(emptied(interp), "0 outer"), "7") == 0, "and passes the failure on");
+	ASSERT(qd_interp_depth(interp) == 2, "as a result and a status");
+	ASSERT(std::strcmp(top(interp, "err drop"), "\"boom\"") == 0, "with its message");
+	ASSERT(std::strcmp(top(emptied(interp), "0 handled"), "0") == 0, "a failure dealt with is not passed on");
+
+	ASSERT(!qd_interp_eval(emptied(interp), "4 h?"), "'?' needs a fallible function around it");
+	ASSERT(qd_interp_eval(interp, "def twice(x:i64 -- r:i64) { x 2 * }"), "declare");
+	ASSERT(!qd_interp_eval(emptied(interp), "4 twice!"), "'!' needs a fallible function");
+	ASSERT(!qd_interp_eval(emptied(interp), "4 dup!"), "which a builtin is not");
+	ASSERT(std::strstr(qd_interp_error(interp), "not a fallible") != nullptr, "and says so");
+
+	qd_interp_destroy(interp);
+}
+
+TEST(ScopedBitwiseNames) {
+	qd_interp* interp = qd_interp_create(256);
+
+	ASSERT(std::strcmp(top(emptied(interp), "7 3 bits::and"), "3") == 0, "and");
+	ASSERT(std::strcmp(top(emptied(interp), "4 3 bits::or"), "7") == 0, "or");
+	ASSERT(std::strcmp(top(emptied(interp), "7 3 bits::xor"), "4") == 0, "xor");
+	ASSERT(std::strcmp(top(emptied(interp), "0 bits::not"), "-1") == 0, "not");
+	ASSERT(std::strcmp(top(emptied(interp), "1 4 bits::shl"), "16") == 0, "shl");
+	ASSERT(std::strcmp(top(emptied(interp), "16 4 bits::shr"), "1") == 0, "shr");
+	ASSERT(!qd_interp_eval(emptied(interp), "1 64 bits::shl"), "a count out of range is refused");
+	ASSERT(std::strstr(qd_interp_error(interp), "not defined") == nullptr, "by the shift, not the lookup");
+	ASSERT(!qd_interp_eval(emptied(interp), "1 bits::and"), "too few values are refused");
+	ASSERT(std::strstr(qd_interp_error(interp), "needs 2 values") != nullptr, "and says so");
+	ASSERT(!qd_interp_eval(emptied(interp), "1 bits::nope"), "another name in the scope is still undefined");
+
+	qd_interp_destroy(interp);
+}
+
 TEST(StatusConstantsAndTests) {
 	// A fallible call's status is Ok (0) on success and the error code on failure
 	qd_interp* interp = qd_interp_create(256);

@@ -406,7 +406,9 @@ locals are released; a compiled function it called
 ### Coverage
 
 The interpreter handles built-in instructions, literals, control flow (`if`, `for`, `switch`),
-locals (`-> X`) and function values. A line may also be nothing but declarations, such as
+locals (`-> X`), the `bits::` words, function values written in place for a combinator, and
+fallible functions: `panic`, the status of a bare call, `!` and `?`. A failed `!` makes
+`qd_interp_eval()` return false. A line may also be nothing but declarations, such as
 `def sq(x:i64 -- r:i64) { x x * }`; the function is then callable from later lines. A line that
 mixes declarations with code to run is an error, so define in one call and use in the next.
 
