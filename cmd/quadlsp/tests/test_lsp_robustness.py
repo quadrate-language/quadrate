@@ -756,6 +756,37 @@ class Runner:
                                                              context={"includeDeclaration": True}))], 2)
                 self.check("%s of foo finds only its variable in %r" % (method, marked),
                            self.ranges(response) == expected, "got %r" % (response,))
+
+        # Definition follows the same scoping: from the `foo` after `^` to the one after `@`
+        for marked in (
+                "fn main() { 5 -> foo 1 def(@foo:i64 -- ) { ^foo drop } call foo drop }\n",
+                "fn main() { 5 -> @foo 1 def(foo:i64 -- ) { foo drop } call ^foo drop }\n",
+                "fn main() {\n  1 def(@foo:i64 -- ) {\n    ^foo drop\n  } call\n}\n",
+                "fn foo() { }\nfn main() { 1 def(@foo:i64 -- ) { ^foo drop } call }\n",
+                "fn foo() { }\nfn main() { 1 -> @foo ^foo drop }\n",
+                "fn @foo() { }\nfn main() { 1 def(foo:i64 -- ) { foo drop } call ^foo }\n",
+                "struct foo { x:i64 }\ndef f(@foo:i64 -- ) { ^foo drop }\n",
+                "def f(@foo:i64 -- ) { fn { ^foo drop } call }\n",
+                "def f(@foo:i64 -- foo:i64) { ^foo }\n",
+                "def f(@foo:i64 -- ) { 1 fn(foo:i64 -- ) { drop ^foo drop } call }\n",
+                "fn main() { 1 -> @foo ^foo drop 2 -> foo foo drop }\n",
+                "fn main() { 1 -> foo foo drop 2 -> @foo ^foo drop }\n",
+                "fn main() { 1 -> foo 0 3 1 for @foo { ^foo drop } }\n",
+                "test \"t\" { 1 def(@foo:i64 -- ) { ^foo drop } call }\n",
+                "struct P { x:i64 }\ndef f(p:P -- ) { p def(@foo:P -- ) { ^foo <<x drop } call }\n",
+                "struct P { @foo:i64 }\ndef f(foo:P -- ) { foo <<^foo drop }\n"):
+            def position(mark, other):
+                before = marked.replace(other, "").split(mark)[0]
+                return before.count("\n"), len(before) - before.rfind("\n") - 1
+            (line, character), (to_line, start) = position("^", "@"), position("@", "^")
+            text = marked.replace("@", "").replace("^", "")
+            response = self.answer([did_open(uri=uri, text=text),
+                                    self.request(2, "textDocument/definition", self.at(uri, line, character + 1))], 2)
+            self.check("definition of foo is the declaration in scope in %r" % marked,
+                       ((response or {}).get("result") or {}).get("range") ==
+                       {"start": {"line": to_line, "character": start},
+                        "end": {"line": to_line, "character": start + 3}}, "got %r" % (response,))
+
         with tempfile.TemporaryDirectory() as directory:
             text = "fn %s() { 1 def(foo:i64 -- ) { foo drop } call }\n"
             for name in ("main.qd", "other.qd"):

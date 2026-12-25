@@ -307,6 +307,8 @@ private:
 			const std::string& word, size_t line, size_t character, bool* isLocal = nullptr);
 	bool findRenameTarget(const std::string& documentText, size_t line, size_t character, std::string& word,
 			std::vector<NameOccurrence>& occurrences, bool& isLocal, std::string& error);
+	json_t* findLocalDefinition(const std::string& uri, const std::string& text, Qd::IAstNode* root,
+			const std::string& word, size_t line, size_t character);
 	json_t* makeNameLocation(
 			const std::string& uri, const std::string& text, Qd::IAstNode* node, const std::string& name);
 	json_t* makeNameLocationAt(

@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <functional>
 #include <iostream>
+#include <iterator>
 #include <map>
 #include <quadrate/cli/file_utils.h>
 #include <quadrate/qc/ast.h>
@@ -509,11 +510,61 @@ std::vector<NameOccurrence> QuadrateLSP::findNameOccurrences(const std::string& 
 	return nameOccurrences(text, groups[0], word, false);
 }
 
+// Whether `node`, of a local's group, binds the name. The names of outputs, and of a `fn`'s inputs, are
+// documentation.
+static bool bindsLocal(Qd::IAstNode* node) {
+	if (node->type() != Qd::IAstNode::Type::VARIABLE_DECLARATION) {
+		return true;
+	}
+	if (static_cast<Qd::AstNodeParameter*>(node)->isOutput()) {
+		return false;
+	}
+	Qd::IAstNode* func = node->parent();
+	if (func && func->type() == Qd::IAstNode::Type::FUNCTION_DECLARATION) {
+		return !static_cast<Qd::AstNodeFunctionDeclaration*>(func)->isStack();
+	}
+	if (func && func->type() == Qd::IAstNode::Type::ANONYMOUS_FUNCTION) {
+		return !static_cast<Qd::AstNodeAnonymousFunction*>(func)->isStack();
+	}
+	return true;
+}
+
 static json_t* makeLocationAt(const std::string& uri, size_t line, size_t column, size_t length) {
 	json_t* location = json_object();
 	json_object_set_new(location, "uri", json_string(uri.c_str()));
 	json_object_set_new(location, "range", lspMakeRange(line, column, line, column + length));
 	return location;
+}
+
+json_t* QuadrateLSP::findLocalDefinition(const std::string& uri, const std::string& text, Qd::IAstNode* root,
+		const std::string& word, size_t line, size_t character) {
+	const std::vector<std::vector<Qd::IAstNode*>> groups = nameGroups(root, word);
+	for (size_t i = 1; i < groups.size(); i++) {
+		const std::vector<NameOccurrence> occurrences = nameOccurrences(text, groups[i], word, true);
+		const auto target = std::find_if(occurrences.begin(), occurrences.end(),
+				[&](const NameOccurrence& occurrence) { return occurrenceContains(occurrence, line, character); });
+		if (target == occurrences.end()) {
+			continue;
+		}
+		if (target->declaration) {
+			return makeLocationAt(uri, target->line, target->column, target->length);
+		}
+
+		// A `->` may bind the name again, so the nearest declaration before the use is the one
+		std::vector<Qd::IAstNode*> bindings;
+		std::copy_if(groups[i].begin(), groups[i].end(), std::back_inserter(bindings), bindsLocal);
+		json_t* result = json_null();
+		for (const NameOccurrence& occurrence : nameOccurrences(text, bindings, word, true)) {
+			const bool before = occurrence.line < target->line ||
+								(occurrence.line == target->line && occurrence.column < target->column);
+			if (occurrence.declaration && before) {
+				json_decref(result);
+				result = makeLocationAt(uri, occurrence.line, occurrence.column, occurrence.length);
+			}
+		}
+		return result;
+	}
+	return json_null();
 }
 
 json_t* QuadrateLSP::makeNameLocation(
@@ -1332,6 +1383,13 @@ void QuadrateLSP::handleDefinition(const std::string& id, const std::string& uri
 			// Note: We proceed even with AST errors for some lookups (like imported module methods)
 			// because imports may still be parseable even if other parts have errors
 			if (root && root->type() == Qd::IAstNode::Type::PROGRAM) {
+				// A local hides a function or struct of its name
+				result = findLocalDefinition(uri, documentText, root, word, line, character);
+				if (!json_is_null(result)) {
+					sendResult(id, result);
+					return;
+				}
+
 				// Check if we're in a field access expression (v <<x)
 				// Find the character at the cursor position to see if @ is nearby
 				std::vector<std::string> lines;
