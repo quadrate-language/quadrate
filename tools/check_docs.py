@@ -16,6 +16,11 @@ this gate is a floor, not a ceiling.
 In an .html page, the blocks are the entries of its `const examples = { name: `...`, }` table:
 the programs the playground offers.
 
+In a .json page, docs/api/language.json, the blocks are the strings of each entry's `examples`.
+All of them are compiled, fragments too, except one with a `skip` marker. An entry whose examples
+build on something says so beside them: `context` is a list of declarations, `setup` a list of
+statements for the top of `fn main`.
+
 Markers, written either as a `//` comment on any line of the block, or -- to keep them out of
 the rendered page -- as an HTML comment on the line immediately before the opening fence:
 
@@ -101,6 +106,7 @@ import argparse
 import concurrent.futures
 import dataclasses
 import decimal
+import json
 import os
 import re
 import subprocess
@@ -128,6 +134,7 @@ EXAMPLE = re.compile(r"^[ \t]*\w+: `((?:[^`\\]|\\.)*)`", re.S | re.M)
 LEFTOVER = re.compile(r"declares 0 output\(s\) but body leaves (\d+) value")
 
 PLAYGROUND = "tools/playground/templates/index.html"
+LANGUAGE_JSON = "docs/api/language.json"
 
 
 def page_context(path):
@@ -166,9 +173,31 @@ def find_examples(path, src):
         yield Block(path, line, body, line, set(MARKER.findall(body)))
 
 
+def find_json_examples(path, src):
+    """Yield a Block for each string in the `examples` of the page's entries."""
+    pos, found = 0, False
+    for section in json.loads(src).values():
+        for entry in section if isinstance(section, list) else []:
+            context = "\n".join(entry.get("context", []))
+            for body in entry.get("examples", []):
+                # The file is in the order json reads it, so the next such string is this one.
+                pos = src.index(json.dumps(body, ensure_ascii=False), src.index('"examples"', pos)
+                                if body is entry["examples"][0] else pos) + 1
+                line = src.count("\n", 0, pos) + 1
+                found = True
+                # A preamble, if an empty one, is what has a fragment compiled.
+                yield Block(path, line, body, line, set(MARKER.findall(body)), context=context,
+                            preamble="\n", setup="\n".join(entry.get("setup", [])))
+    if not found:   # moved or rewritten: say so, rather than check nothing
+        sys.exit(f"check_docs: no `examples` in {path}")
+
+
 def find_blocks(path):
     """Yield a Block for each fenced Quadrate block on the page."""
     src = open(path, encoding="utf-8").read()
+    if path.endswith(".json"):
+        yield from find_json_examples(path, src)
+        return
     if path.endswith(".html"):
         yield from find_examples(path, src)
         return
@@ -940,7 +969,7 @@ def main():
             return out
         return [p]
 
-    paths = [q for p in (args.paths or ["docs/docs", PLAYGROUND]) for q in expand(p)]
+    paths = [q for p in (args.paths or ["docs/docs", PLAYGROUND, LANGUAGE_JSON]) for q in expand(p)]
     paths.sort()
 
     quad = os.path.abspath(args.quad)
@@ -954,6 +983,11 @@ def main():
         preamble = page_context(path)
         setup = page_setup(path)
         for block in find_blocks(path):
+            if path.endswith(".json"):   # its context came with it
+                if block.context:
+                    block.markers.add("continues")
+                blocks.append(block)
+                continue
             block.context, block.preamble, block.setup = context, preamble, setup
             blocks.append(block)
             if not block.markers & {"skip", "continues"} and is_declarations_only(block.body):

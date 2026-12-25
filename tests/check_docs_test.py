@@ -4,6 +4,7 @@
 Usage: check_docs_test.py [path to quad]   (default: dist/bin/quad)
 """
 
+import json
 import os
 import re
 import subprocess
@@ -202,9 +203,9 @@ fn main() {
         self.assert_passes(1, self.block("enum Color { Red Green }"),
                            self.block("Color::Green print nl  // 1", "<!-- doccheck: continues -->\n"))
 
-    def check_html(self, text):
+    def check_page(self, text, name="page.html"):
         with tempfile.TemporaryDirectory() as td:
-            path = os.path.join(td, "page.html")
+            path = os.path.join(td, name)
             with open(path, "w", encoding="utf-8") as f:
                 f.write(text)
             r = subprocess.run([sys.executable, CHECK_DOCS, "--quad", QUAD, "--run", path],
@@ -214,17 +215,42 @@ fn main() {
     def test_playground_examples(self):
         good = 'good: `fn main() {\n\t"a\\\\n" print  // "a\\\\n"\n}`,\n'
         bad = "bad: `def f(n:i64) {\n}\nfn main() {\n}`,\n"
-        rc, out = self.check_html("<script>\nconst examples = {\n" + good + "};\n</script>\n")
+        rc, out = self.check_page("<script>\nconst examples = {\n" + good + "};\n</script>\n")
         self.assertEqual(rc, 0, out)
         self.assertIn("compiled and ran 1 block(s)", out)
         self.assertIn("compared 1 documented", out)
-        rc, out = self.check_html("<script>\nconst examples = {\n" + good + bad + "};\n</script>\n")
+        rc, out = self.check_page("<script>\nconst examples = {\n" + good + bad + "};\n</script>\n")
         self.assertEqual(rc, 1, out)
         self.assertIn("page.html:6: FAIL", out)
         self.assertIn("requires '--' separator", out)
 
+    def test_json_examples(self):
+        def page(*examples):
+            return json.dumps({"name": "x", "keywords": [
+                {"name": "a", "examples": ["1 2 +"]},
+                {"name": "b", "context": ["use math", "struct P { x:f64 }"],
+                 "setup": ["P { x = 4.0 } -> Pt"], "examples": list(examples)},
+            ]}, indent=2)
+        good = ["Pt <<x math::sqrt  // 2.0", "def get(p:P -- x:f64) { p <<x }"]
+        rc, out = self.check_page(page(*good), "page.json")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("compiled and ran 3 block(s)", out)
+        self.assertIn("compared 1 documented", out)
+        text = page(*good, "Pt @x", "Pt <<x  // 5.0")
+        rc, out = self.check_page(text, "page.json")
+        self.assertEqual(rc, 1, out)
+        for bad in ("Pt @x", "// 5.0"):   # a fragment that states no result is compiled too
+            line = next(n for n, s in enumerate(text.splitlines(), 1) if bad in s)
+            self.assertIn(f"page.json:{line}: FAIL", out)
+        self.assertIn("2 failed", out)
+
+    def test_json_without_examples(self):
+        rc, out = self.check_page('{"keywords": []}', "page.json")
+        self.assertEqual(rc, 1, out)
+        self.assertIn("no `examples`", out)
+
     def test_html_without_examples(self):
-        rc, out = self.check_html("<p>nothing</p>\n")
+        rc, out = self.check_page("<p>nothing</p>\n")
         self.assertEqual(rc, 1, out)
         self.assertIn("no `const examples", out)
 

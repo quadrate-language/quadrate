@@ -44,7 +44,9 @@ from the repository root does the same.
 
 `make docscheck` compiles and runs the ```` ```qd ```` and ```` ```quadrate ```` blocks, and compares
 the results stated in their comments with what the code does. It does the same with the playground's
-example programs (`tools/playground/templates/index.html`). CI runs it. Write a result so that it is
+example programs (`tools/playground/templates/index.html`), and with the `examples` in
+`api/language.json`, where an entry's `context` (declarations) and `setup` (statements) are what its
+examples are compiled with. CI runs it. Write a result so that it is
 recognised as one:
 
 ```qd
