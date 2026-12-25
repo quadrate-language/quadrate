@@ -1,0 +1,38 @@
+// Test: a struct or array held in a local, a global or a parameter, or left by a call, gives an
+// array literal its element type
+use ct
+struct P { n:i64 }
+struct Box<T> { v:T }
+struct L { xs:[]P }
+var gp:P = P { n = 7 }
+def f(a:[]P -- ) { a fn { <<n print " " print } each a len print nl }
+def g(a:[][]i64 -- ) { a len print nl }
+def b(a:[]Box<i64> -- ) { a 0 nth <<v print nl }
+def v(a:[]ct::Vec<i64> -- ) { a len print nl }
+def twice<T>(x:T -- a:[]T) { [x x] }
+fn mk( -- p:P) { P { n = 9 } }
+def viaparam(p:P -- ) { [p p] f }
+fn main() {
+	P { n = 3 } -> p
+	P { n = 4 } -> q
+	[p p] f
+	[p q] f
+	[p P { n = 1 } mk gp] f
+	p viaparam
+	[1 2] -> xs
+	[xs xs] g
+	[xs [3]] g
+	Box<i64> { v = 5 } -> bx
+	[bx bx] b
+	[bx Box<i64> { v = 6 }] b
+	ct::Vec<i64> {} -> cv
+	[cv cv] v
+	[cv ct::Vec<i64> {}] v
+	p twice f
+	L { xs = [p q] } -> l
+	l <<xs f
+	0 2 1 for i { [p] f }
+	[P { n = 2 } P { n = 1 }] def (e:P -- ) { [e] f } each
+	[p q] -> arr
+	arr mk append f
+}

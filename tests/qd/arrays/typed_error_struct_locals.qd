@@ -1,0 +1,8 @@
+// Test: an array literal of struct locals is checked by the struct they hold
+struct P { n:i64 }
+struct R { n:i64 }
+def f(a:[]P -- ) { a len print nl }
+fn main() {
+	R { n = 3 } -> r
+	[r r] f
+}

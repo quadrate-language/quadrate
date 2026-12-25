@@ -1,0 +1,6 @@
+// Test: a constructed generic keeps its type arguments as an array element
+struct Box<T> { v:T }
+def b(a:[]Box<i64> -- ) { a 0 nth <<v print nl }
+fn main() {
+	[Box<str> { v = "x" }] b
+}

@@ -1109,8 +1109,6 @@ namespace Qd {
 					return "";
 				}
 			}
-			case IAstNode::Type::STRUCT_CONSTRUCTION:
-				return static_cast<AstNodeStructConstruction*>(elem)->structName();
 			case IAstNode::Type::ARRAY_LITERAL: {
 				auto* nested = static_cast<AstNodeArrayLiteral*>(elem);
 				if (nested->hasElementType()) {
@@ -1119,8 +1117,8 @@ namespace Qd {
 				return "";
 			}
 			case IAstNode::Type::IDENTIFIER: {
-				// A local's coarse stack type is enough for the scalar cases; a pointer could
-				// be an array, a struct or a string-like, and nothing here can tell which.
+				// A local's coarse stack type is enough for the scalar cases; for a pointer the
+				// caller goes by the struct or array type the local carries.
 				auto it = localVariables.find(static_cast<AstNodeIdentifier*>(elem)->name());
 				if (it == localVariables.end()) {
 					return "";
@@ -3181,11 +3179,15 @@ namespace Qd {
 				mUnresolvedArrayElement = true;
 			}
 			std::string name = arrayElementTypeName(element.get(), localVariables);
-			if (name.empty() && types.size() == 1 && !mHasUnpredictableStack) {
-				// A constant, an enum variant or a call. Of the pointers only a nested literal is
-				// taken at its word.
-				const bool nested = element->type() == IAstNode::Type::ARRAY_LITERAL;
-				name = qdTypeName(types.back(), "", nested ? structTypes.back().c_str() : "");
+			if (element->type() == IAstNode::Type::STRUCT_CONSTRUCTION && structTypes.size() == 1) {
+				// By the type it leaves, `Box<i64>` and not `Box`, as a local bound to it has
+				name = structTypes.back();
+			} else if (name.empty() && types.size() == 1 && !mHasUnpredictableStack) {
+				// A constant, an enum variant, a call, or a local or global holding a struct or an
+				// array. Any other pointer, a raw one or a function value, leaves it undecided.
+				const std::string& pointee = structTypes.back();
+				const bool known = pointee.starts_with("[]") || isStructTypeName(pointee);
+				name = qdTypeName(types.back(), "", known ? pointee.c_str() : "");
 			}
 			// `[[2]A [2]L]` holds two of the same type when A is an alias of L
 			noteElementType(resolveTypeAliasChain(name));
