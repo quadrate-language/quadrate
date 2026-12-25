@@ -693,7 +693,17 @@ class Runner:
                 "fn foo() { }\nfn main() { foo 1 def(@:i64 -- ) { @ drop } call foo }\n",
                 "fn @() { }\nfn main() { @ 1 def(foo:i64 -- ) { foo drop } call fn { @ } call }\n",
                 "fn @() { }\ndef f(foo:i64 -- ) { foo drop }\nfn main() { 1 f @ }\n",
-                "test \"t\" { 1 def(@:i64 -- ) { @ drop } call }\n"):
+                "test \"t\" { 1 def(@:i64 -- ) { @ drop } call }\n",
+                # Against a field of the name, read, set and initialised, and a module's function
+                "struct P { foo:i64 }\ndef g(@:P -- ) { @ <<foo drop }\n",
+                "struct P { foo:i64 }\ndef (@:P) g( -- ) { @ <<foo drop }\n",
+                "struct P { foo:i64 }\nfn main() { P { foo = 1 } -> @ @ <<foo drop }\n",
+                "struct P { foo:i64 }\ndef g(@:P -- ) { @ 1 >>foo drop }\n",
+                "struct P { foo:i64 }\ndef g(@:i64 -- P) { P { foo = @ } }\n",
+                "struct P { foo:i64 }\ndef (@:P) g( -- P) { P { foo = @ <<foo } }\n",
+                "def g(@:i64 -- ) { @ m::foo }\n",
+                "def (@:P) g( -- ) { @ m::foo }\n",
+                "struct P { @:i64 }\ndef g(foo:P -- P) { foo <<@ drop P { @ = 1 } }\n"):
             expected = []
             for number, line in enumerate(marked.split("\n")):
                 column = 0
