@@ -11,7 +11,7 @@ fn main() {
 
 	"=== Length ===" print nl
 	builder sb::len print nl
-	builder sb::free
+	builder sb::release
 
 	"=== append_char ===" print nl
 	sb::new -> b
@@ -19,7 +19,7 @@ fn main() {
 	b 66 sb::append_char -> b
 	b 67 sb::append_char -> b
 	b sb::build print nl
-	b sb::free
+	b sb::release
 
 	"=== append_int ===" print nl
 	sb::new -> b
@@ -29,13 +29,13 @@ fn main() {
 	b " " sb::append -> b
 	b -123 sb::append_int -> b
 	b sb::build print nl
-	b sb::free
+	b sb::release
 
 	"=== with_capacity ===" print nl
 	1024 sb::with_capacity -> b
 	b "large buffer" sb::append -> b
 	b sb::build print nl
-	b sb::free
+	b sb::release
 
 	"=== finish ===" print nl
 	sb::new -> b

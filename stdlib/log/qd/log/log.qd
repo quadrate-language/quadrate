@@ -32,7 +32,7 @@
 ///         Log log::FormatJson log::set_format
 ///
 ///         // Cleanup
-///         Log log::free
+///         Log log::release
 ///     }
 /// doccheck: page-context
 /// doccheck: page-setup log::new! -> Log
@@ -118,8 +118,8 @@ pub fn new( -- logger:Logger)! {
 
 /// Free logger resources.
 ///
-/// @example Log log::free
-pub fn (logger:Logger) free() {
+/// @example Log log::release
+pub fn (logger:Logger) release() {
 	logger <<handle log::raw_free
 }
 

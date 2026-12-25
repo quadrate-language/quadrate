@@ -35,7 +35,7 @@ fn main() {
     Log log::FormatJson log::set_format
 
     // Cleanup
-    Log log::free
+    Log log::release
 }
 ```
 
@@ -70,7 +70,7 @@ fn main() {
 | Function | Description |
 |----------|-------------|
 | `new!` | Create a new logger |
-| `free` | Free logger resources |
+| `release` | Free logger resources |
 | `set_level` | Set minimum log level |
 | `get_level` | Get current log level |
 | `set_format` | Set output format |

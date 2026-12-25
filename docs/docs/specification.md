@@ -1394,6 +1394,30 @@ fn (v:Vec2) length( -- len:f64) {
 Vec length
 ```
 
+A method is found before a builtin (§12) of the same name, so a method MUST NOT take a name that
+would change what a builtin does to a caller's struct. A method whose name is a builtin's is a
+compile-time error at its declaration, in a program or in a module, unless the builtin is one of
+those below and the method takes, besides its receiver, a number of inputs the table gives:
+
+| Builtin | Inputs |
+|---------|--------|
+| `len`, `neg` | 0 |
+| `nth`, `all`, `any`, `each`, `filter`, `find`, `index`, `map` | 0 or 1 |
+| `append` | 1 |
+| `set` | 1 or 2 |
+| `scan` | 0 to 2 |
+| `fold` | 0 or 2 |
+
+These work on numbers, arrays and strings, and with that many inputs the receiver is where the
+builtin has no meaning for a struct: `Builder "x" append` can only be the method. With any other
+number it would be where a struct may stand already, such as the element in `Arr Elem append`.
+Every other builtin's name is refused, among them the stack words (`drop`, `dup`, `swap`),
+`free`, `clone` and `print`.
+
+A call by such a name is the method's only when a struct that has the method is in the receiver's
+place. A struct elsewhere on the stack does not affect it: with a `StringBuilder` under them,
+`[1 2] 3 append` is still the builtin.
+
 ### 7.5 Anonymous Functions (Closures)
 
 <!-- doccheck: skip grammar: the shape of an anonymous function -->
@@ -1577,7 +1601,7 @@ type.
 The combinators are builtins, so a function or constant in a program MUST NOT take one of their
 names, nor any other builtin's: that name would run the builtin. This includes the files merged
 into the program, by `use "file.qd"` or from its directory (§9.7). A module's function or constant
-MAY, since it is used qualified.
+MAY, since it is used qualified. For methods, see §7.4.
 A global `var` MUST NOT take a builtin's name even in a module, where it is read by its bare name.
 
 ---

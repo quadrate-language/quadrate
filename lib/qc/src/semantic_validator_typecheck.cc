@@ -2245,6 +2245,14 @@ namespace Qd {
 			if (!structTypeStack[idx - 1].empty()) {
 				registeredStructType = findMethodStructType(structTypeStack[idx - 1], name);
 			}
+			if constexpr (std::is_same_v<Call, AstNodeInstruction>) {
+				// The name is a builtin's too, so it is the method only with the receiver in its
+				// place: a struct elsewhere on the stack does not stop `arr 5 append`
+				auto sigIt = mFunctionSignatures.find(registeredStructType + "::" + name);
+				if (sigIt == mFunctionSignatures.end() || sigIt->second.consumes.size() != typeStack.size() - idx + 1) {
+					registeredStructType.clear();
+				}
+			}
 		}
 		if (registeredStructType.empty()) {
 			return false;

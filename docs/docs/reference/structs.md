@@ -241,6 +241,11 @@ fn main() {
 }
 ```
 
+A method cannot take the name of a builtin such as `drop`, `dup`, `free` or `print`: it would change
+what the word does to its callers' structs, so it is a compile error. The words for numbers and
+arrays, such as `len`, `neg`, `append` and `set`, mean nothing on a struct, and a method may be
+called one of those. The [specification](../specification.md#74-methods) lists them.
+
 ---
 
 ## Generic structs

@@ -1,0 +1,28 @@
+// Test: a method cannot take the name of a builtin that callers rely on
+struct A {
+	v: i64
+}
+
+fn (a:A) drop( -- ) {
+	"not dropped" print nl
+}
+
+fn (a:A) dup( -- ) {
+}
+
+fn (a:A) print( -- ) {
+}
+
+fn (a:A) free( -- ) {
+}
+
+fn (a:A) clone( -- ) {
+}
+
+fn main() {
+	A {
+		v = 1
+	} -> a
+	a drop
+	"end" print nl
+}

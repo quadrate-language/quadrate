@@ -17,6 +17,6 @@ fn main() {
 	ch recv! -> v
 	"received: " print v print nl
 
-	ch free
+	ch release
 	"done" print nl
 }

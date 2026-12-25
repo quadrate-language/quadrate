@@ -1,6 +1,6 @@
 {
   "name": "thread",
-  "description": "Thread module - threading primitives using C11 threads.  Provides: - Thread: spawn, join, detach threads - Mutex: mutual exclusion locks - Channel: Go-style channels for thread communication - WaitGroup: wait for multiple threads to complete  ## Example      use thread      fn worker() {         \"Hello from thread!\" print nl     }      fn main() {         // Spawn and join a thread         &worker thread::spawn! join!          // Mutex for synchronization         thread::mutex_new! -> M         M lock!         M unlock!         M free          // Channel for communication         10 thread::chan_buffered! -> Ch         Ch 42 send!         Ch recv! -> Val         Ch free          // WaitGroup to wait for multiple threads         thread::wg_new! -> Wg         Wg 2 add         Wg done         Wg done         Wg wait!         Wg free     }",
+  "description": "Thread module - threading primitives using C11 threads.  Provides: - Thread: spawn, join, detach threads - Mutex: mutual exclusion locks - Channel: Go-style channels for thread communication - WaitGroup: wait for multiple threads to complete  ## Example      use thread      fn worker() {         \"Hello from thread!\" print nl     }      fn main() {         // Spawn and join a thread         &worker thread::spawn! join!          // Mutex for synchronization         thread::mutex_new! -> M         M lock!         M unlock!         M release          // Channel for communication         10 thread::chan_buffered! -> Ch         Ch 42 send!         Ch recv! -> Val         Ch release          // WaitGroup to wait for multiple threads         thread::wg_new! -> Wg         Wg 2 add         Wg done         Wg done         Wg wait!         Wg release     }",
   "constants": [
     {
       "name": "ErrChannel",
@@ -191,66 +191,6 @@
       "examples": ["Wg done"]
     },
     {
-      "name": "free",
-      "signature": "(b:Barrier) free()",
-      "failable": false,
-      "description": "Free the Barrier. ",
-      "params": [],
-      "returns": [],
-      "errors": [],
-      "examples": ["B free"]
-    },
-    {
-      "name": "free",
-      "signature": "(ch:Channel) free()",
-      "failable": false,
-      "description": "Free the channel. ",
-      "params": [],
-      "returns": [],
-      "errors": [],
-      "examples": ["Ch free"]
-    },
-    {
-      "name": "free",
-      "signature": "(m:Mutex) free()",
-      "failable": false,
-      "description": "Free the mutex. ",
-      "params": [],
-      "returns": [],
-      "errors": [],
-      "examples": ["M free"]
-    },
-    {
-      "name": "free",
-      "signature": "(o:Once) free()",
-      "failable": false,
-      "description": "Free the Once. ",
-      "params": [],
-      "returns": [],
-      "errors": [],
-      "examples": ["O free"]
-    },
-    {
-      "name": "free",
-      "signature": "(rw:RwLock) free()",
-      "failable": false,
-      "description": "Free the RwLock. ",
-      "params": [],
-      "returns": [],
-      "errors": [],
-      "examples": ["Rw free"]
-    },
-    {
-      "name": "free",
-      "signature": "(wg:WaitGroup) free()",
-      "failable": false,
-      "description": "Free the WaitGroup. ",
-      "params": [],
-      "returns": [],
-      "errors": [],
-      "examples": ["Wg free"]
-    },
-    {
       "name": "is_alive",
       "signature": "(t:Thread) is_alive( -- alive:i64)",
       "failable": false,
@@ -359,6 +299,66 @@
       "returns": [{"name": "val", "type": "i64", "description": "Received value"}],
       "errors": [{"code": "ErrClosed", "description": "Channel closed with no values"}],
       "examples": ["Ch recv! -> Val"]
+    },
+    {
+      "name": "release",
+      "signature": "(b:Barrier) release()",
+      "failable": false,
+      "description": "Free the Barrier. ",
+      "params": [],
+      "returns": [],
+      "errors": [],
+      "examples": ["B release"]
+    },
+    {
+      "name": "release",
+      "signature": "(ch:Channel) release()",
+      "failable": false,
+      "description": "Free the channel. ",
+      "params": [],
+      "returns": [],
+      "errors": [],
+      "examples": ["Ch release"]
+    },
+    {
+      "name": "release",
+      "signature": "(m:Mutex) release()",
+      "failable": false,
+      "description": "Free the mutex. ",
+      "params": [],
+      "returns": [],
+      "errors": [],
+      "examples": ["M release"]
+    },
+    {
+      "name": "release",
+      "signature": "(o:Once) release()",
+      "failable": false,
+      "description": "Free the Once. ",
+      "params": [],
+      "returns": [],
+      "errors": [],
+      "examples": ["O release"]
+    },
+    {
+      "name": "release",
+      "signature": "(rw:RwLock) release()",
+      "failable": false,
+      "description": "Free the RwLock. ",
+      "params": [],
+      "returns": [],
+      "errors": [],
+      "examples": ["Rw release"]
+    },
+    {
+      "name": "release",
+      "signature": "(wg:WaitGroup) release()",
+      "failable": false,
+      "description": "Free the WaitGroup. ",
+      "params": [],
+      "returns": [],
+      "errors": [],
+      "examples": ["Wg release"]
     },
     {
       "name": "rwlock_new",

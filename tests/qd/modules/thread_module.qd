@@ -15,7 +15,7 @@ fn main() {
 	m unlock!
 	m lock!
 	m unlock!
-	m free
+	m release
 	"mutex ok" print nl
 
 	"=== Buffered channel ===" print nl
@@ -32,7 +32,7 @@ fn main() {
 	ch recv! print nl
 	ch close
 	ch is_closed print nl
-	ch free
+	ch release
 	"channel ok" print nl
 
 	"=== WaitGroup ===" print nl
@@ -41,7 +41,7 @@ fn main() {
 	wg done
 	wg done
 	wg wait!
-	wg free
+	wg release
 	"waitgroup ok" print nl
 
 	"=== sleep ===" print nl

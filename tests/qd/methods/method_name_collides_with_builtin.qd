@@ -1,29 +1,48 @@
-// Test: Regression: methods whose names collide with builtin instruction names
-// (e.g. `dup`, `over`, `len`) must still dispatch correctly.
-// Previously, the parser produced an AstNodeInstruction for these names,
-// and the llvmgen instruction path constructed the function name via
-// string concatenation without the module prefix, so the method call
-// looked up a symbol that didn't exist.
+// Test: a method may share the name of a builtin that means nothing on a struct (`len`, `neg`,
+// `nth`, `set`, `append`, `find`), and dispatches on its receiver.
+//
+// Such a name parses as an instruction, and the instruction path of code generation used to
+// look for a symbol without the module prefix, which did not exist.
 
 struct Stack {
 	top: i64
-}
-
-fn (s:Stack) dup( -- n:i64) {
-	s <<top 2 *
-}
-
-fn (s:Stack) over( -- n:i64) {
-	s <<top 0 *
 }
 
 fn (s:Stack) len( -- n:i64) {
 	s <<top
 }
 
+fn (s:Stack) neg( -- n:i64) {
+	0 s <<top -
+}
+
+fn (s:Stack) nth(i:i64 -- n:i64) {
+	s <<top +
+}
+
+fn (s:Stack) set(n:i64 -- s2:Stack) {
+	-> n
+	Stack {
+		top = n
+	}
+}
+
+fn (s:Stack) append(n:i64 -- n2:i64) {
+	s <<top *
+}
+
+fn (s:Stack) find(n:i64 -- found:i64) {
+	s <<top ==
+}
+
 fn main() {
-	Stack { top = 21 } -> s
-	s dup print nl
-	s over print nl
+	Stack {
+		top = 21
+	} -> s
 	s len print nl
+	s neg print nl
+	s 1 nth print nl
+	s 5 set <<top print nl
+	s 2 append print nl
+	s 21 find print nl
 }

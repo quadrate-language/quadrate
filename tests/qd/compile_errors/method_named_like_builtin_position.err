@@ -1,0 +1,4 @@
+'append' is a builtin, and a method of 'S' with 0 inputs cannot take its name: its receiver would be where a struct may stand when the builtin runs, so 'append' would run the method instead of the builtin
+'set' is a builtin, and a method of 'S' with 0 inputs cannot take its name: its receiver would be where a struct may stand when the builtin runs, so 'set' would run the method instead of the builtin
+'fold' is a builtin, and a method of 'S' with 1 input cannot take its name: its receiver would be where a struct may stand when the builtin runs, so 'fold' would run the method instead of the builtin
+'len' is a builtin, and a method of 'S' with 1 input cannot take its name: its receiver would be where a struct may stand when the builtin runs, so 'len' would run the method instead of the builtin

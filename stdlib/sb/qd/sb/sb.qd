@@ -224,8 +224,8 @@ pub fn (sb:StringBuilder) build( -- s:str) {
 }
 
 /// Free the builder's resources.
-/// @example Builder sb::free
-pub fn (sb:StringBuilder) free() {
+/// @example Builder sb::release
+pub fn (sb:StringBuilder) release() {
 	sb <<buf mem::free
 }
 

@@ -1,0 +1,52 @@
+// Test: a method that shares a builtin's name runs only on its own receiver: a struct elsewhere
+// on the stack, or as the element, leaves `append`, `set` and `len` on an array the builtins.
+use sb
+
+struct Slot {
+	v: i64
+}
+
+fn (s:Slot) set(n:i64 -- ) {
+	"method set" print drop nl
+}
+
+fn (s:Slot) append(n:i64 -- ) {
+	"method append" print drop nl
+}
+
+fn (s:Slot) len( -- n:i64) {
+	-1
+}
+
+fn main() {
+	// The struct is under the builtin's operands
+	Slot {
+		v = 1
+	} [1 2] 3 append len print nl
+	[1 2] -> xs
+	xs 0 7 set
+	xs 0 nth print nl
+	drop
+	sb::new [1 2] 3 append len print nl
+	sb::release
+
+	// The struct is the element
+	[Slot {
+		v = 1
+	}] -> slots
+	slots Slot {
+		v = 2
+	} append len print nl
+	slots 0 Slot {
+		v = 3
+	} set
+	slots 0 nth <<v print nl
+
+	// The struct is the receiver
+	Slot {
+		v = 1
+	} -> s
+	s 5 set
+	s 5 append
+	s len print nl
+}

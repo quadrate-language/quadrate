@@ -245,6 +245,42 @@ namespace Qd {
 		}
 		return false;
 	}
+
+	// The builtins whose name a method may share, each with how many values it takes and the
+	// position, counted from the top, of the one it takes whatever its type is (-1 for none).
+	// Everywhere else they take numbers, arrays, strings and function values, and mean nothing
+	// on a struct, so a method whose receiver is there adds a meaning rather than changing one.
+	struct MethodNameBuiltin {
+		const char* name;
+		size_t operands;
+		int anyTypeAt;
+	};
+
+	inline constexpr MethodNameBuiltin METHOD_NAME_BUILTINS[] = {
+			{"all", 2, -1},
+			{"any", 2, -1},
+			{"append", 2, 0},
+			{"each", 2, -1},
+			{"filter", 2, -1},
+			{"find", 2, -1},
+			{"fold", 3, 1},
+			{"index", 2, -1},
+			{"len", 1, -1},
+			{"map", 2, -1},
+			{"neg", 1, -1},
+			{"nth", 2, -1},
+			{"scan", 3, -1},
+			{"set", 3, 0},
+	};
+
+	inline const MethodNameBuiltin* findMethodNameBuiltin(const std::string& name) {
+		for (const MethodNameBuiltin& builtin : METHOD_NAME_BUILTINS) {
+			if (name == builtin.name) {
+				return &builtin;
+			}
+		}
+		return nullptr;
+	}
 }
 
 #endif // QD_QC_INSTRUCTIONS_H

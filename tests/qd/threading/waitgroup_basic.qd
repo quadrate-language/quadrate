@@ -19,5 +19,5 @@ fn main() {
 	wg wait!
 	"done" print nl
 
-	wg free
+	wg release
 }

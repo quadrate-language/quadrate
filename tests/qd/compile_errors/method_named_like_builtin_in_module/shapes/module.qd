@@ -1,0 +1,7 @@
+pub struct A {
+	v: i64
+}
+
+pub fn (a:A) drop( -- ) {
+	"not dropped" print nl
+}

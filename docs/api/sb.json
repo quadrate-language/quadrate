@@ -87,16 +87,6 @@
       "examples": ["Builder sb::finish -> Result"]
     },
     {
-      "name": "free",
-      "signature": "(sb:StringBuilder) free()",
-      "failable": false,
-      "description": "Free the builder's resources.",
-      "params": [],
-      "returns": [],
-      "errors": [],
-      "examples": ["Builder sb::free"]
-    },
-    {
       "name": "is_empty",
       "signature": "(sb:StringBuilder) is_empty( -- empty:i64)",
       "failable": false,
@@ -135,6 +125,16 @@
       "returns": [{"name": "sb2", "type": "StringBuilder", "description": "Updated builder"}],
       "errors": [],
       "examples": ["Builder sb::newline -> Builder"]
+    },
+    {
+      "name": "release",
+      "signature": "(sb:StringBuilder) release()",
+      "failable": false,
+      "description": "Free the builder's resources.",
+      "params": [],
+      "returns": [],
+      "errors": [],
+      "examples": ["Builder sb::release"]
     },
     {
       "name": "space",

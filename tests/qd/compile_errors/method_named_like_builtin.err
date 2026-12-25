@@ -1,0 +1,5 @@
+'drop' is a builtin, and a method of 'A' cannot take its name: 'drop' on a 'A' would run the method instead of the builtin
+'dup' is a builtin, and a method of 'A' cannot take its name: 'dup' on a 'A' would run the method instead of the builtin
+'print' is a builtin, and a method of 'A' cannot take its name: 'print' on a 'A' would run the method instead of the builtin
+'free' is a builtin, and a method of 'A' cannot take its name: 'free' on a 'A' would run the method instead of the builtin
+'clone' is a builtin, and a method of 'A' cannot take its name: 'clone' on a 'A' would run the method instead of the builtin

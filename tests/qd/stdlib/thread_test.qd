@@ -27,9 +27,9 @@ test "thread::detach" {
 	1 1 testing::assert_eq
 }
 
-test "mutex::new and free" {
+test "mutex::new and release" {
 	thread::mutex_new! -> m
-	m free
+	m release
 	1 1 testing::assert_eq
 }
 
@@ -37,7 +37,7 @@ test "mutex::lock and unlock" {
 	thread::mutex_new! -> m
 	m lock!
 	m unlock!
-	m free
+	m release
 	1 1 testing::assert_eq
 }
 
@@ -46,7 +46,7 @@ test "mutex::try_lock success" {
 	m try_lock -> got
 	got 1 testing::assert_eq
 	m unlock!
-	m free
+	m release
 }
 
 test "mutex::multiple lock unlock cycles" {
@@ -57,20 +57,20 @@ test "mutex::multiple lock unlock cycles" {
 	m unlock!
 	m lock!
 	m unlock!
-	m free
+	m release
 	1 1 testing::assert_eq
 }
 
-test "channel::buffered create and free" {
+test "channel::buffered create and release" {
 	10 thread::chan_buffered! -> ch
-	ch free
+	ch release
 	1 1 testing::assert_eq
 }
 
 test "channel::buffered cap" {
 	10 thread::chan_buffered! -> ch
 	ch cap 10 testing::assert_eq
-	ch free
+	ch release
 }
 
 test "channel::buffered send and recv" {
@@ -78,7 +78,7 @@ test "channel::buffered send and recv" {
 	ch 42 send!
 	ch recv! -> val
 	val 42 testing::assert_eq
-	ch free
+	ch release
 }
 
 test "channel::buffered multiple values" {
@@ -96,7 +96,7 @@ test "channel::buffered multiple values" {
 	v1 1 testing::assert_eq
 	v2 2 testing::assert_eq
 	v3 3 testing::assert_eq
-	ch free
+	ch release
 }
 
 test "channel::buffered try_send success" {
@@ -104,7 +104,7 @@ test "channel::buffered try_send success" {
 	ch 42 try_send -> sent
 	sent 1 testing::assert_eq
 	ch recv! drop
-	ch free
+	ch release
 }
 
 test "channel::buffered try_send full" {
@@ -113,7 +113,7 @@ test "channel::buffered try_send full" {
 	ch 2 try_send -> sent
 	sent 0 testing::assert_eq
 	ch recv! drop
-	ch free
+	ch release
 }
 
 test "channel::buffered try_recv success" {
@@ -122,14 +122,14 @@ test "channel::buffered try_recv success" {
 	ch try_recv -> success -> val
 	success 1 testing::assert_eq
 	val 42 testing::assert_eq
-	ch free
+	ch release
 }
 
 test "channel::buffered try_recv empty" {
 	2 thread::chan_buffered! -> ch
 	ch try_recv -> success -> val
 	success 0 testing::assert_eq
-	ch free
+	ch release
 }
 
 test "channel::buffered len" {
@@ -141,7 +141,7 @@ test "channel::buffered len" {
 	ch len 2 testing::assert_eq
 	ch recv! drop
 	ch len 1 testing::assert_eq
-	ch free
+	ch release
 }
 
 test "channel::buffered close" {
@@ -149,7 +149,7 @@ test "channel::buffered close" {
 	ch is_closed 0 testing::assert_eq
 	ch close
 	ch is_closed 1 testing::assert_eq
-	ch free
+	ch release
 }
 
 test "channel::buffered recv after close with data" {
@@ -158,7 +158,7 @@ test "channel::buffered recv after close with data" {
 	ch close
 	ch recv! -> val
 	val 42 testing::assert_eq
-	ch free
+	ch release
 }
 
 test "channel::buffered FIFO order" {
@@ -169,24 +169,24 @@ test "channel::buffered FIFO order" {
 	ch recv! 10 testing::assert_eq
 	ch recv! 20 testing::assert_eq
 	ch recv! 30 testing::assert_eq
-	ch free
+	ch release
 }
 
 test "channel::unbuffered cap is zero" {
 	thread::chan_new! -> ch
 	ch cap 0 testing::assert_eq
-	ch free
+	ch release
 }
 
 test "channel::unbuffered len is zero" {
 	thread::chan_new! -> ch
 	ch len 0 testing::assert_eq
-	ch free
+	ch release
 }
 
-test "waitgroup::new and free" {
+test "waitgroup::new and release" {
 	thread::wg_new! -> wg
-	wg free
+	wg release
 	1 1 testing::assert_eq
 }
 
@@ -195,7 +195,7 @@ test "waitgroup::add and done single" {
 	wg 1 add
 	wg done
 	wg wait!
-	wg free
+	wg release
 	1 1 testing::assert_eq
 }
 
@@ -206,7 +206,7 @@ test "waitgroup::add and done multiple" {
 	wg done
 	wg done
 	wg wait!
-	wg free
+	wg release
 	1 1 testing::assert_eq
 }
 
@@ -219,7 +219,7 @@ test "waitgroup::add multiple times" {
 	wg done
 	wg done
 	wg wait!
-	wg free
+	wg release
 	1 1 testing::assert_eq
 }
 
@@ -237,7 +237,7 @@ test "thread with channel communication" {
 	v1 100 testing::assert_eq
 	v2 200 testing::assert_eq
 	v3 300 testing::assert_eq
-	ch free
+	ch release
 }
 
 // The yield between the read and the write invites another thread in, so updates are
@@ -265,7 +265,7 @@ test "mutex protects shared memory" {
 	t4 join!
 	counter 0 mem::get_i64 4000 testing::assert_eq
 	counter mem::free
-	m free
+	m release
 }
 
 test "channel::buffered capacity 1" {
@@ -275,19 +275,19 @@ test "channel::buffered capacity 1" {
 	ch len 1 testing::assert_eq
 	ch recv! 42 testing::assert_eq
 	ch len 0 testing::assert_eq
-	ch free
+	ch release
 }
 
 test "channel::buffered large capacity" {
 	1000 thread::chan_buffered! -> ch
 	ch cap 1000 testing::assert_eq
-	ch free
+	ch release
 }
 
 test "waitgroup::wait with zero count" {
 	thread::wg_new! -> wg
 	wg wait!
-	wg free
+	wg release
 	1 1 testing::assert_eq
 }
 
@@ -296,7 +296,7 @@ test "channel::close twice is safe" {
 	ch close
 	ch close
 	ch is_closed 1 testing::assert_eq
-	ch free
+	ch release
 }
 
 test "channel::try operations on closed" {
@@ -306,7 +306,7 @@ test "channel::try operations on closed" {
 	sent 0 testing::assert_eq
 	ch try_recv -> success -> val
 	success 0 testing::assert_eq
-	ch free
+	ch release
 }
 
 test "multiple channels" {
@@ -316,8 +316,8 @@ test "multiple channels" {
 	ch2 2 send!
 	ch1 recv! 1 testing::assert_eq
 	ch2 recv! 2 testing::assert_eq
-	ch1 free
-	ch2 free
+	ch1 release
+	ch2 release
 }
 
 test "multiple mutexes" {
@@ -327,8 +327,8 @@ test "multiple mutexes" {
 	m2 lock!
 	m1 unlock!
 	m2 unlock!
-	m1 free
-	m2 free
+	m1 release
+	m2 release
 }
 
 test "channel send recv loop" {
@@ -342,14 +342,14 @@ test "channel send recv loop" {
 		sum val + -> sum
 	}
 	sum 10 testing::assert_eq
-	ch free
+	ch release
 }
 
 fn init_counter() { }
 
-test "once::new and free" {
+test "once::new and release" {
 	thread::once_new! -> o
-	o free
+	o release
 	1 1 testing::assert_eq
 }
 
@@ -357,7 +357,7 @@ test "once::do runs function" {
 	thread::once_new! -> o
 	o &init_counter do
 	o is_done 1 testing::assert_eq
-	o free
+	o release
 }
 
 test "once::do runs only once" {
@@ -366,7 +366,7 @@ test "once::do runs only once" {
 	o &init_counter do
 	o &init_counter do
 	o is_done 1 testing::assert_eq
-	o free
+	o release
 }
 
 test "thread::is_alive turns 0 when the thread finishes" {
@@ -384,7 +384,7 @@ test "thread::is_alive turns 0 when the thread finishes" {
 test "once::is_done before call" {
 	thread::once_new! -> o
 	o is_done 0 testing::assert_eq
-	o free
+	o release
 }
 
 test "thread::self returns non-zero" {
@@ -410,9 +410,9 @@ test "thread::cpu_count returns positive" {
 	n 0 > testing::assert_true
 }
 
-test "barrier::new and free" {
+test "barrier::new and release" {
 	3 thread::barrier_new! -> b
-	b free
+	b release
 	1 1 testing::assert_eq
 }
 
@@ -420,7 +420,7 @@ test "barrier::wait single thread" {
 	1 thread::barrier_new! -> b
 	b wait -> serial
 	serial 1 testing::assert_eq
-	b free
+	b release
 }
 
 test "barrier::multiple waits single thread" {
@@ -428,13 +428,13 @@ test "barrier::multiple waits single thread" {
 	b wait drop
 	b wait drop
 	b wait drop
-	b free
+	b release
 	1 1 testing::assert_eq
 }
 
-test "rwlock::new and free" {
+test "rwlock::new and release" {
 	thread::rwlock_new! -> rw
-	rw free
+	rw release
 	1 1 testing::assert_eq
 }
 
@@ -442,7 +442,7 @@ test "rwlock::read lock and unlock" {
 	thread::rwlock_new! -> rw
 	rw read_lock!
 	rw read_unlock!
-	rw free
+	rw release
 	1 1 testing::assert_eq
 }
 
@@ -450,7 +450,7 @@ test "rwlock::write lock and unlock" {
 	thread::rwlock_new! -> rw
 	rw write_lock!
 	rw write_unlock!
-	rw free
+	rw release
 	1 1 testing::assert_eq
 }
 
@@ -458,7 +458,7 @@ test "rwlock::multiple read locks single thread" {
 	thread::rwlock_new! -> rw
 	rw read_lock!
 	rw read_unlock!
-	rw free
+	rw release
 	1 1 testing::assert_eq
 }
 
@@ -467,7 +467,7 @@ test "rwlock::try_read success" {
 	rw try_read -> got
 	got 1 testing::assert_eq
 	rw read_unlock!
-	rw free
+	rw release
 }
 
 test "rwlock::try_write success" {
@@ -475,7 +475,7 @@ test "rwlock::try_write success" {
 	rw try_write -> got
 	got 1 testing::assert_eq
 	rw write_unlock!
-	rw free
+	rw release
 }
 
 test "rwlock::try_write fails when read held" {
@@ -484,7 +484,7 @@ test "rwlock::try_write fails when read held" {
 	rw try_write -> got
 	got 0 testing::assert_eq
 	rw read_unlock!
-	rw free
+	rw release
 }
 
 test "rwlock::read write cycle" {
@@ -495,6 +495,6 @@ test "rwlock::read write cycle" {
 	rw write_unlock!
 	rw read_lock!
 	rw read_unlock!
-	rw free
+	rw release
 	1 1 testing::assert_eq
 }

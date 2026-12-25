@@ -296,6 +296,7 @@ namespace Qd {
 		void checkMergedFile(IAstNode* root);
 		// Reports a function, constant or var whose bare name would run a builtin instead
 		bool checkNotBuiltinName(const IAstNode* node);
+		bool checkMethodNotBuiltinName(const AstNodeFunctionDeclaration* func);
 
 		// Pass 1: Collect all function definitions
 		void collectDefinitions(IAstNode* node);

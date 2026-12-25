@@ -7,14 +7,14 @@ use testing
 test "sb::new and build" {
 	sb::new -> builder
 	builder sb::build "" testing::assert_eq
-	builder sb::free
+	builder sb::release
 }
 
 test "sb::append single string" {
 	sb::new -> builder
 	builder "hello" sb::append -> builder
 	builder sb::build "hello" testing::assert_eq
-	builder sb::free
+	builder sb::release
 }
 
 test "sb::append multiple strings" {
@@ -23,7 +23,7 @@ test "sb::append multiple strings" {
 	builder " " sb::append -> builder
 	builder "world" sb::append -> builder
 	builder sb::build "hello world" testing::assert_eq
-	builder sb::free
+	builder sb::release
 }
 
 test "sb::append_char" {
@@ -32,28 +32,28 @@ test "sb::append_char" {
 	builder 66 sb::append_char -> builder
 	builder 67 sb::append_char -> builder
 	builder sb::build "ABC" testing::assert_eq
-	builder sb::free
+	builder sb::release
 }
 
 test "sb::append_int" {
 	sb::new -> builder
 	builder 42 sb::append_int -> builder
 	builder sb::build "42" testing::assert_eq
-	builder sb::free
+	builder sb::release
 }
 
 test "sb::append_int negative" {
 	sb::new -> builder
 	builder -123 sb::append_int -> builder
 	builder sb::build "-123" testing::assert_eq
-	builder sb::free
+	builder sb::release
 }
 
 test "sb::append_int zero" {
 	sb::new -> builder
 	builder 0 sb::append_int -> builder
 	builder sb::build "0" testing::assert_eq
-	builder sb::free
+	builder sb::release
 }
 
 test "sb::append_int at the i64 limits" {
@@ -73,14 +73,14 @@ test "sb::len" {
 	builder sb::len 5 testing::assert_eq
 	builder " world" sb::append -> builder
 	builder sb::len 11 testing::assert_eq
-	builder sb::free
+	builder sb::release
 }
 
 test "sb::with_capacity" {
 	1024 sb::with_capacity -> builder
 	builder "test" sb::append -> builder
 	builder sb::build "test" testing::assert_eq
-	builder sb::free
+	builder sb::release
 }
 
 test "sb::finish" {
@@ -101,7 +101,7 @@ test "sb mixed append" {
 test "sb::capacity" {
 	1024 sb::with_capacity -> builder
 	builder sb::capacity 1024 testing::assert_eq
-	builder sb::free
+	builder sb::release
 }
 
 test "sb::is_empty" {
@@ -109,7 +109,7 @@ test "sb::is_empty" {
 	builder sb::is_empty testing::assert_true
 	builder "x" sb::append -> builder
 	builder sb::is_empty testing::assert_false
-	builder sb::free
+	builder sb::release
 }
 
 test "sb::newline" {

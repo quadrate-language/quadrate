@@ -38,7 +38,7 @@ Provides:
         Log log::FormatJson log::set_format
 
         // Cleanup
-        Log log::free
+        Log log::release
     }
 
 ## Constants
@@ -229,20 +229,6 @@ Log log::flush
 
 ---
 
-#### `fn` free
-
-Free logger resources. 
-
-**Signature:** `(logger:Logger) free()`
-
-**Example:**
-
-```qd
-Log log::free
-```
-
----
-
 #### `fn` get_level
 
 Get current log level. 
@@ -294,6 +280,20 @@ Log a message at specified level. A level other than LevelDebug, LevelInfo, Leve
 
 ```qd
 Log log::LevelInfo "custom message" log::log
+```
+
+---
+
+#### `fn` release
+
+Free logger resources. 
+
+**Signature:** `(logger:Logger) release()`
+
+**Example:**
+
+```qd
+Log log::release
 ```
 
 ---

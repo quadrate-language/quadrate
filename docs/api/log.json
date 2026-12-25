@@ -1,6 +1,6 @@
 {
   "name": "log",
-  "description": "Logging module - structured logging with levels and rotation.  Provides: - Log levels: Debug, Info, Warn, Error - Structured key-value logging - Multiple outputs (stdout, files) - Log rotation (by size, daily, hourly) - Text and JSON formats  ## Example      use log      fn main() {         // Create logger         log::new! -> Log          // Basic logging         Log \"server started\" log::info         Log \"connection failed\" log::error          // Set minimum level         Log log::LevelWarn log::set_level          // Add file output with rotation         Log \"/var/log/app.log\" log::RotateDaily 0 7 log::add_file_rotate!          // Structured logging with key-value pairs         Log \"user login\" \"user\" \"alice\" \"ip\" \"192.168.1.1\" 2 log::info_kv          // JSON format         Log log::FormatJson log::set_format          // Cleanup         Log log::free     }",
+  "description": "Logging module - structured logging with levels and rotation.  Provides: - Log levels: Debug, Info, Warn, Error - Structured key-value logging - Multiple outputs (stdout, files) - Log rotation (by size, daily, hourly) - Text and JSON formats  ## Example      use log      fn main() {         // Create logger         log::new! -> Log          // Basic logging         Log \"server started\" log::info         Log \"connection failed\" log::error          // Set minimum level         Log log::LevelWarn log::set_level          // Add file output with rotation         Log \"/var/log/app.log\" log::RotateDaily 0 7 log::add_file_rotate!          // Structured logging with key-value pairs         Log \"user login\" \"user\" \"alice\" \"ip\" \"192.168.1.1\" 2 log::info_kv          // JSON format         Log log::FormatJson log::set_format          // Cleanup         Log log::release     }",
   "constants": [
     {
       "name": "ErrAlloc",
@@ -164,16 +164,6 @@
       "examples": ["Log log::flush"]
     },
     {
-      "name": "free",
-      "signature": "(logger:Logger) free()",
-      "failable": false,
-      "description": "Free logger resources. ",
-      "params": [],
-      "returns": [],
-      "errors": [],
-      "examples": ["Log log::free"]
-    },
-    {
       "name": "get_level",
       "signature": "(logger:Logger) get_level( -- level:i64)",
       "failable": false,
@@ -212,6 +202,16 @@
       "returns": [{"name": "logger", "type": "Logger", "description": "New logger handle"}],
       "errors": [],
       "examples": ["log::new! -> Log"]
+    },
+    {
+      "name": "release",
+      "signature": "(logger:Logger) release()",
+      "failable": false,
+      "description": "Free logger resources. ",
+      "params": [],
+      "returns": [],
+      "errors": [],
+      "examples": ["Log log::release"]
     },
     {
       "name": "set_format",

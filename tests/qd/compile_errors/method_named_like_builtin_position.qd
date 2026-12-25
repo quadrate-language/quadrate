@@ -1,0 +1,23 @@
+// Test: a method cannot take even `append`'s name with its receiver where a struct may stand
+// when the builtin runs: as the element of `append` and `set`, as the start of `fold`, or under
+// everything `len` takes
+struct S {
+	v: i64
+}
+
+fn (s:S) append( -- ) {
+}
+
+fn (s:S) set( -- ) {
+}
+
+fn (s:S) fold(a:i64 -- ) {
+	drop
+}
+
+fn (s:S) len(a:i64 -- ) {
+	drop
+}
+
+fn main() {
+}

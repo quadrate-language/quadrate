@@ -1,0 +1,8 @@
+// Test: a method in a file of the program's directory cannot take a builtin's name either
+fn main() {
+	A {
+		v = 1
+	} -> a
+	a drop
+	"end" print nl
+}

@@ -1,0 +1,1 @@
+'drop' is a builtin, and a method of 'A' cannot take its name: 'drop' on a 'A' would run the method instead of the builtin

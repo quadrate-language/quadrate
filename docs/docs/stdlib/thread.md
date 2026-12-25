@@ -44,13 +44,13 @@ Provides:
         thread::mutex_new! -> M
         M lock!
         M unlock!
-        M free
+        M release
 
         // Channel for communication
         10 thread::chan_buffered! -> Ch
         Ch 42 send!
         Ch recv! -> Val
-        Ch free
+        Ch release
 
         // WaitGroup to wait for multiple threads
         thread::wg_new! -> Wg
@@ -58,7 +58,7 @@ Provides:
         Wg done
         Wg done
         Wg wait!
-        Wg free
+        Wg release
     }
 
 ## Constants
@@ -178,16 +178,16 @@ Create a new Barrier for n threads.
 
 ### Methods
 
-#### `fn` free
+#### `fn` release
 
 Free the Barrier. 
 
-**Signature:** `(b:Barrier) free()`
+**Signature:** `(b:Barrier) release()`
 
 **Example:**
 
 ```qd
-B free
+B release
 ```
 
 ---
@@ -300,20 +300,6 @@ Ch close
 
 ---
 
-#### `fn` free
-
-Free the channel. 
-
-**Signature:** `(ch:Channel) free()`
-
-**Example:**
-
-```qd
-Ch free
-```
-
----
-
 #### `fn` is_closed
 
 Check if the channel is closed. 
@@ -368,6 +354,20 @@ Receive a value from the channel.
 
 ```qd
 Ch recv!  // Val
+```
+
+---
+
+#### `fn` release
+
+Free the channel. 
+
+**Signature:** `(ch:Channel) release()`
+
+**Example:**
+
+```qd
+Ch release
 ```
 
 ---
@@ -467,20 +467,6 @@ thread::mutex_new!  // M
 
 ### Methods
 
-#### `fn` free
-
-Free the mutex. 
-
-**Signature:** `(m:Mutex) free()`
-
-**Example:**
-
-```qd
-M free
-```
-
----
-
 #### `fn` lock
 
 Lock the mutex. 
@@ -491,6 +477,20 @@ Lock the mutex.
 
 ```qd
 M lock!
+```
+
+---
+
+#### `fn` release
+
+Free the mutex. 
+
+**Signature:** `(m:Mutex) release()`
+
+**Example:**
+
+```qd
+M release
 ```
 
 ---
@@ -577,20 +577,6 @@ O &init_stuff do
 
 ---
 
-#### `fn` free
-
-Free the Once. 
-
-**Signature:** `(o:Once) free()`
-
-**Example:**
-
-```qd
-O free
-```
-
----
-
 #### `fn` is_done
 
 Check if the function has been executed. 
@@ -605,6 +591,20 @@ Check if the function has been executed.
 
 ```qd
 O is_done  // Executed
+```
+
+---
+
+#### `fn` release
+
+Free the Once. 
+
+**Signature:** `(o:Once) release()`
+
+**Example:**
+
+```qd
+O release
 ```
 
 ## RwLock
@@ -641,20 +641,6 @@ thread::rwlock_new!  // Rw
 
 ### Methods
 
-#### `fn` free
-
-Free the RwLock. 
-
-**Signature:** `(rw:RwLock) free()`
-
-**Example:**
-
-```qd
-Rw free
-```
-
----
-
 #### `fn` read_lock
 
 Acquire a read lock. Multiple threads can hold read locks simultaneously. Blocks if a writer is active or waiting. 
@@ -679,6 +665,20 @@ Release a read lock.
 
 ```qd
 Rw read_unlock!
+```
+
+---
+
+#### `fn` release
+
+Free the RwLock. 
+
+**Signature:** `(rw:RwLock) release()`
+
+**Example:**
+
+```qd
+Rw release
 ```
 
 ---
@@ -893,16 +893,16 @@ Wg done
 
 ---
 
-#### `fn` free
+#### `fn` release
 
 Free the WaitGroup. 
 
-**Signature:** `(wg:WaitGroup) free()`
+**Signature:** `(wg:WaitGroup) release()`
 
 **Example:**
 
 ```qd
-Wg free
+Wg release
 ```
 
 ---

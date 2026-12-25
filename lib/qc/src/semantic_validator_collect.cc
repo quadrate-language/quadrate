@@ -53,21 +53,52 @@ namespace Qd {
 		return false;
 	}
 
-	// The bare name of such a function, constant or var would always run the builtin. A method is
-	// dispatched on its receiver, and a module's function or constant is used qualified,
-	// `mem::free`, so either may share a builtin's name. A module's var is read by its bare name.
+	// A method is dispatched on its receiver before the builtin is tried, so one named `drop`
+	// would change what `drop` does to a caller's struct. It may take a builtin's name only where
+	// the builtin means nothing on a struct, as `len` does not.
+	bool SemanticValidator::checkMethodNotBuiltinName(const AstNodeFunctionDeclaration* func) {
+		const std::string& name = func->name();
+		if (!isBuiltInInstruction(name.c_str())) {
+			return true;
+		}
+		const std::string& structType = func->receiverType();
+		const std::string start = "'" + name + "' is a builtin, and a method of '" + structType + "' ";
+		const MethodNameBuiltin* builtin = findMethodNameBuiltin(name);
+		if (builtin == nullptr) {
+			reportError(func, (start + "cannot take its name: '" + name + "' on a '" + structType +
+									  "' would run the method instead of the builtin")
+									  .c_str());
+			return false;
+		}
+		const size_t inputs = func->inputParameters().size();
+		if (inputs < builtin->operands && static_cast<int>(inputs) != builtin->anyTypeAt) {
+			return true;
+		}
+		reportError(func, (start + "with " + std::to_string(inputs) + (inputs == 1 ? " input" : " inputs") +
+								  " cannot take its name: its receiver would be where a struct may stand when the "
+								  "builtin runs, so '" +
+								  name + "' would run the method instead of the builtin")
+								  .c_str());
+		return false;
+	}
+
+	// The bare name of such a function, constant or var would always run the builtin. A module's
+	// function or constant is used qualified, `mem::free`, so it may share a builtin's name. A
+	// module's var is read by its bare name, and a method is called by its own wherever it is.
 	bool SemanticValidator::checkNotBuiltinName(const IAstNode* node) {
+		if (node->type() == IAstNode::Type::FUNCTION_DECLARATION) {
+			const auto* func = static_cast<const AstNodeFunctionDeclaration*>(node);
+			if (func->hasReceiver()) {
+				return checkMethodNotBuiltinName(func);
+			}
+		}
 		if (mIsModuleFile && node->type() != IAstNode::Type::GLOBAL_VAR_DECLARATION) {
 			return true;
 		}
 		std::string name;
 		const char* why = nullptr;
 		if (node->type() == IAstNode::Type::FUNCTION_DECLARATION) {
-			const auto* func = static_cast<const AstNodeFunctionDeclaration*>(node);
-			if (func->hasReceiver()) {
-				return true;
-			}
-			name = func->name();
+			name = static_cast<const AstNodeFunctionDeclaration*>(node)->name();
 			why = "a function cannot take its name: a call to it would run the builtin";
 		} else if (node->type() == IAstNode::Type::CONSTANT_DECLARATION) {
 			name = static_cast<const AstNodeConstant*>(node)->name();

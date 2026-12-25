@@ -1,0 +1,10 @@
+// Test: a method of an imported module's struct cannot take a builtin's name either
+use shapes
+
+fn main() {
+	shapes::A {
+		v = 1
+	} -> a
+	a drop
+	"end" print nl
+}

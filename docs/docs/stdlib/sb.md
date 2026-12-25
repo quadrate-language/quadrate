@@ -203,20 +203,6 @@ Builder sb::finish  // Result
 
 ---
 
-#### `fn` free
-
-Free the builder's resources.
-
-**Signature:** `(sb:StringBuilder) free()`
-
-**Example:**
-
-```qd
-Builder sb::free
-```
-
----
-
 #### `fn` is_empty
 
 Check if the builder is empty.
@@ -267,6 +253,20 @@ Append a newline character.
 
 ```qd
 Builder sb::newline  // Builder
+```
+
+---
+
+#### `fn` release
+
+Free the builder's resources.
+
+**Signature:** `(sb:StringBuilder) release()`
+
+**Example:**
+
+```qd
+Builder sb::release
 ```
 
 ---

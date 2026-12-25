@@ -20,6 +20,6 @@ fn main() {
 	ch try_recv -> v -> ok
 	"try_recv empty: " print ok print nl
 
-	ch free
+	ch release
 	"done" print nl
 }

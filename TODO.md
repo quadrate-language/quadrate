@@ -136,18 +136,6 @@ enough to be inlined here.
       beforehand. Float division by zero is meanwhile defined as `inf` (§12.1), so the same
       operator has a fatal case and a total case depending on operand type.
 
-- [ ] **R51 -- a receiver method can shadow a builtin instruction, including `drop`.**
-
-          struct A { v:i64 }
-          fn (a:A) drop( -- ) { "not dropped" print nl }
-          fn main() { A { v = 1 } -> a  a drop  "end" print nl }
-
-      prints `not dropped` and leaks the reference. The same works for `dup`, `print` and
-      `len`. Core stack words dispatching on the type of the top of stack means a library can
-      silently break memory management for its callers by defining a method with an unlucky
-      name. Method names are also in a single global namespace -- `v length` needs no module
-      qualifier -- so there is nothing scoping the collision either.
-
 ## Standard library
 
 - [ ] **R67 -- two array types with incompatible APIs.** Built-in `[]T` gives

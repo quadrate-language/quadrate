@@ -20,7 +20,7 @@ test "log level filtering" {
 	logger "warn message" warn
 	logger "error message" error
 
-	logger free
+	logger release
 
 	// Read and verify
 	"/tmp/test_log_unit.log" io::read_file! -> content
@@ -41,7 +41,7 @@ test "log all levels" {
 	logger "warn" warn
 	logger "error" error
 
-	logger free
+	logger release
 
 	"/tmp/test_log_all.log" io::read_file! -> content
 	content "debug" strings::contains testing::assert_true
@@ -58,7 +58,7 @@ test "log level off" {
 
 	logger "should not appear" error
 
-	logger free
+	logger release
 
 	"/tmp/test_log_off.log" io::read_file! -> content
 	content len 0 testing::assert_eq
@@ -74,6 +74,6 @@ test "JSON logs rotate at their max_size" {
 	0 100 1 for i {
 		logger "x" 60 strings::repeat log::info
 	}
-	logger log::free
+	logger log::release
 	"/tmp/test_log_rotate.json.1" io::stat_size! 2200 testing::assert_lt
 }

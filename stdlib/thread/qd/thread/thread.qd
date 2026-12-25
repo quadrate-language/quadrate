@@ -22,13 +22,13 @@
 ///         thread::mutex_new! -> M
 ///         M lock!
 ///         M unlock!
-///         M free
+///         M release
 ///
 ///         // Channel for communication
 ///         10 thread::chan_buffered! -> Ch
 ///         Ch 42 send!
 ///         Ch recv! -> Val
-///         Ch free
+///         Ch release
 ///
 ///         // WaitGroup to wait for multiple threads
 ///         thread::wg_new! -> Wg
@@ -36,7 +36,7 @@
 ///         Wg done
 ///         Wg done
 ///         Wg wait!
-///         Wg free
+///         Wg release
 ///     }
 /// doccheck: page-context
 /// doccheck: page-context fn worker() { }
@@ -215,8 +215,8 @@ pub fn (m:Mutex) try_lock( -- success:i64) {
 
 /// Free the mutex.
 ///
-/// @example M free
-pub fn (m:Mutex) free() {
+/// @example M release
+pub fn (m:Mutex) release() {
 	m <<handle thread::raw_mutex_free
 }
 
@@ -328,8 +328,8 @@ pub fn (ch:Channel) cap( -- c:i64) {
 
 /// Free the channel.
 ///
-/// @example Ch free
-pub fn (ch:Channel) free() {
+/// @example Ch release
+pub fn (ch:Channel) release() {
 	ch <<handle thread::raw_chan_free
 }
 
@@ -379,8 +379,8 @@ pub fn (wg:WaitGroup) wait()! {
 
 /// Free the WaitGroup.
 ///
-/// @example Wg free
-pub fn (wg:WaitGroup) free() {
+/// @example Wg release
+pub fn (wg:WaitGroup) release() {
 	wg <<handle thread::raw_wg_free
 }
 
@@ -425,8 +425,8 @@ pub fn (o:Once) is_done( -- done:i64) {
 
 /// Free the Once.
 ///
-/// @example O free
-pub fn (o:Once) free() {
+/// @example O release
+pub fn (o:Once) release() {
 	o <<handle thread::raw_once_free
 }
 
@@ -494,8 +494,8 @@ pub fn (b:Barrier) wait( -- is_serial:i64) {
 
 /// Free the Barrier.
 ///
-/// @example B free
-pub fn (b:Barrier) free() {
+/// @example B release
+pub fn (b:Barrier) release() {
 	b <<handle thread::raw_barrier_free
 }
 
@@ -571,7 +571,7 @@ pub fn (rw:RwLock) try_write( -- success:i64) {
 
 /// Free the RwLock.
 ///
-/// @example Rw free
-pub fn (rw:RwLock) free() {
+/// @example Rw release
+pub fn (rw:RwLock) release() {
 	rw <<handle thread::raw_rwlock_free
 }
