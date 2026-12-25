@@ -1,0 +1,74 @@
+// A small generic `fn` is spliced where that makes its caller native, `inline` or not, and is
+// called everywhere else. Either way it means the same.
+use "generic_words/helper.qd"
+use generic_words_mod
+use strings
+
+fn bigger<T>(x:T y:T -- z:T) { -> y -> x  x y > if { x } else { y } }
+fn clamp<T>(x:T lo:T hi:T -- y:T) { -> hi -> lo  lo bigger -> x  x hi > if { hi } else { x } }
+fn swapped<T, U>(x:T y:U -- y:U x:T) { -> y -> x  y x }
+fn same<T>(x:T y:T -- flag:i64) { == }
+fn twice<T>(x:T -- a:T b:T) { dup }
+fn nothing<T>(x:T -- x:T) { }
+fn last<T>(a:[]T -- x:T) { -> a  a a len 1 - nth }
+
+// A local holds an i64, then a value of the word's own type
+fn settle<T>(x:T -- y:T) { -> x  0 -> r  x -> r  r }
+
+// Words that call themselves or each other
+fn count<T>(x:T n:i64 -- x:T) { dup 0 > if { 1 - count } else { drop } }
+fn ping<T>(x:T n:i64 -- x:T) { dup 0 > if { 1 - pong } else { drop } }
+fn pong<T>(x:T n:i64 -- x:T) { dup 0 > if { 1 - ping } else { drop } }
+
+// Each calls the one before twice: spliced all the way this would be thousands of copies
+fn g1<T>(x:T y:T -- z:T) { dup2 bigger bigger bigger }
+fn g2<T>(x:T y:T -- z:T) { dup2 g1 g1 g1 }
+fn g3<T>(x:T y:T -- z:T) { dup2 g2 g2 g2 }
+fn g4<T>(x:T y:T -- z:T) { dup2 g3 g3 g3 }
+fn g5<T>(x:T y:T -- z:T) { dup2 g4 g4 g4 }
+fn g6<T>(x:T y:T -- z:T) { dup2 g5 g5 g5 }
+fn g7<T>(x:T y:T -- z:T) { dup2 g6 g6 g6 }
+
+// An `inline fn` that uses one, and is itself copied into native callers and others
+inline fn top3<T>(a:T b:T c:T -- m:T) { bigger bigger }
+inline fn from3(n:i64 -- m:i64) { 3 bigger 1 + }
+
+fn best_i(n:i64 -- r:i64) { -> n 0 -> m  0 n 1 for i { m i 7 % bigger -> m } m }
+fn best_f(n:i64 -- r:f64) { -> n 0.0 -> m  0 n 1 for i { m i cast<f64> 0.5 * bigger -> m } m }
+fn clamp_f(x:f64 -- y:f64) { 0.0 1.0 clamp }
+fn mixed(x:i64 f:f64 -- f:f64 x:i64) { swapped nothing }
+fn three(a:i64 b:i64 c:i64 -- r:i64) { top3 }
+fn own_names(x:i64 -- r:i64) { -> x 4 -> y  x y bigger 100 * x 10 * y + + }
+fn settled(x:f64 -- y:f64) { settle }
+fn counted(x:i64 -- y:i64) { 5 count 4 ping }
+fn deep(x:i64 y:i64 -- z:i64) { g7 }
+fn lengths(a:str b:str -- n:i64) { swapped len swap len 10 * + }
+fn eq_str(a:str b:str -- flag:i64) { same }
+fn eq_ptr(a:ptr b:ptr -- flag:i64) { same }
+fn by_value(x:i64 y:i64 -- r:i64) { &bigger call }
+fn merged(x:i64 y:i64 -- r:i64) { smaller 0.5 swap floored nip }
+fn from_module(x:f64 -- y:f64) { 0.0 1.0 generic_words_mod::middle generic_words_mod::paired + }
+fn down(n:i64 -- r:i64) { dup 0 <= if { drop 0 } else { dup 1 - down bigger } }
+
+fn main() {
+	20 best_i print " " print 9 best_f print nl
+	-3.0 clamp_f print " " print 0.25 clamp_f print " " print 9.0 clamp_f print nl
+	1 2.5 mixed print " " print print nl
+	3 9 4 three print nl
+	2 own_names print nl
+	1.5 settled print nl
+	8 counted print " " print 3 8 deep print nl
+	"abc" "d" lengths print nl
+	"ab" "ab" eq_str print " " print "ab" "b" eq_str print " " print null null eq_ptr print nl
+	5 6 by_value print nl
+	9 4 merged print nl
+	0.25 from_module print " " print 7.0 from_module print nl
+	40 down print nl
+
+	// On the stack, where the words stay calls
+	"a" "b" swapped strings::concat print " " print "ab" twice strings::concat print nl
+	["p" "q"] last print " " print [1.5 2.5] last print nl
+	1 from3 print " " print 7 from3 print " " print 2.5 1.5 bigger print nl
+	0 3 1 for i { i cast<str> -> s  s i swapped print print " " print } nl
+	0.75 0.0 0.5 generic_words_mod::middle print " " print 9 4 smaller print nl
+}

@@ -2,6 +2,7 @@
 #define QD_QC_AST_NODE_LOCAL_H
 
 #include "ast_node_base.h"
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -72,6 +73,25 @@ namespace Qd {
 			return mNames;
 		}
 
+		// For a word spliced on trial (inline_words.h): the call its copy stands for, and how many
+		// nodes right before this one are the copy. Not a child: the walks see the copy alone.
+		void setReplacedCall(std::unique_ptr<IAstNode> call, size_t copySize) {
+			mReplacedCall = std::move(call);
+			mCopySize = copySize;
+		}
+
+		const IAstNode* replacedCall() const {
+			return mReplacedCall.get();
+		}
+
+		std::unique_ptr<IAstNode> releaseReplacedCall() {
+			return std::move(mReplacedCall);
+		}
+
+		size_t copySize() const {
+			return mCopySize;
+		}
+
 		size_t childCount() const override {
 			return 0;
 		}
@@ -84,6 +104,8 @@ namespace Qd {
 		std::vector<std::string> mNames;
 		bool mWordEnd = false;
 		NativeCaller mNativeCaller = NativeCaller::Any;
+		std::unique_ptr<IAstNode> mReplacedCall;
+		size_t mCopySize = 0;
 	};
 
 } // namespace Qd

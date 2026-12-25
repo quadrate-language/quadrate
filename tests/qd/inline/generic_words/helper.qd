@@ -1,0 +1,5 @@
+// Merged into generic_not_inline.qd
+const Floor = 2
+
+fn smaller<T>(x:T y:T -- z:T) { -> y -> x  x y < if { x } else { y } }
+fn floored<T>(x:T n:i64 -- x:T m:i64) { Floor + }

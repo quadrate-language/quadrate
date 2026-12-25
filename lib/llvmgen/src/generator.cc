@@ -613,6 +613,13 @@ namespace Qd {
 			calledFunctions.insert(name);
 		}
 
+		// A word spliced on trial is called after all where restoreCalls puts the call back
+		if (node->type() == IAstNode::Type::LOCAL) {
+			if (const IAstNode* call = static_cast<AstNodeLocal*>(node)->replacedCall()) {
+				collectCalledFunctions(const_cast<IAstNode*>(call), currentModule, calledFunctions);
+			}
+		}
+
 		// `&name` needs the function's body as a call does; its name is qualified by now too
 		if (node->type() == IAstNode::Type::FUNCTION_POINTER_REFERENCE) {
 			calledFunctions.insert(static_cast<AstNodeFunctionPointerReference*>(node)->functionName());
@@ -1422,6 +1429,11 @@ namespace Qd {
 			}
 		}
 
+		// Only integer code gains from the words spliced here on trial
+		if (!currentFunctionIsIntegerOnly) {
+			restoreCalls(funcNode->body());
+		}
+
 		// Create return basic block for defer execution
 		auto returnBB = llvm::BasicBlock::Create(*context, "return", fn);
 
@@ -1811,6 +1823,9 @@ namespace Qd {
 		// (e.g., fallible function, or callees not all native), clear the flag
 		// so auto-binding, call tracking, and type checking are not skipped.
 		currentFunctionIsIntegerOnly = false;
+
+		// The words spliced on trial did not make this function native
+		restoreCalls(funcNode->body());
 
 		// Push function name onto call stack for debugging
 		std::string fullFuncName = namePrefix + "::" + funcNode->name();
@@ -2210,6 +2225,7 @@ namespace Qd {
 		// closure's release has a refcount to give back
 		auto body = testNode->body();
 		if (body) {
+			restoreCalls(body); // a test runs on the stack
 			collectAllCapturesFromAST(body, heapAllocatedCaptures);
 			generateNode(body, ctx);
 		}

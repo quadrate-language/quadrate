@@ -517,6 +517,21 @@ fn main(--) {
 	acc print nl
 }' 200000 4096
 
+# A small generic word is copied into a native caller only, and called from any other
+check_flat "generic_words" 'use strings
+fn swapped<T, U>(x:T y:U -- y:U x:T) { -> y -> x  y x }
+fn kept<T>(x:T -- x:T) { -> x  x }
+fn lengths(a:str b:str -- n:i64) { swapped len swap kept len + }
+fn main(--) {
+	0 -> acc
+	0 @N@ 1 for i {
+		i cast<str> -> digits
+		digits "!" strings::concat "abcdefgh" lengths acc + -> acc
+		digits kept [digits "xyz"] swapped drop drop
+	}
+	acc print nl
+}' 200000 4096
+
 echo ""
 echo "Memory tests: $PASSED passed, $FAILED failed"
 [[ $FAILED -eq 0 ]]

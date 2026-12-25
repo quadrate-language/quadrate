@@ -4,6 +4,7 @@
 #include <atomic>
 #include <functional>
 #include <map>
+#include <memory>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -81,6 +82,18 @@ namespace Qd {
 			}
 		}
 
+		// The most nodes a copy of a word that is not declared `inline` may have, the words spliced
+		// into it included. A comparison and an `if` over locals is about ten.
+		constexpr size_t MAX_TRIAL_SIZE = 40;
+
+		size_t countNodes(const IAstNode* node) {
+			size_t count = node->type() == IAstNode::Type::BLOCK ? 0 : 1;
+			for (size_t i = 0; i < node->childCount(); i++) {
+				count += countNodes(node->child(i));
+			}
+			return count;
+		}
+
 		// Which `-> name` stores to a global, and so declares no local
 		using IsGlobal = std::function<bool(const std::string&)>;
 
@@ -99,6 +112,8 @@ namespace Qd {
 			}
 			switch (node->type()) {
 			case IAstNode::Type::LOCAL:
+				// A splice on trial may become its call again
+				collectNames(static_cast<const AstNodeLocal*>(node)->replacedCall(), isGlobal, scope, out);
 				for (const std::string& name : static_cast<const AstNodeLocal*>(node)->names()) {
 					if (isHiddenName(name) || name == "_") {
 						continue;
@@ -427,7 +442,11 @@ namespace Qd {
 						names.push_back(rename(name));
 					}
 					if (src->isWordEnd()) {
-						return AstNodeLocal::wordEnd(names, src->nativeCaller());
+						AstNodeLocal* end = AstNodeLocal::wordEnd(names, src->nativeCaller());
+						if (src->replacedCall()) {
+							end->setReplacedCall(std::unique_ptr<IAstNode>(copy(src->replacedCall())), src->copySize());
+						}
+						return end;
 					}
 					return new AstNodeLocal(names);
 				}
@@ -539,6 +558,10 @@ namespace Qd {
 			struct Word {
 				AstNodeFunctionDeclaration* decl;
 				BodyNames names;
+
+				bool onTrial() const {
+					return !decl->isInline();
+				}
 			};
 
 			static std::atomic<size_t> sNextCopy;
@@ -575,8 +598,8 @@ namespace Qd {
 						continue;
 					}
 					auto* word = static_cast<AstNodeFunctionDeclaration*>(child);
-					if (!word->isInline() || !word->isStack() || word->throws() || word->hasReceiver() ||
-							!word->body() || !splicable(word->body(), 0)) {
+					if ((!word->isInline() && word->typeParams().empty()) || !word->isStack() || word->throws() ||
+							word->hasReceiver() || !word->body() || !splicable(word->body(), 0)) {
 						continue;
 					}
 					// A name that is the word's local in one place and something else in another,
@@ -593,8 +616,9 @@ namespace Qd {
 			}
 
 			// Closes a copy of a word, everything in it spliced: its locals end here, and what its
-			// open types allow the caller is recorded
-			void endCopy(const Word& word, AstNodeBlock* copy) {
+			// open types allow the caller is recorded. False when a word on trial is not worth a
+			// copy: it is too large, or would cost the caller its native version all the same.
+			bool endCopy(const Word& word, AstNodeBlock* copy) {
 				std::vector<std::string> bound;
 				Names ended;
 				collectOpenLocals(copy, bound, ended);
@@ -607,12 +631,17 @@ namespace Qd {
 						(!word.names.locals.empty() && OpenTypes::any(decl))) {
 					nativeCaller = OpenTypes::check(decl, copy);
 				}
-				if (bound.empty() && nativeCaller == AstNodeLocal::NativeCaller::Any) {
-					return;
+				if (word.onTrial()) {
+					if (nativeCaller == AstNodeLocal::NativeCaller::None || countNodes(copy) > MAX_TRIAL_SIZE) {
+						return false;
+					}
+				} else if (bound.empty() && nativeCaller == AstNodeLocal::NativeCaller::Any) {
+					return true;
 				}
 				AstNodeLocal* end = AstNodeLocal::wordEnd(bound, nativeCaller);
 				end->setPosition(decl->line(), decl->column());
 				copy->addChild(end);
+				return true;
 			}
 
 			// The word a node calls, when it is one to splice here, and the name it is called by
@@ -682,9 +711,21 @@ namespace Qd {
 					active.push_back(key);
 					expand(copy, declared, active);
 					active.pop_back();
-					endCopy(*word, copy);
+					if (!endCopy(*word, copy)) {
+						// Nor will it be anywhere else. Forgetting it also keeps words that call
+						// each other twice from being expanded over and over.
+						delete copy;
+						mWords.erase(key);
+						continue;
+					}
 					std::vector<IAstNode*> nodes = copy->releaseChildren();
 					delete copy;
+					if (word->onTrial()) {
+						// The copier takes the call with what the validator left on it
+						static_cast<AstNodeLocal*>(nodes.back())
+								->setReplacedCall(
+										std::unique_ptr<IAstNode>(Copier(0, {}).copy(site)), nodes.size() - 1);
+					}
 					for (IAstNode* n : nodes) {
 						n->setParent(block);
 					}
@@ -711,6 +752,35 @@ namespace Qd {
 			if (m.root) {
 				inliner.run(m.root, Inliner::prefixOf(m));
 			}
+		}
+	}
+
+	void restoreCalls(IAstNode* body) {
+		if (!body) {
+			return;
+		}
+		if (body->type() == IAstNode::Type::BLOCK) {
+			// From the last, so a splice inside another goes with the one around it
+			auto* block = static_cast<AstNodeBlock*>(body);
+			for (size_t i = block->childCount(); i-- > 0;) {
+				IAstNode* child = block->child(i);
+				if (!child || child->type() != IAstNode::Type::LOCAL ||
+						!static_cast<AstNodeLocal*>(child)->replacedCall()) {
+					continue;
+				}
+				auto* end = static_cast<AstNodeLocal*>(child);
+				const size_t copySize = end->copySize();
+				std::unique_ptr<IAstNode> call = end->releaseReplacedCall();
+				call->setParent(block);
+				for (size_t n = 0; n < copySize; n++) {
+					delete block->releaseChild(--i);
+				}
+				std::vector<IAstNode*> nodes = {call.release()};
+				block->replaceChildWithMany(i, nodes);
+			}
+		}
+		for (size_t i = 0; i < body->childCount(); i++) {
+			restoreCalls(body->child(i));
 		}
 	}
 }

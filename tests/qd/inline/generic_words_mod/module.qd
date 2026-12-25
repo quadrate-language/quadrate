@@ -1,0 +1,5 @@
+fn pair<T>(x:T -- a:T b:T) { dup }
+
+pub fn larger<T>(x:T y:T -- z:T) { -> y -> x  x y > if { x } else { y } }
+pub fn middle<T>(x:T lo:T hi:T -- y:T) { -> hi -> lo  lo larger -> x  x hi > if { hi } else { x } }
+pub fn paired<T>(x:T -- a:T b:T) { pair }

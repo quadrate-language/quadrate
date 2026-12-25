@@ -230,10 +230,10 @@ pub inline fn incr(x:i64 -- result:i64) {
 }
 ```
 
-Use `inline` mainly for small [generic](../7-advanced/generics.md) functions:
+Small [generic](../7-advanced/generics.md) functions do not need the keyword:
 
 ```qd
-inline fn bigger<T>(a:T b:T -- m:T) {
+fn bigger<T>(a:T b:T -- m:T) {
 	dup2 > if { drop } else { nip }
 }
 
@@ -247,7 +247,7 @@ fn main() {
 }
 ```
 
-A generic function works on tagged stack values, and a call to one keeps its caller from compiling to native code as well. Without `inline`, the whole loop in `largest` would run many times slower, even at `-O2`. Write such a function as a `fn`: a generic `inline def` is not replaced early enough to help.
+A generic function works on tagged stack values, and a call to one keeps its caller from compiling to native code as well, which can make a loop many times slower, even at `-O2`. So the compiler replaces a call to a small generic `fn` that meets the rules above by its body, `inline` or not, where that makes the caller native, as in `largest`. With `inline` a larger one is replaced too. Write such a function as a `fn`: a generic `def` is not replaced early enough to help, with the keyword or without.
 
 Small ordinary functions rarely need the keyword. At `-O2` LLVM inlines them with or without it; at `-O0`, the default, it can still save some call overhead. The standard library's `sys` module uses it for its thin hardware access wrappers.
 

@@ -339,6 +339,39 @@ else
     pass "a function reading a str has a native version, unless it uses it as a string"
 fi
 
+# A small generic word costs its caller no native version, `inline` or not. One too large, and one
+# whose local holds values of two types, stay calls, as does a word called from a function that is
+# not native anyway; so does an ordinary function, whose caller is native without a copy.
+cat > native_generic.qd << 'EOF'
+fn bigger<T>(x:T y:T -- z:T) { -> y -> x  x y > if { x } else { y } }
+fn settle<T>(x:T -- y:T) { -> x  0 -> r  x -> r  r }
+fn many<T>(x:T -- y:T) { dup dup dup dup dup dup dup dup dup dup dup drop drop drop drop drop drop drop drop drop drop drop dup dup dup dup dup dup dup dup dup dup dup drop drop drop drop drop drop drop drop drop drop drop }
+fn plain(x:i64 -- y:i64) { 1 + }
+fn best_i(n:i64 -- r:i64) { -> n  0 -> m  0 n 1 for i { m i bigger -> m } m }
+fn best_f(x:f64 -- r:f64) { 0.5 bigger }
+fn settles(x:i64 -- r:i64) { settle }
+fn larges(x:i64 -- r:i64) { many }
+fn plains(x:i64 -- r:i64) { plain }
+fn shown(s:str x:i64 -- ) { 3 bigger print print nl }
+fn main() { 9 best_i print 0.1 best_f print 1 settles print 1 larges print 1 plains print nl "a" 4 shown }
+EOF
+if ! output=$("$QUADC" --dump-ir native_generic.qd -o native_generic 2>&1); then
+    fail "small generic words did not compile" "$output"
+else
+    native=$(grep '^define.*_native(' <<< "$output")
+    if ! grep -q 'best_i_native' <<< "$native" || ! grep -q 'best_f_native' <<< "$native"; then
+        fail "a function calling a small generic word lost its native version"
+    elif grep -q 'settles_native\|larges_native\|shown_native' <<< "$native"; then
+        fail "a function has a native version that its callees or body rule out"
+    elif ! grep -q 'call .*native_generic.*_bigger"\?(' <<< "$output"; then
+        fail "a generic word was copied into a function that is not native"
+    elif ! grep -q 'call .*native_generic.*_plain_native"\?(' <<< "$output"; then
+        fail "an ordinary function was spliced without being declared inline"
+    else
+        pass "a function calling a small generic word is native without \`inline\`"
+    fi
+fi
+
 # A local, parameter or `for` iterator that shares a builtin's name is not the builtin, and costs
 # no native version. `early` uses the builtin before binding the name, which still does.
 cat > native_builtin_names.qd << 'EOF'

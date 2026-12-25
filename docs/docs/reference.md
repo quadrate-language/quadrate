@@ -13,7 +13,7 @@ This page documents all Quadrate keywords and built-in instructions.
 | [`struct`](#struct) | Declares a structured data type with named fields. |
 | [`packed`](#packed) | Struct modifier: fields laid out adjacent at exact widths, no padding. Used before `struct`. |
 | [`def`](#def) | Declares a function like `fn`, but each named input is bound as a local at entry instead of staying on the stack. Written without a name it is an anonymous function. |
-| [`inline`](#inline) | Function modifier: asks the compiler to replace direct calls with the function's body; recursive calls and calls through a function value stay calls. Mainly useful for small generic functions. Used before `fn` or `def`. |
+| [`inline`](#inline) | Function modifier: asks the compiler to replace direct calls with the function's body; recursive calls and calls through a function value stay calls. Mainly useful for thin wrappers; a small generic `fn` is replaced without it where that makes its caller faster. Used before `fn` or `def`. |
 | [`enum`](#enum) | Declares named integer constants, numbered from 0 and written Color::Red. |
 | [`type`](#type) | Declares another name for a type, accepted wherever the type is. `bool` is a built-in alias for i64. |
 | [`test`](#test) | Declares a named test block, run by quadc --test or quad test. |
@@ -132,7 +132,7 @@ def area(w:f64 h:f64 -- a:f64) { w h * }
 
 ### inline
 
-Function modifier: asks the compiler to replace direct calls with the function's body; recursive calls and calls through a function value stay calls. Mainly useful for small generic functions. Used before `fn` or `def`.
+Function modifier: asks the compiler to replace direct calls with the function's body; recursive calls and calls through a function value stay calls. Mainly useful for thin wrappers; a small generic `fn` is replaced without it where that makes its caller faster. Used before `fn` or `def`.
 
 **Example:**
 

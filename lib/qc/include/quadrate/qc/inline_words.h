@@ -32,6 +32,13 @@ namespace Qd {
 	// `module::name`: resolveNames has named everything in it qualified, so it means the same
 	// in any caller.
 	//
+	// A small generic word is spliced without being declared `inline` as well, by the same rules,
+	// but on trial. Its body runs on tagged values, so a call to one costs the caller its native
+	// version, which a copy may not; where the caller has none anyway, a copy only makes it
+	// larger. So such a copy keeps the call it stands for (AstNodeLocal::replacedCall), and the
+	// code generator, which knows what became native, puts the call back in every other body with
+	// restoreCalls.
+	//
 	// Runs after validation and lowerCombinators, before code generation.
 	struct InlineModule {
 		std::string name;
@@ -40,6 +47,9 @@ namespace Qd {
 	};
 
 	void inlineWords(IAstNode* root, const std::vector<InlineModule>& modules = {});
+
+	// Undoes the splices made on trial in `body`
+	void restoreCalls(IAstNode* body);
 }
 
 #endif
