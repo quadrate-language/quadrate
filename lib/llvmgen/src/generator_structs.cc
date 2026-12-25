@@ -579,7 +579,8 @@ namespace Qd {
 	void LlvmGenerator::Impl::generateStructConstruction(const std::string& structName, llvm::Value* ctx) {
 		const StructLayout* layoutPtr = findStructDefinition(structName);
 		if (layoutPtr == nullptr) {
-			std::cerr << "Error: Unknown struct type: " << structName << std::endl;
+			std::cerr << "quadc: error: internal: Unknown struct type: " << structName << std::endl;
+			compilationFailed = true;
 			return;
 		}
 
@@ -1024,7 +1025,8 @@ namespace Qd {
 	void LlvmGenerator::Impl::generateStructFilledArray(const std::string& structName, llvm::Value* ctx) {
 		const StructLayout* layoutPtr = findStructDefinition(structName);
 		if (layoutPtr == nullptr) {
-			std::cerr << "Error: Unknown struct type in array literal: " << structName << std::endl;
+			std::cerr << "quadc: error: internal: Unknown struct type in array literal: " << structName << std::endl;
+			compilationFailed = true;
 			return;
 		}
 		const StructLayout& layout = *layoutPtr;

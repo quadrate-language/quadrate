@@ -238,7 +238,8 @@ namespace Qd {
 			// so the two names share a struct the program was told they would not. An empty
 			// name means the validator already reported that this is not a struct.
 			if (!structName.empty()) {
-				std::cerr << "Error: no cloner for struct type: " << structName << std::endl;
+				std::cerr << "quadc: error: internal: no cloner for struct type: " << structName << std::endl;
+				compilationFailed = true;
 			}
 			return;
 		}

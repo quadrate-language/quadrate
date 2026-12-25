@@ -909,7 +909,8 @@ namespace Qd {
 			// Get struct layout to know field order (use helper to handle qualified names)
 			const StructLayout* layoutPtr = findStructDefinition(structName);
 			if (layoutPtr == nullptr) {
-				std::cerr << "Error: Unknown struct type in construction: " << structName << std::endl;
+				std::cerr << "quadc: error: internal: Unknown struct type in construction: " << structName << std::endl;
+				compilationFailed = true;
 				break;
 			}
 
@@ -944,8 +945,9 @@ namespace Qd {
 					}
 				} else {
 					// Missing field with no default - should have been caught by semantic validator
-					std::cerr << "Error: Missing field initializer for '" << field.name << "' in struct " << structName
-							  << std::endl;
+					std::cerr << "quadc: error: internal: Missing field initializer for '" << field.name
+							  << "' in struct " << structName << std::endl;
+					compilationFailed = true;
 				}
 			}
 
