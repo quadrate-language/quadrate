@@ -1,0 +1,10 @@
+// Test: a name starting with an underscore is deliberately unused
+def pick(_a:i64 b:i64 -- r:i64) {
+	b
+}
+
+fn main() {
+	10 -> _ignored
+	20 -> unused
+	1 2 pick print
+}

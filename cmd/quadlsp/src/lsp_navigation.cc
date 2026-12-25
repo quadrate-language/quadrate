@@ -97,6 +97,45 @@ static size_t findNameBeforeColon(const std::string& text, size_t typeOffset, co
 	return std::string::npos;
 }
 
+bool lspFindDeclaredName(const std::string& text, size_t& line, size_t& column, const std::string& name) {
+	constexpr const char* SPACE = " \t\r\n";
+	const size_t start = offsetOfPosition(text, line, column);
+	if (start >= text.size()) {
+		return false;
+	}
+
+	if (text.compare(start, 2, "->") == 0) {
+		const size_t pos = text.find_first_not_of(SPACE, start + 2);
+		if (pos == std::string::npos || !nameAtOffset(text, pos, name)) {
+			return false;
+		}
+		positionOfOffset(text, pos, line, column);
+		return true;
+	}
+
+	// Back from the type to the nearest `name:`, stepping over the parentheses of a function type
+	size_t depth = 0;
+	for (size_t pos = start + 1; pos-- > 0;) {
+		if (text[pos] == ')') {
+			depth++;
+		} else if (text[pos] == '(') {
+			if (depth == 0) {
+				return false;
+			}
+			depth--;
+		} else if (text[pos] == '{' || text[pos] == '}') {
+			return false;
+		} else if (depth == 0 && nameAtOffset(text, pos, name)) {
+			const size_t colon = text.find_first_not_of(SPACE, pos + name.size());
+			if (colon != std::string::npos && text[colon] == ':' && text.compare(colon, 2, "::") != 0) {
+				positionOfOffset(text, pos, line, column);
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
 static size_t findNameOnLine(const std::string& text, size_t offset, const std::string& name) {
 	if (nameAtOffset(text, offset, name)) {
 		return offset;

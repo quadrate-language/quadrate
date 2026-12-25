@@ -63,6 +63,11 @@ size_t lspCountWholeWord(const std::string& text, const WordIndex& index, const 
 // a longer one. False for an empty name.
 bool nameAtOffset(const std::string& text, size_t offset, const std::string& name);
 
+// Find where a local or parameter is named, given the 0-based byte position its diagnostics point
+// at: the `->` of a local, the last token of a parameter's type. Moves the position to the name,
+// or returns false if `name` is not declared there.
+bool lspFindDeclaredName(const std::string& text, size_t& line, size_t& column, const std::string& name);
+
 // Convert a file:// URI to a filesystem path, percent-decoding it. Returns ""
 // for anything that is not a file URI.
 std::string lspUriToPath(const std::string& uri);

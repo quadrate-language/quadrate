@@ -186,6 +186,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`quadlsp`'s "Rename to '_x'" quick fix was never offered**: it looked for a message `quadlint` does not write. It is now offered for an unused local or parameter, and edits the name rather than the `->` or the type the warning points at.
 - **A `clone` of a `ct::Vec` could use freed memory.** The two shared one buffer that each reallocated and freed as its own. They still share it, counted, until one of them is written to, and the writer then takes a copy; releasing one leaves the other its elements.
 - **`len`, `nth`, `set` and `append` took a struct or a function value for an array.** They read its memory as an array header: `P len` on a struct crashed, and `len` on a `ct::Vec` gave its capacity. So did the combinators that walk an array, such as `each` and `any`. All are now compile errors, and `len` on a container points to its `length` method.
 - **A struct elsewhere on the stack no longer breaks a builtin its type has a method for.** With a `StringBuilder` under them, `[1 2] 3 append` was an error asking for the receiver, because the type has an `append`. The name is the method's only with the receiver in its place.

@@ -54,7 +54,7 @@ if get_option('build_tests')
 	if test_lsp_features_script.found()
 		test('test_lsp_features',
 			test_lsp_features_script,
-			depends: [quadlsp_exe],
+			depends: [quadlsp_exe, quadlint],
 			timeout: 60
 		)
 	endif

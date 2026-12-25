@@ -6,8 +6,10 @@ code actions, workspace symbols, and inlay hints
 """
 
 import json
+import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 # Only a hung server should reach this: a busy machine can take seconds to start one.
@@ -375,39 +377,109 @@ class LSPFeatureTester:
         if response:
             self.assert_test("result" in response, "Response has result field")
 
+    def rename_edits(self, text, message, line, character):
+        """Open `text`, ask for the fixes of a diagnostic at a position, and return
+        [(title, text with the fix applied)]"""
+        uri = "file:///tmp/unused.qd"
+        position = {"line": line, "character": character}
+        diagnostic_range = {"start": position, "end": {"line": line, "character": character + 1}}
+        messages = [
+            {"jsonrpc": "2.0", "id": 1, "method": "initialize",
+             "params": {"capabilities": {}, "initializationOptions": {"lint": {"enabled": False}}}},
+            {"jsonrpc": "2.0", "method": "textDocument/didOpen",
+             "params": {"textDocument": {"uri": uri, "languageId": "quadrate", "version": 1, "text": text}}},
+            {"jsonrpc": "2.0", "id": 72, "method": "textDocument/codeAction",
+             "params": {"textDocument": {"uri": uri}, "range": diagnostic_range,
+                        "context": {"diagnostics": [
+                            {"range": diagnostic_range, "message": message, "severity": 2}]}}},
+        ]
+        data = b""
+        for request in messages:
+            body = json.dumps(request).encode()
+            data += b"Content-Length: %d\r\n\r\n" % len(body) + body
+        rest = subprocess.run([self.lsp_path], input=data, capture_output=True, timeout=TIMEOUT).stdout
+        actions = None
+        while rest:
+            header, _, rest = rest.partition(b"\r\n\r\n")
+            length = int(header.split(b":")[1])
+            response = json.loads(rest[:length])
+            rest = rest[length:]
+            if response.get("id") == 72:
+                actions = response["result"]
+        fixes = []
+        for action in actions:
+            [edit] = action["edit"]["changes"][uri]
+            start, end = edit["range"]["start"], edit["range"]["end"]
+            lines = text.split("\n")
+            assert start["line"] == end["line"]
+            # Columns are UTF-16 code units
+            units = lines[start["line"]].encode("utf-16-le")
+            units = (units[:start["character"] * 2] + edit["newText"].encode("utf-16-le") +
+                     units[end["character"] * 2:])
+            lines[start["line"]] = units.decode("utf-16-le")
+            fixes.append((action["title"], "\n".join(lines)))
+        return fixes
+
     def test_code_action_unused_variable(self):
-        """Test code action for unused variable warning"""
+        """Test the rename offered for an unused local or parameter"""
         print("\n=== Testing Code Action Unused Variable ===")
 
-        request = {
-            "jsonrpc": "2.0",
-            "id": 72,
-            "method": "textDocument/codeAction",
-            "params": {
-                "textDocument": {"uri": "file:///tmp/test.qd"},
-                "range": {
-                    "start": {"line": 0, "character": 0},
-                    "end": {"line": 0, "character": 10}
-                },
-                "context": {
-                    "diagnostics": [
-                        {
-                            "range": {
-                                "start": {"line": 0, "character": 0},
-                                "end": {"line": 0, "character": 5}
-                            },
-                            "message": "Unused variable 'foo'",
-                            "severity": 2
-                        }
-                    ]
-                }
-            }
-        }
+        # (what, text, message, line, character of the diagnostic, text after the fix or None)
+        local = "Unused local variable 'foo'"
+        cases = [
+            ("local", "fn main() {\n\t5 -> foo\n}\n", local, 1, 3, "fn main() {\n\t5 -> _foo\n}\n"),
+            ("local with no space", "fn main() { 5 ->foo }", local, 0, 14, "fn main() { 5 ->_foo }"),
+            ("local on the next line", "fn main() { 5 ->\n\tfoo }", local, 0, 14, "fn main() { 5 ->\n\t_foo }"),
+            ("local after wide characters", 'fn main() { "é😀" -> foo }', local, 0, 18, 'fn main() { "é😀" -> _foo }'),
+            ("parameter", "def f(a:i64 foo:i64 -- ) { }", local, 0, 16, "def f(a:i64 _foo:i64 -- ) { }"),
+            ("parameter named by its own message", "def f(foo:i64 -- ) { }", "Unused parameter 'foo'", 0, 10,
+             "def f(_foo:i64 -- ) { }"),
+            ("array parameter", "def f(foo:[]i64 -- ) { }", local, 0, 12, "def f(_foo:[]i64 -- ) { }"),
+            ("function parameter", "def f(foo:fn(foo:i64 -- i64) -- ) { }", local, 0, 27,
+             "def f(_foo:fn(foo:i64 -- i64) -- ) { }"),
+            ("text that has changed", "fn main() { 5 -> food }", local, 0, 14, None),
+            ("position past the end", "fn main() { 5 -> foo }", local, 7, 3, None),
+        ]
+        for what, text, message, line, character, expected in cases:
+            fixes = self.rename_edits(text, message, line, character)
+            wanted = [] if expected is None else [("Rename to '_foo' to suppress warning", expected)]
+            if not self.assert_test(fixes == wanted, f"Unused {what}"):
+                print(f"    got {fixes!r}")
 
-        response = self.send_request(request)
-        self.assert_test(response is not None, "Code action for unused variable returns response")
-        if response:
-            self.assert_test("result" in response, "Response has result field")
+    def test_code_action_unused_variable_from_quadlint(self):
+        """Test that the fix is offered for what quadlint reports, and settles it"""
+        print("\n=== Testing Code Action on quadlint's Unused Variable ===")
+
+        beside = Path(self.lsp_path).resolve().parent
+        quadlint = next((p for p in (beside / "quadlint", beside.parent / "quadlint" / "quadlint") if p.exists()), None)
+        if quadlint is None:
+            print("  (skipped: no quadlint beside quadlsp)")
+            return
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "main.qd"
+
+            def lint(text):
+                """[(line, column, message)] of the unused variables, 0-based"""
+                path.write_text(text)
+                result = subprocess.run([str(quadlint), str(path)], capture_output=True, text=True, timeout=TIMEOUT)
+                found = re.findall(r":(\d+):(\d+): warning: (Unused (?:local|param).*)", result.stdout + result.stderr)
+                return [(int(line) - 1, int(column) - 1, message) for line, column, message in found]
+
+            text = ("def f(a:i64 bs:[]i64 g:fn(i64 -- i64) -- r:i64) {\n\ta\n}\n\n"
+                    "fn main() {\n\t5 -> foo\n\t1 []i64 fn(x:i64 -- r:i64) { x } f print\n}\n")
+            found = lint(text)
+            self.assert_test(len(found) == 3, "quadlint reports the local and both parameters")
+            for _ in range(len(found)):
+                if not found:
+                    break
+                line, column, message = found[0]
+                fixes = self.rename_edits(text, message, line, column)
+                if not self.assert_test(len(fixes) == 1, f"A fix is offered for: {message}"):
+                    break
+                text = fixes[0][1]
+                found = lint(text)
+            self.assert_test(found == [], "No unused variable is left after the fixes")
 
     def test_code_action_empty_diagnostics(self):
         """Test code action with empty diagnostics"""
@@ -817,6 +889,7 @@ class LSPFeatureTester:
         self.test_code_action_basic()
         self.test_code_action_with_diagnostic()
         self.test_code_action_unused_variable()
+        self.test_code_action_unused_variable_from_quadlint()
         self.test_code_action_empty_diagnostics()
 
         # Workspace symbols tests

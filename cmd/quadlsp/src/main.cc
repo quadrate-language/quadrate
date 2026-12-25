@@ -1471,45 +1471,33 @@ void QuadrateLSP::handleCodeAction(const std::string& id, const std::string& uri
 				}
 			}
 
-			// Check for "unused variable" warning - offer to remove or prefix with underscore
-			if (message.find("Unused variable") != std::string::npos ||
-					message.find("unused variable") != std::string::npos) {
-				// Extract variable name from message
-				size_t quoteStart = message.find('\'');
-				size_t quoteEnd = message.find('\'', quoteStart + 1);
-				if (quoteStart != std::string::npos && quoteEnd != std::string::npos) {
-					std::string varName = message.substr(quoteStart + 1, quoteEnd - quoteStart - 1);
+			// Unused local or parameter - offer to prefix it with an underscore
+			if (message.find("Unused local variable '") != std::string::npos ||
+					message.find("Unused parameter '") != std::string::npos) {
+				const size_t nameStart = message.find('\'') + 1;
+				const std::string varName = message.substr(nameStart, message.find('\'', nameStart) - nameStart);
 
-					// Offer to prefix with underscore to suppress warning
+				size_t line = 0;
+				size_t column = 0;
+				// The text may have changed since the diagnostic: no edit unless the name is still there
+				if (getPositionField(getJsonObject(getJsonObject(diag, "range"), "start"), line, column) &&
+						lspFindDeclaredName(documentText, line, column, varName)) {
+					json_t* textEdit = json_object();
+					json_object_set_new(textEdit, "range", lspMakeRange(line, column, line, column + varName.size()));
+					json_object_set_new(textEdit, "newText", json_string(("_" + varName).c_str()));
+					json_t* edits = json_array();
+					json_array_append_new(edits, textEdit);
+					json_t* changes = json_object();
+					json_object_set_new(changes, uri.c_str(), edits);
+					json_t* edit = json_object();
+					json_object_set_new(edit, "changes", changes);
+
 					json_t* action = json_object();
 					json_object_set_new(
 							action, "title", json_string(("Rename to '_" + varName + "' to suppress warning").c_str()));
 					json_object_set_new(action, "kind", json_string("quickfix"));
-
-					// Find the variable declaration and create edit
-					json_t* diagRange = json_object_get(diag, "range");
-					if (diagRange) {
-						json_t* diagStart = json_object_get(diagRange, "start");
-						size_t diagLine = static_cast<size_t>(json_integer_value(json_object_get(diagStart, "line")));
-						size_t diagCol =
-								static_cast<size_t>(json_integer_value(json_object_get(diagStart, "character")));
-
-						json_t* edit = json_object();
-						json_t* changes = json_object();
-						json_t* edits = json_array();
-
-						json_t* textEdit = json_object();
-						json_object_set_new(textEdit, "range",
-								lspMakeRange(diagLine, diagCol, diagLine, diagCol + varName.length()));
-						json_object_set_new(textEdit, "newText", json_string(("_" + varName).c_str()));
-						json_array_append_new(edits, textEdit);
-
-						json_object_set_new(changes, uri.c_str(), edits);
-						json_object_set_new(edit, "changes", changes);
-						json_object_set_new(action, "edit", edit);
-
-						json_array_append_new(actions, action);
-					}
+					json_object_set_new(action, "edit", edit);
+					json_array_append_new(actions, action);
 				}
 			}
 		}
