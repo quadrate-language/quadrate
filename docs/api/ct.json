@@ -1,15 +1,15 @@
 {
   "name": "ct",
-  "description": "Generic container types: Vec, Map, Set, Queue, Deque and Pair.  An empty Vec is `ct::Vec<i64> {}`. The other containers are created with a struct literal whose fields are all zero or null. The first insertion allocates. A method that changes a container returns it, and that result must be used: chain the next call on it (`10 push! 20 push!`) or re-bind it (`V 10 push! -> V`).  A Vec frees its memory, and gives back its elements, when the last reference to it goes; its `release` only does so sooner. Call `release` on a Map, Set, Queue or Deque when done: nothing else frees its memory.  Example:   use ct    fn main() {   \tct::Vec<i64> {} 10 push! 20 push!   \t0 get! print nl                         // 10    \tct::Map<i64> { keys = null values = null states = null len = 0 cap = 0 }   \t\"alice\" 42 insert!   \tdup \"alice\" get! print nl               // 42   \trelease    \tct::Set { keys = null states = null len = 0 cap = 0 }   \t\"alice\" add!   \tdup \"alice\" contains print nl           // 1   \trelease    \tct::Queue<i64> { data = null head = 0 tail = 0 len = 0 cap = 0 }   \t1 enqueue! 2 enqueue!   \tdequeue! swap print nl                  // 1   \trelease    \tct::Deque<i64> { data = null head = 0 tail = 0 len = 0 cap = 0 }   \t1 push_back! 0 push_front!   \tdup peek_front! print nl                // 0   \trelease    \tct::Pair<i64, str> { first = 42 second = \"hello\" }   \tunpack swap print \" \" print print nl    // \"42 hello\"   }",
+  "description": "Generic container types: Vec, Map, Set, Queue, Deque and Pair.  An empty Vec is `ct::Vec<i64> {}`, and a Queue or a Deque is made the same way. A Map or a Set is created with a struct literal whose fields are all zero or null. The first insertion allocates. A method that changes a container returns it, and that result must be used: chain the next call on it (`10 push! 20 push!`) or re-bind it (`V 10 push! -> V`).  A Vec, Queue or Deque frees its memory, and gives back its elements, when the last reference to it goes; its `release` only does so sooner. Call `release` on a Map or Set when done: nothing else frees its memory.  Example:   use ct    fn main() {   \tct::Vec<i64> {} 10 push! 20 push!   \t0 get! print nl                         // 10    \tct::Map<i64> { keys = null values = null states = null len = 0 cap = 0 }   \t\"alice\" 42 insert!   \tdup \"alice\" get! print nl               // 42   \trelease    \tct::Set { keys = null states = null len = 0 cap = 0 }   \t\"alice\" add!   \tdup \"alice\" contains print nl           // 1   \trelease    \tct::Queue<i64> {}   \t1 enqueue! 2 enqueue!   \tdequeue! drop print nl                  // 1    \tct::Deque<i64> {}   \t1 push_back! 0 push_front!   \tpeek_front! print nl                    // 0    \tct::Pair<i64, str> { first = 42 second = \"hello\" }   \tunpack swap print \" \" print print nl    // \"42 hello\"   }",
   "constants": [
 
   ],
   "structs": [
     {
       "name": "Deque",
-      "description": "Double-ended queue with elements of type T.",
+      "description": "Double-ended queue with elements of type T. `Deque<T> {}` is an empty one.",
       "fields": [
-        {"name": "data", "type": "ptr", "description": "Pointer to circular buffer"},
+        {"name": "data", "type": "*Slots", "description": "Circular buffer (`mem::Slots`), null until the first push"},
         {"name": "head", "type": "i64", "description": "Index of front element"},
         {"name": "tail", "type": "i64", "description": "Index after last element"},
         {"name": "len", "type": "i64", "description": "Number of elements"},
@@ -38,9 +38,9 @@
     },
     {
       "name": "Queue",
-      "description": "FIFO Queue with elements of type T.",
+      "description": "FIFO Queue with elements of type T. `Queue<T> {}` is an empty one.",
       "fields": [
-        {"name": "data", "type": "ptr", "description": "Pointer to circular buffer"},
+        {"name": "data", "type": "*Slots", "description": "Circular buffer (`mem::Slots`), null until the first enqueue"},
         {"name": "head", "type": "i64", "description": "Index of front element"},
         {"name": "tail", "type": "i64", "description": "Index after last element"},
         {"name": "len", "type": "i64", "description": "Number of elements"},
@@ -363,7 +363,7 @@
       "name": "release",
       "signature": "(d:Deque<T>) release<T>()",
       "failable": false,
-      "description": "Free the deque's memory.",
+      "description": "Free the deque's memory now, leaving the deque empty. Optional: the memory is freed anyway when the last reference to the deque goes. Every name for this deque sees it emptied; a `clone` keeps its elements. Releasing twice is harmless, and pushing to a released deque starts it afresh.",
       "params": [],
       "returns": [],
       "errors": [],
@@ -383,7 +383,7 @@
       "name": "release",
       "signature": "(q:Queue<T>) release<T>()",
       "failable": false,
-      "description": "Free the queue's memory.",
+      "description": "Free the queue's memory now, leaving the queue empty. Optional: the memory is freed anyway when the last reference to the queue goes. Every name for this queue sees it emptied; a `clone` keeps its elements. Releasing twice is harmless, and enqueueing to a released queue starts it afresh.",
       "params": [],
       "returns": [],
       "errors": [],

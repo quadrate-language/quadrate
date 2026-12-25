@@ -6,9 +6,10 @@
 //
 // ## Creating a Deque
 //
-// Create an empty deque:
+// Every field has a default, so an empty literal is the constructor. It names the element type,
+// which nothing else about an empty deque could give:
 //
-//     Deque<i64> { data = null head = 0 tail = 0 len = 0 cap = 0 } -> D
+//     Deque<i64> {} -> D
 //
 // ## Basic Operations
 //
@@ -29,115 +30,87 @@
 //
 // ## Memory Management
 //
-// Always call release when done:
+// The deque's memory goes with the last reference to it, elements included. `release` frees it
+// sooner:
 //
 //     D release
+//
+// A second name for a deque (`D -> R`) is the same deque. `D clone` is a deque of its own: the
+// two share storage until one is written to.
 
 use mem
 
-/// Double-ended queue with elements of type T.
-/// @field data ptr Pointer to circular buffer
+/// Double-ended queue with elements of type T. `Deque<T> {}` is an empty one.
+/// @field data *Slots Circular buffer (`mem::Slots`), null until the first push
 /// @field head i64 Index of front element
 /// @field tail i64 Index after last element
 /// @field len i64 Number of elements
 /// @field cap i64 Buffer capacity
 pub struct Deque<T> {
-	data: ptr
-	head: i64
-	tail: i64
-	len:  i64
-	cap:  i64
+	data: *mem::Slots = null
+	head: i64 = 0
+	tail: i64 = 0
+	len:  i64 = 0
+	cap:  i64 = 0
+}
+
+// Storage of this deque's own with room for need elements, stored in the deque: a `clone` shares
+// the storage until one of the two writes, and the writer then takes a copy. The elements go to
+// new storage in order rather than growing in place, since the buffer may wrap around its end.
+def (d:Deque<T>) reserve<T>(need:i64 -- )! {
+	d <<cap -> Cap
+	Cap -> NewCap
+	need Cap > if {
+		Cap 0 == if { 8 } else { Cap 2 * } -> NewCap
+	}
+	NewCap mem::new_slots? -> Fresh
+
+	d <<len -> Len
+	Len 0 > if {
+		d <<data <<base -> Base
+		d <<head -> Head
+		0 Len 1 for i {
+			Base Head i + Cap % mem::AnySize * mem::get_any Fresh <<base i mem::AnySize * mem::set_any
+		}
+	}
+
+	// The old storage, and its references to the elements, go with the last holder of it
+	d Fresh >>data 0 >>head Len NewCap % >>tail NewCap >>cap drop
 }
 
 /// Push an element to the back.
 /// @example D 42 push_back! -> D  // re-bind the returned deque
 pub def (d:Deque<T>) push_back<T>(val:T -- d2:Deque<T>)! {
-	d <<data -> Data
-	d <<head -> Head
-	d <<tail -> Tail
 	d <<len -> Len
-	d <<cap -> Cap
-
-	// Grow capacity if full
-	Len Cap >= Cap 0 == or if {
-		Cap 0 == if { 8 } else { Cap 2 * } -> NewCap
-		NewCap mem::AnySize * mem::alloc? -> NewData
-		NewData NewCap mem::AnySize * mem::zero
-
-		// Copy elements in order (unwrap circular buffer)
-		Cap 0 > if {
-			0 -> I
-			loop {
-				I Len >= if { break }
-				Head I + Cap % -> SrcIdx
-				Data SrcIdx mem::AnySize * mem::get_any -> V
-				V NewData I mem::AnySize * mem::set_any
-				Data SrcIdx mem::AnySize * mem::clear_any
-				I 1 + -> I
-			}
-			Data mem::free
-		}
-
-		NewData -> Data
-		0 -> Head
-		Len -> Tail
-		NewCap -> Cap
+	Len d <<cap >= d <<data mem::slots_shared or if {
+		d Len 1 + reserve?
 	}
 
-	val Data Tail mem::AnySize * mem::set_any
-
-	Tail 1 + Cap % -> NewTail
+	d <<tail -> Tail
+	val d <<data <<base Tail mem::AnySize * mem::set_any
 
 	// Written through the receiver, and the receiver is what comes back: a container is a
-	// reference (3.2.1), and a fresh struct over the same buffer leaves every earlier copy
-	// live and pointing at a buffer the next grow reallocates and `release` frees.
-	d Data >>data Head >>head NewTail >>tail Len 1 + >>len Cap >>cap
+	// reference (3.2.1), and every name for this one has to see the change.
+	d Tail 1 + d <<cap % >>tail Len 1 + >>len
 }
 
 /// Push an element to the front.
 /// @example D 42 push_front! -> D  // re-bind the returned deque
 pub def (d:Deque<T>) push_front<T>(val:T -- d2:Deque<T>)! {
-	d <<data -> Data
-	d <<head -> Head
-	d <<tail -> Tail
 	d <<len -> Len
-	d <<cap -> Cap
-
-	// Grow capacity if full
-	Len Cap >= Cap 0 == or if {
-		Cap 0 == if { 8 } else { Cap 2 * } -> NewCap
-		NewCap mem::AnySize * mem::alloc? -> NewData
-		NewData NewCap mem::AnySize * mem::zero
-
-		// Copy elements in order (unwrap circular buffer)
-		Cap 0 > if {
-			0 -> I
-			loop {
-				I Len >= if { break }
-				Head I + Cap % -> SrcIdx
-				Data SrcIdx mem::AnySize * mem::get_any -> V
-				V NewData I mem::AnySize * mem::set_any
-				Data SrcIdx mem::AnySize * mem::clear_any
-				I 1 + -> I
-			}
-			Data mem::free
-		}
-
-		NewData -> Data
-		0 -> Head
-		Len -> Tail
-		NewCap -> Cap
+	Len d <<cap >= d <<data mem::slots_shared or if {
+		d Len 1 + reserve?
 	}
 
 	// Move head backwards (wrap around)
-	Head 1 - -> NewHead
+	d <<head 1 - -> NewHead
 	NewHead 0 < if {
-		Cap 1 - -> NewHead
+		d <<cap 1 - -> NewHead
 	}
 
-	val Data NewHead mem::AnySize * mem::set_any
+	val d <<data <<base NewHead mem::AnySize * mem::set_any
 
-	d Data >>data NewHead >>head Tail >>tail Len 1 + >>len Cap >>cap
+	d NewHead >>head Len 1 + >>len
 }
 
 /// Remove and return the front element.
@@ -149,12 +122,16 @@ pub fn (d:Deque<T>) pop_front<T>( -- val:T d2:Deque<T>)! {
 		"pop_front: deque is empty" 1 panic
 	}
 
-	d <<data -> Data
+	// Storage a `clone` shares still has the element in the other deque, so it stays there
+	d <<data mem::slots_shared -> Shared
+	d <<data <<base -> Data
 	d <<head -> Head
 	d <<cap -> Cap
 
 	Data Head mem::AnySize * mem::get_any -> Val
-	Data Head mem::AnySize * mem::clear_any
+	Shared 0 == if {
+		Data Head mem::AnySize * mem::clear_any
+	}
 
 	Head 1 + Cap % -> NewHead
 
@@ -171,7 +148,9 @@ pub fn (d:Deque<T>) pop_back<T>( -- val:T d2:Deque<T>)! {
 		"pop_back: deque is empty" 1 panic
 	}
 
-	d <<data -> Data
+	// Storage a `clone` shares still has the element in the other deque, so it stays there
+	d <<data mem::slots_shared -> Shared
+	d <<data <<base -> Data
 	d <<tail -> Tail
 	d <<cap -> Cap
 
@@ -182,7 +161,9 @@ pub fn (d:Deque<T>) pop_back<T>( -- val:T d2:Deque<T>)! {
 	}
 
 	Data NewTail mem::AnySize * mem::get_any -> Val
-	Data NewTail mem::AnySize * mem::clear_any
+	Shared 0 == if {
+		Data NewTail mem::AnySize * mem::clear_any
+	}
 
 	Val
 	d NewTail >>tail Len 1 - >>len
@@ -197,7 +178,7 @@ pub fn (d:Deque<T>) peek_front<T>( -- val:T)! {
 		"peek_front: deque is empty" 1 panic
 	}
 
-	d <<data -> Data
+	d <<data <<base -> Data
 	d <<head -> Head
 
 	Data Head mem::AnySize * mem::get_any
@@ -212,7 +193,7 @@ pub fn (d:Deque<T>) peek_back<T>( -- val:T)! {
 		"peek_back: deque is empty" 1 panic
 	}
 
-	d <<data -> Data
+	d <<data <<base -> Data
 	d <<tail -> Tail
 	d <<cap -> Cap
 
@@ -236,21 +217,11 @@ pub fn (d:Deque<T>) is_empty<T>( -- b:i64) {
 	d <<len 0 ==
 }
 
-/// Free the deque's memory.
+/// Free the deque's memory now, leaving the deque empty.
+/// Optional: the memory is freed anyway when the last reference to the deque goes. Every name
+/// for this deque sees it emptied; a `clone` keeps its elements. Releasing twice is harmless,
+/// and pushing to a released deque starts it afresh.
 /// @example D release
 pub fn (d:Deque<T>) release<T>() {
-	d <<data -> Data
-	Data 0 != if {
-		// Let go of every element still held: a string or a struct in one is ours to release.
-		d <<head -> Head
-		d <<len -> Len
-		d <<cap -> Cap
-		0 Len 1 for i {
-			Data Head i + Cap % mem::AnySize * mem::clear_any
-		}
-		Data mem::free
-	}
-	// Cleared so a second `release` is a no-op rather than a double free: nothing stops a
-	// caller holding two names for one container, and the freed buffer is what both hold.
 	d null >>data 0 >>head 0 >>tail 0 >>len 0 >>cap drop
 }

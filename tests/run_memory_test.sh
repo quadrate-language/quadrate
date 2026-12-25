@@ -302,6 +302,48 @@ fn main(--) {
 	acc print nl
 }' 20000 4096
 
+# A Queue and a Deque nobody releases: grown while wrapped around the end of the buffer, cloned,
+# nested, and released by hand before being dropped.
+check_flat "queue_deque_without_release" 'use ct
+use strconv
+
+struct Item {
+	n:     i64
+	label: str
+}
+
+fn round( -- n:i64) {
+	ct::Queue<str> {} -> q
+	ct::Deque<Item> {} -> d
+	0 6 1 for i {
+		q i strconv::itoa enqueue! drop
+	}
+	0 4 1 for i {
+		q dequeue! drop drop
+	}
+	0 20 1 for i {
+		q i strconv::itoa enqueue! drop
+		d Item { n = i label = i strconv::itoa } push_front! drop
+		d Item { n = i label = i strconv::itoa } push_back! drop
+	}
+	d pop_front! drop drop
+	d pop_back! drop drop
+	q clone "own" enqueue! -> copied
+	d clone -> shared
+	shared pop_back! drop drop
+	shared release
+	ct::Queue<ct::Queue<str>> {} copied enqueue! -> nested
+	q length d length + nested peek! length +
+}
+
+fn main(--) {
+	0 -> acc
+	0 @N@ 1 for i {
+		round acc + -> acc
+	}
+	acc print nl
+}' 20000 4096
+
 # The places that hold a reference, one program each: an array, a closure's captured block, a
 # deferred block, a generic struct field and a plain string field overwritten in a loop.
 # Specification 11.2.2 states the contract they share; this is what checks they all keep it.

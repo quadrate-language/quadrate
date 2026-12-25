@@ -1040,3 +1040,307 @@ test "a second name for a Queue sees the same queue" {
 	q release
 	q release
 }
+
+struct QueueHolder {
+	c: ct::Queue<str>
+}
+
+def queue_of_two<T>(a:T b:T -- c:ct::Queue<T>)! {
+	ct::Queue<T> {} a enqueue! b enqueue!
+}
+
+// Releases the queue it is given, then drops its own reference to it
+def queue_release_and_drop(c:ct::Queue<str> -- ) {
+	c release
+	c release
+}
+
+test "Queue constructor" {
+	ct::Queue<i64> {} -> c
+	c length 0 testing::assert_eq
+	c is_empty testing::assert_true
+	c 7 enqueue! 8 enqueue! drop
+	c peek! 7 testing::assert_eq
+	c length 2 testing::assert_eq
+
+	// The element type of a generic function's queue is its caller's
+	"a" "b" queue_of_two! peek! "a" testing::assert_eq
+	1.5 2.5 queue_of_two! peek! 1.5 testing::assert_eq
+}
+
+test "Queue grows while wrapped" {
+	ct::Queue<str> {} -> c
+	// Eight slots: fill six and take five, so that what follows runs past the end
+	0 6 1 for i {
+		c i strconv::itoa enqueue! drop
+	}
+	0 5 1 for i {
+		c dequeue! drop i strconv::itoa testing::assert_eq
+	}
+	6 13 1 for i {
+		c i strconv::itoa enqueue! drop
+	}
+	c length 8 testing::assert_eq
+	c <<cap 8 testing::assert_eq
+	c <<head 5 testing::assert_eq
+	13 40 1 for i {
+		c i strconv::itoa enqueue! drop
+	}
+	c length 35 testing::assert_eq
+	5 40 1 for i {
+		c dequeue! drop i strconv::itoa testing::assert_eq
+	}
+	c is_empty testing::assert_true
+}
+
+test "Queue second name follows growth and release" {
+	ct::Queue<str> {} "a" enqueue! -> c
+	c -> w
+	0 20 1 for i {
+		w "x" enqueue! drop
+	}
+	c length 21 testing::assert_eq
+	c dequeue! drop "a" testing::assert_eq
+	w peek! "x" testing::assert_eq
+	w length 20 testing::assert_eq
+	c release
+	w length 0 testing::assert_eq
+	w "again" enqueue! drop
+	c peek! "again" testing::assert_eq
+}
+
+test "Queue clone is a queue of its own" {
+	"a" "b" queue_of_two! -> c
+	c clone -> k
+	k "c" enqueue! drop
+	c length 2 testing::assert_eq
+	k length 3 testing::assert_eq
+
+	// Taking an element from one leaves it in the other
+	c clone -> p
+	p dequeue! drop "a" testing::assert_eq
+	c peek! "a" testing::assert_eq
+	p "d" enqueue! drop
+	p peek! "b" testing::assert_eq
+	c length 2 testing::assert_eq
+
+	c clone -> r
+	c release
+	r dequeue! drop "a" testing::assert_eq
+	r dequeue! drop "b" testing::assert_eq
+
+	// A full one, wrapped: the copy has to unwrap it and grow
+	ct::Queue<i64> {} 0 enqueue! -> f
+	f dequeue! drop drop
+	1 9 1 for i {
+		f i enqueue! drop
+	}
+	f clone -> g
+	g 9 enqueue! drop
+	f length 8 testing::assert_eq
+	1 10 1 for i {
+		g dequeue! drop i testing::assert_eq
+	}
+	1 9 1 for i {
+		f dequeue! drop i testing::assert_eq
+	}
+}
+
+test "Queue elements outlive the queue" {
+	ct::Queue<VecItem> {} VecItem { n = 1 label = 1 strconv::itoa } enqueue! -> c
+	c peek! -> item
+	c release
+	item <<label "1" testing::assert_eq
+
+	ct::Queue<VecItem> {} -> many
+	0 20 1 for i {
+		many VecItem { n = i label = i strconv::itoa } enqueue! drop
+	}
+	0 20 1 for i {
+		many dequeue! drop <<label i strconv::itoa testing::assert_eq
+	}
+
+	// A queue of queues, and one in a struct field
+	ct::Queue<ct::Queue<str>> {} "a" "b" queue_of_two! enqueue! -> nested
+	nested peek! -> inner
+	nested release
+	inner peek! "a" testing::assert_eq
+	QueueHolder { c = inner } <<c peek! "a" testing::assert_eq
+}
+
+test "Queue release then drop" {
+	"a" "b" queue_of_two! -> c
+	c queue_release_and_drop
+	c length 0 testing::assert_eq
+	c is_empty testing::assert_true
+	// It can be filled again
+	c "b" enqueue! drop
+	c peek! "b" testing::assert_eq
+	c queue_release_and_drop
+	ct::Queue<str> {} release
+}
+
+struct DequeHolder {
+	c: ct::Deque<str>
+}
+
+def deque_of_two<T>(a:T b:T -- c:ct::Deque<T>)! {
+	ct::Deque<T> {} a push_back! b push_back!
+}
+
+// Releases the deque it is given, then drops its own reference to it
+def deque_release_and_drop(c:ct::Deque<str> -- ) {
+	c release
+	c release
+}
+
+test "Deque constructor" {
+	ct::Deque<i64> {} -> c
+	c length 0 testing::assert_eq
+	c is_empty testing::assert_true
+	c 7 push_back! 8 push_back! drop
+	c peek_front! 7 testing::assert_eq
+	c length 2 testing::assert_eq
+
+	// The element type of a generic function's deque is its caller's
+	"a" "b" deque_of_two! peek_front! "a" testing::assert_eq
+	1.5 2.5 deque_of_two! peek_front! 1.5 testing::assert_eq
+}
+
+test "Deque grows while wrapped" {
+	ct::Deque<str> {} -> c
+	// Eight slots: fill six and take five, so that what follows runs past the end
+	0 6 1 for i {
+		c i strconv::itoa push_back! drop
+	}
+	0 5 1 for i {
+		c pop_front! drop i strconv::itoa testing::assert_eq
+	}
+	6 13 1 for i {
+		c i strconv::itoa push_back! drop
+	}
+	c length 8 testing::assert_eq
+	c <<cap 8 testing::assert_eq
+	c <<head 5 testing::assert_eq
+	13 40 1 for i {
+		c i strconv::itoa push_back! drop
+	}
+	c length 35 testing::assert_eq
+	5 40 1 for i {
+		c pop_front! drop i strconv::itoa testing::assert_eq
+	}
+	c is_empty testing::assert_true
+}
+
+test "Deque grows while wrapped from the front" {
+	ct::Deque<str> {} -> c
+	0 20 1 for i {
+		c i strconv::itoa push_front! drop
+		c 100 i + strconv::itoa push_back! drop
+	}
+	c length 40 testing::assert_eq
+	0 20 1 for i {
+		c pop_front! drop 19 i - strconv::itoa testing::assert_eq
+		c pop_back! drop 119 i - strconv::itoa testing::assert_eq
+	}
+	c is_empty testing::assert_true
+}
+
+test "Deque second name follows growth and release" {
+	ct::Deque<str> {} "a" push_back! -> c
+	c -> w
+	0 20 1 for i {
+		w "x" push_back! drop
+	}
+	c length 21 testing::assert_eq
+	c pop_front! drop "a" testing::assert_eq
+	w peek_front! "x" testing::assert_eq
+	w length 20 testing::assert_eq
+	c release
+	w length 0 testing::assert_eq
+	w "again" push_back! drop
+	c peek_front! "again" testing::assert_eq
+}
+
+test "Deque clone is a deque of its own" {
+	"a" "b" deque_of_two! -> c
+	c clone -> k
+	k "c" push_back! drop
+	c length 2 testing::assert_eq
+	k length 3 testing::assert_eq
+
+	// Taking an element from one leaves it in the other
+	c clone -> p
+	p pop_front! drop "a" testing::assert_eq
+	c peek_front! "a" testing::assert_eq
+	p "d" push_back! drop
+	p peek_front! "b" testing::assert_eq
+	c length 2 testing::assert_eq
+
+	c clone -> r
+	c release
+	r pop_front! drop "a" testing::assert_eq
+	r pop_front! drop "b" testing::assert_eq
+
+	// A full one, wrapped: the copy has to unwrap it and grow
+	ct::Deque<i64> {} 0 push_back! -> f
+	f pop_front! drop drop
+	1 9 1 for i {
+		f i push_back! drop
+	}
+	f clone -> g
+	g 9 push_back! drop
+	f length 8 testing::assert_eq
+	1 10 1 for i {
+		g pop_front! drop i testing::assert_eq
+	}
+	1 9 1 for i {
+		f pop_front! drop i testing::assert_eq
+	}
+}
+
+test "Deque elements outlive the deque" {
+	ct::Deque<VecItem> {} VecItem { n = 1 label = 1 strconv::itoa } push_back! -> c
+	c peek_front! -> item
+	c release
+	item <<label "1" testing::assert_eq
+
+	ct::Deque<VecItem> {} -> many
+	0 20 1 for i {
+		many VecItem { n = i label = i strconv::itoa } push_back! drop
+	}
+	0 20 1 for i {
+		many pop_front! drop <<label i strconv::itoa testing::assert_eq
+	}
+
+	// A deque of deques, and one in a struct field
+	ct::Deque<ct::Deque<str>> {} "a" "b" deque_of_two! push_back! -> nested
+	nested peek_front! -> inner
+	nested release
+	inner peek_front! "a" testing::assert_eq
+	DequeHolder { c = inner } <<c peek_front! "a" testing::assert_eq
+}
+
+test "Deque release then drop" {
+	"a" "b" deque_of_two! -> c
+	c deque_release_and_drop
+	c length 0 testing::assert_eq
+	c is_empty testing::assert_true
+	// It can be filled again
+	c "b" push_back! drop
+	c peek_front! "b" testing::assert_eq
+	c deque_release_and_drop
+	ct::Deque<str> {} release
+}
+
+test "Deque back operations leave a clone alone" {
+	"a" "b" deque_of_two! -> c
+	c clone -> k
+	k pop_back! drop "b" testing::assert_eq
+	c peek_back! "b" testing::assert_eq
+	k "z" push_front! drop
+	k peek_front! "z" testing::assert_eq
+	k peek_back! "a" testing::assert_eq
+	c peek_front! "a" testing::assert_eq
+	c length 2 testing::assert_eq
+}

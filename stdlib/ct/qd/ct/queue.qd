@@ -6,9 +6,10 @@
 //
 // ## Creating a Queue
 //
-// Create an empty queue:
+// Every field has a default, so an empty literal is the constructor. It names the element type,
+// which nothing else about an empty queue could give:
 //
-//     Queue<i64> { data = null head = 0 tail = 0 len = 0 cap = 0 } -> Q
+//     Queue<i64> {} -> Q
 //
 // ## Basic Operations
 //
@@ -26,70 +27,69 @@
 //
 // ## Memory Management
 //
-// Always call release when done:
+// The queue's memory goes with the last reference to it, elements included. `release` frees it
+// sooner:
 //
 //     Q release
+//
+// A second name for a queue (`Q -> R`) is the same queue. `Q clone` is a queue of its own: the
+// two share storage until one is written to.
 
 use mem
 
-/// FIFO Queue with elements of type T.
-/// @field data ptr Pointer to circular buffer
+/// FIFO Queue with elements of type T. `Queue<T> {}` is an empty one.
+/// @field data *Slots Circular buffer (`mem::Slots`), null until the first enqueue
 /// @field head i64 Index of front element
 /// @field tail i64 Index after last element
 /// @field len i64 Number of elements
 /// @field cap i64 Buffer capacity
 pub struct Queue<T> {
-	data: ptr
-	head: i64
-	tail: i64
-	len:  i64
-	cap:  i64
+	data: *mem::Slots = null
+	head: i64 = 0
+	tail: i64 = 0
+	len:  i64 = 0
+	cap:  i64 = 0
+}
+
+// Storage of this queue's own with room for need elements, stored in the queue: a `clone` shares
+// the storage until one of the two writes, and the writer then takes a copy. The elements go to
+// new storage in order rather than growing in place, since the buffer may wrap around its end.
+def (q:Queue<T>) reserve<T>(need:i64 -- )! {
+	q <<cap -> Cap
+	Cap -> NewCap
+	need Cap > if {
+		Cap 0 == if { 8 } else { Cap 2 * } -> NewCap
+	}
+	NewCap mem::new_slots? -> Fresh
+
+	q <<len -> Len
+	Len 0 > if {
+		q <<data <<base -> Base
+		q <<head -> Head
+		0 Len 1 for i {
+			Base Head i + Cap % mem::AnySize * mem::get_any Fresh <<base i mem::AnySize * mem::set_any
+		}
+	}
+
+	// The old storage, and its references to the elements, go with the last holder of it
+	q Fresh >>data 0 >>head Len NewCap % >>tail NewCap >>cap drop
 }
 
 /// Add an element to the back of the queue.
 /// Returns the updated queue which must be captured.
 /// @example Q 42 enqueue! -> Q  // re-bind the returned queue
 pub def (q:Queue<T>) enqueue<T>(val:T -- q2:Queue<T>)! {
-	q <<data -> Data
-	q <<head -> Head
-	q <<tail -> Tail
 	q <<len -> Len
-	q <<cap -> Cap
-
-	// Grow capacity if full
-	Len Cap >= Cap 0 == or if {
-		Cap 0 == if { 8 } else { Cap 2 * } -> NewCap
-		NewCap mem::AnySize * mem::alloc? -> NewData
-		NewData NewCap mem::AnySize * mem::zero
-
-		// Copy elements in order (unwrap circular buffer)
-		Cap 0 > if {
-			0 -> I
-			loop {
-				I Len >= if { break }
-				Head I + Cap % -> SrcIdx
-				Data SrcIdx mem::AnySize * mem::get_any -> V
-				V NewData I mem::AnySize * mem::set_any
-				Data SrcIdx mem::AnySize * mem::clear_any
-				I 1 + -> I
-			}
-			Data mem::free
-		}
-
-		NewData -> Data
-		0 -> Head
-		Len -> Tail
-		NewCap -> Cap
+	Len q <<cap >= q <<data mem::slots_shared or if {
+		q Len 1 + reserve?
 	}
 
-	val Data Tail mem::AnySize * mem::set_any
-
-	Tail 1 + Cap % -> NewTail
+	q <<tail -> Tail
+	val q <<data <<base Tail mem::AnySize * mem::set_any
 
 	// Written through the receiver, and the receiver is what comes back: a container is a
-	// reference (3.2.1), and a fresh struct over the same buffer leaves every earlier copy
-	// live and pointing at a buffer the next grow reallocates and `release` frees.
-	q Data >>data Head >>head NewTail >>tail Len 1 + >>len Cap >>cap
+	// reference (3.2.1), and every name for this one has to see the change.
+	q Tail 1 + q <<cap % >>tail Len 1 + >>len
 }
 
 /// Remove and return the front element.
@@ -103,12 +103,16 @@ pub fn (q:Queue<T>) dequeue<T>( -- val:T q2:Queue<T>)! {
 		"dequeue: queue is empty" 1 panic
 	}
 
-	q <<data -> Data
+	// Storage a `clone` shares still has the element in the other queue, so it stays there
+	q <<data mem::slots_shared -> Shared
+	q <<data <<base -> Data
 	q <<head -> Head
 	q <<cap -> Cap
 
 	Data Head mem::AnySize * mem::get_any -> Val
-	Data Head mem::AnySize * mem::clear_any
+	Shared 0 == if {
+		Data Head mem::AnySize * mem::clear_any
+	}
 
 	Head 1 + Cap % -> NewHead
 
@@ -126,7 +130,7 @@ pub fn (q:Queue<T>) peek<T>( -- val:T)! {
 		"peek: queue is empty" 1 panic
 	}
 
-	q <<data -> Data
+	q <<data <<base -> Data
 	q <<head -> Head
 
 	Data Head mem::AnySize * mem::get_any
@@ -144,21 +148,11 @@ pub fn (q:Queue<T>) is_empty<T>( -- b:i64) {
 	q <<len 0 ==
 }
 
-/// Free the queue's memory.
+/// Free the queue's memory now, leaving the queue empty.
+/// Optional: the memory is freed anyway when the last reference to the queue goes. Every name
+/// for this queue sees it emptied; a `clone` keeps its elements. Releasing twice is harmless,
+/// and enqueueing to a released queue starts it afresh.
 /// @example Q release
 pub fn (q:Queue<T>) release<T>() {
-	q <<data -> Data
-	Data 0 != if {
-		// Let go of every element still queued: a string or a struct in one is ours to release.
-		q <<head -> Head
-		q <<len -> Len
-		q <<cap -> Cap
-		0 Len 1 for i {
-			Data Head i + Cap % mem::AnySize * mem::clear_any
-		}
-		Data mem::free
-	}
-	// Cleared so a second `release` is a no-op rather than a double free: nothing stops a
-	// caller holding two names for one container, and the freed buffer is what both hold.
 	q null >>data 0 >>head 0 >>tail 0 >>len 0 >>cap drop
 }

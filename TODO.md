@@ -156,11 +156,10 @@ enough to be inlined here.
       The receiver mentions `T` to the left of the `<T>` that introduces it. Nothing else in
       the grammar reads right-to-left like this.
 
-- [ ] **R71 -- `ct::Map`, `Set`, `Queue` and `Deque` have no constructor and require manual
-      release.** Done for `ct::Vec`: `Vec<i64> {}` constructs, and the storage is a counted
-      `mem::Slots` that goes with the last reference. `Queue` and `Deque` keep their elements in
-      tagged slots as `Vec` did, so the same field type fits; `Map` and `Set` also hold raw key
-      copies and a state array, which `Slots` does not cover as they are.
+- [ ] **R71 -- `ct::Map` and `Set` have no constructor and require manual release.** Done for
+      `ct::Vec`, `Queue` and `Deque`: `Vec<i64> {}` constructs, and the storage is a counted
+      `mem::Slots` that goes with the last reference. `Map` and `Set` also hold raw key copies
+      and a state array, which `Slots` does not cover as they are.
 
 ## Specification
 

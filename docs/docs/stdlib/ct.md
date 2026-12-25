@@ -8,22 +8,22 @@
 
 <!-- doccheck: page-setup ct::Set { keys = null states = null len = 0 cap = 0 } -> S -->
 
-<!-- doccheck: page-setup ct::Queue<i64> { data = null head = 0 tail = 0 len = 0 cap = 0 } -> Q -->
+<!-- doccheck: page-setup ct::Queue<i64> {} -> Q -->
 
-<!-- doccheck: page-setup ct::Deque<i64> { data = null head = 0 tail = 0 len = 0 cap = 0 } -> D -->
+<!-- doccheck: page-setup ct::Deque<i64> {} -> D -->
 
 <!-- doccheck: page-setup ct::Pair<i64, str> { first = 42 second = "hello" } -> P -->
 
 Generic container types: Vec, Map, Set, Queue, Deque and Pair.
 
-An empty Vec is `ct::Vec<i64> {}`. The other containers are created with a struct literal whose
-fields are all zero or null. The first insertion allocates. A method that changes a container
-returns it, and that result must be used: chain the next call on it (`10 push! 20 push!`)
-or re-bind it (`V 10 push! -> V`).
+An empty Vec is `ct::Vec<i64> {}`, and a Queue or a Deque is made the same way. A Map or a Set is
+created with a struct literal whose fields are all zero or null. The first insertion allocates. A
+method that changes a container returns it, and that result must be used: chain the next call on
+it (`10 push! 20 push!`) or re-bind it (`V 10 push! -> V`).
 
-A Vec frees its memory, and gives back its elements, when the last reference to it goes; its
-`release` only does so sooner. Call `release` on a Map, Set, Queue or Deque when done: nothing
-else frees its memory.
+A Vec, Queue or Deque frees its memory, and gives back its elements, when the last reference to it
+goes; its `release` only does so sooner. Call `release` on a Map or Set when done: nothing else
+frees its memory.
 
 **Example:**
 
@@ -44,15 +44,13 @@ fn main() {
 	dup "alice" contains print nl           // 1
 	release
 
-	ct::Queue<i64> { data = null head = 0 tail = 0 len = 0 cap = 0 }
+	ct::Queue<i64> {}
 	1 enqueue! 2 enqueue!
-	dequeue! swap print nl                  // 1
-	release
+	dequeue! drop print nl                  // 1
 
-	ct::Deque<i64> { data = null head = 0 tail = 0 len = 0 cap = 0 }
+	ct::Deque<i64> {}
 	1 push_back! 0 push_front!
-	dup peek_front! print nl                // 0
-	release
+	peek_front! print nl                    // 0
 
 	ct::Pair<i64, str> { first = 42 second = "hello" }
 	unpack swap print " " print print nl    // "42 hello"
@@ -61,13 +59,13 @@ fn main() {
 
 ## Deque
 
-Double-ended queue with elements of type T.
+Double-ended queue with elements of type T. `Deque<T> {}` is an empty one.
 
 ### Struct
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `data` | `ptr` | Pointer to circular buffer |
+| `data` | `*Slots` | Circular buffer (`mem::Slots`), null until the first push |
 | `head` | `i64` | Index of front element |
 | `tail` | `i64` | Index after last element |
 | `len` | `i64` | Number of elements |
@@ -189,7 +187,7 @@ D 42 push_front! -> D  // re-bind the returned deque
 
 #### `fn` release
 
-Free the deque's memory.
+Free the deque's memory now, leaving the deque empty. Optional: the memory is freed anyway when the last reference to the deque goes. Every name for this deque sees it emptied; a `clone` keeps its elements. Releasing twice is harmless, and pushing to a released deque starts it afresh.
 
 **Signature:** `(d:Deque<T>) release<T>()`
 
@@ -367,13 +365,13 @@ P unpack  // A B
 
 ## Queue
 
-FIFO Queue with elements of type T.
+FIFO Queue with elements of type T. `Queue<T> {}` is an empty one.
 
 ### Struct
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `data` | `ptr` | Pointer to circular buffer |
+| `data` | `*Slots` | Circular buffer (`mem::Slots`), null until the first enqueue |
 | `head` | `i64` | Index of front element |
 | `tail` | `i64` | Index after last element |
 | `len` | `i64` | Number of elements |
@@ -453,7 +451,7 @@ Q peek!  // Val
 
 #### `fn` release
 
-Free the queue's memory.
+Free the queue's memory now, leaving the queue empty. Optional: the memory is freed anyway when the last reference to the queue goes. Every name for this queue sees it emptied; a `clone` keeps its elements. Releasing twice is harmless, and enqueueing to a released queue starts it afresh.
 
 **Signature:** `(q:Queue<T>) release<T>()`
 
