@@ -964,6 +964,20 @@ TEST(StrayTokenInEnumIsOneError) {
 	}
 }
 
+TEST(StrayTokenInStructIsOneError) {
+	for (const char* source : {"struct P { x:i64 5 ] }", "struct P { 5 x:i64 }", "struct P { x:i64, y:i64 }",
+				 "struct P { x:i64; }", "struct P { x:i64 = 1 + 2 y:i64 }", "struct P { x:i64 / }",
+				 "struct P { x:i64: y:i64 }", "struct P { x = 5 }", "struct P { x:[5] y:i64 }",
+				 "struct P { x:i64 = 1_000 ; }", "struct P { x:i64 \"s\" }",
+				 // The '}' the error is reported on still closes the struct
+				 "struct P { x } fn main( -- ) { }", "struct P { x: } fn main( -- ) { }",
+				 "struct P { x:i64 = } fn main( -- ) { }"}) {
+		Qd::Ast ast;
+		ast.generate(source, false, nullptr);
+		ASSERT(ast.errorCount() == 1, source);
+	}
+}
+
 TEST(StrayTokenInFunctionTypeIsAnError) {
 	const char* sources[] = {
 			// Found by fuzz_formatter: braces and the ends of a comment inside a nested type

@@ -696,9 +696,10 @@ namespace Qd {
 		}
 		scanTypeToken(scanner); // Consume first ':'
 		if (peekTypeChar(scanner) != U':') {
-			// A lone ':' after a type name is a mistake in every position a type appears, but
-			// the character is already gone; the caller's next token is what reports it.
-			return true;
+			// A lone ':' after a type name is a mistake in every position a type appears, and
+			// the character is already gone, so no caller can report it.
+			errorReporter->reportError(scanner, "Unexpected ':' after a type name");
+			return false;
 		}
 		scanTypeToken(scanner); // Consume second ':'
 		size_t n;

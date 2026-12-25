@@ -196,6 +196,7 @@ namespace Qd {
 		// Parse struct fields
 		size_t slashPos = SIZE_MAX;
 		size_t lastFieldLine = 0; // for deciding whether a comment trails a field
+		bool recovering = false;  // as for an enum
 		bool closed = false;
 		const size_t errorsBeforeBody = errorReporter->errorCount();
 		while ((token = u8t_scanner_scan(scanner)) != U8T_EOF) {
@@ -211,11 +212,12 @@ namespace Qd {
 				slashPos = SIZE_MAX;
 				continue;
 			}
-			if (token == '/') {
+			slashPos = SIZE_MAX;
+			const char32_t next = token == '/' ? peekNextChar(scanner, src) : 0;
+			if (next == '/' || next == '*') {
 				slashPos = u8t_scanner_token_start(scanner);
 				continue;
 			}
-			slashPos = SIZE_MAX;
 
 			if (token == '}') {
 				closed = true;
@@ -225,6 +227,8 @@ namespace Qd {
 			if (token == U8T_IDENTIFIER) {
 				const char* fieldName = u8t_scanner_token_text(scanner, &n);
 				std::string fieldNameStr(fieldName);
+				const size_t errorsBeforeField = errorReporter->errorCount();
+				recovering = false;
 				lastFieldLine = currentScannerLine(scanner, src);
 
 				// Expect ':' and then type
@@ -233,11 +237,22 @@ namespace Qd {
 				token = scanTypeToken(scanner);
 				if (token != ':') {
 					errorReporter->reportError(scanner, "Expected ':' after field name");
+					if (token == '}') {
+						closed = true;
+						break; // It closes the struct all the same
+					}
+					recovering = true;
 					continue;
 				}
 
-				const std::string fieldType = parseTypeFrom(scanTypeToken(scanner), scanner, errorReporter);
+				token = scanTypeToken(scanner);
+				const std::string fieldType = parseTypeFrom(token, scanner, errorReporter);
 				if (fieldType.empty()) {
+					if (token == '}') {
+						closed = true;
+						break;
+					}
+					recovering = true;
 					continue;
 				}
 
@@ -304,6 +319,7 @@ namespace Qd {
 						// swallowed it: in `struct c{e:i=}` the `}` that closed the declaration
 						// went with it, and the struct ran on into whatever followed.
 						errorReporter->reportError(scanner, "Expected a default value after '='");
+						closed = valToken == '}';
 					}
 
 					if (!defaultNodes.empty()) {
@@ -312,6 +328,16 @@ namespace Qd {
 				}
 
 				structDecl->addField(field);
+				if (closed) {
+					break;
+				}
+				recovering = errorReporter->errorCount() != errorsBeforeField;
+			} else if (!recovering) {
+				errorReporter->reportError(scanner, token == ',' ? "Commas are not used between struct fields. "
+																   "Use whitespace or newlines to separate them."
+																 : "Expected a field name or '}' in struct");
+				// A comma stands alone; what follows it is checked on its own
+				recovering = token != ',';
 			}
 		}
 
