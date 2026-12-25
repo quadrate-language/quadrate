@@ -1,0 +1,9 @@
+// Test: a module is checked against the modules it uses from the program's directory: `en` was
+// looked for in cfg/ alone, and the array holding en::Limit was refused as a []any. Its
+// `use "helper.qd"` is still the file beside it.
+use cfg
+
+fn main() {
+	cfg::config -> c
+	c <<xs print nl
+}

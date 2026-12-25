@@ -226,6 +226,12 @@ namespace Qd {
 			mIncludePaths = paths;
 		}
 
+		// The main file's directory, where every `use name` of the program is looked for, one in
+		// a module's file too. Unset, it is the validated file's own directory.
+		void setProgramDirectory(const std::string& directory) {
+			mProgramDirectory = directory;
+		}
+
 		// Freestanding mode: reject `use` of stdlib modules that allocate or
 		// call libc, and reject builtins (`print`, `nl`, `read`, `panic`,
 		// etc.) that aren't usable without a hosted runtime. Only `bits`
@@ -620,6 +626,9 @@ namespace Qd {
 
 		// Source file directory (extracted from mFilename)
 		std::string mSourceDirectory;
+
+		// Where a `use name` is looked for first; empty for mSourceDirectory
+		std::string mProgramDirectory;
 
 		// Current package name (extracted from mFilename)
 		std::string mCurrentPackage;

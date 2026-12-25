@@ -148,7 +148,7 @@ namespace Qd {
 		}
 
 		Qd::ModuleSearch search;
-		search.sourceDir = mSourceDirectory;
+		search.sourceDir = mProgramDirectory.empty() ? mSourceDirectory : mProgramDirectory;
 		search.includePaths = mIncludePaths;
 		search.versionPins = mModuleVersionPins;
 

@@ -1,0 +1,8 @@
+// Test: a module is checked against the modules it uses from the program's directory. `en` was
+// looked for in cfg/ alone, so en::Limit and en::seven had no type while cfg was checked.
+use cfg
+
+fn main() {
+	cfg::config -> c
+	c <<names len print nl
+}

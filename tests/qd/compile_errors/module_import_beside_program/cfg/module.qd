@@ -1,0 +1,16 @@
+use en
+
+pub struct Config {
+	names: []str
+}
+
+fn shout(s:str -- ) {
+	print nl
+}
+
+pub fn config( -- c:Config) {
+	en::seven shout
+	Config {
+		names = [en::Limit 1]
+	}
+}

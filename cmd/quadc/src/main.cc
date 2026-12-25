@@ -302,7 +302,7 @@ static std::string packageDirectoryOf(const std::string& moduleDirectory) {
 // checked. False when it has errors, which are reported.
 static bool validateModuleFile(const Options& opts, Timer& timer, const std::string& moduleName,
 		const std::string& moduleFilePath, const std::vector<std::string>& moduleFilePaths, Qd::IAstNode* root,
-		const std::string& source, bool alreadyValidated, bool ownedByMainPass) {
+		const std::string& source, const std::string& programDirectory, bool alreadyValidated, bool ownedByMainPass) {
 	// A cache hit is NOT evidence that anything checked this file: the semantic validator
 	// parses module files to collect their signatures and hands those ASTs to the cache, so by
 	// the time the module loop runs every module is a hit. Guarding on "came from cache" left
@@ -339,6 +339,7 @@ static bool validateModuleFile(const Options& opts, Timer& timer, const std::str
 	validator.setIncludePaths(opts.includePaths);
 	validator.setModuleVersionPins(opts.moduleVersions);
 	validator.setSource(source.c_str());
+	validator.setProgramDirectory(programDirectory);
 	validator.setSiblingFiles(Qd::moduleSiblings(moduleFilePath, moduleFilePaths, qdFileImportsOf));
 	validator.setFreestandingMode(opts.freestanding);
 	const size_t errorCount = validator.validate(root, moduleFilePath.c_str(), true, opts.werror);
@@ -497,7 +498,7 @@ static bool loadImportedModules(const Options& opts, Timer& timer, std::vector<P
 
 			// Checked before code generation sees it
 			if (!validateModuleFile(opts, timer, moduleName, moduleFilePath, moduleFilePaths, root, buffer,
-						alreadyValidated, isInDirectory(moduleFilePath, mainFileDirs))) {
+						sourceDirectory, alreadyValidated, isInDirectory(moduleFilePath, mainFileDirs))) {
 				return false;
 			}
 
