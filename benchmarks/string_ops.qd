@@ -3,36 +3,36 @@ use strings
 use time
 
 def benchmark_concat(limit:i64 -- result:i64) {
-	"" -> s
+	"" -> S
 	0 limit 1 for it {
-		s "a" strings::concat -> s
+		S "a" strings::concat -> S
 	}
-	s len
+	S len
 }
 
 fn main() {
 	"=== Quadrate String Benchmarks ===\n" fmt::printf
 
 	// Benchmark: String Concatenation
-	50000 -> iterations
+	50000 -> Iterations
 
 	// Warmup
-	"" -> s
-	0 50000 1 for i { s "a" strings::concat -> s }
+	"" -> S
+	0 50000 1 for i { S "a" strings::concat -> S }
 
 	// Best of 3
-	9999999999 -> best
+	9999999999 -> Best
 	0 3 1 for run {
-		"" -> s
-		time::now -> start
-		0 50000 1 for i { s "a" strings::concat -> s }
-		time::now start - -> elapsed
-		elapsed best < if { elapsed -> best }
+		"" -> S
+		time::now -> Start
+		0 50000 1 for i { S "a" strings::concat -> S }
+		time::now Start - -> Elapsed
+		Elapsed Best < if { Elapsed -> Best }
 	}
 
-	iterations benchmark_concat -> result
+	Iterations benchmark_concat -> Result
 
-	iterations "String Concat (%d iterations):\n" fmt::printf
-	best 1000000 / "  Time: %d ms\n" fmt::printf
-	result "  Final Length: %d\n" fmt::printf
+	Iterations "String Concat (%d iterations):\n" fmt::printf
+	Best 1000000 / "  Time: %d ms\n" fmt::printf
+	Result "  Final Length: %d\n" fmt::printf
 }

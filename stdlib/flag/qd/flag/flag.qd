@@ -28,37 +28,37 @@ pub struct Flag {
 /// @return f Flag Parsed flags
 /// @example os::args flag::parse -> F
 pub def parse(args:[]str -- f:Flag) {
-	args len -> argc
-	"" -> argv
-	"" -> arg
-	"" -> old_argv
-	"" -> prefix
-	0 -> iter
+	args len -> Argc
+	"" -> Argv
+	"" -> Arg
+	"" -> OldArgv
+	"" -> Prefix
+	0 -> Iter
 
 	// Walked back to front, prepending, which is the order the arguments used to
 	// come off the operand stack when `read` splayed them there.
-	0 argc 1 for it {
-		args argc 1 - it - nth -> arg
-		"\n" arg strings::concat -> prefix
-		argv -> old_argv
-		prefix argv strings::concat -> argv
-		iter 0 > if {
-			old_argv drop
+	0 Argc 1 for it {
+		args Argc 1 - it - nth -> Arg
+		"\n" Arg strings::concat -> Prefix
+		Argv -> OldArgv
+		Prefix Argv strings::concat -> Argv
+		Iter 0 > if {
+			OldArgv drop
 		}
-		prefix drop
-		iter 1 + -> iter
+		Prefix drop
+		Iter 1 + -> Iter
 	}
-	argc 0 > if {
-		argv -> old_argv
-		argv "\n" strings::concat -> argv
-		old_argv drop
+	Argc 0 > if {
+		Argv -> OldArgv
+		Argv "\n" strings::concat -> Argv
+		OldArgv drop
 	} else {
-		"\n" -> argv
+		"\n" -> Argv
 	}
 
 	Flag {
-		argc = argc
-		argv = argv
+		argc = Argc
+		argv = Argv
 	}
 }
 
@@ -74,8 +74,8 @@ pub fn (f:Flag) destroy() {
 /// @return present i64 1 if found, 0 otherwise
 /// @example F "--verbose" flag::boolean if { "verbose" print nl }
 pub fn (f:Flag) boolean(name:str -- present:i64) {
-	"\n" swap strings::concat "\n" strings::concat -> pattern
-	f <<argv pattern strings::contains
+	"\n" swap strings::concat "\n" strings::concat -> Pattern
+	f <<argv Pattern strings::contains
 }
 
 /// Check if a boolean flag is given in either of its spellings.
@@ -94,22 +94,22 @@ pub fn (f:Flag) either(short:str long:str -- present:i64) {
 /// @error ErrNoValue Flag exists but has no value
 /// @example F "--name" flag::string! -> Name
 pub def (f:Flag) string(name:str -- value:str)! {
-	"\n" name strings::concat "\n" strings::concat -> pattern
+	"\n" name strings::concat "\n" strings::concat -> Pattern
 
-	f <<argv pattern strings::index_of -> idx
-	idx 0 < if {
+	f <<argv Pattern strings::index_of -> Idx
+	Idx 0 < if {
 		"flag not found: " name strings::concat ErrNotFound panic
 	}
 
-	idx 1 + name len + 1 + -> start
-	f <<argv -> argv
+	Idx 1 + name len + 1 + -> Start
+	f <<argv -> Argv
 
-	argv "\n" start strings::index_of_from -> end_idx
-	end_idx 0 < if {
+	Argv "\n" Start strings::index_of_from -> EndIdx
+	EndIdx 0 < if {
 		"flag has no value: " name strings::concat ErrNoValue panic
 	}
 
-	argv start end_idx start - strings::substring?
+	Argv Start EndIdx Start - strings::substring?
 }
 
 /// Get integer value of a flag. The whole value must be the number: "12x" is an error, not 12.
@@ -120,11 +120,11 @@ pub def (f:Flag) string(name:str -- value:str)! {
 /// @error ErrInvalidValue Value is not a decimal integer, or does not fit an i64
 /// @example F "--count" flag::int! -> Count
 pub def (f:Flag) int(name:str -- value:i64)! {
-	f name string? -> text
-	text 10 strconv::parse_int ok if {
+	f name string? -> Text
+	Text 10 strconv::parse_int ok if {
 		// The parsed value is the result
 	} else {
-		"flag value is not an integer: " name strings::concat " " strings::concat text strings::concat ErrInvalidValue panic
+		"flag value is not an integer: " name strings::concat " " strings::concat Text strings::concat ErrInvalidValue panic
 	}
 }
 
@@ -136,11 +136,11 @@ pub def (f:Flag) int(name:str -- value:i64)! {
 /// @error ErrInvalidValue Value is not a number, or is too large for an f64
 /// @example F "--rate" flag::float! -> Rate
 pub def (f:Flag) float(name:str -- value:f64)! {
-	f name string? -> text
-	text strconv::parse_float ok if {
+	f name string? -> Text
+	Text strconv::parse_float ok if {
 		// The parsed value is the result
 	} else {
-		"flag value is not a number: " name strings::concat " " strings::concat text strings::concat ErrInvalidValue panic
+		"flag value is not a number: " name strings::concat " " strings::concat Text strings::concat ErrInvalidValue panic
 	}
 }
 
@@ -149,57 +149,57 @@ pub def (f:Flag) float(name:str -- value:f64)! {
 /// @return value str Positional argument
 /// @error ErrNotFound Index out of bounds
 pub def (f:Flag) positional(index:i64 -- value:str)! {
-	"" -> result
-	0 -> pos_idx
-	0 -> start
-	0 -> end_idx
-	0 -> found
-	f <<argv -> argv
-	argv len -> len
+	"" -> Result
+	0 -> PosIdx
+	0 -> Start
+	0 -> EndIdx
+	0 -> Found
+	f <<argv -> Argv
+	Argv len -> Len
 
 	// Skip initial newline
-	1 -> start
+	1 -> Start
 
 	loop {
-		start len >= if {
+		Start Len >= if {
 			break
 		}
 
 		// Find end of current arg
-		argv "\n" start strings::index_of_from -> end_idx
-		end_idx 0 < if {
-			len -> end_idx
+		Argv "\n" Start strings::index_of_from -> EndIdx
+		EndIdx 0 < if {
+			Len -> EndIdx
 		}
 
 		// Skip empty args
-		end_idx start == if {
-			start 1 + -> start
+		EndIdx Start == if {
+			Start 1 + -> Start
 			continue
 		}
 
 		// Check if this is a flag (starts with -)
-		argv start strings::char_at unicode::minus != if {
+		Argv Start strings::char_at unicode::minus != if {
 			// This is a positional argument
-			pos_idx index == if {
-				argv start end_idx start - strings::substring? -> result
-				1 -> found
+			PosIdx index == if {
+				Argv Start EndIdx Start - strings::substring? -> Result
+				1 -> Found
 				break
 			}
-			pos_idx 1 + -> pos_idx
+			PosIdx 1 + -> PosIdx
 		} else {
 			// This is a flag - check if it has a value after it
 			// Skip the flag, but also skip its value if it doesn't start with -
-			end_idx 1 + -> start
-			start len < if {
-				argv "\n" start strings::index_of_from -> end_idx
-				end_idx 0 < if {
-					len -> end_idx
+			EndIdx 1 + -> Start
+			Start Len < if {
+				Argv "\n" Start strings::index_of_from -> EndIdx
+				EndIdx 0 < if {
+					Len -> EndIdx
 				}
 				// Check if next arg is a value (not starting with -)
-				start end_idx < if {
-					argv start strings::char_at unicode::minus != if {
+				Start EndIdx < if {
+					Argv Start strings::char_at unicode::minus != if {
 						// Skip this value too (it belongs to the flag)
-						end_idx 1 + -> start
+						EndIdx 1 + -> Start
 						continue
 					}
 				}
@@ -207,11 +207,11 @@ pub def (f:Flag) positional(index:i64 -- value:str)! {
 			continue
 		}
 
-		end_idx 1 + -> start
+		EndIdx 1 + -> Start
 	}
 
-	found 0 == if {
+	Found 0 == if {
 		"positional argument not found at index " index strconv::itoa strings::concat ErrNotFound panic
 	}
-	result
+	Result
 }

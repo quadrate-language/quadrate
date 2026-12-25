@@ -12,137 +12,137 @@ use strings
 /// @return uuid str UUID string (36 chars)
 /// @example uuid::v4 -> Id
 pub fn v4( -- uuid:str) {
-	rand::secure_i64 -> r0
-	rand::secure_i64 -> r1
+	rand::secure_i64 -> R0
+	rand::secure_i64 -> R1
 
 	// Split the 128 secure random bits into 16 bytes
-	16 mem::alloc! -> bytes
+	16 mem::alloc! -> Bytes
 	0 8 1 for it {
-		it -> i
-		r0 i 8 * bits::shr 255 bits::and -> b
-		b bytes i mem::set_byte
-		r1 i 8 * bits::shr 255 bits::and -> b
-		b bytes i 8 + mem::set_byte
+		it -> I
+		R0 I 8 * bits::shr 255 bits::and -> B
+		B Bytes I mem::set_byte
+		R1 I 8 * bits::shr 255 bits::and -> B
+		B Bytes I 8 + mem::set_byte
 	}
 
 	// Set version (4) in byte 6: xxxx4xxx
-	bytes 6 mem::get_byte -> b6
-	b6 15 bits::and 64 bits::or -> b6  // Clear high nibble, set to 4
-	b6 bytes 6 mem::set_byte
+	Bytes 6 mem::get_byte -> B6
+	B6 15 bits::and 64 bits::or -> B6  // Clear high nibble, set to 4
+	B6 Bytes 6 mem::set_byte
 
 	// Set variant (RFC 4122) in byte 8: 10xxxxxx
-	bytes 8 mem::get_byte -> b8
-	b8 63 bits::and 128 bits::or -> b8  // Clear top 2 bits, set to 10
-	b8 bytes 8 mem::set_byte
+	Bytes 8 mem::get_byte -> B8
+	B8 63 bits::and 128 bits::or -> B8  // Clear top 2 bits, set to 10
+	B8 Bytes 8 mem::set_byte
 
 	// Convert to hex string with dashes
 	// Format: 8-4-4-4-12 (total 32 hex + 4 dashes = 36 chars)
-	36 mem::alloc! -> out
-	0 -> o
+	36 mem::alloc! -> Out
+	0 -> O
 
 	// Hex lookup
-	16 mem::alloc! -> hex
-	48 hex 0 mem::set_byte   // '0'
-	49 hex 1 mem::set_byte   // '1'
-	50 hex 2 mem::set_byte   // '2'
-	51 hex 3 mem::set_byte   // '3'
-	52 hex 4 mem::set_byte   // '4'
-	53 hex 5 mem::set_byte   // '5'
-	54 hex 6 mem::set_byte   // '6'
-	55 hex 7 mem::set_byte   // '7'
-	56 hex 8 mem::set_byte   // '8'
-	57 hex 9 mem::set_byte   // '9'
-	97 hex 10 mem::set_byte  // 'a'
-	98 hex 11 mem::set_byte  // 'b'
-	99 hex 12 mem::set_byte  // 'c'
-	100 hex 13 mem::set_byte // 'd'
-	101 hex 14 mem::set_byte // 'e'
-	102 hex 15 mem::set_byte // 'f'
+	16 mem::alloc! -> Hex
+	48 Hex 0 mem::set_byte   // '0'
+	49 Hex 1 mem::set_byte   // '1'
+	50 Hex 2 mem::set_byte   // '2'
+	51 Hex 3 mem::set_byte   // '3'
+	52 Hex 4 mem::set_byte   // '4'
+	53 Hex 5 mem::set_byte   // '5'
+	54 Hex 6 mem::set_byte   // '6'
+	55 Hex 7 mem::set_byte   // '7'
+	56 Hex 8 mem::set_byte   // '8'
+	57 Hex 9 mem::set_byte   // '9'
+	97 Hex 10 mem::set_byte  // 'a'
+	98 Hex 11 mem::set_byte  // 'b'
+	99 Hex 12 mem::set_byte  // 'c'
+	100 Hex 13 mem::set_byte // 'd'
+	101 Hex 14 mem::set_byte // 'e'
+	102 Hex 15 mem::set_byte // 'f'
 
 	// Bytes 0-3 (8 hex chars)
 	0 4 1 for it {
-		it -> i
-		bytes i mem::get_byte -> b
-		hex b 4 bits::shr 15 bits::and mem::get_byte -> hi
-		hex b 15 bits::and mem::get_byte -> lo
-		hi out o mem::set_byte
-		o 1 + -> o
-		lo out o mem::set_byte
-		o 1 + -> o
+		it -> I
+		Bytes I mem::get_byte -> B
+		Hex B 4 bits::shr 15 bits::and mem::get_byte -> Hi
+		Hex B 15 bits::and mem::get_byte -> Lo
+		Hi Out O mem::set_byte
+		O 1 + -> O
+		Lo Out O mem::set_byte
+		O 1 + -> O
 	}
 
 	// Dash
-	45 out o mem::set_byte  // '-'
-	o 1 + -> o
+	45 Out O mem::set_byte  // '-'
+	O 1 + -> O
 
 	// Bytes 4-5 (4 hex chars)
 	4 6 1 for it {
-		it -> i
-		bytes i mem::get_byte -> b
-		hex b 4 bits::shr 15 bits::and mem::get_byte -> hi
-		hex b 15 bits::and mem::get_byte -> lo
-		hi out o mem::set_byte
-		o 1 + -> o
-		lo out o mem::set_byte
-		o 1 + -> o
+		it -> I
+		Bytes I mem::get_byte -> B
+		Hex B 4 bits::shr 15 bits::and mem::get_byte -> Hi
+		Hex B 15 bits::and mem::get_byte -> Lo
+		Hi Out O mem::set_byte
+		O 1 + -> O
+		Lo Out O mem::set_byte
+		O 1 + -> O
 	}
 
 	// Dash
-	45 out o mem::set_byte
-	o 1 + -> o
+	45 Out O mem::set_byte
+	O 1 + -> O
 
 	// Bytes 6-7 (4 hex chars)
 	6 8 1 for it {
-		it -> i
-		bytes i mem::get_byte -> b
-		hex b 4 bits::shr 15 bits::and mem::get_byte -> hi
-		hex b 15 bits::and mem::get_byte -> lo
-		hi out o mem::set_byte
-		o 1 + -> o
-		lo out o mem::set_byte
-		o 1 + -> o
+		it -> I
+		Bytes I mem::get_byte -> B
+		Hex B 4 bits::shr 15 bits::and mem::get_byte -> Hi
+		Hex B 15 bits::and mem::get_byte -> Lo
+		Hi Out O mem::set_byte
+		O 1 + -> O
+		Lo Out O mem::set_byte
+		O 1 + -> O
 	}
 
 	// Dash
-	45 out o mem::set_byte
-	o 1 + -> o
+	45 Out O mem::set_byte
+	O 1 + -> O
 
 	// Bytes 8-9 (4 hex chars)
 	8 10 1 for it {
-		it -> i
-		bytes i mem::get_byte -> b
-		hex b 4 bits::shr 15 bits::and mem::get_byte -> hi
-		hex b 15 bits::and mem::get_byte -> lo
-		hi out o mem::set_byte
-		o 1 + -> o
-		lo out o mem::set_byte
-		o 1 + -> o
+		it -> I
+		Bytes I mem::get_byte -> B
+		Hex B 4 bits::shr 15 bits::and mem::get_byte -> Hi
+		Hex B 15 bits::and mem::get_byte -> Lo
+		Hi Out O mem::set_byte
+		O 1 + -> O
+		Lo Out O mem::set_byte
+		O 1 + -> O
 	}
 
 	// Dash
-	45 out o mem::set_byte
-	o 1 + -> o
+	45 Out O mem::set_byte
+	O 1 + -> O
 
 	// Bytes 10-15 (12 hex chars)
 	10 16 1 for it {
-		it -> i
-		bytes i mem::get_byte -> b
-		hex b 4 bits::shr 15 bits::and mem::get_byte -> hi
-		hex b 15 bits::and mem::get_byte -> lo
-		hi out o mem::set_byte
-		o 1 + -> o
-		lo out o mem::set_byte
-		o 1 + -> o
+		it -> I
+		Bytes I mem::get_byte -> B
+		Hex B 4 bits::shr 15 bits::and mem::get_byte -> Hi
+		Hex B 15 bits::and mem::get_byte -> Lo
+		Hi Out O mem::set_byte
+		O 1 + -> O
+		Lo Out O mem::set_byte
+		O 1 + -> O
 	}
 
-	out 36 mem::to_string -> result
+	Out 36 mem::to_string -> Result
 
 	// Cleanup
-	bytes mem::free
-	hex mem::free
-	out mem::free
+	Bytes mem::free
+	Hex mem::free
+	Out mem::free
 
-	result
+	Result
 }
 
 /// Generate UUID with specific seed (for reproducibility).
@@ -153,116 +153,116 @@ pub fn v4( -- uuid:str) {
 /// @return uuid str UUID string (36 chars)
 /// @example 12345 uuid::v4_seeded -> Id
 pub fn v4_seeded(seed:i64 -- uuid:str) {
-	rand::with_seed -> rng
+	rand::with_seed -> Rng
 
 	// Generate 16 random bytes
-	16 mem::alloc! -> bytes
+	16 mem::alloc! -> Bytes
 	0 16 1 for it {
-		it -> i
-		rng 256 rand::int -> b -> rng
-		b bytes i mem::set_byte
+		it -> I
+		Rng 256 rand::int -> B -> Rng
+		B Bytes I mem::set_byte
 	}
 
 	// Set version (4) in byte 6
-	bytes 6 mem::get_byte -> b6
-	b6 15 bits::and 64 bits::or -> b6
-	b6 bytes 6 mem::set_byte
+	Bytes 6 mem::get_byte -> B6
+	B6 15 bits::and 64 bits::or -> B6
+	B6 Bytes 6 mem::set_byte
 
 	// Set variant in byte 8
-	bytes 8 mem::get_byte -> b8
-	b8 63 bits::and 128 bits::or -> b8
-	b8 bytes 8 mem::set_byte
+	Bytes 8 mem::get_byte -> B8
+	B8 63 bits::and 128 bits::or -> B8
+	B8 Bytes 8 mem::set_byte
 
 	// Convert to hex string
-	36 mem::alloc! -> out
-	0 -> o
+	36 mem::alloc! -> Out
+	0 -> O
 
-	16 mem::alloc! -> hex
-	48 hex 0 mem::set_byte
-	49 hex 1 mem::set_byte
-	50 hex 2 mem::set_byte
-	51 hex 3 mem::set_byte
-	52 hex 4 mem::set_byte
-	53 hex 5 mem::set_byte
-	54 hex 6 mem::set_byte
-	55 hex 7 mem::set_byte
-	56 hex 8 mem::set_byte
-	57 hex 9 mem::set_byte
-	97 hex 10 mem::set_byte
-	98 hex 11 mem::set_byte
-	99 hex 12 mem::set_byte
-	100 hex 13 mem::set_byte
-	101 hex 14 mem::set_byte
-	102 hex 15 mem::set_byte
+	16 mem::alloc! -> Hex
+	48 Hex 0 mem::set_byte
+	49 Hex 1 mem::set_byte
+	50 Hex 2 mem::set_byte
+	51 Hex 3 mem::set_byte
+	52 Hex 4 mem::set_byte
+	53 Hex 5 mem::set_byte
+	54 Hex 6 mem::set_byte
+	55 Hex 7 mem::set_byte
+	56 Hex 8 mem::set_byte
+	57 Hex 9 mem::set_byte
+	97 Hex 10 mem::set_byte
+	98 Hex 11 mem::set_byte
+	99 Hex 12 mem::set_byte
+	100 Hex 13 mem::set_byte
+	101 Hex 14 mem::set_byte
+	102 Hex 15 mem::set_byte
 
 	0 4 1 for it {
-		it -> i
-		bytes i mem::get_byte -> b
-		hex b 4 bits::shr 15 bits::and mem::get_byte -> hi
-		hex b 15 bits::and mem::get_byte -> lo
-		hi out o mem::set_byte
-		o 1 + -> o
-		lo out o mem::set_byte
-		o 1 + -> o
+		it -> I
+		Bytes I mem::get_byte -> B
+		Hex B 4 bits::shr 15 bits::and mem::get_byte -> Hi
+		Hex B 15 bits::and mem::get_byte -> Lo
+		Hi Out O mem::set_byte
+		O 1 + -> O
+		Lo Out O mem::set_byte
+		O 1 + -> O
 	}
-	45 out o mem::set_byte
-	o 1 + -> o
+	45 Out O mem::set_byte
+	O 1 + -> O
 
 	4 6 1 for it {
-		it -> i
-		bytes i mem::get_byte -> b
-		hex b 4 bits::shr 15 bits::and mem::get_byte -> hi
-		hex b 15 bits::and mem::get_byte -> lo
-		hi out o mem::set_byte
-		o 1 + -> o
-		lo out o mem::set_byte
-		o 1 + -> o
+		it -> I
+		Bytes I mem::get_byte -> B
+		Hex B 4 bits::shr 15 bits::and mem::get_byte -> Hi
+		Hex B 15 bits::and mem::get_byte -> Lo
+		Hi Out O mem::set_byte
+		O 1 + -> O
+		Lo Out O mem::set_byte
+		O 1 + -> O
 	}
-	45 out o mem::set_byte
-	o 1 + -> o
+	45 Out O mem::set_byte
+	O 1 + -> O
 
 	6 8 1 for it {
-		it -> i
-		bytes i mem::get_byte -> b
-		hex b 4 bits::shr 15 bits::and mem::get_byte -> hi
-		hex b 15 bits::and mem::get_byte -> lo
-		hi out o mem::set_byte
-		o 1 + -> o
-		lo out o mem::set_byte
-		o 1 + -> o
+		it -> I
+		Bytes I mem::get_byte -> B
+		Hex B 4 bits::shr 15 bits::and mem::get_byte -> Hi
+		Hex B 15 bits::and mem::get_byte -> Lo
+		Hi Out O mem::set_byte
+		O 1 + -> O
+		Lo Out O mem::set_byte
+		O 1 + -> O
 	}
-	45 out o mem::set_byte
-	o 1 + -> o
+	45 Out O mem::set_byte
+	O 1 + -> O
 
 	8 10 1 for it {
-		it -> i
-		bytes i mem::get_byte -> b
-		hex b 4 bits::shr 15 bits::and mem::get_byte -> hi
-		hex b 15 bits::and mem::get_byte -> lo
-		hi out o mem::set_byte
-		o 1 + -> o
-		lo out o mem::set_byte
-		o 1 + -> o
+		it -> I
+		Bytes I mem::get_byte -> B
+		Hex B 4 bits::shr 15 bits::and mem::get_byte -> Hi
+		Hex B 15 bits::and mem::get_byte -> Lo
+		Hi Out O mem::set_byte
+		O 1 + -> O
+		Lo Out O mem::set_byte
+		O 1 + -> O
 	}
-	45 out o mem::set_byte
-	o 1 + -> o
+	45 Out O mem::set_byte
+	O 1 + -> O
 
 	10 16 1 for it {
-		it -> i
-		bytes i mem::get_byte -> b
-		hex b 4 bits::shr 15 bits::and mem::get_byte -> hi
-		hex b 15 bits::and mem::get_byte -> lo
-		hi out o mem::set_byte
-		o 1 + -> o
-		lo out o mem::set_byte
-		o 1 + -> o
+		it -> I
+		Bytes I mem::get_byte -> B
+		Hex B 4 bits::shr 15 bits::and mem::get_byte -> Hi
+		Hex B 15 bits::and mem::get_byte -> Lo
+		Hi Out O mem::set_byte
+		O 1 + -> O
+		Lo Out O mem::set_byte
+		O 1 + -> O
 	}
 
-	out 36 mem::to_string -> result
-	bytes mem::free
-	hex mem::free
-	out mem::free
-	result
+	Out 36 mem::to_string -> Result
+	Bytes mem::free
+	Hex mem::free
+	Out mem::free
+	Result
 }
 
 /// Check if a string is a valid UUID format.
@@ -273,20 +273,20 @@ pub def is_valid(s:str -- valid:i64) {
 	s len 36 != if {
 		0
 	} else {
-		1 -> result
+		1 -> Result
 		// Check dashes at positions 8, 13, 18, 23
 		s 8 strings::char_at 45 != if {
-			0 -> result
+			0 -> Result
 		}
 		s 13 strings::char_at 45 != if {
-			0 -> result
+			0 -> Result
 		}
 		s 18 strings::char_at 45 != if {
-			0 -> result
+			0 -> Result
 		}
 		s 23 strings::char_at 45 != if {
-			0 -> result
+			0 -> Result
 		}
-		result
+		Result
 	}
 }

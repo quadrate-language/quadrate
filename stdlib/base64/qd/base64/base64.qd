@@ -7,57 +7,57 @@ use unicode
 
 // Build base64 encoding lookup table (64 bytes)
 fn make_enc_table( -- tbl:ptr) {
-	64 mem::alloc! -> tbl
+	64 mem::alloc! -> Tbl
 	// A-Z (0-25)
 	0 26 1 for it {
-		unicode::A it + tbl it mem::set_byte
+		unicode::A it + Tbl it mem::set_byte
 	}
 	// a-z (26-51)
 	26 52 1 for it {
-		unicode::a it 26 - + tbl it mem::set_byte
+		unicode::a it 26 - + Tbl it mem::set_byte
 	}
 	// 0-9 (52-61)
 	52 62 1 for it {
-		unicode::digit0 it 52 - + tbl it mem::set_byte
+		unicode::digit0 it 52 - + Tbl it mem::set_byte
 	}
 	// + (62)
-	unicode::plus tbl 62 mem::set_byte
+	unicode::plus Tbl 62 mem::set_byte
 	// / (63)
-	unicode::slash tbl 63 mem::set_byte
-	tbl
+	unicode::slash Tbl 63 mem::set_byte
+	Tbl
 }
 
 // Build base64 decoding lookup table (one entry for each byte value, 255 for invalid, 254 for '=')
 fn make_dec_table( -- tbl:ptr) {
-	256 mem::alloc! -> tbl
+	256 mem::alloc! -> Tbl
 	// Initialize all to 255 (invalid)
-	255 tbl 256 mem::fill
+	255 Tbl 256 mem::fill
 	// A-Z -> 0-25
 	0 26 1 for it {
-		it tbl unicode::A it + mem::set_byte
+		it Tbl unicode::A it + mem::set_byte
 	}
 	// a-z -> 26-51
 	0 26 1 for it {
-		26 it + tbl unicode::a it + mem::set_byte
+		26 it + Tbl unicode::a it + mem::set_byte
 	}
 	// 0-9 -> 52-61
 	0 10 1 for it {
-		52 it + tbl unicode::digit0 it + mem::set_byte
+		52 it + Tbl unicode::digit0 it + mem::set_byte
 	}
 	// + -> 62
-	62 tbl unicode::plus mem::set_byte
+	62 Tbl unicode::plus mem::set_byte
 	// / -> 63
-	63 tbl unicode::slash mem::set_byte
+	63 Tbl unicode::slash mem::set_byte
 	// = -> 254 (padding marker, will check separately)
-	254 tbl unicode::equals mem::set_byte
-	tbl
+	254 Tbl unicode::equals mem::set_byte
+	Tbl
 }
 
 // The table's value for the character at `i`, or 254 (padding) past the end of the input
 fn dec_value(tbl:ptr inbuf:ptr enclen:i64 i:i64 -- v:i64) {
-	-> i -> enclen -> inbuf -> tbl
-	i enclen < if {
-		tbl inbuf i mem::get_byte mem::get_byte
+	-> I -> EncLen -> InBuf -> Tbl
+	I EncLen < if {
+		Tbl InBuf I mem::get_byte mem::get_byte
 	} else {
 		254
 	}
@@ -68,78 +68,78 @@ fn dec_value(tbl:ptr inbuf:ptr enclen:i64 i:i64 -- v:i64) {
 /// @return encoded str Base64-encoded string
 /// @example "Hello" base64::encode -> B64
 pub fn encode(input:str -- encoded:str) {
-	mem::from_string -> inlen -> buf
+	mem::from_string -> InLen -> Buf
 
 	// Build lookup table
-	make_enc_table -> enc_tbl
+	make_enc_table -> EncTbl
 
-	// Calculate output size: ceil(inlen/3) * 4
-	inlen 2 + 3 / 4 * -> outlen
-	outlen mem::alloc! -> out
+	// Calculate output size: ceil(InLen/3) * 4
+	InLen 2 + 3 / 4 * -> OutLen
+	OutLen mem::alloc! -> Out
 
-	0 -> i
-	0 -> o
-	0 -> b1
-	0 -> b2
-	0 -> b3
-	0 -> idx
+	0 -> I
+	0 -> O
+	0 -> B1
+	0 -> B2
+	0 -> B3
+	0 -> Idx
 
 	loop {
-		i inlen >= if {
+		I InLen >= if {
 			break
 		}
 
 		// Get up to 3 bytes
-		buf i mem::get_byte -> b1
-		i 1 + inlen < if {
-			buf i 1 + mem::get_byte
+		Buf I mem::get_byte -> B1
+		I 1 + InLen < if {
+			Buf I 1 + mem::get_byte
 		} else {
 			0
 		}
-		-> b2
-		i 2 + inlen < if {
-			buf i 2 + mem::get_byte
+		-> B2
+		I 2 + InLen < if {
+			Buf I 2 + mem::get_byte
 		} else {
 			0
 		}
-		-> b3
+		-> B3
 
-		// Char 1: top 6 bits of b1
-		b1 2 bits::shr 63 bits::and -> idx
-		enc_tbl idx mem::get_byte out o mem::set_byte
-		o 1 + -> o
+		// Char 1: top 6 bits of B1
+		B1 2 bits::shr 63 bits::and -> Idx
+		EncTbl Idx mem::get_byte Out O mem::set_byte
+		O 1 + -> O
 
-		// Char 2: bottom 2 bits of b1 + top 4 bits of b2
-		b1 3 bits::and 4 bits::shl b2 4 bits::shr bits::or -> idx
-		enc_tbl idx mem::get_byte out o mem::set_byte
-		o 1 + -> o
+		// Char 2: bottom 2 bits of B1 + top 4 bits of B2
+		B1 3 bits::and 4 bits::shl B2 4 bits::shr bits::or -> Idx
+		EncTbl Idx mem::get_byte Out O mem::set_byte
+		O 1 + -> O
 
-		// Char 3: bottom 4 bits of b2 + top 2 bits of b3 (or padding)
-		i 1 + inlen < if {
-			b2 15 bits::and 2 bits::shl b3 6 bits::shr bits::or -> idx
-			enc_tbl idx mem::get_byte out o mem::set_byte
+		// Char 3: bottom 4 bits of B2 + top 2 bits of B3 (or padding)
+		I 1 + InLen < if {
+			B2 15 bits::and 2 bits::shl B3 6 bits::shr bits::or -> Idx
+			EncTbl Idx mem::get_byte Out O mem::set_byte
 		} else {
-			unicode::equals out o mem::set_byte
+			unicode::equals Out O mem::set_byte
 		}
-		o 1 + -> o
+		O 1 + -> O
 
-		// Char 4: bottom 6 bits of b3 (or padding)
-		i 2 + inlen < if {
-			b3 63 bits::and -> idx
-			enc_tbl idx mem::get_byte out o mem::set_byte
+		// Char 4: bottom 6 bits of B3 (or padding)
+		I 2 + InLen < if {
+			B3 63 bits::and -> Idx
+			EncTbl Idx mem::get_byte Out O mem::set_byte
 		} else {
-			unicode::equals out o mem::set_byte
+			unicode::equals Out O mem::set_byte
 		}
-		o 1 + -> o
+		O 1 + -> O
 
-		i 3 + -> i
+		I 3 + -> I
 	}
 
-	buf mem::free
-	enc_tbl mem::free
-	out outlen mem::to_string -> result
-	out mem::free
-	result
+	Buf mem::free
+	EncTbl mem::free
+	Out OutLen mem::to_string -> Result
+	Out mem::free
+	Result
 }
 
 /// Decode a base64 string.
@@ -149,70 +149,70 @@ pub fn encode(input:str -- encoded:str) {
 /// @return decoded str Decoded string
 /// @example "SGVsbG8=" base64::decode -> Text
 pub fn decode(encoded:str -- decoded:str) {
-	mem::from_string -> enclen -> inbuf
+	mem::from_string -> EncLen -> InBuf
 
-	enclen 0 == if {
-		inbuf mem::free
+	EncLen 0 == if {
+		InBuf mem::free
 		""
 	} else {
 		// Build lookup table
-		make_dec_table -> dec_tbl
+		make_dec_table -> DecTbl
 
 		// Allocate output buffer: up to 3 bytes for each group of 4, a short last group included
-		enclen 3 + 4 / 3 * mem::alloc! -> buf
-		0 -> o
-		0 -> i
-		0 -> v1
-		0 -> v2
-		0 -> v3
-		0 -> v4
-		0 -> b1
-		0 -> b2
-		0 -> b3
+		EncLen 3 + 4 / 3 * mem::alloc! -> Buf
+		0 -> O
+		0 -> I
+		0 -> V1
+		0 -> V2
+		0 -> V3
+		0 -> V4
+		0 -> B1
+		0 -> B2
+		0 -> B3
 
 		loop {
-			i enclen >= if {
+			I EncLen >= if {
 				break
 			}
 
 			// Get 4 base64 values via lookup
-			dec_tbl inbuf enclen i dec_value -> v1
-			dec_tbl inbuf enclen i 1 + dec_value -> v2
-			dec_tbl inbuf enclen i 2 + dec_value -> v3
-			dec_tbl inbuf enclen i 3 + dec_value -> v4
+			DecTbl InBuf EncLen I dec_value -> V1
+			DecTbl InBuf EncLen I 1 + dec_value -> V2
+			DecTbl InBuf EncLen I 2 + dec_value -> V3
+			DecTbl InBuf EncLen I 3 + dec_value -> V4
 
 			// Skip the group unless its first two are values (0-63), not invalid or padding
-			v1 63 > v2 63 > or if {
-				i 4 + -> i
+			V1 63 > V2 63 > or if {
+				I 4 + -> I
 				continue
 			}
 
 			// Decode byte 1
-			v1 2 bits::shl v2 4 bits::shr bits::or 255 bits::and -> b1
-			b1 buf o mem::set_byte
-			o 1 + -> o
+			V1 2 bits::shl V2 4 bits::shr bits::or 255 bits::and -> B1
+			B1 Buf O mem::set_byte
+			O 1 + -> O
 
 			// Decode byte 2 (if not padding or invalid)
-			v3 64 < if {
-				v2 15 bits::and 4 bits::shl v3 2 bits::shr bits::or 255 bits::and -> b2
-				b2 buf o mem::set_byte
-				o 1 + -> o
+			V3 64 < if {
+				V2 15 bits::and 4 bits::shl V3 2 bits::shr bits::or 255 bits::and -> B2
+				B2 Buf O mem::set_byte
+				O 1 + -> O
 			}
 
 			// Decode byte 3 (if not padding or invalid; it takes bits from both)
-			v3 64 < v4 64 < and if {
-				v3 3 bits::and 6 bits::shl v4 bits::or 255 bits::and -> b3
-				b3 buf o mem::set_byte
-				o 1 + -> o
+			V3 64 < V4 64 < and if {
+				V3 3 bits::and 6 bits::shl V4 bits::or 255 bits::and -> B3
+				B3 Buf O mem::set_byte
+				O 1 + -> O
 			}
 
-			i 4 + -> i
+			I 4 + -> I
 		}
 
-		inbuf mem::free
-		dec_tbl mem::free
-		buf o mem::to_string -> result
-		buf mem::free
-		result
+		InBuf mem::free
+		DecTbl mem::free
+		Buf O mem::to_string -> Result
+		Buf mem::free
+		Result
 	}
 }

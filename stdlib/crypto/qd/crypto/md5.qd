@@ -40,98 +40,98 @@ pub struct Md5 {
 
 // MD5 per-round shift amounts
 fn md5_make_s( -- s:ptr) {
-	64 mem::alloc! -> s
+	64 mem::alloc! -> S
 	// Round 1
-	7 s 0 mem::set_byte   12 s 1 mem::set_byte   17 s 2 mem::set_byte   22 s 3 mem::set_byte
-	7 s 4 mem::set_byte   12 s 5 mem::set_byte   17 s 6 mem::set_byte   22 s 7 mem::set_byte
-	7 s 8 mem::set_byte   12 s 9 mem::set_byte   17 s 10 mem::set_byte  22 s 11 mem::set_byte
-	7 s 12 mem::set_byte  12 s 13 mem::set_byte  17 s 14 mem::set_byte  22 s 15 mem::set_byte
+	7 S 0 mem::set_byte   12 S 1 mem::set_byte   17 S 2 mem::set_byte   22 S 3 mem::set_byte
+	7 S 4 mem::set_byte   12 S 5 mem::set_byte   17 S 6 mem::set_byte   22 S 7 mem::set_byte
+	7 S 8 mem::set_byte   12 S 9 mem::set_byte   17 S 10 mem::set_byte  22 S 11 mem::set_byte
+	7 S 12 mem::set_byte  12 S 13 mem::set_byte  17 S 14 mem::set_byte  22 S 15 mem::set_byte
 	// Round 2
-	5 s 16 mem::set_byte  9 s 17 mem::set_byte   14 s 18 mem::set_byte  20 s 19 mem::set_byte
-	5 s 20 mem::set_byte  9 s 21 mem::set_byte   14 s 22 mem::set_byte  20 s 23 mem::set_byte
-	5 s 24 mem::set_byte  9 s 25 mem::set_byte   14 s 26 mem::set_byte  20 s 27 mem::set_byte
-	5 s 28 mem::set_byte  9 s 29 mem::set_byte   14 s 30 mem::set_byte  20 s 31 mem::set_byte
+	5 S 16 mem::set_byte  9 S 17 mem::set_byte   14 S 18 mem::set_byte  20 S 19 mem::set_byte
+	5 S 20 mem::set_byte  9 S 21 mem::set_byte   14 S 22 mem::set_byte  20 S 23 mem::set_byte
+	5 S 24 mem::set_byte  9 S 25 mem::set_byte   14 S 26 mem::set_byte  20 S 27 mem::set_byte
+	5 S 28 mem::set_byte  9 S 29 mem::set_byte   14 S 30 mem::set_byte  20 S 31 mem::set_byte
 	// Round 3
-	4 s 32 mem::set_byte  11 s 33 mem::set_byte  16 s 34 mem::set_byte  23 s 35 mem::set_byte
-	4 s 36 mem::set_byte  11 s 37 mem::set_byte  16 s 38 mem::set_byte  23 s 39 mem::set_byte
-	4 s 40 mem::set_byte  11 s 41 mem::set_byte  16 s 42 mem::set_byte  23 s 43 mem::set_byte
-	4 s 44 mem::set_byte  11 s 45 mem::set_byte  16 s 46 mem::set_byte  23 s 47 mem::set_byte
+	4 S 32 mem::set_byte  11 S 33 mem::set_byte  16 S 34 mem::set_byte  23 S 35 mem::set_byte
+	4 S 36 mem::set_byte  11 S 37 mem::set_byte  16 S 38 mem::set_byte  23 S 39 mem::set_byte
+	4 S 40 mem::set_byte  11 S 41 mem::set_byte  16 S 42 mem::set_byte  23 S 43 mem::set_byte
+	4 S 44 mem::set_byte  11 S 45 mem::set_byte  16 S 46 mem::set_byte  23 S 47 mem::set_byte
 	// Round 4
-	6 s 48 mem::set_byte  10 s 49 mem::set_byte  15 s 50 mem::set_byte  21 s 51 mem::set_byte
-	6 s 52 mem::set_byte  10 s 53 mem::set_byte  15 s 54 mem::set_byte  21 s 55 mem::set_byte
-	6 s 56 mem::set_byte  10 s 57 mem::set_byte  15 s 58 mem::set_byte  21 s 59 mem::set_byte
-	6 s 60 mem::set_byte  10 s 61 mem::set_byte  15 s 62 mem::set_byte  21 s 63 mem::set_byte
-	s
+	6 S 48 mem::set_byte  10 S 49 mem::set_byte  15 S 50 mem::set_byte  21 S 51 mem::set_byte
+	6 S 52 mem::set_byte  10 S 53 mem::set_byte  15 S 54 mem::set_byte  21 S 55 mem::set_byte
+	6 S 56 mem::set_byte  10 S 57 mem::set_byte  15 S 58 mem::set_byte  21 S 59 mem::set_byte
+	6 S 60 mem::set_byte  10 S 61 mem::set_byte  15 S 62 mem::set_byte  21 S 63 mem::set_byte
+	S
 }
 
 // MD5 round constants K[i] = floor(2^32 * abs(sin(i+1)))
 fn md5_make_k( -- k:ptr) {
-	512 mem::alloc! -> k
-	3614090360 k 0 mem::set_i64
-	3905402710 k 8 mem::set_i64
-	606105819 k 16 mem::set_i64
-	3250441966 k 24 mem::set_i64
-	4118548399 k 32 mem::set_i64
-	1200080426 k 40 mem::set_i64
-	2821735955 k 48 mem::set_i64
-	4249261313 k 56 mem::set_i64
-	1770035416 k 64 mem::set_i64
-	2336552879 k 72 mem::set_i64
-	4294925233 k 80 mem::set_i64
-	2304563134 k 88 mem::set_i64
-	1804603682 k 96 mem::set_i64
-	4254626195 k 104 mem::set_i64
-	2792965006 k 112 mem::set_i64
-	1236535329 k 120 mem::set_i64
-	4129170786 k 128 mem::set_i64
-	3225465664 k 136 mem::set_i64
-	643717713 k 144 mem::set_i64
-	3921069994 k 152 mem::set_i64
-	3593408605 k 160 mem::set_i64
-	38016083 k 168 mem::set_i64
-	3634488961 k 176 mem::set_i64
-	3889429448 k 184 mem::set_i64
-	568446438 k 192 mem::set_i64
-	3275163606 k 200 mem::set_i64
-	4107603335 k 208 mem::set_i64
-	1163531501 k 216 mem::set_i64
-	2850285829 k 224 mem::set_i64
-	4243563512 k 232 mem::set_i64
-	1735328473 k 240 mem::set_i64
-	2368359562 k 248 mem::set_i64
-	4294588738 k 256 mem::set_i64
-	2272392833 k 264 mem::set_i64
-	1839030562 k 272 mem::set_i64
-	4259657740 k 280 mem::set_i64
-	2763975236 k 288 mem::set_i64
-	1272893353 k 296 mem::set_i64
-	4139469664 k 304 mem::set_i64
-	3200236656 k 312 mem::set_i64
-	681279174 k 320 mem::set_i64
-	3936430074 k 328 mem::set_i64
-	3572445317 k 336 mem::set_i64
-	76029189 k 344 mem::set_i64
-	3654602809 k 352 mem::set_i64
-	3873151461 k 360 mem::set_i64
-	530742520 k 368 mem::set_i64
-	3299628645 k 376 mem::set_i64
-	4096336452 k 384 mem::set_i64
-	1126891415 k 392 mem::set_i64
-	2878612391 k 400 mem::set_i64
-	4237533241 k 408 mem::set_i64
-	1700485571 k 416 mem::set_i64
-	2399980690 k 424 mem::set_i64
-	4293915773 k 432 mem::set_i64
-	2240044497 k 440 mem::set_i64
-	1873313359 k 448 mem::set_i64
-	4264355552 k 456 mem::set_i64
-	2734768916 k 464 mem::set_i64
-	1309151649 k 472 mem::set_i64
-	4149444226 k 480 mem::set_i64
-	3174756917 k 488 mem::set_i64
-	718787259 k 496 mem::set_i64
-	3951481745 k 504 mem::set_i64
-	k
+	512 mem::alloc! -> K
+	3614090360 K 0 mem::set_i64
+	3905402710 K 8 mem::set_i64
+	606105819 K 16 mem::set_i64
+	3250441966 K 24 mem::set_i64
+	4118548399 K 32 mem::set_i64
+	1200080426 K 40 mem::set_i64
+	2821735955 K 48 mem::set_i64
+	4249261313 K 56 mem::set_i64
+	1770035416 K 64 mem::set_i64
+	2336552879 K 72 mem::set_i64
+	4294925233 K 80 mem::set_i64
+	2304563134 K 88 mem::set_i64
+	1804603682 K 96 mem::set_i64
+	4254626195 K 104 mem::set_i64
+	2792965006 K 112 mem::set_i64
+	1236535329 K 120 mem::set_i64
+	4129170786 K 128 mem::set_i64
+	3225465664 K 136 mem::set_i64
+	643717713 K 144 mem::set_i64
+	3921069994 K 152 mem::set_i64
+	3593408605 K 160 mem::set_i64
+	38016083 K 168 mem::set_i64
+	3634488961 K 176 mem::set_i64
+	3889429448 K 184 mem::set_i64
+	568446438 K 192 mem::set_i64
+	3275163606 K 200 mem::set_i64
+	4107603335 K 208 mem::set_i64
+	1163531501 K 216 mem::set_i64
+	2850285829 K 224 mem::set_i64
+	4243563512 K 232 mem::set_i64
+	1735328473 K 240 mem::set_i64
+	2368359562 K 248 mem::set_i64
+	4294588738 K 256 mem::set_i64
+	2272392833 K 264 mem::set_i64
+	1839030562 K 272 mem::set_i64
+	4259657740 K 280 mem::set_i64
+	2763975236 K 288 mem::set_i64
+	1272893353 K 296 mem::set_i64
+	4139469664 K 304 mem::set_i64
+	3200236656 K 312 mem::set_i64
+	681279174 K 320 mem::set_i64
+	3936430074 K 328 mem::set_i64
+	3572445317 K 336 mem::set_i64
+	76029189 K 344 mem::set_i64
+	3654602809 K 352 mem::set_i64
+	3873151461 K 360 mem::set_i64
+	530742520 K 368 mem::set_i64
+	3299628645 K 376 mem::set_i64
+	4096336452 K 384 mem::set_i64
+	1126891415 K 392 mem::set_i64
+	2878612391 K 400 mem::set_i64
+	4237533241 K 408 mem::set_i64
+	1700485571 K 416 mem::set_i64
+	2399980690 K 424 mem::set_i64
+	4293915773 K 432 mem::set_i64
+	2240044497 K 440 mem::set_i64
+	1873313359 K 448 mem::set_i64
+	4264355552 K 456 mem::set_i64
+	2734768916 K 464 mem::set_i64
+	1309151649 K 472 mem::set_i64
+	4149444226 K 480 mem::set_i64
+	3174756917 K 488 mem::set_i64
+	718787259 K 496 mem::set_i64
+	3951481745 K 504 mem::set_i64
+	K
 }
 
 def md5_rotl32(x:i64 n:i64 -- result:i64) {
@@ -164,49 +164,49 @@ def md5_process_block(aa:i64 bb:i64 cc:i64 dd:i64 block:ptr k:ptr s:ptr m:ptr --
 		block i 4 * md5_read_u32_le m i 8 * mem::set_i64
 	}
 
-	aa -> a
-	bb -> b
-	cc -> c
-	dd -> d
+	aa -> A
+	bb -> B
+	cc -> C
+	dd -> D
 
 	// 64 rounds
 	0 64 1 for i {
-		0 -> f
-		0 -> g
+		0 -> F
+		0 -> G
 
 		// Round 1: i < 16
 		i 16 < if {
-			b c bits::and b bits::not d bits::and bits::or 32 bits::mask -> f
-			i -> g
+			B C bits::and B bits::not D bits::and bits::or 32 bits::mask -> F
+			i -> G
 		}
 		// Round 2: 16 <= i < 32
 		i 16 >= i 32 < and if {
-			d b bits::and d bits::not c bits::and bits::or 32 bits::mask -> f
-			5 i * 1 + 16 % -> g
+			D B bits::and D bits::not C bits::and bits::or 32 bits::mask -> F
+			5 i * 1 + 16 % -> G
 		}
 		// Round 3: 32 <= i < 48
 		i 32 >= i 48 < and if {
-			b c bits::xor d bits::xor 32 bits::mask -> f
-			3 i * 5 + 16 % -> g
+			B C bits::xor D bits::xor 32 bits::mask -> F
+			3 i * 5 + 16 % -> G
 		}
 		// Round 4: i >= 48
 		i 48 >= if {
-			c b d bits::not bits::or bits::xor 32 bits::mask -> f
-			7 i * 16 % -> g
+			C B D bits::not bits::or bits::xor 32 bits::mask -> F
+			7 i * 16 % -> G
 		}
 
-		f a + k i 8 * mem::get_i64 + m g 8 * mem::get_i64 + 32 bits::mask -> f
-		d -> d_tmp
-		c -> d
-		b -> c
-		f s i mem::get_byte md5_rotl32 b + 32 bits::mask -> b
-		d_tmp -> a
+		F A + k i 8 * mem::get_i64 + m G 8 * mem::get_i64 + 32 bits::mask -> F
+		D -> DTmp
+		C -> D
+		B -> C
+		F s i mem::get_byte md5_rotl32 B + 32 bits::mask -> B
+		DTmp -> A
 	}
 
-	aa a + 32 bits::mask
-	bb b + 32 bits::mask
-	cc c + 32 bits::mask
-	dd d + 32 bits::mask
+	aa A + 32 bits::mask
+	bb B + 32 bits::mask
+	cc C + 32 bits::mask
+	dd D + 32 bits::mask
 }
 
 /// Update MD5 state with additional data.
@@ -214,58 +214,58 @@ def md5_process_block(aa:i64 bb:i64 cc:i64 dd:i64 block:ptr k:ptr s:ptr m:ptr --
 /// @param data str Data to hash
 /// @return h2 Md5 Updated hasher state
 pub def (h:Md5) update(data:str -- h2:Md5)! {
-	h <<a -> aa
-	h <<b -> bb
-	h <<c -> cc
-	h <<d -> dd
-	h <<buf -> buf
-	h <<buflen -> buflen
-	h <<total -> total
-	md5_make_k -> k
-	defer { k mem::free }
-	md5_make_s -> s
-	defer { s mem::free }
-	128 mem::alloc? -> m
-	defer { m mem::free }
+	h <<a -> Aa
+	h <<b -> Bb
+	h <<c -> Cc
+	h <<d -> Dd
+	h <<buf -> Buf
+	h <<buflen -> BufLen
+	h <<total -> Total
+	md5_make_k -> K
+	defer { K mem::free }
+	md5_make_s -> S
+	defer { S mem::free }
+	128 mem::alloc? -> M
+	defer { M mem::free }
 
 	// Lazy init buffer
-	buf 0 == if {
-		64 mem::alloc? -> buf
+	Buf 0 == if {
+		64 mem::alloc? -> Buf
 	}
 
 	// Bytes, not characters: a string is hashed as the UTF-8 it holds
-	data strings::byte_len -> dlen
-	data strings::data -> bytes
-	total dlen + -> total
+	data strings::byte_len -> DLen
+	data strings::data -> Bytes
+	Total DLen + -> Total
 
-	0 -> i
+	0 -> I
 	loop {
-		i dlen >= if { break }
+		I DLen >= if { break }
 
 		// A whole block of input with nothing buffered is hashed where it lies
-		buflen 0 == dlen i - 64 >= and if {
-			aa bb cc dd bytes i mem::ptr_add k s m md5_process_block -> dd -> cc -> bb -> aa
-			i 64 + -> i
+		BufLen 0 == DLen I - 64 >= and if {
+			Aa Bb Cc Dd Bytes I mem::ptr_add K S M md5_process_block -> Dd -> Cc -> Bb -> Aa
+			I 64 + -> I
 			continue
 		}
 
 		// Otherwise as much as the buffer takes, or the input has, in one copy
-		64 buflen - -> n
-		dlen i - n < if { dlen i - -> n }
-		buf buflen mem::ptr_add bytes i mem::ptr_add n mem::copy
-		buflen n + -> buflen
-		i n + -> i
+		64 BufLen - -> N
+		DLen I - N < if { DLen I - -> N }
+		Buf BufLen mem::ptr_add Bytes I mem::ptr_add N mem::copy
+		BufLen N + -> BufLen
+		I N + -> I
 
 		// Process complete block
-		buflen 64 == if {
-			aa bb cc dd buf k s m md5_process_block -> dd -> cc -> bb -> aa
-			0 -> buflen
+		BufLen 64 == if {
+			Aa Bb Cc Dd Buf K S M md5_process_block -> Dd -> Cc -> Bb -> Aa
+			0 -> BufLen
 		}
 	}
 
 	Md5 {
-		a = aa b = bb c = cc d = dd
-		buf = buf buflen = buflen total = total
+		a = Aa b = Bb c = Cc d = Dd
+		buf = Buf buflen = BufLen total = Total
 	}
 }
 
@@ -273,114 +273,114 @@ pub def (h:Md5) update(data:str -- h2:Md5)! {
 /// @param h Md5 The hasher state
 /// @return hash str 32-character hex string (lowercase)
 pub fn (h:Md5) finish( -- hash:str)! {
-	h <<a -> aa
-	h <<b -> bb
-	h <<c -> cc
-	h <<d -> dd
-	h <<buf -> buf
-	h <<buflen -> buflen
-	h <<total -> total
-	md5_make_k -> k
-	defer { k mem::free }
-	md5_make_s -> s
-	defer { s mem::free }
-	128 mem::alloc? -> m
-	defer { m mem::free }
+	h <<a -> Aa
+	h <<b -> Bb
+	h <<c -> Cc
+	h <<d -> Dd
+	h <<buf -> Buf
+	h <<buflen -> BufLen
+	h <<total -> Total
+	md5_make_k -> K
+	defer { K mem::free }
+	md5_make_s -> S
+	defer { S mem::free }
+	128 mem::alloc? -> M
+	defer { M mem::free }
 
-	buf 0 == if {
-		64 mem::alloc? -> buf
+	Buf 0 == if {
+		64 mem::alloc? -> Buf
 	}
 
 	// Pad message
-	128 buf buflen mem::set_byte
-	buflen 1 + -> buflen
+	128 Buf BufLen mem::set_byte
+	BufLen 1 + -> BufLen
 
 	// If not enough room for length (8 bytes), pad and process
-	buflen 56 > if {
+	BufLen 56 > if {
 		loop {
-			buflen 64 >= if { break }
-			0 buf buflen mem::set_byte
-			buflen 1 + -> buflen
+			BufLen 64 >= if { break }
+			0 Buf BufLen mem::set_byte
+			BufLen 1 + -> BufLen
 		}
-		aa bb cc dd buf k s m md5_process_block -> dd -> cc -> bb -> aa
-		0 -> buflen
+		Aa Bb Cc Dd Buf K S M md5_process_block -> Dd -> Cc -> Bb -> Aa
+		0 -> BufLen
 	}
 
 	// Pad to 56 bytes
 	loop {
-		buflen 56 >= if { break }
-		0 buf buflen mem::set_byte
-		buflen 1 + -> buflen
+		BufLen 56 >= if { break }
+		0 Buf BufLen mem::set_byte
+		BufLen 1 + -> BufLen
 	}
 
 	// Append length in bits (little-endian, 64-bit)
-	total 8 * -> bitlen
-	bitlen 32 bits::shr -> bitlen_hi
-	buf 56 bitlen md5_write_u32_le
-	buf 60 bitlen_hi md5_write_u32_le
+	Total 8 * -> BitLen
+	BitLen 32 bits::shr -> BitLenHi
+	Buf 56 BitLen md5_write_u32_le
+	Buf 60 BitLenHi md5_write_u32_le
 
-	aa bb cc dd buf k s m md5_process_block -> dd -> cc -> bb -> aa
+	Aa Bb Cc Dd Buf K S M md5_process_block -> Dd -> Cc -> Bb -> Aa
 
 	// Convert to hex (32 chars for 128 bits)
 	// Output is A, B, C, D in little-endian byte order
-	32 mem::alloc? -> out
-	0 -> pos
+	32 mem::alloc? -> Out
+	0 -> Pos
 
 	// Write A (little-endian bytes)
 	0 4 1 for j {
-		aa j 8 * bits::shr 255 bits::and -> byte
-		byte 4 bits::shr -> hi
-		byte 15 bits::and -> lo
-		hi 10 < if { 48 hi + } else { 87 hi + } out pos mem::set_byte
-		pos 1 + -> pos
-		lo 10 < if { 48 lo + } else { 87 lo + } out pos mem::set_byte
-		pos 1 + -> pos
+		Aa j 8 * bits::shr 255 bits::and -> Byte
+		Byte 4 bits::shr -> Hi
+		Byte 15 bits::and -> Lo
+		Hi 10 < if { 48 Hi + } else { 87 Hi + } Out Pos mem::set_byte
+		Pos 1 + -> Pos
+		Lo 10 < if { 48 Lo + } else { 87 Lo + } Out Pos mem::set_byte
+		Pos 1 + -> Pos
 	}
 
 	// Write B
 	0 4 1 for j {
-		bb j 8 * bits::shr 255 bits::and -> byte
-		byte 4 bits::shr -> hi
-		byte 15 bits::and -> lo
-		hi 10 < if { 48 hi + } else { 87 hi + } out pos mem::set_byte
-		pos 1 + -> pos
-		lo 10 < if { 48 lo + } else { 87 lo + } out pos mem::set_byte
-		pos 1 + -> pos
+		Bb j 8 * bits::shr 255 bits::and -> Byte
+		Byte 4 bits::shr -> Hi
+		Byte 15 bits::and -> Lo
+		Hi 10 < if { 48 Hi + } else { 87 Hi + } Out Pos mem::set_byte
+		Pos 1 + -> Pos
+		Lo 10 < if { 48 Lo + } else { 87 Lo + } Out Pos mem::set_byte
+		Pos 1 + -> Pos
 	}
 
 	// Write C
 	0 4 1 for j {
-		cc j 8 * bits::shr 255 bits::and -> byte
-		byte 4 bits::shr -> hi
-		byte 15 bits::and -> lo
-		hi 10 < if { 48 hi + } else { 87 hi + } out pos mem::set_byte
-		pos 1 + -> pos
-		lo 10 < if { 48 lo + } else { 87 lo + } out pos mem::set_byte
-		pos 1 + -> pos
+		Cc j 8 * bits::shr 255 bits::and -> Byte
+		Byte 4 bits::shr -> Hi
+		Byte 15 bits::and -> Lo
+		Hi 10 < if { 48 Hi + } else { 87 Hi + } Out Pos mem::set_byte
+		Pos 1 + -> Pos
+		Lo 10 < if { 48 Lo + } else { 87 Lo + } Out Pos mem::set_byte
+		Pos 1 + -> Pos
 	}
 
 	// Write D
 	0 4 1 for j {
-		dd j 8 * bits::shr 255 bits::and -> byte
-		byte 4 bits::shr -> hi
-		byte 15 bits::and -> lo
-		hi 10 < if { 48 hi + } else { 87 hi + } out pos mem::set_byte
-		pos 1 + -> pos
-		lo 10 < if { 48 lo + } else { 87 lo + } out pos mem::set_byte
-		pos 1 + -> pos
+		Dd j 8 * bits::shr 255 bits::and -> Byte
+		Byte 4 bits::shr -> Hi
+		Byte 15 bits::and -> Lo
+		Hi 10 < if { 48 Hi + } else { 87 Hi + } Out Pos mem::set_byte
+		Pos 1 + -> Pos
+		Lo 10 < if { 48 Lo + } else { 87 Lo + } Out Pos mem::set_byte
+		Pos 1 + -> Pos
 	}
 
-	out 32 mem::to_string -> result
-	out mem::free
-	result
+	Out 32 mem::to_string -> Result
+	Out mem::free
+	Result
 }
 
 /// Free resources used by MD5 hasher.
 /// @param h Md5 The hasher state to free
 pub fn (h:Md5) release() {
-	h <<buf -> buf
-	buf 0 != if {
-		buf mem::free
+	h <<buf -> Buf
+	Buf 0 != if {
+		Buf mem::free
 	}
 }
 
@@ -390,8 +390,8 @@ pub fn (h:Md5) release() {
 /// @return hash str 32-character hex string
 /// @example "Hello" crypto::md5! -> Hash
 pub fn md5(s:str -- hash:str)! {
-	Md5 {} swap update? -> h
-	h finish? -> result
-	h release
-	result
+	Md5 {} swap update? -> H
+	H finish? -> Result
+	H release
+	Result
 }

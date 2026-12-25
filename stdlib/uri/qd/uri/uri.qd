@@ -24,24 +24,24 @@ pub struct Uri {
 
 // Hex digit lookup table
 fn make_hex_table( -- tbl:ptr) {
-	16 mem::alloc! -> tbl
-	unicode::digit0 tbl 0 mem::set_byte
-	unicode::digit1 tbl 1 mem::set_byte
-	unicode::digit2 tbl 2 mem::set_byte
-	unicode::digit3 tbl 3 mem::set_byte
-	unicode::digit4 tbl 4 mem::set_byte
-	unicode::digit5 tbl 5 mem::set_byte
-	unicode::digit6 tbl 6 mem::set_byte
-	unicode::digit7 tbl 7 mem::set_byte
-	unicode::digit8 tbl 8 mem::set_byte
-	unicode::digit9 tbl 9 mem::set_byte
-	unicode::A tbl 10 mem::set_byte
-	unicode::B tbl 11 mem::set_byte
-	unicode::C tbl 12 mem::set_byte
-	unicode::D tbl 13 mem::set_byte
-	unicode::E tbl 14 mem::set_byte
-	unicode::F tbl 15 mem::set_byte
-	tbl
+	16 mem::alloc! -> Tbl
+	unicode::digit0 Tbl 0 mem::set_byte
+	unicode::digit1 Tbl 1 mem::set_byte
+	unicode::digit2 Tbl 2 mem::set_byte
+	unicode::digit3 Tbl 3 mem::set_byte
+	unicode::digit4 Tbl 4 mem::set_byte
+	unicode::digit5 Tbl 5 mem::set_byte
+	unicode::digit6 Tbl 6 mem::set_byte
+	unicode::digit7 Tbl 7 mem::set_byte
+	unicode::digit8 Tbl 8 mem::set_byte
+	unicode::digit9 Tbl 9 mem::set_byte
+	unicode::A Tbl 10 mem::set_byte
+	unicode::B Tbl 11 mem::set_byte
+	unicode::C Tbl 12 mem::set_byte
+	unicode::D Tbl 13 mem::set_byte
+	unicode::E Tbl 14 mem::set_byte
+	unicode::F Tbl 15 mem::set_byte
+	Tbl
 }
 
 // Hex digit to value (returns -1 for invalid)
@@ -96,8 +96,8 @@ def is_alpha(c:i64 -- result:i64) {
 
 // Check if character may appear in a scheme: letter, digit, '+', '-' or '.'
 def is_scheme_char(c:i64 -- result:i64) {
-	c is_alpha c unicode::digit0 >= c unicode::digit9 <= and or -> alnum
-	alnum c unicode::plus == or c unicode::minus == or c unicode::dot == or
+	c is_alpha c unicode::digit0 >= c unicode::digit9 <= and or -> Alnum
+	Alnum c unicode::plus == or c unicode::minus == or c unicode::dot == or
 }
 
 /// Percent-encode a string for use in URIs.
@@ -107,50 +107,50 @@ def is_scheme_char(c:i64 -- result:i64) {
 pub def encode(s:str -- encoded:str) {
 	// Bytes, not characters: a percent escape is one byte of the UTF-8 encoding, so "é" is
 	// %C3%A9. Walking characters wrote only the low byte of each, and "é" came out as %E9.
-	s strings::byte_len -> slen
-	s strings::data -> bytes
+	s strings::byte_len -> SLen
+	s strings::data -> Bytes
 
-	slen 0 == if {
+	SLen 0 == if {
 		""
 	} else {
 		// Worst case: every char becomes %XX (3x size)
-		slen 3 * mem::alloc! -> out
-		make_hex_table -> hex_tbl
+		SLen 3 * mem::alloc! -> Out
+		make_hex_table -> HexTbl
 
-		0 -> i
-		0 -> o
+		0 -> I
+		0 -> O
 
 		loop {
-			i slen >= if {
+			I SLen >= if {
 				break
 			}
-			bytes i mem::get_byte -> c
+			Bytes I mem::get_byte -> C
 
-			c is_unreserved if {
+			C is_unreserved if {
 				// Safe char, pass through
-				c out o mem::set_byte
-				o 1 + -> o
+				C Out O mem::set_byte
+				O 1 + -> O
 			} else {
 				// Encode as %XX
-				unicode::percent out o mem::set_byte
-				o 1 + -> o
-				c 4 bits::shr 15 bits::and -> hidx
-				c 15 bits::and -> lidx
-				hex_tbl hidx mem::get_byte -> high
-				hex_tbl lidx mem::get_byte -> low
-				high out o mem::set_byte
-				o 1 + -> o
-				low out o mem::set_byte
-				o 1 + -> o
+				unicode::percent Out O mem::set_byte
+				O 1 + -> O
+				C 4 bits::shr 15 bits::and -> HIdx
+				C 15 bits::and -> LIdx
+				HexTbl HIdx mem::get_byte -> High
+				HexTbl LIdx mem::get_byte -> Low
+				High Out O mem::set_byte
+				O 1 + -> O
+				Low Out O mem::set_byte
+				O 1 + -> O
 			}
 
-			i 1 + -> i
+			I 1 + -> I
 		}
 
-		hex_tbl mem::free
-		out o mem::to_string -> result
-		out mem::free
-		result
+		HexTbl mem::free
+		Out O mem::to_string -> Result
+		Out mem::free
+		Result
 	}
 }
 
@@ -161,53 +161,53 @@ pub def encode(s:str -- encoded:str) {
 pub def decode(s:str -- decoded:str) {
 	// Bytes, not characters: a percent escape is one byte of the UTF-8 encoding, so "é" is
 	// %C3%A9. Walking characters wrote only the low byte of each, and "é" came out as %E9.
-	s strings::byte_len -> slen
-	s strings::data -> bytes
+	s strings::byte_len -> SLen
+	s strings::data -> Bytes
 
-	slen 0 == if {
+	SLen 0 == if {
 		""
 	} else {
-		slen mem::alloc! -> out
-		0 -> i
-		0 -> o
+		SLen mem::alloc! -> Out
+		0 -> I
+		0 -> O
 
 		loop {
-			i slen >= if {
+			I SLen >= if {
 				break
 			}
-			bytes i mem::get_byte -> c
+			Bytes I mem::get_byte -> C
 
-			c unicode::percent == i 2 + slen < and if {
+			C unicode::percent == I 2 + SLen < and if {
 				// Found '%', decode hex
-				bytes i 1 + mem::get_byte hex_value -> high
-				bytes i 2 + mem::get_byte hex_value -> low
+				Bytes I 1 + mem::get_byte hex_value -> High
+				Bytes I 2 + mem::get_byte hex_value -> Low
 
-				high -1 != low -1 != and if {
-					high 4 bits::shl low bits::or -> byte
-					byte out o mem::set_byte
-					o 1 + -> o
-					i 3 + -> i
+				High -1 != Low -1 != and if {
+					High 4 bits::shl Low bits::or -> Byte
+					Byte Out O mem::set_byte
+					O 1 + -> O
+					I 3 + -> I
 				} else {
 					// Invalid hex, keep as-is
-					c out o mem::set_byte
-					o 1 + -> o
-					i 1 + -> i
+					C Out O mem::set_byte
+					O 1 + -> O
+					I 1 + -> I
 				}
 			} else {
-				c unicode::plus == if {
+				C unicode::plus == if {
 					// '+' becomes space (query string convention)
-					unicode::space out o mem::set_byte
+					unicode::space Out O mem::set_byte
 				} else {
-					c out o mem::set_byte
+					C Out O mem::set_byte
 				}
-				o 1 + -> o
-				i 1 + -> i
+				O 1 + -> O
+				I 1 + -> I
 			}
 		}
 
-		out o mem::to_string -> result
-		out mem::free
-		result
+		Out O mem::to_string -> Result
+		Out mem::free
+		Result
 	}
 }
 
@@ -216,135 +216,135 @@ pub def decode(s:str -- decoded:str) {
 /// @return u Uri Parsed URI struct
 /// @example "https://example.com:8080/path?q=1#top" uri::parse -> U
 pub def parse(s:str -- u:Uri) {
-	s len -> slen
+	s len -> SLen
 
-	"" -> scheme
-	"" -> host
-	0 -> port
-	"" -> path
-	"" -> query
-	"" -> fragment
+	"" -> Scheme
+	"" -> Host
+	0 -> Port
+	"" -> Path
+	"" -> Query
+	"" -> Fragment
 
-	0 -> pos
+	0 -> Pos
 
 	// Find scheme (ends with "://"). The first character that cannot be part of a scheme must be
 	// the colon: a "://" further on belongs to the path, query or fragment of a relative URL.
-	s pos fn { is_scheme_char 0 == } scan -> colon_pos
-	colon_pos 0 > colon_pos 2 + slen < and if {
-		s 0 strings::char_at is_alpha s colon_pos 3 strings::substring! "://" == and if {
-			s 0 colon_pos strings::substring! -> scheme
-			colon_pos 3 + -> pos
+	s Pos fn { is_scheme_char 0 == } scan -> ColonPos
+	ColonPos 0 > ColonPos 2 + SLen < and if {
+		s 0 strings::char_at is_alpha s ColonPos 3 strings::substring! "://" == and if {
+			s 0 ColonPos strings::substring! -> Scheme
+			ColonPos 3 + -> Pos
 		}
 	}
 
 	// Find fragment (starts with '#')
-	s pos fn { unicode::hash == } scan -> hash_pos
-	hash_pos -1 != if {
-		s hash_pos 1 + slen hash_pos 1 + - strings::substring! -> fragment
-		hash_pos -> slen  // Limit further parsing
+	s Pos fn { unicode::hash == } scan -> HashPos
+	HashPos -1 != if {
+		s HashPos 1 + SLen HashPos 1 + - strings::substring! -> Fragment
+		HashPos -> SLen  // Limit further parsing
 	}
 
 	// Find query (starts with '?')
-	s pos fn { unicode::question == } scan -> q_pos
-	q_pos -1 != q_pos slen < and if {
-		s q_pos 1 + slen q_pos 1 + - strings::substring! -> query
-		q_pos -> slen  // Limit further parsing
+	s Pos fn { unicode::question == } scan -> QPos
+	QPos -1 != QPos SLen < and if {
+		s QPos 1 + SLen QPos 1 + - strings::substring! -> Query
+		QPos -> SLen  // Limit further parsing
 	}
 
 	// Find end of host (first '/' after scheme)
-	s pos fn { unicode::slash == } scan -> slash_pos
-	slash_pos -1 == slash_pos slen >= or if {
-		slen -> slash_pos
+	s Pos fn { unicode::slash == } scan -> SlashPos
+	SlashPos -1 == SlashPos SLen >= or if {
+		SLen -> SlashPos
 	}
 
 	// Extract host[:port] with userinfo and IPv6 support
-	slash_pos pos > if {
-		s pos slash_pos pos - strings::substring! -> hostport
+	SlashPos Pos > if {
+		s Pos SlashPos Pos - strings::substring! -> HostPort
 
 		// Skip userinfo (user:pass@) if present
-		hostport fn { unicode::at == } index -> at_pos
-		at_pos -1 != if {
-			hostport at_pos 1 + hostport len at_pos 1 + - strings::substring! -> hostport
+		HostPort fn { unicode::at == } index -> AtPos
+		AtPos -1 != if {
+			HostPort AtPos 1 + HostPort len AtPos 1 + - strings::substring! -> HostPort
 		}
 
-		hostport len -> hplen
+		HostPort len -> HpLen
 
 		// Check for IPv6 address in brackets [...]
-		hplen 0 > if {
-			hostport 0 strings::char_at unicode::lbracket == if {
-				hostport fn { unicode::rbracket == } index -> bracket_end
-				bracket_end -1 != if {
+		HpLen 0 > if {
+			HostPort 0 strings::char_at unicode::lbracket == if {
+				HostPort fn { unicode::rbracket == } index -> BracketEnd
+				BracketEnd -1 != if {
 					// IPv6 address
-					hostport 1 bracket_end 1 - strings::substring! -> host
+					HostPort 1 BracketEnd 1 - strings::substring! -> Host
 					// Check for port after ]
-					bracket_end 1 + hplen < if {
-						hostport bracket_end 1 + strings::char_at unicode::colon == if {
+					BracketEnd 1 + HpLen < if {
+						HostPort BracketEnd 1 + strings::char_at unicode::colon == if {
 							// Parse port
-							0 -> port
-							bracket_end 2 + -> pi
+							0 -> Port
+							BracketEnd 2 + -> Pi
 							loop {
-								pi hplen >= if {
+								Pi HpLen >= if {
 									break
 								}
-								hostport pi strings::char_at -> digit
-								digit unicode::digit0 >= digit unicode::digit9 <= and if {
-									port 10 * digit unicode::digit0 - + -> port
+								HostPort Pi strings::char_at -> Digit
+								Digit unicode::digit0 >= Digit unicode::digit9 <= and if {
+									Port 10 * Digit unicode::digit0 - + -> Port
 								}
-								pi 1 + -> pi
+								Pi 1 + -> Pi
 							}
 							// Validate port range
-							port 65535 > if {
-								0 -> port
+							Port 65535 > if {
+								0 -> Port
 							}
 						}
 					}
 				} else {
 					// Malformed IPv6, treat as host
-					hostport -> host
+					HostPort -> Host
 				}
 			} else {
 				// Regular host:port
-				hostport fn { unicode::colon == } index -> port_colon
-				port_colon -1 != if {
-					hostport 0 port_colon strings::substring! -> host
+				HostPort fn { unicode::colon == } index -> PortColon
+				PortColon -1 != if {
+					HostPort 0 PortColon strings::substring! -> Host
 					// Parse port number
-					0 -> port
-					port_colon 1 + -> pi
+					0 -> Port
+					PortColon 1 + -> Pi
 					loop {
-						pi hplen >= if {
+						Pi HpLen >= if {
 							break
 						}
-						hostport pi strings::char_at -> digit
-						digit unicode::digit0 >= digit unicode::digit9 <= and if {
-							port 10 * digit unicode::digit0 - + -> port
+						HostPort Pi strings::char_at -> Digit
+						Digit unicode::digit0 >= Digit unicode::digit9 <= and if {
+							Port 10 * Digit unicode::digit0 - + -> Port
 						}
-						pi 1 + -> pi
+						Pi 1 + -> Pi
 					}
 					// Validate port range
-					port 65535 > if {
-						0 -> port
+					Port 65535 > if {
+						0 -> Port
 					}
 				} else {
-					hostport -> host
+					HostPort -> Host
 				}
 			}
 		}
 	}
 
 	// Extract path
-	slash_pos slen < if {
-		s slash_pos slen slash_pos - strings::substring! -> path
+	SlashPos SLen < if {
+		s SlashPos SLen SlashPos - strings::substring! -> Path
 	} else {
-		"/" -> path
+		"/" -> Path
 	}
 
 	Uri {
-		scheme = scheme
-		host = host
-		port = port
-		path = path
-		query = query
-		fragment = fragment
+		scheme = Scheme
+		host = Host
+		port = Port
+		path = Path
+		query = Query
+		fragment = Fragment
 	}
 }
 
@@ -354,41 +354,41 @@ pub def parse(s:str -- u:Uri) {
 /// @return value str Parameter value (empty if not found)
 /// @example "foo=bar&x=1" "foo" uri::query_get -> Val
 pub def query_get(query:str key:str -- value:str) {
-	query len -> qlen
+	query len -> QLen
 
-	"" -> value
-	0 -> i
-	0 -> found
+	"" -> Value
+	0 -> I
+	0 -> Found
 
 	loop {
-		i qlen >= found 1 == or if {
+		I QLen >= Found 1 == or if {
 			break
 		}
 
 		// Find next '&' or end
-		query i fn { unicode::ampersand == } scan -> amp_pos
-		amp_pos -1 == if {
-			qlen -> amp_pos
+		query I fn { unicode::ampersand == } scan -> AmpPos
+		AmpPos -1 == if {
+			QLen -> AmpPos
 		}
 
 		// Extract key=value pair
-		query i amp_pos i - strings::substring! -> pair
+		query I AmpPos I - strings::substring! -> Pair
 
 		// Find '='
-		pair fn { unicode::equals == } index -> eq_pos
-		eq_pos -1 != if {
-			pair 0 eq_pos strings::substring! -> pkey
-			pkey key strings::compare 0 == if {
-				pair eq_pos 1 + pair len eq_pos 1 + - strings::substring! -> value
-				value decode -> value
-				1 -> found
+		Pair fn { unicode::equals == } index -> EqPos
+		EqPos -1 != if {
+			Pair 0 EqPos strings::substring! -> PKey
+			PKey key strings::compare 0 == if {
+				Pair EqPos 1 + Pair len EqPos 1 + - strings::substring! -> Value
+				Value decode -> Value
+				1 -> Found
 			}
 		}
 
-		amp_pos 1 + -> i
+		AmpPos 1 + -> I
 	}
 
-	value
+	Value
 }
 
 /// Check if a query parameter exists.
@@ -397,100 +397,100 @@ pub def query_get(query:str key:str -- value:str) {
 /// @return exists i64 1 if exists, 0 otherwise
 /// @example "foo=bar&x=1" "foo" uri::query_has -> Exists
 pub def query_has(query:str key:str -- exists:i64) {
-	query len -> qlen
+	query len -> QLen
 
-	0 -> exists
-	0 -> i
+	0 -> Exists
+	0 -> I
 
 	loop {
-		i qlen >= exists 1 == or if {
+		I QLen >= Exists 1 == or if {
 			break
 		}
 
 		// Find next '&' or end
-		query i fn { unicode::ampersand == } scan -> amp_pos
-		amp_pos -1 == if {
-			qlen -> amp_pos
+		query I fn { unicode::ampersand == } scan -> AmpPos
+		AmpPos -1 == if {
+			QLen -> AmpPos
 		}
 
 		// Extract key=value pair
-		query i amp_pos i - strings::substring! -> pair
+		query I AmpPos I - strings::substring! -> Pair
 
 		// Find '='
-		pair fn { unicode::equals == } index -> eq_pos
-		eq_pos -1 != if {
-			pair 0 eq_pos strings::substring! -> pkey
-			pkey key strings::compare 0 == if {
-				1 -> exists
+		Pair fn { unicode::equals == } index -> EqPos
+		EqPos -1 != if {
+			Pair 0 EqPos strings::substring! -> PKey
+			PKey key strings::compare 0 == if {
+				1 -> Exists
 			}
 		}
 
-		amp_pos 1 + -> i
+		AmpPos 1 + -> I
 	}
 
-	exists
+	Exists
 }
 
 /// Build a URI string from components.
 /// @return s str URI string
 /// @example "https://example.com/p" uri::parse uri::build -> Url
 pub fn (u:Uri) build( -- s:str) {
-	u <<scheme -> scheme
-	u <<host -> host
-	u <<port -> port
-	u <<path -> path
-	u <<query -> query
-	u <<fragment -> fragment
+	u <<scheme -> Scheme
+	u <<host -> Host
+	u <<port -> Port
+	u <<path -> Path
+	u <<query -> Query
+	u <<fragment -> Fragment
 
-	"" -> result
+	"" -> Result
 
 	// scheme://
-	scheme len 0 > if {
-		result scheme strings::concat -> result
-		result "://" strings::concat -> result
+	Scheme len 0 > if {
+		Result Scheme strings::concat -> Result
+		Result "://" strings::concat -> Result
 	}
 
 	// host; parse stores an IPv6 address without the brackets a URI needs around it
-	host ":" strings::contains host "[" strings::starts_with 0 == and if {
-		result "[" strings::concat host strings::concat "]" strings::concat -> result
+	Host ":" strings::contains Host "[" strings::starts_with 0 == and if {
+		Result "[" strings::concat Host strings::concat "]" strings::concat -> Result
 	} else {
-		result host strings::concat -> result
+		Result Host strings::concat -> Result
 	}
 
 	// :port
-	port 0 > if {
-		result ":" strings::concat -> result
+	Port 0 > if {
+		Result ":" strings::concat -> Result
 		// Convert port to string (simple approach)
-		"" -> port_str
-		port -> p
+		"" -> PortStr
+		Port -> P
 		loop {
-			p 0 == if {
+			P 0 == if {
 				break
 			}
-			p 10 % unicode::digit0 + -> digit
-			1 mem::alloc! -> dbuf
-			digit dbuf 0 mem::set_byte
-			dbuf 1 mem::to_string port_str strings::concat -> port_str
-			dbuf mem::free
-			p 10 / -> p
+			P 10 % unicode::digit0 + -> Digit
+			1 mem::alloc! -> DBuf
+			Digit DBuf 0 mem::set_byte
+			DBuf 1 mem::to_string PortStr strings::concat -> PortStr
+			DBuf mem::free
+			P 10 / -> P
 		}
-		result port_str strings::concat -> result
+		Result PortStr strings::concat -> Result
 	}
 
 	// path
-	result path strings::concat -> result
+	Result Path strings::concat -> Result
 
 	// ?query
-	query len 0 > if {
-		result "?" strings::concat -> result
-		result query strings::concat -> result
+	Query len 0 > if {
+		Result "?" strings::concat -> Result
+		Result Query strings::concat -> Result
 	}
 
 	// #fragment
-	fragment len 0 > if {
-		result "#" strings::concat -> result
-		result fragment strings::concat -> result
+	Fragment len 0 > if {
+		Result "#" strings::concat -> Result
+		Result Fragment strings::concat -> Result
 	}
 
-	result
+	Result
 }

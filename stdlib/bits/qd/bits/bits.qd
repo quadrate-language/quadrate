@@ -94,10 +94,10 @@ pub fn extract(value:i64 start_bit:i64 num_bits:i64 -- result:i64) {
 /// @return result i64 Modified target
 /// @example 0 0b101 2 3 bits::set_bits print  // 20 (0b10100)
 pub def set_bits(tgt:i64 val:i64 sb:i64 nb:i64 -- result:i64) {
-	-1 nb mask -> bit_mask
-	bit_mask sb shl -> positioned_mask
-	positioned_mask __not tgt __and -> cleared
-	val nb mask sb shl cleared __or
+	-1 nb mask -> BitMask
+	BitMask sb shl -> PositionedMask
+	PositionedMask __not tgt __and -> Cleared
+	val nb mask sb shl Cleared __or
 }
 
 /// Rotate bits left within a width. A count of `w` or more is reduced modulo `w`.
@@ -107,14 +107,14 @@ pub def set_bits(tgt:i64 val:i64 sb:i64 nb:i64 -- result:i64) {
 /// @return result i64 Rotated value
 /// @example 0b0011 1 4 bits::rotate_left print  // 6 (0b0110)
 pub def rotate_left(v:i64 b:i64 w:i64 -- result:i64) {
-	b 0 == if { 0 } else { b w % } -> n
+	b 0 == if { 0 } else { b w % } -> N
 	// Shifting by the full width is out of range when w is 64
-	n 0 == if {
+	N 0 == if {
 		v
 	} else {
-		v w n - shr -> high
-		v n shl w mask -> low
-		high low __or
+		v w N - shr -> High
+		v N shl w mask -> Low
+		High Low __or
 	}
 }
 
@@ -125,14 +125,14 @@ pub def rotate_left(v:i64 b:i64 w:i64 -- result:i64) {
 /// @return result i64 Rotated value
 /// @example 0b0110 1 4 bits::rotate_right print  // 3 (0b0011)
 pub def rotate_right(v:i64 b:i64 w:i64 -- result:i64) {
-	b 0 == if { 0 } else { b w % } -> n
+	b 0 == if { 0 } else { b w % } -> N
 	// Shifting by the full width is out of range when w is 64
-	n 0 == if {
+	N 0 == if {
 		v
 	} else {
-		v n mask w n - shl -> low
-		v n shr w mask -> high
-		high low __or
+		v N mask w N - shl -> Low
+		v N shr w mask -> High
+		High Low __or
 	}
 }
 
@@ -154,12 +154,12 @@ pub fn popcount(value:i64 -- count:i64) {
 /// @return result i64 Reversed value
 /// @example 0b1011 4 bits::reverse_bits print  // 13 (0b1101)
 pub def reverse_bits(v:i64 w:i64 -- result:i64) {
-	0 -> result
+	0 -> Result
 	0 w 1 for it {
-		result 1 shl v 1 __and __or -> result
+		Result 1 shl v 1 __and __or -> Result
 		v 1 shr -> v
 	}
-	result
+	Result
 }
 
 /// Check if a bit is set.
@@ -206,13 +206,13 @@ pub def clz(v:i64 -- count:i64) {
 	v 0 == if {
 		64
 	} else {
-		0 -> n
+		0 -> N
 		loop {
 			v 63 shr 0 != if { break }
-			n 1 + -> n
+			N 1 + -> N
 			v 1 shl -> v
 		}
-		n
+		N
 	}
 }
 
@@ -224,13 +224,13 @@ pub def ctz(v:i64 -- count:i64) {
 	v 0 == if {
 		64
 	} else {
-		0 -> n
+		0 -> N
 		loop {
 			v 1 __and 0 != if { break }
-			n 1 + -> n
+			N 1 + -> N
 			v 1 shr -> v
 		}
-		n
+		N
 	}
 }
 

@@ -29,70 +29,70 @@ fn max2(a:i64 b:i64 -- i64) {
 /// @example "hello" "hello" fuzzy::distance -> 0
 /// @example "" "abc" fuzzy::distance -> 3
 pub def distance(a:str b:str -- dist:i64) {
-	a len -> len_a
-	b len -> len_b
+	a len -> LenA
+	b len -> LenB
 
 	// Handle empty strings
-	len_a 0 == if {
-		len_b
+	LenA 0 == if {
+		LenB
 	} else {
-		len_b 0 == if {
-			len_a
+		LenB 0 == if {
+			LenA
 		} else {
 			// Use two rows for space efficiency: O(min(m,n)) instead of O(m*n)
-			len_b 1 + -> row_size
-			row_size 8 * mem::alloc! -> prev_row
-			row_size 8 * mem::alloc! -> curr_row
+			LenB 1 + -> RowSize
+			RowSize 8 * mem::alloc! -> PrevRow
+			RowSize 8 * mem::alloc! -> CurrRow
 
-			// Initialize prev_row: distance from empty string to b[0..j]
-			0 -> j
+			// Initialize PrevRow: distance from empty string to b[0..j]
+			0 -> J
 			loop {
-				j row_size >= if { break }
-				j prev_row j 8 * mem::set_i64
-				j 1 + -> j
+				J RowSize >= if { break }
+				J PrevRow J 8 * mem::set_i64
+				J 1 + -> J
 			}
 
 			// Fill the matrix row by row
-			0 -> i
+			0 -> I
 			loop {
-				i len_a >= if { break }
+				I LenA >= if { break }
 
-				// First element of curr_row: distance from a[0..i+1] to empty
-				i 1 + curr_row 0 mem::set_i64
+				// First element of CurrRow: distance from a[0..i+1] to empty
+				I 1 + CurrRow 0 mem::set_i64
 
-				0 -> j
+				0 -> J
 				loop {
-					j len_b >= if { break }
+					J LenB >= if { break }
 
-					a i strings::char_at b j strings::char_at == if {
+					a I strings::char_at b J strings::char_at == if {
 						// Characters match: no edit needed
-						prev_row j 8 * mem::get_i64 curr_row j 1 + 8 * mem::set_i64
+						PrevRow J 8 * mem::get_i64 CurrRow J 1 + 8 * mem::set_i64
 					} else {
 						// Take minimum of insert, delete, substitute
-						prev_row j 1 + 8 * mem::get_i64 1 +
-						curr_row j 8 * mem::get_i64 1 +
-						prev_row j 8 * mem::get_i64 1 +
-						min3 curr_row j 1 + 8 * mem::set_i64
+						PrevRow J 1 + 8 * mem::get_i64 1 +
+						CurrRow J 8 * mem::get_i64 1 +
+						PrevRow J 8 * mem::get_i64 1 +
+						min3 CurrRow J 1 + 8 * mem::set_i64
 					}
 
-					j 1 + -> j
+					J 1 + -> J
 				}
 
 				// Swap rows: curr becomes prev for next iteration
-				0 -> j
+				0 -> J
 				loop {
-					j row_size >= if { break }
-					curr_row j 8 * mem::get_i64 prev_row j 8 * mem::set_i64
-					j 1 + -> j
+					J RowSize >= if { break }
+					CurrRow J 8 * mem::get_i64 PrevRow J 8 * mem::set_i64
+					J 1 + -> J
 				}
 
-				i 1 + -> i
+				I 1 + -> I
 			}
 
-			prev_row len_b 8 * mem::get_i64 -> result
-			prev_row mem::free
-			curr_row mem::free
-			result
+			PrevRow LenB 8 * mem::get_i64 -> Result
+			PrevRow mem::free
+			CurrRow mem::free
+			Result
 		}
 	}
 }
@@ -107,14 +107,14 @@ pub def distance(a:str b:str -- dist:i64) {
 /// @example "hello" "hallo" fuzzy::similarity -> 0.8
 /// @example "abc" "xyz" fuzzy::similarity -> 0.0
 pub def similarity(a:str b:str -- sim:f64) {
-	a len -> len_a
-	b len -> len_b
+	a len -> LenA
+	b len -> LenB
 
 	// Handle empty strings - both empty means identical
-	len_a 0 == len_b 0 == and if {
+	LenA 0 == LenB 0 == and if {
 		1.0
 	} else {
-		1.0 a b distance cast<f64> len_a len_b max2 cast<f64> / -
+		1.0 a b distance cast<f64> LenA LenB max2 cast<f64> / -
 	}
 }
 
@@ -144,37 +144,37 @@ pub fn matches(query:str target:str threshold:f64 -- i64) {
 /// @example "sin" "asin" fuzzy::score  // 375 (substring: 300 + 3/4 * 100)
 /// @example "rf" "read_file" fuzzy::score  // 200 (word boundary)
 pub def score(query:str target:str -- score:i64) {
-	query len -> qlen
-	target len -> tlen
+	query len -> QLen
+	target len -> TLen
 
 	// Empty query matches nothing
-	qlen 0 == if {
+	QLen 0 == if {
 		0
 	} else {
 		// Convert to lowercase for case-insensitive matching
-		query strings::lower -> q
-		target strings::lower -> t
+		query strings::lower -> Q
+		target strings::lower -> T
 
 		// Exact match
-		q t strings::compare 0 == if {
+		Q T strings::compare 0 == if {
 			1000
 		} else {
 			// Prefix match
-			t q strings::starts_with if {
-				500 qlen 100 * tlen / +
+			T Q strings::starts_with if {
+				500 QLen 100 * TLen / +
 			} else {
 				// Substring match
-				t q strings::contains if {
-					300 qlen 100 * tlen / +
+				T Q strings::contains if {
+					300 QLen 100 * TLen / +
 				} else {
 					// Word boundary match
-					q t word_boundary_match if {
+					Q T word_boundary_match if {
 						200
 					} else {
 						// Similarity-based match
-						q t similarity -> sim
-						sim 0.6 >= if {
-							sim 100.0 * cast<i64>
+						Q T similarity -> Sim
+						Sim 0.6 >= if {
+							Sim 100.0 * cast<i64>
 						} else {
 							0
 						}
@@ -191,39 +191,39 @@ pub def score(query:str target:str -- score:i64) {
 /// @param target str Target string with potential word boundaries
 /// @return matches i64 1 if all query chars match at boundaries, 0 otherwise
 def word_boundary_match(query:str target:str -- matches:i64) {
-	query len -> qlen
-	target len -> tlen
+	query len -> QLen
+	target len -> TLen
 
-	qlen 0 == if {
+	QLen 0 == if {
 		0
 	} else {
 		// Find word boundary positions in target
-		0 -> qi  // query index
-		0 -> ti  // target index
-		1 -> at_boundary  // start of string is a boundary
+		0 -> Qi  // query index
+		0 -> Ti  // target index
+		1 -> AtBoundary  // start of string is a boundary
 
 		loop {
-			qi qlen >= ti tlen >= or if { break }
+			Qi QLen >= Ti TLen >= or if { break }
 
-			at_boundary if {
-				query qi strings::char_at target ti strings::char_at == if {
-					qi 1 + -> qi
+			AtBoundary if {
+				query Qi strings::char_at target Ti strings::char_at == if {
+					Qi 1 + -> Qi
 				}
 			}
 
 			// Check for next boundary
-			target ti strings::char_at 95 == if {
+			target Ti strings::char_at 95 == if {
 				// 95 = '_'
-				1 -> at_boundary
+				1 -> AtBoundary
 			} else {
-				0 -> at_boundary
+				0 -> AtBoundary
 			}
 
-			ti 1 + -> ti
+			Ti 1 + -> Ti
 		}
 
 		// Match if we consumed all query characters
-		qi qlen == if { 1 } else { 0 }
+		Qi QLen == if { 1 } else { 0 }
 	}
 }
 
@@ -235,79 +235,79 @@ def word_boundary_match(query:str target:str -- matches:i64) {
 /// @return results []str Array of matching strings
 /// @return count i64 Number of results
 pub def best(query:str items:[]str max_results:i64 -- results:[]str count:i64) {
-	items len -> num_items
+	items len -> NumItems
 
 	// Create arrays for (score, index) pairs using raw memory
-	num_items 8 * mem::alloc! -> scores
-	num_items 8 * mem::alloc! -> indices
+	NumItems 8 * mem::alloc! -> Scores
+	NumItems 8 * mem::alloc! -> Indices
 
 	// Score all items
-	0 -> i
+	0 -> I
 	loop {
-		i num_items >= if { break }
-		query items i nth score scores i 8 * mem::set_i64
-		i indices i 8 * mem::set_i64
-		i 1 + -> i
+		I NumItems >= if { break }
+		query items I nth score Scores I 8 * mem::set_i64
+		I Indices I 8 * mem::set_i64
+		I 1 + -> I
 	}
 
 	// Simple selection sort to find top max_results (good enough for small lists)
-	0 -> sorted
+	0 -> Sorted
 	loop {
-		sorted max_results >= sorted num_items >= or if { break }
+		Sorted max_results >= Sorted NumItems >= or if { break }
 
 		// Find max score in unsorted portion
-		sorted -> max_idx
-		scores sorted 8 * mem::get_i64 -> max_score
+		Sorted -> MaxIdx
+		Scores Sorted 8 * mem::get_i64 -> MaxScore
 
-		sorted 1 + -> j
+		Sorted 1 + -> J
 		loop {
-			j num_items >= if { break }
-			scores j 8 * mem::get_i64 -> s
-			s max_score > if {
-				s -> max_score
-				j -> max_idx
+			J NumItems >= if { break }
+			Scores J 8 * mem::get_i64 -> S
+			S MaxScore > if {
+				S -> MaxScore
+				J -> MaxIdx
 			}
-			j 1 + -> j
+			J 1 + -> J
 		}
 
 		// Swap max to sorted position
-		max_idx sorted != if {
-			scores sorted 8 * mem::get_i64 -> temp_score
-			indices sorted 8 * mem::get_i64 -> temp_idx
+		MaxIdx Sorted != if {
+			Scores Sorted 8 * mem::get_i64 -> TempScore
+			Indices Sorted 8 * mem::get_i64 -> TempIdx
 
-			max_score scores sorted 8 * mem::set_i64
-			indices max_idx 8 * mem::get_i64 indices sorted 8 * mem::set_i64
+			MaxScore Scores Sorted 8 * mem::set_i64
+			Indices MaxIdx 8 * mem::get_i64 Indices Sorted 8 * mem::set_i64
 
-			temp_score scores max_idx 8 * mem::set_i64
-			temp_idx indices max_idx 8 * mem::set_i64
+			TempScore Scores MaxIdx 8 * mem::set_i64
+			TempIdx Indices MaxIdx 8 * mem::set_i64
 		}
 
-		sorted 1 + -> sorted
+		Sorted 1 + -> Sorted
 	}
 
 	// Count non-zero results
-	0 -> count
+	0 -> Count
 	loop {
-		count max_results >= count num_items >= or if { break }
-		scores count 8 * mem::get_i64 0 > if {
-			count 1 + -> count
+		Count max_results >= Count NumItems >= or if { break }
+		Scores Count 8 * mem::get_i64 0 > if {
+			Count 1 + -> Count
 		} else {
 			break
 		}
 	}
 
 	// Build result array
-	[count]str -> results
-	0 -> i
+	[Count]str -> Results
+	0 -> I
 	loop {
-		i count >= if { break }
-		results i items indices i 8 * mem::get_i64 nth set
-		i 1 + -> i
+		I Count >= if { break }
+		Results I items Indices I 8 * mem::get_i64 nth set
+		I 1 + -> I
 	}
 
-	scores mem::free
-	indices mem::free
-	results count
+	Scores mem::free
+	Indices mem::free
+	Results Count
 }
 
 /// Check if a string starts with a given prefix (case-insensitive).

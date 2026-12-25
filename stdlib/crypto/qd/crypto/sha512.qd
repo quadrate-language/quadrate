@@ -47,88 +47,88 @@ pub struct Sha512 {
 
 // SHA-512 round constants (signed equivalents for values > 2^63-1)
 fn sha512_make_k( -- k:ptr) {
-	640 mem::alloc! -> k
-	4794697086780616226 k 0 mem::set_i64
-	8158064640168781261 k 8 mem::set_i64
-	-5349999486874862801 k 16 mem::set_i64
-	-1606136188198331460 k 24 mem::set_i64
-	4131703408338449720 k 32 mem::set_i64
-	6480981068601479193 k 40 mem::set_i64
-	-7908458776815382629 k 48 mem::set_i64
-	-6116909921290321640 k 56 mem::set_i64
-	-2880145864133508542 k 64 mem::set_i64
-	1334009975649890238 k 72 mem::set_i64
-	2608012711638119052 k 80 mem::set_i64
-	6128411473006802146 k 88 mem::set_i64
-	8268148722764581231 k 96 mem::set_i64
-	-9160688886553864527 k 104 mem::set_i64
-	-7215885187991268811 k 112 mem::set_i64
-	-4495734319001033068 k 120 mem::set_i64
-	-1973867731355612462 k 128 mem::set_i64
-	-1171420211273849373 k 136 mem::set_i64
-	1135362057144423861 k 144 mem::set_i64
-	2597628984639134821 k 152 mem::set_i64
-	3308224258029322869 k 160 mem::set_i64
-	5365058923640841347 k 168 mem::set_i64
-	6679025012923562964 k 176 mem::set_i64
-	8573033837759648693 k 184 mem::set_i64
-	-7476448914759557205 k 192 mem::set_i64
-	-6327057829258317296 k 200 mem::set_i64
-	-5763719355590565569 k 208 mem::set_i64
-	-4658551843659510044 k 216 mem::set_i64
-	-4116276920077217854 k 224 mem::set_i64
-	-3051310485924567259 k 232 mem::set_i64
-	489312712824947311 k 240 mem::set_i64
-	1452737877330783856 k 248 mem::set_i64
-	2861767655752347644 k 256 mem::set_i64
-	3322285676063803686 k 264 mem::set_i64
-	5560940570517711597 k 272 mem::set_i64
-	5996557281743188959 k 280 mem::set_i64
-	7280758554555802590 k 288 mem::set_i64
-	8532644243296465576 k 296 mem::set_i64
-	-9096487096722542874 k 304 mem::set_i64
-	-7894198246740708037 k 312 mem::set_i64
-	-6719396339535248540 k 320 mem::set_i64
-	-6333637450476146687 k 328 mem::set_i64
-	-4446306890439682159 k 336 mem::set_i64
-	-4076793802049405392 k 344 mem::set_i64
-	-3345356375505022440 k 352 mem::set_i64
-	-2983346525034927856 k 360 mem::set_i64
-	-860691631967231958 k 368 mem::set_i64
-	1182934255886127544 k 376 mem::set_i64
-	1847814050463011016 k 384 mem::set_i64
-	2177327727835720531 k 392 mem::set_i64
-	2830643537854262169 k 400 mem::set_i64
-	3796741975233480872 k 408 mem::set_i64
-	4115178125766777443 k 416 mem::set_i64
-	5681478168544905931 k 424 mem::set_i64
-	6601373596472566643 k 432 mem::set_i64
-	7507060721942968483 k 440 mem::set_i64
-	8399075790359081724 k 448 mem::set_i64
-	8693463985226723168 k 456 mem::set_i64
-	-8878714635349349518 k 464 mem::set_i64
-	-8302665154208450068 k 472 mem::set_i64
-	-8016688836872298968 k 480 mem::set_i64
-	-6606660893046293015 k 488 mem::set_i64
-	-4685533653050689259 k 496 mem::set_i64
-	-4147400797238176981 k 504 mem::set_i64
-	-3880063495543823972 k 512 mem::set_i64
-	-3348786107499101689 k 520 mem::set_i64
-	-1523767162380948706 k 528 mem::set_i64
-	-757361751448694408 k 536 mem::set_i64
-	500013540394364858 k 544 mem::set_i64
-	748580250866718886 k 552 mem::set_i64
-	1242879168328830382 k 560 mem::set_i64
-	1977374033974150939 k 568 mem::set_i64
-	2944078676154940804 k 576 mem::set_i64
-	3659926193048069267 k 584 mem::set_i64
-	4368137639120453308 k 592 mem::set_i64
-	4836135668995329356 k 600 mem::set_i64
-	5532061633213252278 k 608 mem::set_i64
-	6448918945643986474 k 616 mem::set_i64
-	6902733635092675308 k 624 mem::set_i64
-	7801388544844847127 k 632 mem::set_i64
-	k
+	640 mem::alloc! -> K
+	4794697086780616226 K 0 mem::set_i64
+	8158064640168781261 K 8 mem::set_i64
+	-5349999486874862801 K 16 mem::set_i64
+	-1606136188198331460 K 24 mem::set_i64
+	4131703408338449720 K 32 mem::set_i64
+	6480981068601479193 K 40 mem::set_i64
+	-7908458776815382629 K 48 mem::set_i64
+	-6116909921290321640 K 56 mem::set_i64
+	-2880145864133508542 K 64 mem::set_i64
+	1334009975649890238 K 72 mem::set_i64
+	2608012711638119052 K 80 mem::set_i64
+	6128411473006802146 K 88 mem::set_i64
+	8268148722764581231 K 96 mem::set_i64
+	-9160688886553864527 K 104 mem::set_i64
+	-7215885187991268811 K 112 mem::set_i64
+	-4495734319001033068 K 120 mem::set_i64
+	-1973867731355612462 K 128 mem::set_i64
+	-1171420211273849373 K 136 mem::set_i64
+	1135362057144423861 K 144 mem::set_i64
+	2597628984639134821 K 152 mem::set_i64
+	3308224258029322869 K 160 mem::set_i64
+	5365058923640841347 K 168 mem::set_i64
+	6679025012923562964 K 176 mem::set_i64
+	8573033837759648693 K 184 mem::set_i64
+	-7476448914759557205 K 192 mem::set_i64
+	-6327057829258317296 K 200 mem::set_i64
+	-5763719355590565569 K 208 mem::set_i64
+	-4658551843659510044 K 216 mem::set_i64
+	-4116276920077217854 K 224 mem::set_i64
+	-3051310485924567259 K 232 mem::set_i64
+	489312712824947311 K 240 mem::set_i64
+	1452737877330783856 K 248 mem::set_i64
+	2861767655752347644 K 256 mem::set_i64
+	3322285676063803686 K 264 mem::set_i64
+	5560940570517711597 K 272 mem::set_i64
+	5996557281743188959 K 280 mem::set_i64
+	7280758554555802590 K 288 mem::set_i64
+	8532644243296465576 K 296 mem::set_i64
+	-9096487096722542874 K 304 mem::set_i64
+	-7894198246740708037 K 312 mem::set_i64
+	-6719396339535248540 K 320 mem::set_i64
+	-6333637450476146687 K 328 mem::set_i64
+	-4446306890439682159 K 336 mem::set_i64
+	-4076793802049405392 K 344 mem::set_i64
+	-3345356375505022440 K 352 mem::set_i64
+	-2983346525034927856 K 360 mem::set_i64
+	-860691631967231958 K 368 mem::set_i64
+	1182934255886127544 K 376 mem::set_i64
+	1847814050463011016 K 384 mem::set_i64
+	2177327727835720531 K 392 mem::set_i64
+	2830643537854262169 K 400 mem::set_i64
+	3796741975233480872 K 408 mem::set_i64
+	4115178125766777443 K 416 mem::set_i64
+	5681478168544905931 K 424 mem::set_i64
+	6601373596472566643 K 432 mem::set_i64
+	7507060721942968483 K 440 mem::set_i64
+	8399075790359081724 K 448 mem::set_i64
+	8693463985226723168 K 456 mem::set_i64
+	-8878714635349349518 K 464 mem::set_i64
+	-8302665154208450068 K 472 mem::set_i64
+	-8016688836872298968 K 480 mem::set_i64
+	-6606660893046293015 K 488 mem::set_i64
+	-4685533653050689259 K 496 mem::set_i64
+	-4147400797238176981 K 504 mem::set_i64
+	-3880063495543823972 K 512 mem::set_i64
+	-3348786107499101689 K 520 mem::set_i64
+	-1523767162380948706 K 528 mem::set_i64
+	-757361751448694408 K 536 mem::set_i64
+	500013540394364858 K 544 mem::set_i64
+	748580250866718886 K 552 mem::set_i64
+	1242879168328830382 K 560 mem::set_i64
+	1977374033974150939 K 568 mem::set_i64
+	2944078676154940804 K 576 mem::set_i64
+	3659926193048069267 K 584 mem::set_i64
+	4368137639120453308 K 592 mem::set_i64
+	4836135668995329356 K 600 mem::set_i64
+	5532061633213252278 K 608 mem::set_i64
+	6448918945643986474 K 616 mem::set_i64
+	6902733635092675308 K 624 mem::set_i64
+	7801388544844847127 K 632 mem::set_i64
+	K
 }
 
 def sha512_rotr64(x:i64 n:i64 -- result:i64) {
@@ -194,227 +194,227 @@ def sha512_process_block(hh0:i64 hh1:i64 hh2:i64 hh3:i64 hh4:i64 hh5:i64 hh6:i64
 
 	// Expand to w[16..79]
 	16 80 1 for i {
-		w i 2 - 8 * mem::get_i64 sha512_gamma1 -> s1
-		w i 7 - 8 * mem::get_i64 -> w7
-		w i 15 - 8 * mem::get_i64 sha512_gamma0 -> s0
-		w i 16 - 8 * mem::get_i64 -> w16
-		s1 w7 + s0 + w16 + w i 8 * mem::set_i64
+		w i 2 - 8 * mem::get_i64 sha512_gamma1 -> S1
+		w i 7 - 8 * mem::get_i64 -> W7
+		w i 15 - 8 * mem::get_i64 sha512_gamma0 -> S0
+		w i 16 - 8 * mem::get_i64 -> W16
+		S1 W7 + S0 + W16 + w i 8 * mem::set_i64
 	}
 
 	// Initialize working variables
-	hh0 -> a
-	hh1 -> b
-	hh2 -> cc
-	hh3 -> d
-	hh4 -> e
-	hh5 -> f
-	hh6 -> g
-	hh7 -> hhh
+	hh0 -> A
+	hh1 -> B
+	hh2 -> Cc
+	hh3 -> D
+	hh4 -> E
+	hh5 -> F
+	hh6 -> G
+	hh7 -> Hhh
 
 	// 80 rounds
 	0 80 1 for i {
-		e sha512_sigma1 e f g sha512_ch + hhh + k i 8 * mem::get_i64 + w i 8 * mem::get_i64 + -> t1
-		a sha512_sigma0 a b cc sha512_maj + -> t2
+		E sha512_sigma1 E F G sha512_ch + Hhh + k i 8 * mem::get_i64 + w i 8 * mem::get_i64 + -> T1
+		A sha512_sigma0 A B Cc sha512_maj + -> T2
 
-		g -> hhh
-		f -> g
-		e -> f
-		d t1 + -> e
-		cc -> d
-		b -> cc
-		a -> b
-		t1 t2 + -> a
+		G -> Hhh
+		F -> G
+		E -> F
+		D T1 + -> E
+		Cc -> D
+		B -> Cc
+		A -> B
+		T1 T2 + -> A
 	}
 
-	hh0 a +
-	hh1 b +
-	hh2 cc +
-	hh3 d +
-	hh4 e +
-	hh5 f +
-	hh6 g +
-	hh7 hhh +
+	hh0 A +
+	hh1 B +
+	hh2 Cc +
+	hh3 D +
+	hh4 E +
+	hh5 F +
+	hh6 G +
+	hh7 Hhh +
 }
 
 /// Update SHA-512 state with additional data.
 pub def (h:Sha512) update(data:str -- h2:Sha512)! {
-	h <<h0 -> hh0
-	h <<h1 -> hh1
-	h <<h2 -> hh2
-	h <<h3 -> hh3
-	h <<h4 -> hh4
-	h <<h5 -> hh5
-	h <<h6 -> hh6
-	h <<h7 -> hh7
-	h <<buf -> buf
-	h <<buflen -> buflen
-	h <<total -> total
-	sha512_make_k -> k
-	defer { k mem::free }
-	640 mem::alloc? -> w
-	defer { w mem::free }
+	h <<h0 -> Hh0
+	h <<h1 -> Hh1
+	h <<h2 -> Hh2
+	h <<h3 -> Hh3
+	h <<h4 -> Hh4
+	h <<h5 -> Hh5
+	h <<h6 -> Hh6
+	h <<h7 -> Hh7
+	h <<buf -> Buf
+	h <<buflen -> BufLen
+	h <<total -> Total
+	sha512_make_k -> K
+	defer { K mem::free }
+	640 mem::alloc? -> W
+	defer { W mem::free }
 
 	// Lazy init buffer (128 bytes for SHA-512)
-	buf 0 == if {
-		128 mem::alloc? -> buf
+	Buf 0 == if {
+		128 mem::alloc? -> Buf
 	}
 
 	// Bytes, not characters: a string is hashed as the UTF-8 it holds
-	data strings::byte_len -> dlen
-	data strings::data -> bytes
-	total dlen + -> total
+	data strings::byte_len -> DLen
+	data strings::data -> Bytes
+	Total DLen + -> Total
 
-	0 -> i
+	0 -> I
 	loop {
-		i dlen >= if { break }
+		I DLen >= if { break }
 
 		// A whole block of input with nothing buffered is hashed where it lies
-		buflen 0 == dlen i - 128 >= and if {
-			hh0 hh1 hh2 hh3 hh4 hh5 hh6 hh7 bytes i mem::ptr_add k w sha512_process_block
-			-> hh7 -> hh6 -> hh5 -> hh4 -> hh3 -> hh2 -> hh1 -> hh0
-			i 128 + -> i
+		BufLen 0 == DLen I - 128 >= and if {
+			Hh0 Hh1 Hh2 Hh3 Hh4 Hh5 Hh6 Hh7 Bytes I mem::ptr_add K W sha512_process_block
+			-> Hh7 -> Hh6 -> Hh5 -> Hh4 -> Hh3 -> Hh2 -> Hh1 -> Hh0
+			I 128 + -> I
 			continue
 		}
 
 		// Otherwise as much as the buffer takes, or the input has, in one copy
-		128 buflen - -> n
-		dlen i - n < if { dlen i - -> n }
-		buf buflen mem::ptr_add bytes i mem::ptr_add n mem::copy
-		buflen n + -> buflen
-		i n + -> i
+		128 BufLen - -> N
+		DLen I - N < if { DLen I - -> N }
+		Buf BufLen mem::ptr_add Bytes I mem::ptr_add N mem::copy
+		BufLen N + -> BufLen
+		I N + -> I
 
 		// Process complete block
-		buflen 128 == if {
-			hh0 hh1 hh2 hh3 hh4 hh5 hh6 hh7 buf k w sha512_process_block
-			-> hh7 -> hh6 -> hh5 -> hh4 -> hh3 -> hh2 -> hh1 -> hh0
-			0 -> buflen
+		BufLen 128 == if {
+			Hh0 Hh1 Hh2 Hh3 Hh4 Hh5 Hh6 Hh7 Buf K W sha512_process_block
+			-> Hh7 -> Hh6 -> Hh5 -> Hh4 -> Hh3 -> Hh2 -> Hh1 -> Hh0
+			0 -> BufLen
 		}
 	}
 
 	Sha512 {
-		h0 = hh0 h1 = hh1 h2 = hh2 h3 = hh3
-		h4 = hh4 h5 = hh5 h6 = hh6 h7 = hh7
-		buf = buf buflen = buflen total = total
+		h0 = Hh0 h1 = Hh1 h2 = Hh2 h3 = Hh3
+		h4 = Hh4 h5 = Hh5 h6 = Hh6 h7 = Hh7
+		buf = Buf buflen = BufLen total = Total
 	}
 }
 
 /// Finalize SHA-512 and get result as hex string.
 pub fn (h:Sha512) finish( -- hash:str)! {
-	h <<h0 -> hh0
-	h <<h1 -> hh1
-	h <<h2 -> hh2
-	h <<h3 -> hh3
-	h <<h4 -> hh4
-	h <<h5 -> hh5
-	h <<h6 -> hh6
-	h <<h7 -> hh7
-	h <<buf -> buf
-	h <<buflen -> buflen
-	h <<total -> total
-	sha512_make_k -> k
-	defer { k mem::free }
-	640 mem::alloc? -> w
-	defer { w mem::free }
+	h <<h0 -> Hh0
+	h <<h1 -> Hh1
+	h <<h2 -> Hh2
+	h <<h3 -> Hh3
+	h <<h4 -> Hh4
+	h <<h5 -> Hh5
+	h <<h6 -> Hh6
+	h <<h7 -> Hh7
+	h <<buf -> Buf
+	h <<buflen -> BufLen
+	h <<total -> Total
+	sha512_make_k -> K
+	defer { K mem::free }
+	640 mem::alloc? -> W
+	defer { W mem::free }
 
-	buf 0 == if {
-		128 mem::alloc? -> buf
+	Buf 0 == if {
+		128 mem::alloc? -> Buf
 	}
 
 	// Pad message
-	128 buf buflen mem::set_byte
-	buflen 1 + -> buflen
+	128 Buf BufLen mem::set_byte
+	BufLen 1 + -> BufLen
 
 	// If not enough room for length (need 16 bytes), pad and process
-	buflen 112 > if {
+	BufLen 112 > if {
 		loop {
-			buflen 128 >= if { break }
-			0 buf buflen mem::set_byte
-			buflen 1 + -> buflen
+			BufLen 128 >= if { break }
+			0 Buf BufLen mem::set_byte
+			BufLen 1 + -> BufLen
 		}
-		hh0 hh1 hh2 hh3 hh4 hh5 hh6 hh7 buf k w sha512_process_block
-		-> hh7 -> hh6 -> hh5 -> hh4 -> hh3 -> hh2 -> hh1 -> hh0
-		0 -> buflen
+		Hh0 Hh1 Hh2 Hh3 Hh4 Hh5 Hh6 Hh7 Buf K W sha512_process_block
+		-> Hh7 -> Hh6 -> Hh5 -> Hh4 -> Hh3 -> Hh2 -> Hh1 -> Hh0
+		0 -> BufLen
 	}
 
 	// Pad to 112 bytes
 	loop {
-		buflen 112 >= if { break }
-		0 buf buflen mem::set_byte
-		buflen 1 + -> buflen
+		BufLen 112 >= if { break }
+		0 Buf BufLen mem::set_byte
+		BufLen 1 + -> BufLen
 	}
 
 	// Append length in bits (big-endian, 128-bit - we use low 64 bits)
-	total 8 * -> bitlen
-	buf 112 0 sha512_write_u64_be
-	buf 120 bitlen sha512_write_u64_be
+	Total 8 * -> BitLen
+	Buf 112 0 sha512_write_u64_be
+	Buf 120 BitLen sha512_write_u64_be
 
-	hh0 hh1 hh2 hh3 hh4 hh5 hh6 hh7 buf k w sha512_process_block
-	-> hh7 -> hh6 -> hh5 -> hh4 -> hh3 -> hh2 -> hh1 -> hh0
+	Hh0 Hh1 Hh2 Hh3 Hh4 Hh5 Hh6 Hh7 Buf K W sha512_process_block
+	-> Hh7 -> Hh6 -> Hh5 -> Hh4 -> Hh3 -> Hh2 -> Hh1 -> Hh0
 
 	// Convert to hex (128 chars for 512 bits)
-	128 mem::alloc? -> out
-	0 -> pos
+	128 mem::alloc? -> Out
+	0 -> Pos
 
 	// Helper to write 16 hex chars for each 64-bit word
 	0 16 1 for j {
-		hh0 60 j 4 * - bits::shr 15 bits::and -> nibble
-		nibble 10 < if { 48 nibble + } else { 87 nibble + }
-		out pos mem::set_byte
-		pos 1 + -> pos
+		Hh0 60 j 4 * - bits::shr 15 bits::and -> Nibble
+		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
+		Out Pos mem::set_byte
+		Pos 1 + -> Pos
 	}
 	0 16 1 for j {
-		hh1 60 j 4 * - bits::shr 15 bits::and -> nibble
-		nibble 10 < if { 48 nibble + } else { 87 nibble + }
-		out pos mem::set_byte
-		pos 1 + -> pos
+		Hh1 60 j 4 * - bits::shr 15 bits::and -> Nibble
+		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
+		Out Pos mem::set_byte
+		Pos 1 + -> Pos
 	}
 	0 16 1 for j {
-		hh2 60 j 4 * - bits::shr 15 bits::and -> nibble
-		nibble 10 < if { 48 nibble + } else { 87 nibble + }
-		out pos mem::set_byte
-		pos 1 + -> pos
+		Hh2 60 j 4 * - bits::shr 15 bits::and -> Nibble
+		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
+		Out Pos mem::set_byte
+		Pos 1 + -> Pos
 	}
 	0 16 1 for j {
-		hh3 60 j 4 * - bits::shr 15 bits::and -> nibble
-		nibble 10 < if { 48 nibble + } else { 87 nibble + }
-		out pos mem::set_byte
-		pos 1 + -> pos
+		Hh3 60 j 4 * - bits::shr 15 bits::and -> Nibble
+		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
+		Out Pos mem::set_byte
+		Pos 1 + -> Pos
 	}
 	0 16 1 for j {
-		hh4 60 j 4 * - bits::shr 15 bits::and -> nibble
-		nibble 10 < if { 48 nibble + } else { 87 nibble + }
-		out pos mem::set_byte
-		pos 1 + -> pos
+		Hh4 60 j 4 * - bits::shr 15 bits::and -> Nibble
+		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
+		Out Pos mem::set_byte
+		Pos 1 + -> Pos
 	}
 	0 16 1 for j {
-		hh5 60 j 4 * - bits::shr 15 bits::and -> nibble
-		nibble 10 < if { 48 nibble + } else { 87 nibble + }
-		out pos mem::set_byte
-		pos 1 + -> pos
+		Hh5 60 j 4 * - bits::shr 15 bits::and -> Nibble
+		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
+		Out Pos mem::set_byte
+		Pos 1 + -> Pos
 	}
 	0 16 1 for j {
-		hh6 60 j 4 * - bits::shr 15 bits::and -> nibble
-		nibble 10 < if { 48 nibble + } else { 87 nibble + }
-		out pos mem::set_byte
-		pos 1 + -> pos
+		Hh6 60 j 4 * - bits::shr 15 bits::and -> Nibble
+		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
+		Out Pos mem::set_byte
+		Pos 1 + -> Pos
 	}
 	0 16 1 for j {
-		hh7 60 j 4 * - bits::shr 15 bits::and -> nibble
-		nibble 10 < if { 48 nibble + } else { 87 nibble + }
-		out pos mem::set_byte
-		pos 1 + -> pos
+		Hh7 60 j 4 * - bits::shr 15 bits::and -> Nibble
+		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
+		Out Pos mem::set_byte
+		Pos 1 + -> Pos
 	}
 
-	out 128 mem::to_string -> result
-	out mem::free
-	result
+	Out 128 mem::to_string -> Result
+	Out mem::free
+	Result
 }
 
 /// Free resources used by SHA-512 hasher.
 pub fn (h:Sha512) release() {
-	h <<buf -> buf
-	buf 0 != if {
-		buf mem::free
+	h <<buf -> Buf
+	Buf 0 != if {
+		Buf mem::free
 	}
 }
 
@@ -422,10 +422,10 @@ pub fn (h:Sha512) release() {
 /// @param s str Input string
 /// @return hash str 128-character hex string
 pub fn sha512(s:str -- hash:str)! {
-	Sha512 {} swap update? -> h
-	h finish? -> result
-	h release
-	result
+	Sha512 {} swap update? -> H
+	H finish? -> Result
+	H release
+	Result
 }
 
 /// Calculate SHA-512 hash of raw bytes.
@@ -433,122 +433,122 @@ pub fn sha512(s:str -- hash:str)! {
 /// @param length i64 Length of buffer in bytes
 /// @return hash str 128-character hex string
 pub def sha512_bytes(buf:ptr length:i64 -- hash:str)! {
-	Sha512H0 -> hh0
-	Sha512H1 -> hh1
-	Sha512H2 -> hh2
-	Sha512H3 -> hh3
-	Sha512H4 -> hh4
-	Sha512H5 -> hh5
-	Sha512H6 -> hh6
-	Sha512H7 -> hh7
+	Sha512H0 -> Hh0
+	Sha512H1 -> Hh1
+	Sha512H2 -> Hh2
+	Sha512H3 -> Hh3
+	Sha512H4 -> Hh4
+	Sha512H5 -> Hh5
+	Sha512H6 -> Hh6
+	Sha512H7 -> Hh7
 
-	128 mem::alloc? -> block
-	defer { block mem::free }
-	sha512_make_k -> k
-	defer { k mem::free }
-	640 mem::alloc? -> w
-	defer { w mem::free }
-	0 -> buflen
-	0 -> total
+	128 mem::alloc? -> Block
+	defer { Block mem::free }
+	sha512_make_k -> K
+	defer { K mem::free }
+	640 mem::alloc? -> W
+	defer { W mem::free }
+	0 -> BufLen
+	0 -> Total
 
-	0 -> i
+	0 -> I
 	loop {
-		i length >= if { break }
+		I length >= if { break }
 
-		buf i mem::get_byte block buflen mem::set_byte
-		buflen 1 + -> buflen
-		total 1 + -> total
+		buf I mem::get_byte Block BufLen mem::set_byte
+		BufLen 1 + -> BufLen
+		Total 1 + -> Total
 
-		buflen 128 == if {
-			hh0 hh1 hh2 hh3 hh4 hh5 hh6 hh7 block k w sha512_process_block
-			-> hh7 -> hh6 -> hh5 -> hh4 -> hh3 -> hh2 -> hh1 -> hh0
-			0 -> buflen
+		BufLen 128 == if {
+			Hh0 Hh1 Hh2 Hh3 Hh4 Hh5 Hh6 Hh7 Block K W sha512_process_block
+			-> Hh7 -> Hh6 -> Hh5 -> Hh4 -> Hh3 -> Hh2 -> Hh1 -> Hh0
+			0 -> BufLen
 		}
 
-		i 1 + -> i
+		I 1 + -> I
 	}
 
 	// Pad
-	128 block buflen mem::set_byte
-	buflen 1 + -> buflen
+	128 Block BufLen mem::set_byte
+	BufLen 1 + -> BufLen
 
-	buflen 112 > if {
+	BufLen 112 > if {
 		loop {
-			buflen 128 >= if { break }
-			0 block buflen mem::set_byte
-			buflen 1 + -> buflen
+			BufLen 128 >= if { break }
+			0 Block BufLen mem::set_byte
+			BufLen 1 + -> BufLen
 		}
-		hh0 hh1 hh2 hh3 hh4 hh5 hh6 hh7 block k w sha512_process_block
-		-> hh7 -> hh6 -> hh5 -> hh4 -> hh3 -> hh2 -> hh1 -> hh0
-		0 -> buflen
+		Hh0 Hh1 Hh2 Hh3 Hh4 Hh5 Hh6 Hh7 Block K W sha512_process_block
+		-> Hh7 -> Hh6 -> Hh5 -> Hh4 -> Hh3 -> Hh2 -> Hh1 -> Hh0
+		0 -> BufLen
 	}
 
 	loop {
-		buflen 112 >= if { break }
-		0 block buflen mem::set_byte
-		buflen 1 + -> buflen
+		BufLen 112 >= if { break }
+		0 Block BufLen mem::set_byte
+		BufLen 1 + -> BufLen
 	}
 
-	total 8 * -> bitlen
-	block 112 0 sha512_write_u64_be
-	block 120 bitlen sha512_write_u64_be
+	Total 8 * -> BitLen
+	Block 112 0 sha512_write_u64_be
+	Block 120 BitLen sha512_write_u64_be
 
-	hh0 hh1 hh2 hh3 hh4 hh5 hh6 hh7 block k w sha512_process_block
-	-> hh7 -> hh6 -> hh5 -> hh4 -> hh3 -> hh2 -> hh1 -> hh0
+	Hh0 Hh1 Hh2 Hh3 Hh4 Hh5 Hh6 Hh7 Block K W sha512_process_block
+	-> Hh7 -> Hh6 -> Hh5 -> Hh4 -> Hh3 -> Hh2 -> Hh1 -> Hh0
 
-	128 mem::alloc? -> out
-	0 -> pos
+	128 mem::alloc? -> Out
+	0 -> Pos
 
 	0 16 1 for j {
-		hh0 60 j 4 * - bits::shr 15 bits::and -> nibble
-		nibble 10 < if { 48 nibble + } else { 87 nibble + }
-		out pos mem::set_byte
-		pos 1 + -> pos
+		Hh0 60 j 4 * - bits::shr 15 bits::and -> Nibble
+		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
+		Out Pos mem::set_byte
+		Pos 1 + -> Pos
 	}
 	0 16 1 for j {
-		hh1 60 j 4 * - bits::shr 15 bits::and -> nibble
-		nibble 10 < if { 48 nibble + } else { 87 nibble + }
-		out pos mem::set_byte
-		pos 1 + -> pos
+		Hh1 60 j 4 * - bits::shr 15 bits::and -> Nibble
+		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
+		Out Pos mem::set_byte
+		Pos 1 + -> Pos
 	}
 	0 16 1 for j {
-		hh2 60 j 4 * - bits::shr 15 bits::and -> nibble
-		nibble 10 < if { 48 nibble + } else { 87 nibble + }
-		out pos mem::set_byte
-		pos 1 + -> pos
+		Hh2 60 j 4 * - bits::shr 15 bits::and -> Nibble
+		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
+		Out Pos mem::set_byte
+		Pos 1 + -> Pos
 	}
 	0 16 1 for j {
-		hh3 60 j 4 * - bits::shr 15 bits::and -> nibble
-		nibble 10 < if { 48 nibble + } else { 87 nibble + }
-		out pos mem::set_byte
-		pos 1 + -> pos
+		Hh3 60 j 4 * - bits::shr 15 bits::and -> Nibble
+		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
+		Out Pos mem::set_byte
+		Pos 1 + -> Pos
 	}
 	0 16 1 for j {
-		hh4 60 j 4 * - bits::shr 15 bits::and -> nibble
-		nibble 10 < if { 48 nibble + } else { 87 nibble + }
-		out pos mem::set_byte
-		pos 1 + -> pos
+		Hh4 60 j 4 * - bits::shr 15 bits::and -> Nibble
+		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
+		Out Pos mem::set_byte
+		Pos 1 + -> Pos
 	}
 	0 16 1 for j {
-		hh5 60 j 4 * - bits::shr 15 bits::and -> nibble
-		nibble 10 < if { 48 nibble + } else { 87 nibble + }
-		out pos mem::set_byte
-		pos 1 + -> pos
+		Hh5 60 j 4 * - bits::shr 15 bits::and -> Nibble
+		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
+		Out Pos mem::set_byte
+		Pos 1 + -> Pos
 	}
 	0 16 1 for j {
-		hh6 60 j 4 * - bits::shr 15 bits::and -> nibble
-		nibble 10 < if { 48 nibble + } else { 87 nibble + }
-		out pos mem::set_byte
-		pos 1 + -> pos
+		Hh6 60 j 4 * - bits::shr 15 bits::and -> Nibble
+		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
+		Out Pos mem::set_byte
+		Pos 1 + -> Pos
 	}
 	0 16 1 for j {
-		hh7 60 j 4 * - bits::shr 15 bits::and -> nibble
-		nibble 10 < if { 48 nibble + } else { 87 nibble + }
-		out pos mem::set_byte
-		pos 1 + -> pos
+		Hh7 60 j 4 * - bits::shr 15 bits::and -> Nibble
+		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
+		Out Pos mem::set_byte
+		Pos 1 + -> Pos
 	}
 
-	out 128 mem::to_string -> result
-	out mem::free
-	result
+	Out 128 mem::to_string -> Result
+	Out mem::free
+	Result
 }

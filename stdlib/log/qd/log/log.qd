@@ -107,12 +107,12 @@ pub struct Logger {
 /// @return logger Logger New logger handle
 /// @example log::new! -> Log
 pub fn new( -- logger:Logger)! {
-	log::raw_new -> h
-	h 0 == if {
+	log::raw_new -> H
+	H 0 == if {
 		"failed to create logger" ErrAlloc panic
 	}
 	Logger {
-		handle = h
+		handle = H
 	}
 }
 
@@ -169,9 +169,9 @@ pub fn (logger:Logger) disable_stdout() {
 /// @error ErrFile Failed to open file
 /// @example Log "/var/log/app.log" log::add_file!
 pub fn (logger:Logger) add_file(path:str -- )! {
-	logger <<handle log::raw_add_file -> err
-	err 0 != if {
-		"failed to open log file" err panic
+	logger <<handle log::raw_add_file -> ErrCode
+	ErrCode 0 != if {
+		"failed to open log file" ErrCode panic
 	}
 }
 
@@ -184,9 +184,9 @@ pub fn (logger:Logger) add_file(path:str -- )! {
 /// @error ErrFile Failed to open file
 /// @example Log "/var/log/app.log" log::RotateDaily 0 7 log::add_file_rotate!
 pub def (logger:Logger) add_file_rotate(path:str mode:i64 max_size:i64 max_files:i64 -- )! {
-	max_files max_size mode path logger <<handle log::raw_add_file_rotate -> err
-	err 0 != if {
-		"failed to open log file" err panic
+	max_files max_size mode path logger <<handle log::raw_add_file_rotate -> ErrCode
+	ErrCode 0 != if {
+		"failed to open log file" ErrCode panic
 	}
 }
 

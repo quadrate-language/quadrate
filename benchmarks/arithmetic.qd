@@ -3,11 +3,11 @@ use time
 
 // Benchmark: tight arithmetic loop
 def benchmark_arithmetic(iterations:i64 -- result:i64) {
-	0 -> sum
+	0 -> Sum
 	0 iterations 1 for it {
-		sum it + it * 3 + 7 % -> sum
+		Sum it + it * 3 + 7 % -> Sum
 	}
-	sum
+	Sum
 }
 
 // Benchmark: recursive fibonacci
@@ -25,37 +25,37 @@ fn main() {
 	"=== Quadrate Benchmarks ===\n" fmt::printf
 
 	// Benchmark 1: Arithmetic loop (10 million iterations)
-	10000000 -> iterations
-	iterations benchmark_arithmetic drop // warmup
-	9999999999 -> best
-	0 -> result
+	10000000 -> Iterations
+	Iterations benchmark_arithmetic drop // warmup
+	9999999999 -> Best
+	0 -> Result
 	0 3 1 for run {
-		time::now -> start
-		iterations benchmark_arithmetic -> r
-		time::now start - -> elapsed
-		elapsed best < if {
-			elapsed -> best
-			r -> result
+		time::now -> Start
+		Iterations benchmark_arithmetic -> R
+		time::now Start - -> Elapsed
+		Elapsed Best < if {
+			Elapsed -> Best
+			R -> Result
 		}
 	}
-	iterations "Arithmetic loop (%d iterations):\n" fmt::printf
-	best 1000000 / "  Time: %d ms\n" fmt::printf
-	result "  Result: %d\n" fmt::printf
+	Iterations "Arithmetic loop (%d iterations):\n" fmt::printf
+	Best 1000000 / "  Time: %d ms\n" fmt::printf
+	Result "  Result: %d\n" fmt::printf
 
 	// Benchmark 2: Recursive fibonacci
-	35 -> n
-	n fib drop // warmup
-	9999999999 -> best
+	35 -> N
+	N fib drop // warmup
+	9999999999 -> Best
 	0 3 1 for run {
-		time::now -> start
-		n fib -> r
-		time::now start - -> elapsed
-		elapsed best < if {
-			elapsed -> best
-			r -> result
+		time::now -> Start
+		N fib -> R
+		time::now Start - -> Elapsed
+		Elapsed Best < if {
+			Elapsed -> Best
+			R -> Result
 		}
 	}
-	n "Fibonacci (n=%d):\n" fmt::printf
-	best 1000000 / "  Time: %d ms\n" fmt::printf
-	result "  Result: %d\n" fmt::printf
+	N "Fibonacci (n=%d):\n" fmt::printf
+	Best 1000000 / "  Time: %d ms\n" fmt::printf
+	Result "  Result: %d\n" fmt::printf
 }

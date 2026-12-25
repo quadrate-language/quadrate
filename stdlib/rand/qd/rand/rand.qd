@@ -30,13 +30,13 @@ pub struct Rng {
 /// @return rng Rng New random number generator
 /// @example rand::new -> Gen
 pub fn new( -- rng:Rng) {
-	time::now -> seed
+	time::now -> Seed
 	// Ensure non-zero seed
-	seed 0 == if {
-		1 -> seed
+	Seed 0 == if {
+		1 -> Seed
 	}
 	Rng {
-		state = seed
+		state = Seed
 	}
 }
 
@@ -55,13 +55,13 @@ pub fn secure_i64( -- n:i64) {
 /// @return rng Rng New random number generator
 /// @example rand::secure -> Gen
 pub fn secure( -- rng:Rng) {
-	os::urandom! -> seed
+	os::urandom! -> Seed
 	// Ensure non-zero seed
-	seed 0 == if {
-		1 -> seed
+	Seed 0 == if {
+		1 -> Seed
 	}
 	Rng {
-		state = seed
+		state = Seed
 	}
 }
 
@@ -81,20 +81,20 @@ pub fn with_seed(seed:i64 -- rng:Rng) {
 /// @return n i64 Random 64-bit integer
 /// @example Gen rand::next -> Gen N
 pub fn (rng:Rng) next( -- rng2:Rng n:i64) {
-	rng <<state -> x
+	rng <<state -> X
 
 	// xorshift64*
-	x x 12 bits::shl bits::xor -> x
-	x x 25 bits::shr bits::xor -> x
-	x x 27 bits::shl bits::xor -> x
+	X X 12 bits::shl bits::xor -> X
+	X X 25 bits::shr bits::xor -> X
+	X X 27 bits::shl bits::xor -> X
 
 	// Return new state (rng) first, then random number (n) on top
-	x 2685821657736338717 * -> result
+	X 2685821657736338717 * -> Result
 	Rng {
-		state = x
-	} -> newrng
-	newrng
-	result
+		state = X
+	} -> NewRng
+	NewRng
+	Result
 }
 
 /// Absolute value of a raw draw. The smallest i64 has no positive counterpart:
@@ -120,9 +120,9 @@ pub def (rng:Rng) int(max:i64 -- rng2:Rng n:i64) {
 	max 1 < if {
 		rng 0
 	} else {
-		rng next -> raw -> newrng
-		raw non_negative max % -> result
-		newrng result
+		rng next -> Raw -> NewRng
+		Raw non_negative max % -> Result
+		NewRng Result
 	}
 }
 
@@ -133,11 +133,11 @@ pub def (rng:Rng) int(max:i64 -- rng2:Rng n:i64) {
 /// @return n i64 Random integer in [min, max)
 /// @example Gen 10 20 rand::range -> Gen N
 pub def (rng:Rng) range(min:i64 max:i64 -- rng2:Rng n:i64) {
-	max min - -> diff
-	rng diff int -> n -> newrng
-	n min + -> result
-	newrng
-	result
+	max min - -> Diff
+	rng Diff int -> N -> NewRng
+	N min + -> Result
+	NewRng
+	Result
 }
 
 /// Generate random boolean.
@@ -153,16 +153,16 @@ pub fn (rng:Rng) boolean( -- rng2:Rng b:i64) {
 /// @return f f64 Random float in [0.0, 1.0)
 /// @example Gen rand::float -> Gen F
 pub fn (rng:Rng) float( -- rng2:Rng f:f64) {
-	rng next -> raw -> newrng
-	raw non_negative -> pos
+	rng next -> Raw -> NewRng
+	Raw non_negative -> Pos
 	// From 2^63 - 512 up, the cast rounds to 2^63 and the result would be 1.0.
 	// Use the largest f64 below 2^63 instead; no other draw is affected.
-	pos 9223372036854774784 > if {
-		9223372036854774784 -> pos
+	Pos 9223372036854774784 > if {
+		9223372036854774784 -> Pos
 	}
-	pos cast<f64> 9223372036854775808.0 / -> result
-	newrng
-	result
+	Pos cast<f64> 9223372036854775808.0 / -> Result
+	NewRng
+	Result
 }
 
 /// Generate random f64 in range [min, max).
@@ -172,14 +172,14 @@ pub fn (rng:Rng) float( -- rng2:Rng f:f64) {
 /// @return f f64 Random float in [min, max)
 /// @example Gen 0.0 10.0 rand::float_range -> Gen F
 pub def (rng:Rng) float_range(min:f64 max:f64 -- rng2:Rng f:f64) {
-	rng float -> f -> newrng
-	max min - f * min + -> result
+	rng float -> F -> NewRng
+	max min - F * min + -> Result
 	// The sum can round up to max. Return min instead, which is always in range.
-	min max < result max >= and if {
-		min -> result
+	min max < Result max >= and if {
+		min -> Result
 	}
-	newrng
-	result
+	NewRng
+	Result
 }
 
 /// Shuffle array in place using Fisher-Yates algorithm.
@@ -189,19 +189,19 @@ pub def (rng:Rng) float_range(min:f64 max:f64 -- rng2:Rng f:f64) {
 /// @example Gen Arr Len rand::shuffle -> Gen
 pub def (rng:Rng) shuffle(arr:ptr len:i64 -- rng2:Rng) {
 	len 1 > if {
-		len 1 - -> i
+		len 1 - -> I
 		loop {
-			i 0 <= if { break }
+			I 0 <= if { break }
 
-			// Pick random index from 0 to i (inclusive)
-			rng i 1 + int -> j -> rng
+			// Pick random index from 0 to I (inclusive)
+			rng I 1 + int -> J -> rng
 
-			// Swap arr[i] and arr[j]
-			arr i 8 * mem::get_i64 -> tmp
-			arr j 8 * mem::get_i64 arr i 8 * mem::set_i64
-			tmp arr j 8 * mem::set_i64
+			// Swap arr[I] and arr[J]
+			arr I 8 * mem::get_i64 -> Tmp
+			arr J 8 * mem::get_i64 arr I 8 * mem::set_i64
+			Tmp arr J 8 * mem::set_i64
 
-			i 1 - -> i
+			I 1 - -> I
 		}
 	}
 
@@ -215,11 +215,11 @@ pub def (rng:Rng) shuffle(arr:ptr len:i64 -- rng2:Rng) {
 /// @return val i64 Random element from array
 /// @example Gen Arr Len rand::choice -> Gen Val
 pub def (rng:Rng) choice(arr:ptr len:i64 -- rng2:Rng val:i64) {
-	rng len int -> idx -> newrng
-	arr idx 8 * mem::get_i64 -> result
+	rng len int -> Idx -> NewRng
+	arr Idx 8 * mem::get_i64 -> Result
 
-	newrng
-	result
+	NewRng
+	Result
 }
 
 /// Generate random f64 from standard normal distribution (mean=0, stddev=1).
@@ -229,22 +229,22 @@ pub def (rng:Rng) choice(arr:ptr len:i64 -- rng2:Rng val:i64) {
 /// @example Gen rand::normal -> Gen N
 pub fn (rng:Rng) normal( -- rng2:Rng n:f64) {
 	// Box-Muller transform: generate two uniform randoms, produce one normal
-	rng float -> u1 -> rng
-	rng float -> u2 -> rng
+	rng float -> U1 -> rng
+	rng float -> U2 -> rng
 
-	// Avoid log(0) by ensuring u1 > 0
-	u1 0.0000001 < if {
-		0.0000001 -> u1
+	// Avoid log(0) by ensuring U1 > 0
+	U1 0.0000001 < if {
+		0.0000001 -> U1
 	}
 
-	// Box-Muller formula: sqrt(-2*ln(u1)) * cos(2*pi*u2)
-	// Note: -2*ln(u1) = 2*ln(1/u1) but we use -2*ln(u1) directly
-	u1 math::ln -2.0 * math::sqrt -> r
-	u2 6.283185307179586 * math::cos -> theta
-	r theta * -> result
+	// Box-Muller formula: sqrt(-2*ln(U1)) * cos(2*pi*U2)
+	// Note: -2*ln(U1) = 2*ln(1/U1) but we use -2*ln(U1) directly
+	U1 math::ln -2.0 * math::sqrt -> R
+	U2 6.283185307179586 * math::cos -> Theta
+	R Theta * -> Result
 
 	rng
-	result
+	Result
 }
 
 /// Generate random f64 from normal distribution with given mean and stddev.
@@ -254,11 +254,11 @@ pub fn (rng:Rng) normal( -- rng2:Rng n:f64) {
 /// @return n f64 Random value from N(mean, stddev)
 /// @example Gen 100.0 15.0 rand::normal_params -> Gen N
 pub def (rng:Rng) normal_params(mean:f64 stddev:f64 -- rng2:Rng n:f64) {
-	rng normal -> z -> rng
-	z stddev * mean + -> result
+	rng normal -> Z -> rng
+	Z stddev * mean + -> Result
 
 	rng
-	result
+	Result
 }
 
 /// Generate random f64 from exponential distribution.
@@ -267,19 +267,19 @@ pub def (rng:Rng) normal_params(mean:f64 stddev:f64 -- rng2:Rng n:f64) {
 /// @return n f64 Random value from Exp(lambda)
 /// @example Gen 1.0 rand::exponential -> Gen N
 pub def (rng:Rng) exponential(lambda:f64 -- rng2:Rng n:f64) {
-	rng float -> u -> rng
+	rng float -> U -> rng
 
 	// Avoid log(0)
-	u 0.0000001 < if {
-		0.0000001 -> u
+	U 0.0000001 < if {
+		0.0000001 -> U
 	}
 
-	// Inverse transform: -ln(u) / lambda
-	// ln(u) is negative for u in (0,1), so -ln(u) is positive
-	u math::ln -1.0 * lambda / -> result
+	// Inverse transform: -ln(U) / lambda
+	// ln(U) is negative for U in (0,1), so -ln(U) is positive
+	U math::ln -1.0 * lambda / -> Result
 
 	rng
-	result
+	Result
 }
 
 /// Pick n random elements from array without replacement.
@@ -299,37 +299,37 @@ pub def (rng:Rng) sample(src:ptr src_len:i64 dst:ptr n:i64 -- rng2:Rng) {
 		}
 
 		// Copy source to temp array for shuffling (we don't modify original)
-		src_len 8 * mem::alloc! -> temp
+		src_len 8 * mem::alloc! -> Temp
 
 		// Copy all elements to temp
-		0 -> i
+		0 -> I
 		loop {
-			i src_len >= if { break }
-			src i 8 * mem::get_i64 temp i 8 * mem::set_i64
-			i 1 + -> i
+			I src_len >= if { break }
+			src I 8 * mem::get_i64 Temp I 8 * mem::set_i64
+			I 1 + -> I
 		}
 
 		// Partial Fisher-Yates: shuffle first n elements
-		0 -> i
+		0 -> I
 		loop {
-			i n >= if { break }
-			// Pick random index from i to src_len-1
-			rng src_len i - int -> j -> rng
-			j i + -> j
+			I n >= if { break }
+			// Pick random index from I to src_len-1
+			rng src_len I - int -> J -> rng
+			J I + -> J
 
-			// Swap temp[i] and temp[j]
-			temp i 8 * mem::get_i64 -> tmp_i
-			temp j 8 * mem::get_i64 -> tmp_j
-			tmp_j temp i 8 * mem::set_i64
-			tmp_i temp j 8 * mem::set_i64
+			// Swap Temp[I] and Temp[J]
+			Temp I 8 * mem::get_i64 -> TmpI
+			Temp J 8 * mem::get_i64 -> TmpJ
+			TmpJ Temp I 8 * mem::set_i64
+			TmpI Temp J 8 * mem::set_i64
 
 			// Copy to destination
-			tmp_j dst i 8 * mem::set_i64
+			TmpJ dst I 8 * mem::set_i64
 
-			i 1 + -> i
+			I 1 + -> I
 		}
 
-		temp mem::free
+		Temp mem::free
 		rng
 	}
 }

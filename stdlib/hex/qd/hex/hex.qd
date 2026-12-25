@@ -37,21 +37,21 @@ fn nibble_char(n:i64 letter:i64 -- c:i64) {
 // Encode with `letter` as the digit for 10, so uppercase or lowercase
 def encode_with(s:str letter:i64 -- hex:str) {
 	// Bytes, not characters: "é" is two bytes in UTF-8, so C3A9
-	s strings::byte_len -> slen
-	s strings::data -> bytes
+	s strings::byte_len -> SLen
+	s strings::data -> Bytes
 
-	slen 0 == if {
+	SLen 0 == if {
 		""
 	} else {
-		slen 2 * mem::alloc! -> out
-		0 slen 1 for i {
-			bytes i mem::get_byte -> byte
-			byte 4 bits::shr 15 bits::and letter nibble_char out i 2 * mem::set_byte
-			byte 15 bits::and letter nibble_char out i 2 * 1 + mem::set_byte
+		SLen 2 * mem::alloc! -> Out
+		0 SLen 1 for i {
+			Bytes i mem::get_byte -> Byte
+			Byte 4 bits::shr 15 bits::and letter nibble_char Out i 2 * mem::set_byte
+			Byte 15 bits::and letter nibble_char Out i 2 * 1 + mem::set_byte
 		}
-		out slen 2 * mem::to_string -> result
-		out mem::free
-		result
+		Out SLen 2 * mem::to_string -> Result
+		Out mem::free
+		Result
 	}
 }
 
@@ -62,36 +62,36 @@ def encode_with(s:str letter:i64 -- hex:str) {
 /// @return s str Decoded string
 /// @example "48656C6C6F" hex::decode -> "Hello"
 pub def decode(hex:str -- s:str) {
-	hex len -> hlen
+	hex len -> HLen
 
-	hlen 0 == if {
+	HLen 0 == if {
 		""
 	} else {
 		// Output is at most half the input length
-		hlen 2 / 1 + mem::alloc! -> out
-		0 -> i
-		0 -> o
+		HLen 2 / 1 + mem::alloc! -> Out
+		0 -> I
+		0 -> O
 
 		loop {
-			i 1 + hlen >= if {
+			I 1 + HLen >= if {
 				break
 			}
 
-			hex i strings::char_at unicode::hex_digit_value -> high
-			hex i 1 + strings::char_at unicode::hex_digit_value -> low
+			hex I strings::char_at unicode::hex_digit_value -> High
+			hex I 1 + strings::char_at unicode::hex_digit_value -> Low
 
-			high -1 != low -1 != and if {
-				high 4 bits::shl low bits::or -> byte
-				byte out o mem::set_byte
-				o 1 + -> o
+			High -1 != Low -1 != and if {
+				High 4 bits::shl Low bits::or -> Byte
+				Byte Out O mem::set_byte
+				O 1 + -> O
 			}
 
-			i 2 + -> i
+			I 2 + -> I
 		}
 
-		out o mem::to_string -> result
-		out mem::free
-		result
+		Out O mem::to_string -> Result
+		Out mem::free
+		Result
 	}
 }
 
@@ -101,12 +101,12 @@ pub def decode(hex:str -- s:str) {
 /// @example 65 hex::encode_byte -> "41"
 pub def encode_byte(b:i64 -- hex:str) {
 	b 255 bits::and -> b  // Clamp to byte range
-	2 mem::alloc! -> out
-	b 4 bits::shr unicode::A nibble_char out 0 mem::set_byte
-	b 15 bits::and unicode::A nibble_char out 1 mem::set_byte
-	out 2 mem::to_string -> result
-	out mem::free
-	result
+	2 mem::alloc! -> Out
+	b 4 bits::shr unicode::A nibble_char Out 0 mem::set_byte
+	b 15 bits::and unicode::A nibble_char Out 1 mem::set_byte
+	Out 2 mem::to_string -> Result
+	Out mem::free
+	Result
 }
 
 /// Decode a 2-character hex string to a byte value.
@@ -118,13 +118,13 @@ pub def decode_byte(hex:str -- b:i64) {
 	hex len 2 != if {
 		-1
 	} else {
-		hex 0 strings::char_at unicode::hex_digit_value -> high
-		hex 1 strings::char_at unicode::hex_digit_value -> low
+		hex 0 strings::char_at unicode::hex_digit_value -> High
+		hex 1 strings::char_at unicode::hex_digit_value -> Low
 
-		high -1 == low -1 == or if {
+		High -1 == Low -1 == or if {
 			-1
 		} else {
-			high 4 bits::shl low bits::or
+			High 4 bits::shl Low bits::or
 		}
 	}
 }
@@ -146,11 +146,11 @@ pub fn is_valid(hex:str -- valid:i64) {
 /// @return len i64 Decoded length in bytes, or -1 if invalid
 /// @example "48656C6C6F" hex::decoded_len -> 5
 pub fn decoded_len(hex:str -- len:i64) {
-	len -> hlen
-	hlen 2 % 0 != if {
+	len -> HLen
+	HLen 2 % 0 != if {
 		-1
 	} else {
-		hlen 2 /
+		HLen 2 /
 	}
 }
 

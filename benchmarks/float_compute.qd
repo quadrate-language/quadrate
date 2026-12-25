@@ -4,154 +4,154 @@ use time
 
 // Basel problem: sum of 1/i^2 for i=1..n
 def sum_inv_squares(n:i64 -- result:f64) {
-	0.0 -> sum
+	0.0 -> Sum
 	1 n 1 for i {
-		i cast<f64> -> fi
-		sum 1.0 fi fi * / + -> sum
+		i cast<f64> -> Fi
+		Sum 1.0 Fi Fi * / + -> Sum
 	}
-	sum
+	Sum
 }
 
 // Leibniz formula for pi: pi/4 = 1 - 1/3 + 1/5 - 1/7 + ...
 def leibniz_pi(n:i64 -- result:f64) {
-	0.0 -> sum
-	1.0 -> sign
+	0.0 -> Sum
+	1.0 -> Sign
 	1 n 1 for i {
-		i 2 * 1 - cast<f64> -> denom
-		sum sign denom / + -> sum
-		sign neg -> sign
+		i 2 * 1 - cast<f64> -> Denom
+		Sum Sign Denom / + -> Sum
+		Sign neg -> Sign
 	}
-	sum 4.0 *
+	Sum 4.0 *
 }
 
 // Mandelbrot escape iteration
 def mandelbrot_iter(cr:f64 ci:f64 max_iter:i64 -- iters:i64) {
-	0.0 -> zr
-	0.0 -> zi
-	max_iter -> result
+	0.0 -> Zr
+	0.0 -> Zi
+	max_iter -> Result
 	0 max_iter 1 for i {
-		zr zr * zi zi * - cr + -> tr
-		2.0 zr * zi * ci + -> zi
-		tr -> zr
-		zr zr * zi zi * + 4.0 > if {
-			i -> result
+		Zr Zr * Zi Zi * - cr + -> Tr
+		2.0 Zr * Zi * ci + -> Zi
+		Tr -> Zr
+		Zr Zr * Zi Zi * + 4.0 > if {
+			i -> Result
 			break
 		}
 	}
-	result
+	Result
 }
 
 // Euclidean distance using math::sqrt
 def distance(x1:f64 y1:f64 x2:f64 y2:f64 -- d:f64) {
-	x2 x1 - -> dx
-	y2 y1 - -> dy
-	dx dx * dy dy * + math::sqrt
+	x2 x1 - -> Dx
+	y2 y1 - -> Dy
+	Dx Dx * Dy Dy * + math::sqrt
 }
 
 // Sum of distances over n iterations
 def distance_sum(n:i64 -- result:f64) {
-	0.0 -> sum
+	0.0 -> Sum
 	0 n 1 for i {
-		i cast<f64> 0.001 * -> x
-		x 0.0 0.0 x distance sum + -> sum
+		i cast<f64> 0.001 * -> X
+		X 0.0 0.0 X distance Sum + -> Sum
 	}
-	sum
+	Sum
 }
 
-// Sum of sin(x) + cos(x) for x = 0..n*0.001
+// Sum of sin(X) + cos(X) for X = 0..n*0.001
 def trig_sum(n:i64 -- result:f64) {
-	0.0 -> sum
+	0.0 -> Sum
 	0 n 1 for i {
-		i cast<f64> 0.001 * -> x
-		x math::sin x math::cos + sum + -> sum
+		i cast<f64> 0.001 * -> X
+		X math::sin X math::cos + Sum + -> Sum
 	}
-	sum
+	Sum
 }
 
 fn main() {
 	"=== Quadrate Float Benchmarks ===\n" fmt::printf
 
 	// Benchmark 1: Basel problem
-	10000000 -> n
-	n sum_inv_squares drop // warmup
-	9999999999 -> best
-	0.0 -> result_f
+	10000000 -> N
+	N sum_inv_squares drop // warmup
+	9999999999 -> Best
+	0.0 -> ResultF
 	0 3 1 for run {
-		time::now -> start
-		n sum_inv_squares -> r
-		time::now start - -> elapsed
-		elapsed best < if { elapsed -> best  r -> result_f }
+		time::now -> Start
+		N sum_inv_squares -> R
+		time::now Start - -> Elapsed
+		Elapsed Best < if { Elapsed -> Best  R -> ResultF }
 	}
-	n "Basel sum(1/i^2, 1..%d):\n" fmt::printf
-	best 1000000 / "  Time: %d ms\n" fmt::printf
-	result_f "  Result: %.10f\n" fmt::printf
+	N "Basel sum(1/i^2, 1..%d):\n" fmt::printf
+	Best 1000000 / "  Time: %d ms\n" fmt::printf
+	ResultF "  Result: %.10f\n" fmt::printf
 
 	// Benchmark 2: Leibniz pi
-	10000000 -> n
-	n leibniz_pi drop // warmup
-	9999999999 -> best
+	10000000 -> N
+	N leibniz_pi drop // warmup
+	9999999999 -> Best
 	0 3 1 for run {
-		time::now -> start
-		n leibniz_pi -> r
-		time::now start - -> elapsed
-		elapsed best < if { elapsed -> best  r -> result_f }
+		time::now -> Start
+		N leibniz_pi -> R
+		time::now Start - -> Elapsed
+		Elapsed Best < if { Elapsed -> Best  R -> ResultF }
 	}
-	n "Leibniz pi(%d terms):\n" fmt::printf
-	best 1000000 / "  Time: %d ms\n" fmt::printf
-	result_f "  Result: %.10f\n" fmt::printf
+	N "Leibniz pi(%d terms):\n" fmt::printf
+	Best 1000000 / "  Time: %d ms\n" fmt::printf
+	ResultF "  Result: %.10f\n" fmt::printf
 
 	// Benchmark 3: Mandelbrot grid
-	200 -> size
+	200 -> Size
 	// warmup
-	0 -> tmp
-	0 size 1 for y { 0 size 1 for x {
-		x cast<f64> 100.0 - 50.0 / -> cr
-		y cast<f64> 100.0 - 50.0 / -> ci
-		cr ci 100 mandelbrot_iter tmp + -> tmp
+	0 -> Tmp
+	0 Size 1 for y { 0 Size 1 for x {
+		x cast<f64> 100.0 - 50.0 / -> Cr
+		y cast<f64> 100.0 - 50.0 / -> Ci
+		Cr Ci 100 mandelbrot_iter Tmp + -> Tmp
 	} }
 	// best of 3
-	9999999999 -> best
-	0 -> total
+	9999999999 -> Best
+	0 -> Total
 	0 3 1 for run {
-		time::now -> start
-		0 -> t
-		0 size 1 for y { 0 size 1 for x {
-			x cast<f64> 100.0 - 50.0 / -> cr
-			y cast<f64> 100.0 - 50.0 / -> ci
-			cr ci 100 mandelbrot_iter t + -> t
+		time::now -> Start
+		0 -> T
+		0 Size 1 for y { 0 Size 1 for x {
+			x cast<f64> 100.0 - 50.0 / -> Cr
+			y cast<f64> 100.0 - 50.0 / -> Ci
+			Cr Ci 100 mandelbrot_iter T + -> T
 		} }
-		time::now start - -> elapsed
-		elapsed best < if { elapsed -> best  t -> total }
+		time::now Start - -> Elapsed
+		Elapsed Best < if { Elapsed -> Best  T -> Total }
 	}
-	size size "Mandelbrot %dx%d:\n" fmt::printf
-	best 1000000 / "  Time: %d ms\n" fmt::printf
-	total "  Result: %d\n" fmt::printf
+	Size Size "Mandelbrot %dx%d:\n" fmt::printf
+	Best 1000000 / "  Time: %d ms\n" fmt::printf
+	Total "  Result: %d\n" fmt::printf
 
 	// Benchmark 4: Distance computation (uses math::sqrt)
-	10000000 -> n
-	n distance_sum drop // warmup
-	9999999999 -> best
+	10000000 -> N
+	N distance_sum drop // warmup
+	9999999999 -> Best
 	0 3 1 for run {
-		time::now -> start
-		n distance_sum -> r
-		time::now start - -> elapsed
-		elapsed best < if { elapsed -> best  r -> result_f }
+		time::now -> Start
+		N distance_sum -> R
+		time::now Start - -> Elapsed
+		Elapsed Best < if { Elapsed -> Best  R -> ResultF }
 	}
-	n "Distance (%d iterations):\n" fmt::printf
-	best 1000000 / "  Time: %d ms\n" fmt::printf
-	result_f "  Result: %.10f\n" fmt::printf
+	N "Distance (%d iterations):\n" fmt::printf
+	Best 1000000 / "  Time: %d ms\n" fmt::printf
+	ResultF "  Result: %.10f\n" fmt::printf
 
 	// Benchmark 5: Trig computation (uses math::sin, math::cos)
-	5000000 -> n
-	n trig_sum drop // warmup
-	9999999999 -> best
+	5000000 -> N
+	N trig_sum drop // warmup
+	9999999999 -> Best
 	0 3 1 for run {
-		time::now -> start
-		n trig_sum -> r
-		time::now start - -> elapsed
-		elapsed best < if { elapsed -> best  r -> result_f }
+		time::now -> Start
+		N trig_sum -> R
+		time::now Start - -> Elapsed
+		Elapsed Best < if { Elapsed -> Best  R -> ResultF }
 	}
-	n "Trig sum(%d):\n" fmt::printf
-	best 1000000 / "  Time: %d ms\n" fmt::printf
-	result_f "  Result: %.10f\n" fmt::printf
+	N "Trig sum(%d):\n" fmt::printf
+	Best 1000000 / "  Time: %d ms\n" fmt::printf
+	ResultF "  Result: %.10f\n" fmt::printf
 }

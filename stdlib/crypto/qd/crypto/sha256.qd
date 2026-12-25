@@ -51,72 +51,72 @@ pub struct Sha256 {
 
 // SHA-256 round constants
 fn sha256_make_k( -- k:ptr) {
-	512 mem::alloc! -> k
-	1116352408 k 0   mem::set_i64
-	1899447441 k 8   mem::set_i64
-	3049323471 k 16  mem::set_i64
-	3921009573 k 24  mem::set_i64
-	961987163 k 32  mem::set_i64
-	1508970993 k 40  mem::set_i64
-	2453635748 k 48  mem::set_i64
-	2870763221 k 56  mem::set_i64
-	3624381080 k 64  mem::set_i64
-	310598401 k 72  mem::set_i64
-	607225278 k 80  mem::set_i64
-	1426881987 k 88  mem::set_i64
-	1925078388 k 96  mem::set_i64
-	2162078206 k 104 mem::set_i64
-	2614888103 k 112 mem::set_i64
-	3248222580 k 120 mem::set_i64
-	3835390401 k 128 mem::set_i64
-	4022224774 k 136 mem::set_i64
-	264347078 k 144 mem::set_i64
-	604807628 k 152 mem::set_i64
-	770255983 k 160 mem::set_i64
-	1249150122 k 168 mem::set_i64
-	1555081692 k 176 mem::set_i64
-	1996064986 k 184 mem::set_i64
-	2554220882 k 192 mem::set_i64
-	2821834349 k 200 mem::set_i64
-	2952996808 k 208 mem::set_i64
-	3210313671 k 216 mem::set_i64
-	3336571891 k 224 mem::set_i64
-	3584528711 k 232 mem::set_i64
-	113926993 k 240 mem::set_i64
-	338241895 k 248 mem::set_i64
-	666307205 k 256 mem::set_i64
-	773529912 k 264 mem::set_i64
-	1294757372 k 272 mem::set_i64
-	1396182291 k 280 mem::set_i64
-	1695183700 k 288 mem::set_i64
-	1986661051 k 296 mem::set_i64
-	2177026350 k 304 mem::set_i64
-	2456956037 k 312 mem::set_i64
-	2730485921 k 320 mem::set_i64
-	2820302411 k 328 mem::set_i64
-	3259730800 k 336 mem::set_i64
-	3345764771 k 344 mem::set_i64
-	3516065817 k 352 mem::set_i64
-	3600352804 k 360 mem::set_i64
-	4094571909 k 368 mem::set_i64
-	275423344 k 376 mem::set_i64
-	430227734 k 384 mem::set_i64
-	506948616 k 392 mem::set_i64
-	659060556 k 400 mem::set_i64
-	883997877 k 408 mem::set_i64
-	958139571 k 416 mem::set_i64
-	1322822218 k 424 mem::set_i64
-	1537002063 k 432 mem::set_i64
-	1747873779 k 440 mem::set_i64
-	1955562222 k 448 mem::set_i64
-	2024104815 k 456 mem::set_i64
-	2227730452 k 464 mem::set_i64
-	2361852424 k 472 mem::set_i64
-	2428436474 k 480 mem::set_i64
-	2756734187 k 488 mem::set_i64
-	3204031479 k 496 mem::set_i64
-	3329325298 k 504 mem::set_i64
-	k
+	512 mem::alloc! -> K
+	1116352408 K 0   mem::set_i64
+	1899447441 K 8   mem::set_i64
+	3049323471 K 16  mem::set_i64
+	3921009573 K 24  mem::set_i64
+	961987163 K 32  mem::set_i64
+	1508970993 K 40  mem::set_i64
+	2453635748 K 48  mem::set_i64
+	2870763221 K 56  mem::set_i64
+	3624381080 K 64  mem::set_i64
+	310598401 K 72  mem::set_i64
+	607225278 K 80  mem::set_i64
+	1426881987 K 88  mem::set_i64
+	1925078388 K 96  mem::set_i64
+	2162078206 K 104 mem::set_i64
+	2614888103 K 112 mem::set_i64
+	3248222580 K 120 mem::set_i64
+	3835390401 K 128 mem::set_i64
+	4022224774 K 136 mem::set_i64
+	264347078 K 144 mem::set_i64
+	604807628 K 152 mem::set_i64
+	770255983 K 160 mem::set_i64
+	1249150122 K 168 mem::set_i64
+	1555081692 K 176 mem::set_i64
+	1996064986 K 184 mem::set_i64
+	2554220882 K 192 mem::set_i64
+	2821834349 K 200 mem::set_i64
+	2952996808 K 208 mem::set_i64
+	3210313671 K 216 mem::set_i64
+	3336571891 K 224 mem::set_i64
+	3584528711 K 232 mem::set_i64
+	113926993 K 240 mem::set_i64
+	338241895 K 248 mem::set_i64
+	666307205 K 256 mem::set_i64
+	773529912 K 264 mem::set_i64
+	1294757372 K 272 mem::set_i64
+	1396182291 K 280 mem::set_i64
+	1695183700 K 288 mem::set_i64
+	1986661051 K 296 mem::set_i64
+	2177026350 K 304 mem::set_i64
+	2456956037 K 312 mem::set_i64
+	2730485921 K 320 mem::set_i64
+	2820302411 K 328 mem::set_i64
+	3259730800 K 336 mem::set_i64
+	3345764771 K 344 mem::set_i64
+	3516065817 K 352 mem::set_i64
+	3600352804 K 360 mem::set_i64
+	4094571909 K 368 mem::set_i64
+	275423344 K 376 mem::set_i64
+	430227734 K 384 mem::set_i64
+	506948616 K 392 mem::set_i64
+	659060556 K 400 mem::set_i64
+	883997877 K 408 mem::set_i64
+	958139571 K 416 mem::set_i64
+	1322822218 K 424 mem::set_i64
+	1537002063 K 432 mem::set_i64
+	1747873779 K 440 mem::set_i64
+	1955562222 K 448 mem::set_i64
+	2024104815 K 456 mem::set_i64
+	2227730452 K 464 mem::set_i64
+	2361852424 K 472 mem::set_i64
+	2428436474 K 480 mem::set_i64
+	2756734187 K 488 mem::set_i64
+	3204031479 K 496 mem::set_i64
+	3329325298 K 504 mem::set_i64
+	K
 }
 
 def sha256_rotr32(x:i64 n:i64 -- result:i64) {
@@ -180,48 +180,48 @@ def sha256_process_block(hh0:i64 hh1:i64 hh2:i64 hh3:i64 hh4:i64 hh5:i64 hh6:i64
 
 	// Expand to w[16..63]
 	16 64 1 for i {
-		w i 2 - 8 * mem::get_i64 sha256_gamma1 -> s1
-		w i 7 - 8 * mem::get_i64 -> w7
-		w i 15 - 8 * mem::get_i64 sha256_gamma0 -> s0
-		w i 16 - 8 * mem::get_i64 -> w16
-		s1 w7 sha256_add32 s0 sha256_add32 w16 sha256_add32 w i 8 * mem::set_i64
+		w i 2 - 8 * mem::get_i64 sha256_gamma1 -> S1
+		w i 7 - 8 * mem::get_i64 -> W7
+		w i 15 - 8 * mem::get_i64 sha256_gamma0 -> S0
+		w i 16 - 8 * mem::get_i64 -> W16
+		S1 W7 sha256_add32 S0 sha256_add32 W16 sha256_add32 w i 8 * mem::set_i64
 	}
 
 	// Initialize working variables
-	hh0 -> a
-	hh1 -> b
-	hh2 -> cc
-	hh3 -> d
-	hh4 -> e
-	hh5 -> f
-	hh6 -> g
-	hh7 -> hhh
+	hh0 -> A
+	hh1 -> B
+	hh2 -> Cc
+	hh3 -> D
+	hh4 -> E
+	hh5 -> F
+	hh6 -> G
+	hh7 -> Hhh
 
 	// 64 rounds
 	0 64 1 for i {
-		e sha256_sigma1 e f g sha256_ch sha256_add32 hhh sha256_add32
-		k i 8 * mem::get_i64 sha256_add32 w i 8 * mem::get_i64 sha256_add32 -> t1
-		a sha256_sigma0 a b cc sha256_maj sha256_add32 -> t2
+		E sha256_sigma1 E F G sha256_ch sha256_add32 Hhh sha256_add32
+		k i 8 * mem::get_i64 sha256_add32 w i 8 * mem::get_i64 sha256_add32 -> T1
+		A sha256_sigma0 A B Cc sha256_maj sha256_add32 -> T2
 
-		g -> hhh
-		f -> g
-		e -> f
-		d t1 sha256_add32 -> e
-		cc -> d
-		b -> cc
-		a -> b
-		t1 t2 sha256_add32 -> a
+		G -> Hhh
+		F -> G
+		E -> F
+		D T1 sha256_add32 -> E
+		Cc -> D
+		B -> Cc
+		A -> B
+		T1 T2 sha256_add32 -> A
 	}
 
 	// Return updated hash state
-	hh0 a sha256_add32
-	hh1 b sha256_add32
-	hh2 cc sha256_add32
-	hh3 d sha256_add32
-	hh4 e sha256_add32
-	hh5 f sha256_add32
-	hh6 g sha256_add32
-	hh7 hhh sha256_add32
+	hh0 A sha256_add32
+	hh1 B sha256_add32
+	hh2 Cc sha256_add32
+	hh3 D sha256_add32
+	hh4 E sha256_add32
+	hh5 F sha256_add32
+	hh6 G sha256_add32
+	hh7 Hhh sha256_add32
 }
 
 /// Update SHA-256 state with additional data.
@@ -229,72 +229,72 @@ def sha256_process_block(hh0:i64 hh1:i64 hh2:i64 hh3:i64 hh4:i64 hh5:i64 hh6:i64
 /// @param data str Data to hash
 /// @return h2 Sha256 Updated hasher state
 pub def (h:Sha256) update(data:str -- h2:Sha256)! {
-	h <<h0 -> hh0
-	h <<h1 -> hh1
-	h <<h2 -> hh2
-	h <<h3 -> hh3
-	h <<h4 -> hh4
-	h <<h5 -> hh5
-	h <<h6 -> hh6
-	h <<h7 -> hh7
-	h <<buf -> buf
-	h <<buflen -> buflen
-	h <<total -> total
-	sha256_make_k -> k
-	defer { k mem::free }
-	512 mem::alloc? -> w
-	defer { w mem::free }
+	h <<h0 -> Hh0
+	h <<h1 -> Hh1
+	h <<h2 -> Hh2
+	h <<h3 -> Hh3
+	h <<h4 -> Hh4
+	h <<h5 -> Hh5
+	h <<h6 -> Hh6
+	h <<h7 -> Hh7
+	h <<buf -> Buf
+	h <<buflen -> BufLen
+	h <<total -> Total
+	sha256_make_k -> K
+	defer { K mem::free }
+	512 mem::alloc? -> W
+	defer { W mem::free }
 
 	// Lazy init buffer
-	buf 0 == if {
-		64 mem::alloc? -> buf
+	Buf 0 == if {
+		64 mem::alloc? -> Buf
 	}
 
 	// Bytes, not characters: a string is hashed as the UTF-8 it holds
-	data strings::byte_len -> dlen
-	data strings::data -> bytes
-	total dlen + -> total
+	data strings::byte_len -> DLen
+	data strings::data -> Bytes
+	Total DLen + -> Total
 
-	0 -> i
+	0 -> I
 	loop {
-		i dlen >= if { break }
+		I DLen >= if { break }
 
 		// A whole block of input with nothing buffered is hashed where it lies
-		buflen 0 == dlen i - 64 >= and if {
-			hh0 hh1 hh2 hh3 hh4 hh5 hh6 hh7 bytes i mem::ptr_add k w sha256_process_block
-			-> hh7 -> hh6 -> hh5 -> hh4 -> hh3 -> hh2 -> hh1 -> hh0
-			i 64 + -> i
+		BufLen 0 == DLen I - 64 >= and if {
+			Hh0 Hh1 Hh2 Hh3 Hh4 Hh5 Hh6 Hh7 Bytes I mem::ptr_add K W sha256_process_block
+			-> Hh7 -> Hh6 -> Hh5 -> Hh4 -> Hh3 -> Hh2 -> Hh1 -> Hh0
+			I 64 + -> I
 			continue
 		}
 
 		// Otherwise as much as the buffer takes, or the input has, in one copy
-		64 buflen - -> n
-		dlen i - n < if { dlen i - -> n }
-		buf buflen mem::ptr_add bytes i mem::ptr_add n mem::copy
-		buflen n + -> buflen
-		i n + -> i
+		64 BufLen - -> N
+		DLen I - N < if { DLen I - -> N }
+		Buf BufLen mem::ptr_add Bytes I mem::ptr_add N mem::copy
+		BufLen N + -> BufLen
+		I N + -> I
 
 		// Process complete block
-		buflen 64 == if {
-			hh0 hh1 hh2 hh3 hh4 hh5 hh6 hh7 buf k w sha256_process_block
-			-> hh7 -> hh6 -> hh5 -> hh4 -> hh3 -> hh2 -> hh1 -> hh0
-			0 -> buflen
+		BufLen 64 == if {
+			Hh0 Hh1 Hh2 Hh3 Hh4 Hh5 Hh6 Hh7 Buf K W sha256_process_block
+			-> Hh7 -> Hh6 -> Hh5 -> Hh4 -> Hh3 -> Hh2 -> Hh1 -> Hh0
+			0 -> BufLen
 		}
 	}
 
 	// Return new Sha256 with updated state
 	Sha256 {
-		h0 = hh0
-		h1 = hh1
-		h2 = hh2
-		h3 = hh3
-		h4 = hh4
-		h5 = hh5
-		h6 = hh6
-		h7 = hh7
-		buf = buf
-		buflen = buflen
-		total = total
+		h0 = Hh0
+		h1 = Hh1
+		h2 = Hh2
+		h3 = Hh3
+		h4 = Hh4
+		h5 = Hh5
+		h6 = Hh6
+		h7 = Hh7
+		buf = Buf
+		buflen = BufLen
+		total = Total
 	}
 }
 
@@ -302,123 +302,123 @@ pub def (h:Sha256) update(data:str -- h2:Sha256)! {
 /// @param h Sha256 The hasher state
 /// @return hash str 64-character hex string (lowercase)
 pub fn (h:Sha256) finish( -- hash:str)! {
-	h <<h0 -> hh0
-	h <<h1 -> hh1
-	h <<h2 -> hh2
-	h <<h3 -> hh3
-	h <<h4 -> hh4
-	h <<h5 -> hh5
-	h <<h6 -> hh6
-	h <<h7 -> hh7
-	h <<buf -> buf
-	h <<buflen -> buflen
-	h <<total -> total
-	sha256_make_k -> k
-	defer { k mem::free }
-	512 mem::alloc? -> w
-	defer { w mem::free }
+	h <<h0 -> Hh0
+	h <<h1 -> Hh1
+	h <<h2 -> Hh2
+	h <<h3 -> Hh3
+	h <<h4 -> Hh4
+	h <<h5 -> Hh5
+	h <<h6 -> Hh6
+	h <<h7 -> Hh7
+	h <<buf -> Buf
+	h <<buflen -> BufLen
+	h <<total -> Total
+	sha256_make_k -> K
+	defer { K mem::free }
+	512 mem::alloc? -> W
+	defer { W mem::free }
 
-	buf 0 == if {
-		64 mem::alloc? -> buf
+	Buf 0 == if {
+		64 mem::alloc? -> Buf
 	}
 
 	// Pad message
-	128 buf buflen mem::set_byte
-	buflen 1 + -> buflen
+	128 Buf BufLen mem::set_byte
+	BufLen 1 + -> BufLen
 
 	// If not enough room for length, pad and process
-	buflen 56 > if {
+	BufLen 56 > if {
 		loop {
-			buflen 64 >= if { break }
-			0 buf buflen mem::set_byte
-			buflen 1 + -> buflen
+			BufLen 64 >= if { break }
+			0 Buf BufLen mem::set_byte
+			BufLen 1 + -> BufLen
 		}
-		hh0 hh1 hh2 hh3 hh4 hh5 hh6 hh7 buf k w sha256_process_block
-		-> hh7 -> hh6 -> hh5 -> hh4 -> hh3 -> hh2 -> hh1 -> hh0
-		0 -> buflen
+		Hh0 Hh1 Hh2 Hh3 Hh4 Hh5 Hh6 Hh7 Buf K W sha256_process_block
+		-> Hh7 -> Hh6 -> Hh5 -> Hh4 -> Hh3 -> Hh2 -> Hh1 -> Hh0
+		0 -> BufLen
 	}
 
 	// Pad to 56 bytes
 	loop {
-		buflen 56 >= if { break }
-		0 buf buflen mem::set_byte
-		buflen 1 + -> buflen
+		BufLen 56 >= if { break }
+		0 Buf BufLen mem::set_byte
+		BufLen 1 + -> BufLen
 	}
 
 	// Append length in bits (big-endian, 64-bit)
-	total 8 * -> bitlen
-	buf 56 0 sha256_write_u32_be
-	buf 60 bitlen sha256_write_u32_be
+	Total 8 * -> BitLen
+	Buf 56 0 sha256_write_u32_be
+	Buf 60 BitLen sha256_write_u32_be
 
-	hh0 hh1 hh2 hh3 hh4 hh5 hh6 hh7 buf k w sha256_process_block
-	-> hh7 -> hh6 -> hh5 -> hh4 -> hh3 -> hh2 -> hh1 -> hh0
+	Hh0 Hh1 Hh2 Hh3 Hh4 Hh5 Hh6 Hh7 Buf K W sha256_process_block
+	-> Hh7 -> Hh6 -> Hh5 -> Hh4 -> Hh3 -> Hh2 -> Hh1 -> Hh0
 
 	// Convert to hex
-	64 mem::alloc? -> out
-	0 -> pos
+	64 mem::alloc? -> Out
+	0 -> Pos
 
 	// Write 8 hex chars for each word
 	0 8 1 for j {
-		hh0 28 j 4 * - bits::shr 15 bits::and -> nibble
-		nibble 10 < if { 48 nibble + } else { 87 nibble + }
-		out pos mem::set_byte
-		pos 1 + -> pos
+		Hh0 28 j 4 * - bits::shr 15 bits::and -> Nibble
+		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
+		Out Pos mem::set_byte
+		Pos 1 + -> Pos
 	}
 	0 8 1 for j {
-		hh1 28 j 4 * - bits::shr 15 bits::and -> nibble
-		nibble 10 < if { 48 nibble + } else { 87 nibble + }
-		out pos mem::set_byte
-		pos 1 + -> pos
+		Hh1 28 j 4 * - bits::shr 15 bits::and -> Nibble
+		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
+		Out Pos mem::set_byte
+		Pos 1 + -> Pos
 	}
 	0 8 1 for j {
-		hh2 28 j 4 * - bits::shr 15 bits::and -> nibble
-		nibble 10 < if { 48 nibble + } else { 87 nibble + }
-		out pos mem::set_byte
-		pos 1 + -> pos
+		Hh2 28 j 4 * - bits::shr 15 bits::and -> Nibble
+		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
+		Out Pos mem::set_byte
+		Pos 1 + -> Pos
 	}
 	0 8 1 for j {
-		hh3 28 j 4 * - bits::shr 15 bits::and -> nibble
-		nibble 10 < if { 48 nibble + } else { 87 nibble + }
-		out pos mem::set_byte
-		pos 1 + -> pos
+		Hh3 28 j 4 * - bits::shr 15 bits::and -> Nibble
+		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
+		Out Pos mem::set_byte
+		Pos 1 + -> Pos
 	}
 	0 8 1 for j {
-		hh4 28 j 4 * - bits::shr 15 bits::and -> nibble
-		nibble 10 < if { 48 nibble + } else { 87 nibble + }
-		out pos mem::set_byte
-		pos 1 + -> pos
+		Hh4 28 j 4 * - bits::shr 15 bits::and -> Nibble
+		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
+		Out Pos mem::set_byte
+		Pos 1 + -> Pos
 	}
 	0 8 1 for j {
-		hh5 28 j 4 * - bits::shr 15 bits::and -> nibble
-		nibble 10 < if { 48 nibble + } else { 87 nibble + }
-		out pos mem::set_byte
-		pos 1 + -> pos
+		Hh5 28 j 4 * - bits::shr 15 bits::and -> Nibble
+		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
+		Out Pos mem::set_byte
+		Pos 1 + -> Pos
 	}
 	0 8 1 for j {
-		hh6 28 j 4 * - bits::shr 15 bits::and -> nibble
-		nibble 10 < if { 48 nibble + } else { 87 nibble + }
-		out pos mem::set_byte
-		pos 1 + -> pos
+		Hh6 28 j 4 * - bits::shr 15 bits::and -> Nibble
+		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
+		Out Pos mem::set_byte
+		Pos 1 + -> Pos
 	}
 	0 8 1 for j {
-		hh7 28 j 4 * - bits::shr 15 bits::and -> nibble
-		nibble 10 < if { 48 nibble + } else { 87 nibble + }
-		out pos mem::set_byte
-		pos 1 + -> pos
+		Hh7 28 j 4 * - bits::shr 15 bits::and -> Nibble
+		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
+		Out Pos mem::set_byte
+		Pos 1 + -> Pos
 	}
 
-	out 64 mem::to_string -> result
-	out mem::free
-	// Note: buf is freed by release, not here
-	result
+	Out 64 mem::to_string -> Result
+	Out mem::free
+	// Note: Buf is freed by release, not here
+	Result
 }
 
 /// Free resources used by SHA-256 hasher.
 /// @param h Sha256 The hasher state to free
 pub fn (h:Sha256) release() {
-	h <<buf -> buf
-	buf 0 != if {
-		buf mem::free
+	h <<buf -> Buf
+	Buf 0 != if {
+		Buf mem::free
 	}
 }
 
@@ -427,10 +427,10 @@ pub fn (h:Sha256) release() {
 /// @return hash str 64-character hex string
 /// @example "Hello" crypto::sha256! -> Hash
 pub fn sha256(s:str -- hash:str)! {
-	Sha256 {} swap update? -> h
-	h finish? -> result
-	h release
-	result
+	Sha256 {} swap update? -> H
+	H finish? -> Result
+	H release
+	Result
 }
 
 /// Calculate SHA-256 hash of raw bytes.
@@ -439,127 +439,127 @@ pub fn sha256(s:str -- hash:str)! {
 /// @return hash str 64-character hex string (lowercase)
 pub def sha256_bytes(buf:ptr length:i64 -- hash:str)! {
 	// Initialize hash state
-	Sha256H0 -> hh0
-	Sha256H1 -> hh1
-	Sha256H2 -> hh2
-	Sha256H3 -> hh3
-	Sha256H4 -> hh4
-	Sha256H5 -> hh5
-	Sha256H6 -> hh6
-	Sha256H7 -> hh7
+	Sha256H0 -> Hh0
+	Sha256H1 -> Hh1
+	Sha256H2 -> Hh2
+	Sha256H3 -> Hh3
+	Sha256H4 -> Hh4
+	Sha256H5 -> Hh5
+	Sha256H6 -> Hh6
+	Sha256H7 -> Hh7
 
-	64 mem::alloc? -> block
-	defer { block mem::free }
-	sha256_make_k -> k
-	defer { k mem::free }
-	512 mem::alloc? -> w
-	defer { w mem::free }
-	0 -> buflen
-	0 -> total
+	64 mem::alloc? -> Block
+	defer { Block mem::free }
+	sha256_make_k -> K
+	defer { K mem::free }
+	512 mem::alloc? -> W
+	defer { W mem::free }
+	0 -> BufLen
+	0 -> Total
 
 	// Process full blocks
-	0 -> i
+	0 -> I
 	loop {
-		i length >= if { break }
+		I length >= if { break }
 
-		buf i mem::get_byte block buflen mem::set_byte
-		buflen 1 + -> buflen
-		total 1 + -> total
+		buf I mem::get_byte Block BufLen mem::set_byte
+		BufLen 1 + -> BufLen
+		Total 1 + -> Total
 
-		buflen 64 == if {
-			hh0 hh1 hh2 hh3 hh4 hh5 hh6 hh7 block k w sha256_process_block
-			-> hh7 -> hh6 -> hh5 -> hh4 -> hh3 -> hh2 -> hh1 -> hh0
-			0 -> buflen
+		BufLen 64 == if {
+			Hh0 Hh1 Hh2 Hh3 Hh4 Hh5 Hh6 Hh7 Block K W sha256_process_block
+			-> Hh7 -> Hh6 -> Hh5 -> Hh4 -> Hh3 -> Hh2 -> Hh1 -> Hh0
+			0 -> BufLen
 		}
 
-		i 1 + -> i
+		I 1 + -> I
 	}
 
 	// Pad message
-	128 block buflen mem::set_byte
-	buflen 1 + -> buflen
+	128 Block BufLen mem::set_byte
+	BufLen 1 + -> BufLen
 
 	// If not enough room for length, pad and process
-	buflen 56 > if {
+	BufLen 56 > if {
 		loop {
-			buflen 64 >= if { break }
-			0 block buflen mem::set_byte
-			buflen 1 + -> buflen
+			BufLen 64 >= if { break }
+			0 Block BufLen mem::set_byte
+			BufLen 1 + -> BufLen
 		}
-		hh0 hh1 hh2 hh3 hh4 hh5 hh6 hh7 block k w sha256_process_block
-		-> hh7 -> hh6 -> hh5 -> hh4 -> hh3 -> hh2 -> hh1 -> hh0
-		0 -> buflen
+		Hh0 Hh1 Hh2 Hh3 Hh4 Hh5 Hh6 Hh7 Block K W sha256_process_block
+		-> Hh7 -> Hh6 -> Hh5 -> Hh4 -> Hh3 -> Hh2 -> Hh1 -> Hh0
+		0 -> BufLen
 	}
 
 	// Pad to 56 bytes
 	loop {
-		buflen 56 >= if { break }
-		0 block buflen mem::set_byte
-		buflen 1 + -> buflen
+		BufLen 56 >= if { break }
+		0 Block BufLen mem::set_byte
+		BufLen 1 + -> BufLen
 	}
 
 	// Append length in bits (big-endian, 64-bit)
-	total 8 * -> bitlen
-	block 56 0 sha256_write_u32_be
-	block 60 bitlen sha256_write_u32_be
+	Total 8 * -> BitLen
+	Block 56 0 sha256_write_u32_be
+	Block 60 BitLen sha256_write_u32_be
 
-	hh0 hh1 hh2 hh3 hh4 hh5 hh6 hh7 block k w sha256_process_block
-	-> hh7 -> hh6 -> hh5 -> hh4 -> hh3 -> hh2 -> hh1 -> hh0
+	Hh0 Hh1 Hh2 Hh3 Hh4 Hh5 Hh6 Hh7 Block K W sha256_process_block
+	-> Hh7 -> Hh6 -> Hh5 -> Hh4 -> Hh3 -> Hh2 -> Hh1 -> Hh0
 
 	// Convert to hex
-	64 mem::alloc? -> out
-	0 -> pos
+	64 mem::alloc? -> Out
+	0 -> Pos
 
 	0 8 1 for j {
-		hh0 28 j 4 * - bits::shr 15 bits::and -> nibble
-		nibble 10 < if { 48 nibble + } else { 87 nibble + }
-		out pos mem::set_byte
-		pos 1 + -> pos
+		Hh0 28 j 4 * - bits::shr 15 bits::and -> Nibble
+		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
+		Out Pos mem::set_byte
+		Pos 1 + -> Pos
 	}
 	0 8 1 for j {
-		hh1 28 j 4 * - bits::shr 15 bits::and -> nibble
-		nibble 10 < if { 48 nibble + } else { 87 nibble + }
-		out pos mem::set_byte
-		pos 1 + -> pos
+		Hh1 28 j 4 * - bits::shr 15 bits::and -> Nibble
+		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
+		Out Pos mem::set_byte
+		Pos 1 + -> Pos
 	}
 	0 8 1 for j {
-		hh2 28 j 4 * - bits::shr 15 bits::and -> nibble
-		nibble 10 < if { 48 nibble + } else { 87 nibble + }
-		out pos mem::set_byte
-		pos 1 + -> pos
+		Hh2 28 j 4 * - bits::shr 15 bits::and -> Nibble
+		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
+		Out Pos mem::set_byte
+		Pos 1 + -> Pos
 	}
 	0 8 1 for j {
-		hh3 28 j 4 * - bits::shr 15 bits::and -> nibble
-		nibble 10 < if { 48 nibble + } else { 87 nibble + }
-		out pos mem::set_byte
-		pos 1 + -> pos
+		Hh3 28 j 4 * - bits::shr 15 bits::and -> Nibble
+		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
+		Out Pos mem::set_byte
+		Pos 1 + -> Pos
 	}
 	0 8 1 for j {
-		hh4 28 j 4 * - bits::shr 15 bits::and -> nibble
-		nibble 10 < if { 48 nibble + } else { 87 nibble + }
-		out pos mem::set_byte
-		pos 1 + -> pos
+		Hh4 28 j 4 * - bits::shr 15 bits::and -> Nibble
+		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
+		Out Pos mem::set_byte
+		Pos 1 + -> Pos
 	}
 	0 8 1 for j {
-		hh5 28 j 4 * - bits::shr 15 bits::and -> nibble
-		nibble 10 < if { 48 nibble + } else { 87 nibble + }
-		out pos mem::set_byte
-		pos 1 + -> pos
+		Hh5 28 j 4 * - bits::shr 15 bits::and -> Nibble
+		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
+		Out Pos mem::set_byte
+		Pos 1 + -> Pos
 	}
 	0 8 1 for j {
-		hh6 28 j 4 * - bits::shr 15 bits::and -> nibble
-		nibble 10 < if { 48 nibble + } else { 87 nibble + }
-		out pos mem::set_byte
-		pos 1 + -> pos
+		Hh6 28 j 4 * - bits::shr 15 bits::and -> Nibble
+		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
+		Out Pos mem::set_byte
+		Pos 1 + -> Pos
 	}
 	0 8 1 for j {
-		hh7 28 j 4 * - bits::shr 15 bits::and -> nibble
-		nibble 10 < if { 48 nibble + } else { 87 nibble + }
-		out pos mem::set_byte
-		pos 1 + -> pos
+		Hh7 28 j 4 * - bits::shr 15 bits::and -> Nibble
+		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
+		Out Pos mem::set_byte
+		Pos 1 + -> Pos
 	}
 
-	out 64 mem::to_string -> result
-	out mem::free
-	result
+	Out 64 mem::to_string -> Result
+	Out mem::free
+	Result
 }

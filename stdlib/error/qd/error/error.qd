@@ -61,10 +61,10 @@ pub fn new(msg:str code:i64 -- e:Error) {
 /// @return e Error The error
 /// @example error::last -> Failure
 pub fn last( -- e:Error) {
-	err -> code -> msg
+	err -> Code -> Msg
 	Error {
-		code = code
-		message = msg
+		code = Code
+		message = Msg
 		cause = null
 	}
 }
@@ -79,10 +79,10 @@ pub fn last( -- e:Error) {
 /// @return wrapped Error The wrapped error
 /// @example E "cannot save the document" error::wrap -> Wrapped
 pub fn (e:Error) wrap(msg:str -- wrapped:Error) {
-	": " strings::concat e <<message strings::concat -> composed
+	": " strings::concat e <<message strings::concat -> Composed
 	Error {
 		code = e <<code
-		message = composed
+		message = Composed
 		cause = e
 	}
 }
@@ -91,11 +91,11 @@ pub fn (e:Error) wrap(msg:str -- wrapped:Error) {
 /// @return r Error The root cause, or the error itself when it wrapped nothing
 /// @example E error::root <<code -> OriginalCode
 pub fn (e:Error) root( -- r:Error) {
-	e -> current
+	e -> Current
 	loop {
-		current <<cause -> next
-		next null == if { break }
-		next -> current
+		Current <<cause -> Next
+		Next null == if { break }
+		Next -> Current
 	}
-	current
+	Current
 }

@@ -73,26 +73,26 @@ fn skip_ws(json:str pos:i64 -- new_pos:i64) {
 // The position of the quote closing the string opened at pos, or -1 when the
 // document ends without one
 def closing_quote(json:str pos:i64 -- quote:i64) {
-	json len -> slen
-	0 -> ch
-	-1 -> quote
+	json len -> SLen
+	0 -> Ch
+	-1 -> Quote
 	pos 1 + -> pos
 	loop {
-		pos slen >= if {
+		pos SLen >= if {
 			break
 		}
-		json pos strings::char_at -> ch
-		ch unicode::dquote == if {
-			pos -> quote
+		json pos strings::char_at -> Ch
+		Ch unicode::dquote == if {
+			pos -> Quote
 			break
 		}
-		ch unicode::backslash == if {
+		Ch unicode::backslash == if {
 			pos 2 + -> pos
 		} else {
 			pos 1 + -> pos
 		}
 	}
-	quote
+	Quote
 }
 
 /// Find end of JSON string (pos at opening quote).
@@ -109,33 +109,33 @@ fn find_num_end(json:str pos:i64 -- end_pos:i64) {
 }
 
 def find_bracket(json:str pos:i64 -- end_pos:i64) {
-	0 -> slen
-	0 -> open_ch
-	0 -> close_ch
-	0 -> nesting
-	0 -> ch
-	json len -> slen
-	json pos strings::char_at -> open_ch
-	open_ch unicode::lbrace == if {
+	0 -> SLen
+	0 -> OpenCh
+	0 -> CloseCh
+	0 -> Nesting
+	0 -> Ch
+	json len -> SLen
+	json pos strings::char_at -> OpenCh
+	OpenCh unicode::lbrace == if {
 		unicode::rbrace
 	} else {
 		unicode::rbracket
 	}
-	-> close_ch
-	1 -> nesting
+	-> CloseCh
+	1 -> Nesting
 	pos 1 + -> pos
 	loop {
-		pos slen < nesting 0 > * if {
-			json pos strings::char_at -> ch
-			ch unicode::dquote == if {
+		pos SLen < Nesting 0 > * if {
+			json pos strings::char_at -> Ch
+			Ch unicode::dquote == if {
 				json pos find_str_end -> pos
 			} else {
-				ch open_ch == if {
-					nesting 1 + -> nesting
+				Ch OpenCh == if {
+					Nesting 1 + -> Nesting
 					pos 1 + -> pos
 				} else {
-					ch close_ch == if {
-						nesting 1 - -> nesting
+					Ch CloseCh == if {
+						Nesting 1 - -> Nesting
 						pos 1 + -> pos
 					} else {
 						pos 1 + -> pos
@@ -173,15 +173,15 @@ pub def type_at(json:str pos:i64 -- result:i64) {
 
 // The string opened at pos with its escapes decoded, or "" 0 when it is not closed
 def string_at(json:str pos:i64 -- value:str found:i64) {
-	pos 1 + -> start
-	json pos closing_quote start - -> length
-	length 0 < if {
+	pos 1 + -> Start
+	json pos closing_quote Start - -> Length
+	Length 0 < if {
 		"" 0
 	} else {
-		length 0 == if {
+		Length 0 == if {
 			"" 1
 		} else {
-			json start length strings::substring!
+			json Start Length strings::substring!
 			dup "\\" strings::contains if { decode_escapes }
 			1
 		}
@@ -197,87 +197,87 @@ pub fn extract_str(json:str pos:i64 -- value:str) {
 }
 
 def decode_escapes(raw:str -- value:str) {
-	raw strings::byte_len -> n
+	raw strings::byte_len -> N
 	Parser {
 		buf = raw strings::data
-		len = n
+		len = N
 		pos = 0
 		depth = 0
-	} 0 n unescape switch {
+	} 0 N unescape switch {
 		Ok { }
 		_ { drop raw }
 	}
 }
 
 def skip_value(json:str pos:i64 -- new_pos:i64) {
-	json pos type_at -> val_type
-	pos -> next_pos
-	val_type String == if {
-		json pos find_str_end -> next_pos
+	json pos type_at -> ValType
+	pos -> NextPos
+	ValType String == if {
+		json pos find_str_end -> NextPos
 	} else {
-		val_type Object == val_type Array == + 0 > if {
-			json pos find_bracket -> next_pos
+		ValType Object == ValType Array == + 0 > if {
+			json pos find_bracket -> NextPos
 		} else {
-			json json next_pos fn { ends_scalar } scan or_end -> next_pos
+			json json NextPos fn { ends_scalar } scan or_end -> NextPos
 		}
 	}
 	// Always advance. A character that starts no value -- type_at reports Number for anything
-	// it does not recognise, so a stray '}' lands here -- left next_pos where it started, and
+	// it does not recognise, so a stray '}' lands here -- left NextPos where it started, and
 	// every caller loops on skip_value until the input is consumed: json::array_len spun
 	// forever on the two-character document [}.
-	next_pos pos <= if {
+	NextPos pos <= if {
 		pos 1 +
 	} else {
-		next_pos
+		NextPos
 	}
 }
 
 def find_key(json:str pos:i64 key:str -- value_pos:i64) {
-	0 -> slen
-	0 -> result
-	0 -> ch
-	"" -> current_key
+	0 -> SLen
+	0 -> Result
+	0 -> Ch
+	"" -> CurrentKey
 	json pos skip_ws -> pos
-	json len -> slen
+	json len -> SLen
 
-	pos slen >= if {
+	pos SLen >= if {
 		-1
 	} else {
 		json pos strings::char_at unicode::lbrace != if {
 			-1
 		} else {
 			pos 1 + -> pos
-			-1 -> result
+			-1 -> Result
 			loop {
 				json pos skip_ws -> pos
-				pos slen >= if {
+				pos SLen >= if {
 					break
 				} else {
-					json pos strings::char_at -> ch
-					ch unicode::rbrace == if {
+					json pos strings::char_at -> Ch
+					Ch unicode::rbrace == if {
 						break
 					} else {
 						// Round the loop rather than falling through, so the end of the
 						// document and the closing brace are re-tested at the top. A document
 						// that ends on its comma ({"a":1,) used to read one past the end here,
 						// which killed the process while char_at was fallible.
-						ch unicode::comma == if {
+						Ch unicode::comma == if {
 							pos 1 + -> pos
 							continue
 						}
 
-						ch unicode::dquote == if {
-							json pos extract_str -> current_key
+						Ch unicode::dquote == if {
+							json pos extract_str -> CurrentKey
 							json pos find_str_end -> pos
 
 							json pos skip_ws -> pos
-							pos slen < if {
+							pos SLen < if {
 								json pos strings::char_at unicode::colon == if {
 									pos 1 + -> pos
 									json pos skip_ws -> pos
 
-									current_key key strings::compare 0 == if {
-										pos -> result
+									CurrentKey key strings::compare 0 == if {
+										pos -> Result
 										break
 									} else {
 										json pos skip_value -> pos
@@ -294,7 +294,7 @@ def find_key(json:str pos:i64 key:str -- value_pos:i64) {
 					}
 				}
 			}
-			result
+			Result
 		}
 	}
 }
@@ -324,9 +324,9 @@ def number_chars(json:str pos:i64 -- chars:str) {
 	pos 0 < if {
 		""
 	} else {
-		json pos skip_ws -> start
-		json start find_num_end start - -> length
-		length 0 > if { json start length strings::substring! } else { "" }
+		json pos skip_ws -> Start
+		json Start find_num_end Start - -> Length
+		Length 0 > if { json Start Length strings::substring! } else { "" }
 	}
 }
 
@@ -381,11 +381,11 @@ def nested_value(json:str pos:i64 open:i64 -- value:str found:i64) {
 	pos 0 < if {
 		"" 0
 	} else {
-		json pos skip_ws -> start
-		json start strings::char_at open != if {
+		json pos skip_ws -> Start
+		json Start strings::char_at open != if {
 			"" 0
 		} else {
-			json start json start find_bracket start - strings::substring! 1
+			json Start json Start find_bracket Start - strings::substring! 1
 		}
 	}
 }
@@ -469,51 +469,51 @@ pub fn get_array(json:str key:str -- value:str found:i64) {
 }
 
 def find_elem(json:str pos:i64 index:i64 -- elem_pos:i64) {
-	0 -> slen
-	0 -> current_index
-	0 -> result
-	0 -> ch
+	0 -> SLen
+	0 -> CurrentIndex
+	0 -> Result
+	0 -> Ch
 	json pos skip_ws -> pos
-	json len -> slen
+	json len -> SLen
 
-	pos slen >= if {
+	pos SLen >= if {
 		-1
 	} else {
 		json pos strings::char_at unicode::lbracket != if {
 			-1
 		} else {
 			pos 1 + -> pos
-			0 -> current_index
-			-1 -> result
+			0 -> CurrentIndex
+			-1 -> Result
 			loop {
 				json pos skip_ws -> pos
-				pos slen >= if {
+				pos SLen >= if {
 					break
 				} else {
-					json pos strings::char_at -> ch
-					ch unicode::rbracket == if {
+					json pos strings::char_at -> Ch
+					Ch unicode::rbracket == if {
 						break
 					} else {
 						// Round the loop rather than falling through, so the end of the
 						// document and the closing bracket are re-tested at the top. Neither
 						// [1, nor [,] leaves an element after the comma, and falling through
 						// walked past the ] into whatever came after the array.
-						ch unicode::comma == if {
+						Ch unicode::comma == if {
 							pos 1 + -> pos
 							continue
 						}
 
-						current_index index == if {
-							pos -> result
+						CurrentIndex index == if {
+							pos -> Result
 							break
 						} else {
 							json pos skip_value -> pos
-							current_index 1 + -> current_index
+							CurrentIndex 1 + -> CurrentIndex
 						}
 					}
 				}
 			}
-			result
+			Result
 		}
 	}
 }
@@ -579,44 +579,44 @@ pub fn array_get_array(json:str index:i64 -- value:str found:i64) {
 /// @return length i64 Number of elements
 /// @example "[1,2,3]" json::array_len print  // 3
 pub def array_len(json:str -- length:i64) {
-	0 -> pos
-	0 -> slen
-	0 -> count
-	0 -> ch
-	json 0 skip_ws -> pos
-	json len -> slen
+	0 -> Pos
+	0 -> SLen
+	0 -> Count
+	0 -> Ch
+	json 0 skip_ws -> Pos
+	json len -> SLen
 
-	pos slen >= if {
+	Pos SLen >= if {
 		0
 	} else {
-		json pos strings::char_at unicode::lbracket != if {
+		json Pos strings::char_at unicode::lbracket != if {
 			0
 		} else {
-			pos 1 + -> pos
-			0 -> count
+			Pos 1 + -> Pos
+			0 -> Count
 			loop {
-				json pos skip_ws -> pos
-				pos slen >= if {
+				json Pos skip_ws -> Pos
+				Pos SLen >= if {
 					break
 				} else {
-					json pos strings::char_at -> ch
-					ch unicode::rbracket == if {
+					json Pos strings::char_at -> Ch
+					Ch unicode::rbracket == if {
 						break
 					} else {
 						// Round the loop rather than falling through, so the end of the
 						// document and the closing bracket are re-tested at the top. [1, used
 						// to read one past the end here and count the element that is not there.
-						ch unicode::comma == if {
-							pos 1 + -> pos
+						Ch unicode::comma == if {
+							Pos 1 + -> Pos
 							continue
 						}
 
-						count 1 + -> count
-						json pos skip_value -> pos
+						Count 1 + -> Count
+						json Pos skip_value -> Pos
 					}
 				}
 			}
-			count
+			Count
 		}
 	}
 }
@@ -639,9 +639,9 @@ pub fn is_null_at(json:str pos:i64 -- is_null:i64) {
 /// @return encoded str JSON-encoded string with quotes
 /// @example "hello" json::encode print  // "\"hello\""
 pub def encode(s:str -- encoded:str) {
-	buf_new -> b
-	b s quoted
-	b finish
+	buf_new -> B
+	B s quoted
+	B finish
 }
 
 /// Build a key-value pair with string value.
@@ -981,22 +981,22 @@ pub def (v:Value) get(key:str -- child:Value)! {
 	v <<kind Object != if {
 		"json: value is not an object" ErrType panic
 	}
-	v <<head -> c
-	null -> found
+	v <<head -> C
+	null -> Found
 	loop {
-		c null == if {
+		C null == if {
 			break
 		}
-		c <<key key strings::compare 0 == if {
-			c -> found
+		C <<key key strings::compare 0 == if {
+			C -> Found
 			break
 		}
-		c <<next -> c
+		C <<next -> C
 	}
-	found null == if {
+	Found null == if {
 		"json: no such key: " key strings::concat ErrKey panic
 	}
-	found
+	Found
 }
 
 /// Report whether an object has a member with this name.
@@ -1008,19 +1008,19 @@ pub def (v:Value) has(key:str -- exists:i64) {
 	v <<kind Object != if {
 		0
 	} else {
-		v <<head -> c
-		0 -> found
+		v <<head -> C
+		0 -> Found
 		loop {
-			c null == if {
+			C null == if {
 				break
 			}
-			c <<key key strings::compare 0 == if {
-				1 -> found
+			C <<key key strings::compare 0 == if {
+				1 -> Found
 				break
 			}
-			c <<next -> c
+			C <<next -> C
 		}
-		found
+		Found
 	}
 }
 
@@ -1061,11 +1061,11 @@ pub fn (v:Value) next( -- sibling:Value)! {
 // ============================================================
 
 def (parent:Value) link(child:Value -- p:Value) {
-	parent <<tail -> t
-	t null == if {
+	parent <<tail -> T
+	T null == if {
 		parent child >>head drop
 	} else {
-		t child >>next drop
+		T child >>next drop
 	}
 	parent child >>tail drop
 	parent parent <<count 1 + >>count drop
@@ -1075,47 +1075,47 @@ def (parent:Value) link(child:Value -- p:Value) {
 
 // Take child out of the parent's list, if it is there.
 def (parent:Value) unlink(child:Value -- p:Value) {
-	parent <<head -> c
-	null -> prev
+	parent <<head -> C
+	null -> Prev
 	loop {
-		c null == if {
+		C null == if {
 			break
 		}
-		c child == if {
-			prev null == if {
+		C child == if {
+			Prev null == if {
 				parent child <<next >>head drop
 			} else {
-				prev child <<next >>next drop
+				Prev child <<next >>next drop
 			}
 			child <<next null == if {
-				parent prev >>tail drop
+				parent Prev >>tail drop
 			}
 			child null >>next drop
 			child 0 >>held drop
 			parent parent <<count 1 - >>count drop
 			break
 		}
-		c -> prev
-		c <<next -> c
+		C -> Prev
+		C <<next -> C
 	}
 	parent
 }
 
 // Whether child is in the parent's list, by identity.
 def (parent:Value) holds(child:Value -- b:i64) {
-	parent <<head -> c
-	0 -> found
+	parent <<head -> C
+	0 -> Found
 	loop {
-		c null == if {
+		C null == if {
 			break
 		}
-		c child == if {
-			1 -> found
+		C child == if {
+			1 -> Found
 			break
 		}
-		c <<next -> c
+		C <<next -> C
 	}
-	found
+	Found
 }
 
 // A value like v, with copies of everything in it, that is in no list. A Value has
@@ -1123,21 +1123,21 @@ def (parent:Value) holds(child:Value -- b:i64) {
 // It cannot be moved instead: a child has no way to find the list it is in, since a
 // reference to its parent would be a cycle, and the tree would never be freed.
 fn (v:Value) duplicate( -- v2:Value) {
-	v <<kind node -> v2
-	v2 v <<inum >>inum drop
-	v2 v <<num >>num drop
-	v2 v <<isint >>isint drop
-	v2 v <<text >>text drop
-	v2 v <<key >>key drop
-	v <<head -> c
+	v <<kind node -> V2
+	V2 v <<inum >>inum drop
+	V2 v <<num >>num drop
+	V2 v <<isint >>isint drop
+	V2 v <<text >>text drop
+	V2 v <<key >>key drop
+	v <<head -> C
 	loop {
-		c null == if {
+		C null == if {
 			break
 		}
-		v2 c duplicate link drop
-		c <<next -> c
+		V2 C duplicate link drop
+		C <<next -> C
 	}
-	v2
+	V2
 }
 
 // Whether v is child or is somewhere inside it, by identity. Storing child in v
@@ -1146,33 +1146,33 @@ fn (v:Value) duplicate( -- v2:Value) {
 // leaves up never searches. The search keeps its own list of containers to visit,
 // so that a deep tree does not run the process out of stack.
 def (child:Value) encloses(v:Value -- b:i64) {
-	child v == -> found
-	found not v <<held * if {
-		[]Value -> pending
-		pending child append -> pending
-		0 -> i
+	child v == -> Found
+	Found not v <<held * if {
+		[]Value -> Pending
+		Pending child append -> Pending
+		0 -> I
 		loop {
-			i pending len >= found + 0 > if {
+			I Pending len >= Found + 0 > if {
 				break
 			}
-			pending i nth <<head -> c
+			Pending I nth <<head -> C
 			loop {
-				c null == if {
+				C null == if {
 					break
 				}
-				c v == if {
-					1 -> found
+				C v == if {
+					1 -> Found
 					break
 				}
-				c <<head null != if {
-					pending c append -> pending
+				C <<head null != if {
+					Pending C append -> Pending
 				}
-				c <<next -> c
+				C <<next -> C
 			}
-			i 1 + -> i
+			I 1 + -> I
 		}
 	}
-	found
+	Found
 }
 
 /// Append a value to an array. A value that was already stored in an array or
@@ -1229,36 +1229,36 @@ pub def (v:Value) put(key:str child:Value -- v2:Value)! {
 		}
 	}
 	child key >>key drop
-	v <<head -> c
-	null -> prev
-	0 -> replaced
+	v <<head -> C
+	null -> Prev
+	0 -> Replaced
 	loop {
-		c null == if {
+		C null == if {
 			break
 		}
-		c <<key key strings::compare 0 == if {
-			child c <<next >>next drop
+		C <<key key strings::compare 0 == if {
+			child C <<next >>next drop
 			child 1 >>held drop
-			// c keeps its `next`, so that a walk that is at c can go on.
-			c 0 >>held drop
-			prev null == if {
+			// C keeps its `next`, so that a walk that is at C can go on.
+			C 0 >>held drop
+			Prev null == if {
 				v child >>head drop
 			} else {
-				prev child >>next drop
+				Prev child >>next drop
 			}
-			// c is the last member exactly when nothing follows it. `v <<tail c ==`
+			// C is the last member exactly when nothing follows it. `v <<tail C ==`
 			// says the same thing and compiles now that two pointers compare by
 			// identity, but this form does not depend on tail being in step.
-			c <<next null == if {
+			C <<next null == if {
 				v child >>tail drop
 			}
-			1 -> replaced
+			1 -> Replaced
 			break
 		}
-		c -> prev
-		c <<next -> c
+		C -> Prev
+		C <<next -> C
 	}
-	replaced if {
+	Replaced if {
 		v
 	} else {
 		child null >>next drop
@@ -1305,11 +1305,11 @@ fn (p:Parser) errmsg(msg:str -- out:str) {
 }
 
 fn (p:Parser) enter()! {
-	p <<depth 1 + -> d
-	d MaxDepth > if {
+	p <<depth 1 + -> D
+	D MaxDepth > if {
 		p "nesting deeper than MaxDepth" errmsg ErrDepth panic
 	}
-	p d >>depth drop
+	p D >>depth drop
 }
 
 fn (p:Parser) leave() {
@@ -1373,78 +1373,78 @@ def (p:Parser) hex4(at:i64 -- cp:i64)! {
 	at 4 + p <<len > if {
 		p "truncated unicode escape" errmsg ErrSyntax panic
 	}
-	0 -> cp
-	0 -> d
+	0 -> Cp
+	0 -> D
 	at at 4 + 1 for k {
-		p <<buf k mem::get_byte hex_val -> d
-		d 0 < if {
+		p <<buf k mem::get_byte hex_val -> D
+		D 0 < if {
 			p "invalid unicode escape" errmsg ErrSyntax panic
 		}
-		cp 16 * d + -> cp
+		Cp 16 * D + -> Cp
 	}
-	cp
+	Cp
 }
 
 // Decode the n bytes of string body at start. Every JSON escape is at least as
 // long as what it stands for -- \n is two bytes for one, and a surrogate pair
 // is twelve for four -- so n bytes of room is always enough.
 def (p:Parser) unescape(start:i64 n:i64 -- s:str)! {
-	n 1 + mem::alloc? -> out
-	defer { out mem::free }
-	0 -> o
-	start -> i
-	start n + -> stop
-	0 -> ch
-	0 -> cp
-	0 -> lo
+	n 1 + mem::alloc? -> Out
+	defer { Out mem::free }
+	0 -> O
+	start -> I
+	start n + -> Stop
+	0 -> Ch
+	0 -> Cp
+	0 -> Lo
 	loop {
-		i stop >= if {
+		I Stop >= if {
 			break
 		}
-		p <<buf i mem::get_byte -> ch
-		ch unicode::backslash != if {
-			ch out o mem::set_byte
-			o 1 + -> o
-			i 1 + -> i
+		p <<buf I mem::get_byte -> Ch
+		Ch unicode::backslash != if {
+			Ch Out O mem::set_byte
+			O 1 + -> O
+			I 1 + -> I
 			continue
 		}
-		i 1 + -> i
-		p <<buf i mem::get_byte -> ch
-		i 1 + -> i
-		ch unicode::u == if {
-			p i hex4? -> cp
-			i 4 + -> i
+		I 1 + -> I
+		p <<buf I mem::get_byte -> Ch
+		I 1 + -> I
+		Ch unicode::u == if {
+			p I hex4? -> Cp
+			I 4 + -> I
 			// A surrogate pair is written as two escapes; anything else in the
 			// surrogate range stands for no character, and becomes U+FFFD.
-			cp 55296 >= cp 56319 <= * if {
-				i 6 + stop <= if {
-					p <<buf i mem::get_byte unicode::backslash ==
-					p <<buf i 1 + mem::get_byte unicode::u == * if {
-						p i 2 + hex4? -> lo
-						lo 56320 >= lo 57343 <= * if {
-							cp 55296 - 1024 * lo 56320 - + 65536 + -> cp
-							i 6 + -> i
+			Cp 55296 >= Cp 56319 <= * if {
+				I 6 + Stop <= if {
+					p <<buf I mem::get_byte unicode::backslash ==
+					p <<buf I 1 + mem::get_byte unicode::u == * if {
+						p I 2 + hex4? -> Lo
+						Lo 56320 >= Lo 57343 <= * if {
+							Cp 55296 - 1024 * Lo 56320 - + 65536 + -> Cp
+							I 6 + -> I
 						}
 					}
 				}
 			}
-			cp 55296 >= cp 57343 <= * if {
-				65533 -> cp
+			Cp 55296 >= Cp 57343 <= * if {
+				65533 -> Cp
 			}
-			cp out o utf8_put -> o
+			Cp Out O utf8_put -> O
 			continue
 		}
-		ch unicode::dquote == if { unicode::dquote out o mem::set_byte  o 1 + -> o  continue }
-		ch unicode::backslash == if { unicode::backslash out o mem::set_byte  o 1 + -> o  continue }
-		ch unicode::slash == if { unicode::slash out o mem::set_byte  o 1 + -> o  continue }
-		ch unicode::b == if { 8 out o mem::set_byte  o 1 + -> o  continue }
-		ch unicode::f == if { 12 out o mem::set_byte  o 1 + -> o  continue }
-		ch unicode::n == if { 10 out o mem::set_byte  o 1 + -> o  continue }
-		ch unicode::r == if { 13 out o mem::set_byte  o 1 + -> o  continue }
-		ch unicode::t == if { 9 out o mem::set_byte  o 1 + -> o  continue }
+		Ch unicode::dquote == if { unicode::dquote Out O mem::set_byte  O 1 + -> O  continue }
+		Ch unicode::backslash == if { unicode::backslash Out O mem::set_byte  O 1 + -> O  continue }
+		Ch unicode::slash == if { unicode::slash Out O mem::set_byte  O 1 + -> O  continue }
+		Ch unicode::b == if { 8 Out O mem::set_byte  O 1 + -> O  continue }
+		Ch unicode::f == if { 12 Out O mem::set_byte  O 1 + -> O  continue }
+		Ch unicode::n == if { 10 Out O mem::set_byte  O 1 + -> O  continue }
+		Ch unicode::r == if { 13 Out O mem::set_byte  O 1 + -> O  continue }
+		Ch unicode::t == if { 9 Out O mem::set_byte  O 1 + -> O  continue }
 		p "invalid escape sequence" errmsg ErrSyntax panic
 	}
-	out o mem::to_string
+	Out O mem::to_string
 }
 
 fn (p:Parser) take_string( -- s:str)! {
@@ -1452,19 +1452,19 @@ fn (p:Parser) take_string( -- s:str)! {
 		p "expected a string" errmsg ErrSyntax panic
 	}
 	p bump
-	p <<pos -> start
-	0 -> esc
-	0 -> ch
+	p <<pos -> Start
+	0 -> Esc
+	0 -> Ch
 	loop {
-		p peek -> ch
-		ch 0 < if {
+		p peek -> Ch
+		Ch 0 < if {
 			p "unterminated string" errmsg ErrSyntax panic
 		}
-		ch unicode::dquote == if {
+		Ch unicode::dquote == if {
 			break
 		}
-		ch unicode::backslash == if {
-			1 -> esc
+		Ch unicode::backslash == if {
+			1 -> Esc
 			p bump
 			p peek 0 < if {
 				p "unterminated string" errmsg ErrSyntax panic
@@ -1472,17 +1472,17 @@ fn (p:Parser) take_string( -- s:str)! {
 			p bump
 			continue
 		}
-		ch 32 < if {
+		Ch 32 < if {
 			p "unescaped control character in string" errmsg ErrSyntax panic
 		}
 		p bump
 	}
-	p <<pos start - -> n
+	p <<pos Start - -> N
 	p bump
-	esc if {
-		p start n unescape?
+	Esc if {
+		p Start N unescape?
 	} else {
-		p start n slice
+		p Start N slice
 	}
 }
 
@@ -1497,50 +1497,50 @@ fn (p:Parser) digits()! {
 }
 
 fn (p:Parser) take_number( -- v:Value)! {
-	p <<pos -> start
-	1 -> isint
+	p <<pos -> Start
+	1 -> IsInt
 	p peek unicode::minus == if {
 		p bump
 	}
-	p peek -> ch
-	ch unicode::digit0 == if {
+	p peek -> Ch
+	Ch unicode::digit0 == if {
 		// A leading zero stands alone: 01 is not a JSON number.
 		p bump
 	} else {
-		ch unicode::digit1 >= ch unicode::digit9 <= * 0 == if {
+		Ch unicode::digit1 >= Ch unicode::digit9 <= * 0 == if {
 			p "expected a value" errmsg ErrSyntax panic
 		}
 		p digits?
 	}
 	p peek unicode::dot == if {
-		0 -> isint
+		0 -> IsInt
 		p bump
 		p digits?
 	}
 	p peek is_exponent if {
-		0 -> isint
+		0 -> IsInt
 		p bump
 		p peek is_sign if {
 			p bump
 		}
 		p digits?
 	}
-	p start p <<pos start - slice -> text
-	isint if {
+	p Start p <<pos Start - slice -> Text
+	IsInt if {
 		// An integer literal too wide for i64 is still a JSON number; it keeps
 		// the value a double can hold rather than failing the parse.
-		text 10 strconv::parse_int ok if {
+		Text 10 strconv::parse_int ok if {
 			new_int
 		} else {
 			drop
-			text strconv::parse_float ok if {
+			Text strconv::parse_float ok if {
 				new_float
 			} else {
 				p "number out of range" errmsg ErrSyntax panic
 			}
 		}
 	} else {
-		text strconv::parse_float ok if {
+		Text strconv::parse_float ok if {
 			new_float
 		} else {
 			p "number out of range" errmsg ErrSyntax panic
@@ -1549,36 +1549,36 @@ fn (p:Parser) take_number( -- v:Value)! {
 }
 
 def (p:Parser) take_word(word:str -- )! {
-	word len -> n
-	p <<pos n + p <<len <= if {
-		p p <<pos n slice word strings::compare 0 ==
+	word len -> N
+	p <<pos N + p <<len <= if {
+		p p <<pos N slice word strings::compare 0 ==
 	} else {
 		0
 	} 0 == if {
 		p "invalid literal" errmsg ErrSyntax panic
 	}
-	p p <<pos n + >>pos drop
+	p p <<pos N + >>pos drop
 }
 
 fn (p:Parser) take_array( -- v:Value)! {
 	p enter?
 	p bump
-	new_array -> items
-	0 -> ch
+	new_array -> Items
+	0 -> Ch
 	p ws
 	p peek unicode::rbracket == if {
 		p bump
 	} else {
 		loop {
-			p take_value? -> elem
-			items elem push? -> items
+			p take_value? -> Elem
+			Items Elem push? -> Items
 			p ws
-			p peek -> ch
-			ch unicode::comma == if {
+			p peek -> Ch
+			Ch unicode::comma == if {
 				p bump
 				continue
 			}
-			ch unicode::rbracket == if {
+			Ch unicode::rbracket == if {
 				p bump
 				break
 			}
@@ -1586,7 +1586,7 @@ fn (p:Parser) take_array( -- v:Value)! {
 		}
 	}
 	p leave
-	items
+	Items
 }
 
 // Up to this many members, an object being parsed checks each new key against the
@@ -1602,120 +1602,120 @@ fn lesser(a:i64 b:i64 -- m:i64) {
 // names staying in document order. A merge sort, so no choice of keys makes it
 // slower than n log n comparisons -- which a hash index over untrusted keys could not say.
 def sort_by_name(members:[]Value order:[]i64 -- sorted:[]i64) {
-	order len -> n
-	order -> src
-	[n]i64 -> dst
-	1 -> width
+	order len -> N
+	order -> Src
+	[N]i64 -> Dst
+	1 -> Width
 	loop {
-		width n >= if {
+		Width N >= if {
 			break
 		}
-		0 -> lo
+		0 -> Lo
 		loop {
-			lo n >= if {
+			Lo N >= if {
 				break
 			}
-			lo width + n lesser -> mid
-			mid width + n lesser -> hi
-			lo -> i
-			mid -> j
-			lo -> k
+			Lo Width + N lesser -> Mid
+			Mid Width + N lesser -> Hi
+			Lo -> I
+			Mid -> J
+			Lo -> K
 			loop {
-				k hi >= if {
+				K Hi >= if {
 					break
 				}
 				// Take from the left run unless it is used up or its name sorts after.
-				i mid >= if {
+				I Mid >= if {
 					0
 				} else {
-					j hi >= if {
+					J Hi >= if {
 						1
 					} else {
-						members src i nth nth <<key members src j nth nth <<key strings::compare 0 <=
+						members Src I nth nth <<key members Src J nth nth <<key strings::compare 0 <=
 					}
-				} -> left
-				left if {
-					dst k src i nth set
-					i 1 + -> i
+				} -> Left
+				Left if {
+					Dst K Src I nth set
+					I 1 + -> I
 				} else {
-					dst k src j nth set
-					j 1 + -> j
+					Dst K Src J nth set
+					J 1 + -> J
 				}
-				k 1 + -> k
+				K 1 + -> K
 			}
-			hi -> lo
+			Hi -> Lo
 		}
-		src -> spare
-		dst -> src
-		spare -> dst
-		width 2 * -> width
+		Src -> Spare
+		Dst -> Src
+		Spare -> Dst
+		Width 2 * -> Width
 	}
-	src
+	Src
 }
 
 // Leave one member for each name in an object whose members were appended unchecked:
 // the last value given for the name, at the position the name first had, as `put` does.
 fn (v:Value) drop_repeats() {
-	v <<count -> n
-	[]Value -> members
-	[n]i64 -> order
-	v <<head -> c
-	0 -> i
+	v <<count -> N
+	[]Value -> Members
+	[N]i64 -> Order
+	v <<head -> C
+	0 -> I
 	loop {
-		c null == if {
+		C null == if {
 			break
 		}
-		members c append -> members
-		order i i set
-		i 1 + -> i
-		c <<next -> c
+		Members C append -> Members
+		Order I I set
+		I 1 + -> I
+		C <<next -> C
 	}
-	members order sort_by_name -> sorted
+	Members Order sort_by_name -> Sorted
 
-	// keep[i] is the member to put at position i, or -1 where the name came earlier.
-	[n]i64 -> keep
-	0 -> repeats
-	sorted 0 nth -> at_first
-	keep at_first at_first set
-	1 -> i
+	// Keep[I] is the member to put at position I, or -1 where the name came earlier.
+	[N]i64 -> Keep
+	0 -> Repeats
+	Sorted 0 nth -> AtFirst
+	Keep AtFirst AtFirst set
+	1 -> I
 	loop {
-		i n >= if {
+		I N >= if {
 			break
 		}
-		sorted i nth -> m
-		members m nth <<key members at_first nth <<key strings::compare 0 == if {
-			keep at_first m set
-			keep m -1 set
-			repeats 1 + -> repeats
+		Sorted I nth -> M
+		Members M nth <<key Members AtFirst nth <<key strings::compare 0 == if {
+			Keep AtFirst M set
+			Keep M -1 set
+			Repeats 1 + -> Repeats
 		} else {
-			m -> at_first
-			keep m m set
+			M -> AtFirst
+			Keep M M set
 		}
-		i 1 + -> i
+		I 1 + -> I
 	}
 
-	repeats 0 > if {
+	Repeats 0 > if {
 		v null >>head drop
 		v null >>tail drop
 		v 0 >>count drop
-		0 -> i
+		0 -> I
 		loop {
-			i n >= if {
+			I N >= if {
 				break
 			}
-			members i nth null >>next drop
-			i 1 + -> i
+			Members I nth null >>next drop
+			I 1 + -> I
 		}
-		0 -> i
+		0 -> I
 		loop {
-			i n >= if {
+			I N >= if {
 				break
 			}
-			keep i nth -> m
-			m 0 >= if {
-				v members m nth link drop
+			Keep I nth -> M
+			M 0 >= if {
+				v Members M nth link drop
 			}
-			i 1 + -> i
+			I 1 + -> I
 		}
 	}
 }
@@ -1723,53 +1723,53 @@ fn (v:Value) drop_repeats() {
 fn (p:Parser) take_object( -- v:Value)! {
 	p enter?
 	p bump
-	new_object -> fields
-	0 -> ch
+	new_object -> Fields
+	0 -> Ch
 	p ws
 	p peek unicode::rbrace == if {
 		p bump
 	} else {
 		loop {
 			p ws
-			p take_string? -> key
+			p take_string? -> Key
 			p ws
 			p peek unicode::colon != if {
 				p "expected a colon" errmsg ErrSyntax panic
 			}
 			p bump
-			p take_value? -> val
-			fields <<count SmallObject < if {
-				fields key val put? -> fields
+			p take_value? -> Val
+			Fields <<count SmallObject < if {
+				Fields Key Val put? -> Fields
 			} else {
-				fields val key >>key link -> fields
+				Fields Val Key >>key link -> Fields
 			}
 			p ws
-			p peek -> ch
-			ch unicode::comma == if {
+			p peek -> Ch
+			Ch unicode::comma == if {
 				p bump
 				continue
 			}
-			ch unicode::rbrace == if {
+			Ch unicode::rbrace == if {
 				p bump
 				break
 			}
 			p "expected a comma or a closing brace" errmsg ErrSyntax panic
 		}
 	}
-	fields <<count SmallObject > if {
-		fields drop_repeats
+	Fields <<count SmallObject > if {
+		Fields drop_repeats
 	}
 	p leave
-	fields
+	Fields
 }
 
 fn (p:Parser) take_value( -- v:Value)! {
 	p ws
-	p peek -> ch
-	ch 0 < if {
+	p peek -> Ch
+	Ch 0 < if {
 		p "unexpected end of input" errmsg ErrSyntax panic
 	}
-	ch switch {
+	Ch switch {
 		unicode::lbrace { p take_object? }
 		unicode::lbracket { p take_array? }
 		unicode::dquote { p take_string? new_string }
@@ -1790,19 +1790,19 @@ fn (p:Parser) take_value( -- v:Value)! {
 /// @return v Value Parsed value
 /// @example "{\x22a\x22:1}" json::parse! -> Doc
 pub def parse(text:str -- v:Value)! {
-	text strings::byte_len -> n
+	text strings::byte_len -> N
 	Parser {
 		buf = text strings::data
-		len = n
+		len = N
 		pos = 0
 		depth = 0
-	} -> p
-	p take_value? -> v
-	p ws
-	p <<pos n < if {
-		p "unexpected trailing characters" errmsg ErrSyntax panic
+	} -> P
+	P take_value? -> V
+	P ws
+	P <<pos N < if {
+		P "unexpected trailing characters" errmsg ErrSyntax panic
 	}
-	v
+	V
 }
 
 // ============================================================
@@ -1820,28 +1820,28 @@ struct Buf {
 }
 
 fn buf_new( -- b:Buf) {
-	256 -> cap
-	cap mem::alloc! -> data
+	256 -> Cap
+	Cap mem::alloc! -> Data
 	Buf {
-		data = data
+		data = Data
 		len = 0
-		cap = cap
+		cap = Cap
 	}
 }
 
 def (b:Buf) reserve(extra:i64 -- ) {
-	b <<len extra + -> need
-	need b <<cap > if {
-		b <<cap -> cap
+	b <<len extra + -> Need
+	Need b <<cap > if {
+		b <<cap -> Cap
 		loop {
-			cap 2 * -> cap
-			need cap <= if {
+			Cap 2 * -> Cap
+			Need Cap <= if {
 				break
 			}
 		}
-		b <<data cap mem::realloc! -> data
-		b data >>data drop
-		b cap >>cap drop
+		b <<data Cap mem::realloc! -> Data
+		b Data >>data drop
+		b Cap >>cap drop
 	}
 }
 
@@ -1909,45 +1909,45 @@ fn hex_digit(v:i64 -- ch:i64) {
 // copied through, which keeps the UTF-8 the caller gave us.
 def (b:Buf) quoted(s:str -- ) {
 	b unicode::dquote byte
-	s strings::data -> src
-	s strings::byte_len -> n
-	0 -> i
-	0 -> run
-	0 -> ch
-	0 -> special
+	s strings::data -> Src
+	s strings::byte_len -> N
+	0 -> I
+	0 -> Run
+	0 -> Ch
+	0 -> Special
 	loop {
-		i n >= if {
+		I N >= if {
 			break
 		}
-		src i mem::get_byte -> ch
-		ch unicode::dquote == ch unicode::backslash == + ch 32 < + 0 > -> special
-		special if {
-			b src run i run - raw
-			ch unicode::dquote == if {
+		Src I mem::get_byte -> Ch
+		Ch unicode::dquote == Ch unicode::backslash == + Ch 32 < + 0 > -> Special
+		Special if {
+			b Src Run I Run - raw
+			Ch unicode::dquote == if {
 				b unicode::backslash byte
 				b unicode::dquote byte
 			} else {
-				ch unicode::backslash == if {
+				Ch unicode::backslash == if {
 					b unicode::backslash byte
 					b unicode::backslash byte
 				} else {
-					ch 8 == if {
+					Ch 8 == if {
 						b unicode::backslash byte
 						b unicode::b byte
 					} else {
-						ch 9 == if {
+						Ch 9 == if {
 							b unicode::backslash byte
 							b unicode::t byte
 						} else {
-							ch 10 == if {
+							Ch 10 == if {
 								b unicode::backslash byte
 								b unicode::n byte
 							} else {
-								ch 12 == if {
+								Ch 12 == if {
 									b unicode::backslash byte
 									b unicode::f byte
 								} else {
-									ch 13 == if {
+									Ch 13 == if {
 										b unicode::backslash byte
 										b unicode::r byte
 									} else {
@@ -1955,8 +1955,8 @@ def (b:Buf) quoted(s:str -- ) {
 										b unicode::u byte
 										b unicode::digit0 byte
 										b unicode::digit0 byte
-										b ch 16 / hex_digit byte
-										b ch 16 % hex_digit byte
+										b Ch 16 / hex_digit byte
+										b Ch 16 % hex_digit byte
 									}
 								}
 							}
@@ -1964,11 +1964,11 @@ def (b:Buf) quoted(s:str -- ) {
 					}
 				}
 			}
-			i 1 + -> run
+			I 1 + -> Run
 		}
-		i 1 + -> i
+		I 1 + -> I
 	}
-	b src run n run - raw
+	b Src Run N Run - raw
 	b unicode::dquote byte
 }
 
@@ -1979,37 +1979,37 @@ def (v:Value) write(b:Buf -- ) {
 		String { b v <<text quoted }
 		Array {
 			b unicode::lbracket byte
-			v <<head -> c
-			0 -> i
+			v <<head -> C
+			0 -> I
 			loop {
-				c null == if {
+				C null == if {
 					break
 				}
-				i 0 > if {
+				I 0 > if {
 					b unicode::comma byte
 				}
-				c b write
-				c <<next -> c
-				i 1 + -> i
+				C b write
+				C <<next -> C
+				I 1 + -> I
 			}
 			b unicode::rbracket byte
 		}
 		Object {
 			b unicode::lbrace byte
-			v <<head -> c
-			0 -> i
+			v <<head -> C
+			0 -> I
 			loop {
-				c null == if {
+				C null == if {
 					break
 				}
-				i 0 > if {
+				I 0 > if {
 					b unicode::comma byte
 				}
-				b c <<key quoted
+				b C <<key quoted
 				b unicode::colon byte
-				c b write
-				c <<next -> c
-				i 1 + -> i
+				C b write
+				C <<next -> C
+				I 1 + -> I
 			}
 			b unicode::rbrace byte
 		}
@@ -2029,19 +2029,19 @@ def (v:Value) write_pretty(b:Buf width:i64 depth:i64 -- ) {
 				b "[]" text
 			} else {
 				b unicode::lbracket byte
-				v <<head -> c
-				0 -> i
+				v <<head -> C
+				0 -> I
 				loop {
-					c null == if {
+					C null == if {
 						break
 					}
-					i 0 > if {
+					I 0 > if {
 						b unicode::comma byte
 					}
 					b width depth 1 + newline_indent
-					c b width depth 1 + write_pretty
-					c <<next -> c
-					i 1 + -> i
+					C b width depth 1 + write_pretty
+					C <<next -> C
+					I 1 + -> I
 				}
 				b width depth newline_indent
 				b unicode::rbracket byte
@@ -2052,22 +2052,22 @@ def (v:Value) write_pretty(b:Buf width:i64 depth:i64 -- ) {
 				b "{}" text
 			} else {
 				b unicode::lbrace byte
-				v <<head -> c
-				0 -> i
+				v <<head -> C
+				0 -> I
 				loop {
-					c null == if {
+					C null == if {
 						break
 					}
-					i 0 > if {
+					I 0 > if {
 						b unicode::comma byte
 					}
 					b width depth 1 + newline_indent
-					b c <<key quoted
+					b C <<key quoted
 					b unicode::colon byte
 					b unicode::space byte
-					c b width depth 1 + write_pretty
-					c <<next -> c
-					i 1 + -> i
+					C b width depth 1 + write_pretty
+					C <<next -> C
+					I 1 + -> I
 				}
 				b width depth newline_indent
 				b unicode::rbrace byte
@@ -2082,9 +2082,9 @@ def (v:Value) write_pretty(b:Buf width:i64 depth:i64 -- ) {
 /// @return s str JSON text with no space between tokens
 /// @example Doc json::stringify print
 pub fn (v:Value) stringify( -- s:str) {
-	buf_new -> b
-	v b write
-	b finish
+	buf_new -> B
+	v B write
+	B finish
 }
 
 /// Serialize a value to indented JSON text.
@@ -2093,7 +2093,7 @@ pub fn (v:Value) stringify( -- s:str) {
 /// @return s str JSON text, one element or member to a line
 /// @example Doc 2 json::pretty print
 pub def (v:Value) pretty(width:i64 -- s:str) {
-	buf_new -> b
-	v b width 0 write_pretty
-	b finish
+	buf_new -> B
+	v B width 0 write_pretty
+	B finish
 }

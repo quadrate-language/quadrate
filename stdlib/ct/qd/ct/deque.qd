@@ -52,178 +52,178 @@ pub struct Deque<T> {
 /// Push an element to the back.
 /// @example D 42 push_back! -> D  // re-bind the returned deque
 pub def (d:Deque<T>) push_back<T>(val:T -- d2:Deque<T>)! {
-	d <<data -> data
-	d <<head -> head
-	d <<tail -> tail
-	d <<len -> len
-	d <<cap -> cap
+	d <<data -> Data
+	d <<head -> Head
+	d <<tail -> Tail
+	d <<len -> Len
+	d <<cap -> Cap
 
 	// Grow capacity if full
-	len cap >= cap 0 == or if {
-		cap 0 == if { 8 } else { cap 2 * } -> new_cap
-		new_cap mem::AnySize * mem::alloc? -> new_data
-		new_data new_cap mem::AnySize * mem::zero
+	Len Cap >= Cap 0 == or if {
+		Cap 0 == if { 8 } else { Cap 2 * } -> NewCap
+		NewCap mem::AnySize * mem::alloc? -> NewData
+		NewData NewCap mem::AnySize * mem::zero
 
 		// Copy elements in order (unwrap circular buffer)
-		cap 0 > if {
-			0 -> i
+		Cap 0 > if {
+			0 -> I
 			loop {
-				i len >= if { break }
-				head i + cap % -> src_idx
-				data src_idx mem::AnySize * mem::get_any -> v
-				v new_data i mem::AnySize * mem::set_any
-				data src_idx mem::AnySize * mem::clear_any
-				i 1 + -> i
+				I Len >= if { break }
+				Head I + Cap % -> SrcIdx
+				Data SrcIdx mem::AnySize * mem::get_any -> V
+				V NewData I mem::AnySize * mem::set_any
+				Data SrcIdx mem::AnySize * mem::clear_any
+				I 1 + -> I
 			}
-			data mem::free
+			Data mem::free
 		}
 
-		new_data -> data
-		0 -> head
-		len -> tail
-		new_cap -> cap
+		NewData -> Data
+		0 -> Head
+		Len -> Tail
+		NewCap -> Cap
 	}
 
-	val data tail mem::AnySize * mem::set_any
+	val Data Tail mem::AnySize * mem::set_any
 
-	tail 1 + cap % -> new_tail
+	Tail 1 + Cap % -> NewTail
 
 	// Written through the receiver, and the receiver is what comes back: a container is a
 	// reference (3.2.1), and a fresh struct over the same buffer leaves every earlier copy
 	// live and pointing at a buffer the next grow reallocates and `release` frees.
-	d data >>data head >>head new_tail >>tail len 1 + >>len cap >>cap
+	d Data >>data Head >>head NewTail >>tail Len 1 + >>len Cap >>cap
 }
 
 /// Push an element to the front.
 /// @example D 42 push_front! -> D  // re-bind the returned deque
 pub def (d:Deque<T>) push_front<T>(val:T -- d2:Deque<T>)! {
-	d <<data -> data
-	d <<head -> head
-	d <<tail -> tail
-	d <<len -> len
-	d <<cap -> cap
+	d <<data -> Data
+	d <<head -> Head
+	d <<tail -> Tail
+	d <<len -> Len
+	d <<cap -> Cap
 
 	// Grow capacity if full
-	len cap >= cap 0 == or if {
-		cap 0 == if { 8 } else { cap 2 * } -> new_cap
-		new_cap mem::AnySize * mem::alloc? -> new_data
-		new_data new_cap mem::AnySize * mem::zero
+	Len Cap >= Cap 0 == or if {
+		Cap 0 == if { 8 } else { Cap 2 * } -> NewCap
+		NewCap mem::AnySize * mem::alloc? -> NewData
+		NewData NewCap mem::AnySize * mem::zero
 
 		// Copy elements in order (unwrap circular buffer)
-		cap 0 > if {
-			0 -> i
+		Cap 0 > if {
+			0 -> I
 			loop {
-				i len >= if { break }
-				head i + cap % -> src_idx
-				data src_idx mem::AnySize * mem::get_any -> v
-				v new_data i mem::AnySize * mem::set_any
-				data src_idx mem::AnySize * mem::clear_any
-				i 1 + -> i
+				I Len >= if { break }
+				Head I + Cap % -> SrcIdx
+				Data SrcIdx mem::AnySize * mem::get_any -> V
+				V NewData I mem::AnySize * mem::set_any
+				Data SrcIdx mem::AnySize * mem::clear_any
+				I 1 + -> I
 			}
-			data mem::free
+			Data mem::free
 		}
 
-		new_data -> data
-		0 -> head
-		len -> tail
-		new_cap -> cap
+		NewData -> Data
+		0 -> Head
+		Len -> Tail
+		NewCap -> Cap
 	}
 
 	// Move head backwards (wrap around)
-	head 1 - -> new_head
-	new_head 0 < if {
-		cap 1 - -> new_head
+	Head 1 - -> NewHead
+	NewHead 0 < if {
+		Cap 1 - -> NewHead
 	}
 
-	val data new_head mem::AnySize * mem::set_any
+	val Data NewHead mem::AnySize * mem::set_any
 
-	d data >>data new_head >>head tail >>tail len 1 + >>len cap >>cap
+	d Data >>data NewHead >>head Tail >>tail Len 1 + >>len Cap >>cap
 }
 
 /// Remove and return the front element.
 /// @example D pop_front! -> Val D2
 pub fn (d:Deque<T>) pop_front<T>( -- val:T d2:Deque<T>)! {
-	d <<len -> len
+	d <<len -> Len
 
-	len 0 == if {
+	Len 0 == if {
 		"pop_front: deque is empty" 1 panic
 	}
 
-	d <<data -> data
-	d <<head -> head
-	d <<tail -> tail
-	d <<cap -> cap
+	d <<data -> Data
+	d <<head -> Head
+	d <<tail -> Tail
+	d <<cap -> Cap
 
-	data head mem::AnySize * mem::get_any -> val
-	data head mem::AnySize * mem::clear_any
+	Data Head mem::AnySize * mem::get_any -> Val
+	Data Head mem::AnySize * mem::clear_any
 
-	head 1 + cap % -> new_head
+	Head 1 + Cap % -> NewHead
 
-	val
-	d new_head >>head len 1 - >>len
+	Val
+	d NewHead >>head Len 1 - >>len
 }
 
 /// Remove and return the back element.
 /// @example D pop_back! -> Val D2
 pub fn (d:Deque<T>) pop_back<T>( -- val:T d2:Deque<T>)! {
-	d <<len -> len
+	d <<len -> Len
 
-	len 0 == if {
+	Len 0 == if {
 		"pop_back: deque is empty" 1 panic
 	}
 
-	d <<data -> data
-	d <<head -> head
-	d <<tail -> tail
-	d <<cap -> cap
+	d <<data -> Data
+	d <<head -> Head
+	d <<tail -> Tail
+	d <<cap -> Cap
 
 	// Move tail backwards to get last element
-	tail 1 - -> new_tail
-	new_tail 0 < if {
-		cap 1 - -> new_tail
+	Tail 1 - -> NewTail
+	NewTail 0 < if {
+		Cap 1 - -> NewTail
 	}
 
-	data new_tail mem::AnySize * mem::get_any -> val
-	data new_tail mem::AnySize * mem::clear_any
+	Data NewTail mem::AnySize * mem::get_any -> Val
+	Data NewTail mem::AnySize * mem::clear_any
 
-	val
-	d new_tail >>tail len 1 - >>len
+	Val
+	d NewTail >>tail Len 1 - >>len
 }
 
 /// View the front element without removing it.
 /// @example D peek_front! -> Val
 pub fn (d:Deque<T>) peek_front<T>( -- val:T)! {
-	d <<len -> len
+	d <<len -> Len
 
-	len 0 == if {
+	Len 0 == if {
 		"peek_front: deque is empty" 1 panic
 	}
 
-	d <<data -> data
-	d <<head -> head
+	d <<data -> Data
+	d <<head -> Head
 
-	data head mem::AnySize * mem::get_any
+	Data Head mem::AnySize * mem::get_any
 }
 
 /// View the back element without removing it.
 /// @example D peek_back! -> Val
 pub fn (d:Deque<T>) peek_back<T>( -- val:T)! {
-	d <<len -> len
+	d <<len -> Len
 
-	len 0 == if {
+	Len 0 == if {
 		"peek_back: deque is empty" 1 panic
 	}
 
-	d <<data -> data
-	d <<tail -> tail
-	d <<cap -> cap
+	d <<data -> Data
+	d <<tail -> Tail
+	d <<cap -> Cap
 
-	tail 1 - -> back_idx
-	back_idx 0 < if {
-		cap 1 - -> back_idx
+	Tail 1 - -> BackIdx
+	BackIdx 0 < if {
+		Cap 1 - -> BackIdx
 	}
 
-	data back_idx mem::AnySize * mem::get_any
+	Data BackIdx mem::AnySize * mem::get_any
 }
 
 /// Get the number of elements.
@@ -241,16 +241,16 @@ pub fn (d:Deque<T>) is_empty<T>( -- b:i64) {
 /// Free the deque's memory.
 /// @example D release
 pub fn (d:Deque<T>) release<T>() {
-	d <<data -> data
-	data 0 != if {
+	d <<data -> Data
+	Data 0 != if {
 		// Let go of every element still held: a string or a struct in one is ours to release.
-		d <<head -> head
-		d <<len -> len
-		d <<cap -> cap
-		0 len 1 for i {
-			data head i + cap % mem::AnySize * mem::clear_any
+		d <<head -> Head
+		d <<len -> Len
+		d <<cap -> Cap
+		0 Len 1 for i {
+			Data Head i + Cap % mem::AnySize * mem::clear_any
 		}
-		data mem::free
+		Data mem::free
 	}
 	// Cleared so a second `release` is a no-op rather than a double free: nothing stops a
 	// caller holding two names for one container, and the freed buffer is what both hold.

@@ -93,10 +93,10 @@ pub def read_u64_le(buf:ptr offset:i64 -- value:i64) {
 /// @param value i64 16-bit value to write
 /// @example Buf 0 0x1234 bytes::write_u16_be
 pub def write_u16_be(buf:ptr offset:i64 value:i64 -- ) {
-	value 8 bits::shr 255 bits::and -> b0
-	value 255 bits::and -> b1
-	b0 buf offset mem::set_byte
-	b1 buf offset 1 + mem::set_byte
+	value 8 bits::shr 255 bits::and -> B0
+	value 255 bits::and -> B1
+	B0 buf offset mem::set_byte
+	B1 buf offset 1 + mem::set_byte
 }
 
 /// Write a 16-bit unsigned integer to memory in little-endian order.
@@ -105,10 +105,10 @@ pub def write_u16_be(buf:ptr offset:i64 value:i64 -- ) {
 /// @param value i64 16-bit value to write
 /// @example Buf 0 0x1234 bytes::write_u16_le
 pub def write_u16_le(buf:ptr offset:i64 value:i64 -- ) {
-	value 255 bits::and -> b0
-	value 8 bits::shr 255 bits::and -> b1
-	b0 buf offset mem::set_byte
-	b1 buf offset 1 + mem::set_byte
+	value 255 bits::and -> B0
+	value 8 bits::shr 255 bits::and -> B1
+	B0 buf offset mem::set_byte
+	B1 buf offset 1 + mem::set_byte
 }
 
 /// Write a 32-bit unsigned integer to memory in big-endian order.
@@ -117,14 +117,14 @@ pub def write_u16_le(buf:ptr offset:i64 value:i64 -- ) {
 /// @param value i64 32-bit value to write
 /// @example Buf 0 0x12345678 bytes::write_u32_be
 pub def write_u32_be(buf:ptr offset:i64 value:i64 -- ) {
-	value 24 bits::shr 255 bits::and -> b0
-	value 16 bits::shr 255 bits::and -> b1
-	value 8 bits::shr 255 bits::and -> b2
-	value 255 bits::and -> b3
-	b0 buf offset mem::set_byte
-	b1 buf offset 1 + mem::set_byte
-	b2 buf offset 2 + mem::set_byte
-	b3 buf offset 3 + mem::set_byte
+	value 24 bits::shr 255 bits::and -> B0
+	value 16 bits::shr 255 bits::and -> B1
+	value 8 bits::shr 255 bits::and -> B2
+	value 255 bits::and -> B3
+	B0 buf offset mem::set_byte
+	B1 buf offset 1 + mem::set_byte
+	B2 buf offset 2 + mem::set_byte
+	B3 buf offset 3 + mem::set_byte
 }
 
 /// Write a 32-bit unsigned integer to memory in little-endian order.
@@ -133,14 +133,14 @@ pub def write_u32_be(buf:ptr offset:i64 value:i64 -- ) {
 /// @param value i64 32-bit value to write
 /// @example Buf 0 0x12345678 bytes::write_u32_le
 pub def write_u32_le(buf:ptr offset:i64 value:i64 -- ) {
-	value 255 bits::and -> b0
-	value 8 bits::shr 255 bits::and -> b1
-	value 16 bits::shr 255 bits::and -> b2
-	value 24 bits::shr 255 bits::and -> b3
-	b0 buf offset mem::set_byte
-	b1 buf offset 1 + mem::set_byte
-	b2 buf offset 2 + mem::set_byte
-	b3 buf offset 3 + mem::set_byte
+	value 255 bits::and -> B0
+	value 8 bits::shr 255 bits::and -> B1
+	value 16 bits::shr 255 bits::and -> B2
+	value 24 bits::shr 255 bits::and -> B3
+	B0 buf offset mem::set_byte
+	B1 buf offset 1 + mem::set_byte
+	B2 buf offset 2 + mem::set_byte
+	B3 buf offset 3 + mem::set_byte
 }
 
 /// Write a 64-bit unsigned integer to memory in big-endian order.
@@ -149,22 +149,22 @@ pub def write_u32_le(buf:ptr offset:i64 value:i64 -- ) {
 /// @param value i64 64-bit value to write
 /// @example Buf 0 0x123456789ABCDEF0 bytes::write_u64_be
 pub def write_u64_be(buf:ptr offset:i64 value:i64 -- ) {
-	value 56 bits::shr 255 bits::and -> b0
-	value 48 bits::shr 255 bits::and -> b1
-	value 40 bits::shr 255 bits::and -> b2
-	value 32 bits::shr 255 bits::and -> b3
-	value 24 bits::shr 255 bits::and -> b4
-	value 16 bits::shr 255 bits::and -> b5
-	value 8 bits::shr 255 bits::and -> b6
-	value 255 bits::and -> b7
-	b0 buf offset mem::set_byte
-	b1 buf offset 1 + mem::set_byte
-	b2 buf offset 2 + mem::set_byte
-	b3 buf offset 3 + mem::set_byte
-	b4 buf offset 4 + mem::set_byte
-	b5 buf offset 5 + mem::set_byte
-	b6 buf offset 6 + mem::set_byte
-	b7 buf offset 7 + mem::set_byte
+	value 56 bits::shr 255 bits::and -> B0
+	value 48 bits::shr 255 bits::and -> B1
+	value 40 bits::shr 255 bits::and -> B2
+	value 32 bits::shr 255 bits::and -> B3
+	value 24 bits::shr 255 bits::and -> B4
+	value 16 bits::shr 255 bits::and -> B5
+	value 8 bits::shr 255 bits::and -> B6
+	value 255 bits::and -> B7
+	B0 buf offset mem::set_byte
+	B1 buf offset 1 + mem::set_byte
+	B2 buf offset 2 + mem::set_byte
+	B3 buf offset 3 + mem::set_byte
+	B4 buf offset 4 + mem::set_byte
+	B5 buf offset 5 + mem::set_byte
+	B6 buf offset 6 + mem::set_byte
+	B7 buf offset 7 + mem::set_byte
 }
 
 /// Write a 64-bit unsigned integer to memory in little-endian order.
@@ -173,22 +173,22 @@ pub def write_u64_be(buf:ptr offset:i64 value:i64 -- ) {
 /// @param value i64 64-bit value to write
 /// @example Buf 0 0x123456789ABCDEF0 bytes::write_u64_le
 pub def write_u64_le(buf:ptr offset:i64 value:i64 -- ) {
-	value 255 bits::and -> b0
-	value 8 bits::shr 255 bits::and -> b1
-	value 16 bits::shr 255 bits::and -> b2
-	value 24 bits::shr 255 bits::and -> b3
-	value 32 bits::shr 255 bits::and -> b4
-	value 40 bits::shr 255 bits::and -> b5
-	value 48 bits::shr 255 bits::and -> b6
-	value 56 bits::shr 255 bits::and -> b7
-	b0 buf offset mem::set_byte
-	b1 buf offset 1 + mem::set_byte
-	b2 buf offset 2 + mem::set_byte
-	b3 buf offset 3 + mem::set_byte
-	b4 buf offset 4 + mem::set_byte
-	b5 buf offset 5 + mem::set_byte
-	b6 buf offset 6 + mem::set_byte
-	b7 buf offset 7 + mem::set_byte
+	value 255 bits::and -> B0
+	value 8 bits::shr 255 bits::and -> B1
+	value 16 bits::shr 255 bits::and -> B2
+	value 24 bits::shr 255 bits::and -> B3
+	value 32 bits::shr 255 bits::and -> B4
+	value 40 bits::shr 255 bits::and -> B5
+	value 48 bits::shr 255 bits::and -> B6
+	value 56 bits::shr 255 bits::and -> B7
+	B0 buf offset mem::set_byte
+	B1 buf offset 1 + mem::set_byte
+	B2 buf offset 2 + mem::set_byte
+	B3 buf offset 3 + mem::set_byte
+	B4 buf offset 4 + mem::set_byte
+	B5 buf offset 5 + mem::set_byte
+	B6 buf offset 6 + mem::set_byte
+	B7 buf offset 7 + mem::set_byte
 }
 
 /// Swap byte order of a 16-bit value.
@@ -233,14 +233,14 @@ pub def swap64(value:i64 -- result:i64) {
 /// @param count i64 Number of bytes to copy
 /// @example Dst 0 Src 0 10 bytes::copy
 pub def copy(dst:ptr dst_off:i64 src:ptr src_off:i64 count:i64 -- ) {
-	0 -> i
+	0 -> I
 	loop {
-		i count >= if {
+		I count >= if {
 			break
 		}
-		src src_off i + mem::get_byte -> byte
-		byte dst dst_off i + mem::set_byte
-		i 1 + -> i
+		src src_off I + mem::get_byte -> Byte
+		Byte dst dst_off I + mem::set_byte
+		I 1 + -> I
 	}
 }
 
@@ -251,13 +251,13 @@ pub def copy(dst:ptr dst_off:i64 src:ptr src_off:i64 count:i64 -- ) {
 /// @param count i64 Number of bytes to fill
 /// @example 0 Buf 0 10 bytes::fill
 pub def fill(value:i64 buf:ptr offset:i64 count:i64 -- ) {
-	0 -> i
+	0 -> I
 	loop {
-		i count >= if {
+		I count >= if {
 			break
 		}
-		value buf offset i + mem::set_byte
-		i 1 + -> i
+		value buf offset I + mem::set_byte
+		I 1 + -> I
 	}
 }
 
@@ -270,20 +270,20 @@ pub def fill(value:i64 buf:ptr offset:i64 count:i64 -- ) {
 /// @return result i64 0 if equal, negative if a<b, positive if a>b
 /// @example Buf1 0 Buf2 0 10 bytes::compare -> Result
 pub def compare(a:ptr a_off:i64 b:ptr b_off:i64 count:i64 -- result:i64) {
-	0 -> result
-	0 -> i
+	0 -> Result
+	0 -> I
 	loop {
-		i count >= result 0 != or if {
+		I count >= Result 0 != or if {
 			break
 		}
-		a a_off i + mem::get_byte -> ab
-		b b_off i + mem::get_byte -> bb
-		ab bb != if {
-			ab bb - -> result
+		a a_off I + mem::get_byte -> Ab
+		b b_off I + mem::get_byte -> Bb
+		Ab Bb != if {
+			Ab Bb - -> Result
 		}
-		i 1 + -> i
+		I 1 + -> I
 	}
-	result
+	Result
 }
 
 /// Check if two byte buffers are equal.
@@ -306,18 +306,18 @@ pub fn equals(a:ptr a_off:i64 b:ptr b_off:i64 count:i64 -- i64) {
 /// @return result i64 Index of first occurrence, or -1 if not found
 /// @example Buf 0 10 0x41 bytes::index_of -> Idx
 pub def index_of(buf:ptr offset:i64 count:i64 value:i64 -- result:i64) {
-	-1 -> result
-	0 -> i
+	-1 -> Result
+	0 -> I
 	loop {
-		i count >= result -1 != or if {
+		I count >= Result -1 != or if {
 			break
 		}
-		buf offset i + mem::get_byte value == if {
-			i -> result
+		buf offset I + mem::get_byte value == if {
+			I -> Result
 		}
-		i 1 + -> i
+		I 1 + -> I
 	}
-	result
+	Result
 }
 
 /// Check if a byte value exists in a buffer.
@@ -337,17 +337,17 @@ pub fn contains(buf:ptr offset:i64 count:i64 value:i64 -- i64) {
 /// @param count i64 Number of bytes to reverse
 /// @example Buf 0 10 bytes::reverse
 pub def reverse(buf:ptr offset:i64 count:i64 -- ) {
-	0 -> i
-	count 1 - -> j
+	0 -> I
+	count 1 - -> J
 	loop {
-		i j >= if {
+		I J >= if {
 			break
 		}
-		buf offset i + mem::get_byte -> tmp
-		buf offset j + mem::get_byte buf offset i + mem::set_byte
-		tmp buf offset j + mem::set_byte
-		i 1 + -> i
-		j 1 - -> j
+		buf offset I + mem::get_byte -> Tmp
+		buf offset J + mem::get_byte buf offset I + mem::set_byte
+		Tmp buf offset J + mem::set_byte
+		I 1 + -> I
+		J 1 - -> J
 	}
 }
 
@@ -359,16 +359,16 @@ pub def reverse(buf:ptr offset:i64 count:i64 -- ) {
 /// @param count i64 Number of bytes to XOR
 /// @example Dst 0 Src 0 10 bytes::xor
 pub def xor(dst:ptr dst_off:i64 src:ptr src_off:i64 count:i64 -- ) {
-	0 -> i
+	0 -> I
 	loop {
-		i count >= if {
+		I count >= if {
 			break
 		}
-		dst dst_off i + mem::get_byte -> a
-		src src_off i + mem::get_byte -> b
-		a b bits::xor -> result
-		result dst dst_off i + mem::set_byte
-		i 1 + -> i
+		dst dst_off I + mem::get_byte -> A
+		src src_off I + mem::get_byte -> B
+		A B bits::xor -> Result
+		Result dst dst_off I + mem::set_byte
+		I 1 + -> I
 	}
 }
 
@@ -380,16 +380,16 @@ pub def xor(dst:ptr dst_off:i64 src:ptr src_off:i64 count:i64 -- ) {
 /// @return result i64 Number of occurrences
 /// @example Buf 0 10 0x41 bytes::count -> N
 pub def count(buf:ptr offset:i64 len:i64 value:i64 -- result:i64) {
-	0 -> result
-	0 -> i
+	0 -> Result
+	0 -> I
 	loop {
-		i len >= if {
+		I len >= if {
 			break
 		}
-		buf offset i + mem::get_byte value == if {
-			result 1 + -> result
+		buf offset I + mem::get_byte value == if {
+			Result 1 + -> Result
 		}
-		i 1 + -> i
+		I 1 + -> I
 	}
-	result
+	Result
 }

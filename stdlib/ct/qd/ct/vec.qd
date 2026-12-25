@@ -56,28 +56,28 @@ pub struct Vec<T> {
 /// Returns the updated vector which must be captured.
 /// @example V 42 push! -> V  // re-bind the returned vector
 pub def (v:Vec<T>) push<T>(elem:T -- v2:Vec<T>)! {
-	v <<len -> len
-	v <<cap -> cap
-	v <<data -> data
+	v <<len -> Len
+	v <<cap -> Cap
+	v <<data -> Data
 
 	// Grow capacity if full. The new slots are zeroed: set_any reads the slot it is about to
 	// overwrite to release what was there, and a zeroed slot reads as the integer 0, which
 	// holds nothing.
-	len cap >= if {
-		cap 0 == if { 8 } else { cap 2 * } -> new_cap
-		data new_cap mem::AnySize * mem::realloc? -> data
-		data cap mem::AnySize * mem::ptr_add new_cap cap - mem::AnySize * mem::zero
-		new_cap -> cap
+	Len Cap >= if {
+		Cap 0 == if { 8 } else { Cap 2 * } -> NewCap
+		Data NewCap mem::AnySize * mem::realloc? -> Data
+		Data Cap mem::AnySize * mem::ptr_add NewCap Cap - mem::AnySize * mem::zero
+		NewCap -> Cap
 	}
 
 	// Store element at end
-	elem data len mem::AnySize * mem::set_any
+	elem Data Len mem::AnySize * mem::set_any
 
 	// Written through the receiver, and the receiver is what comes back. A Vec is a reference
 	// (3.2.1), so returning a *new* struct over the same buffer left every earlier copy live
 	// and pointing at a buffer the next grow reallocates and `release` frees: a use-after-free
 	// and a double-free reachable without touching `mem`.
-	v data >>data cap >>cap len 1 + >>len
+	v Data >>data Cap >>cap Len 1 + >>len
 }
 
 /// Pop and return the last element.
@@ -85,33 +85,33 @@ pub def (v:Vec<T>) push<T>(elem:T -- v2:Vec<T>)! {
 /// Returns both the element and the updated vector.
 /// @example V pop! -> Elem V2
 pub fn (v:Vec<T>) pop<T>( -- elem:T v2:Vec<T>)! {
-	v <<len -> len
-	v <<data -> data
+	v <<len -> Len
+	v <<data -> Data
 
-	len 0 <= if {
+	Len 0 <= if {
 		"pop: vector is empty" 1 panic
 	}
 
 	// Get last element, then let the slot go: the element that came off is the caller's now.
-	data len 1 - mem::AnySize * mem::get_any -> elem
-	data len 1 - mem::AnySize * mem::clear_any
+	Data Len 1 - mem::AnySize * mem::get_any -> Elem
+	Data Len 1 - mem::AnySize * mem::clear_any
 
-	elem
-	v len 1 - >>len
+	Elem
+	v Len 1 - >>len
 }
 
 /// Get element at index.
 /// Panics if index is out of bounds (< 0 or >= len).
 /// @example V 0 get! -> First
 pub def (v:Vec<T>) get<T>(idx:i64 -- elem:T)! {
-	v <<len -> len
-	v <<data -> data
+	v <<len -> Len
+	v <<data -> Data
 
-	idx 0 < idx len >= or if {
+	idx 0 < idx Len >= or if {
 		"get: index out of bounds" 1 panic
 	}
 
-	data idx mem::AnySize * mem::get_any
+	Data idx mem::AnySize * mem::get_any
 }
 
 /// Set element at index.
@@ -119,14 +119,14 @@ pub def (v:Vec<T>) get<T>(idx:i64 -- elem:T)! {
 /// Returns the updated vector which must be captured.
 /// @example V 0 100 set! -> V  // re-bind the returned vector
 pub def (v:Vec<T>) set<T>(idx:i64 elem:T -- v2:Vec<T>)! {
-	v <<len -> len
-	v <<data -> data
+	v <<len -> Len
+	v <<data -> Data
 
-	idx 0 < idx len >= or if {
+	idx 0 < idx Len >= or if {
 		"set: index out of bounds" 1 panic
 	}
 
-	elem data idx mem::AnySize * mem::set_any
+	elem Data idx mem::AnySize * mem::set_any
 
 	v
 }
@@ -155,12 +155,12 @@ pub fn (v:Vec<T>) is_empty<T>( -- b:i64) {
 /// Useful for reusing a vector without reallocating.
 /// @example V reset -> V  // re-bind the returned vector
 pub fn (v:Vec<T>) reset<T>( -- v2:Vec<T>) {
-	v <<len -> len
-	v <<data -> data
+	v <<len -> Len
+	v <<data -> Data
 	// Let go of every element: the slots are about to be reused, and a string or a struct in
 	// one is the vector's to release.
-	0 len 1 for i {
-		data i mem::AnySize * mem::clear_any
+	0 Len 1 for i {
+		Data i mem::AnySize * mem::clear_any
 	}
 	v 0 >>len
 }
@@ -171,13 +171,13 @@ pub fn (v:Vec<T>) reset<T>( -- v2:Vec<T>) {
 /// the vector should not be used.
 /// @example V release
 pub fn (v:Vec<T>) release<T>() {
-	v <<data -> data
-	v <<len -> len
-	data 0 != if {
-		0 len 1 for i {
-			data i mem::AnySize * mem::clear_any
+	v <<data -> Data
+	v <<len -> Len
+	Data 0 != if {
+		0 Len 1 for i {
+			Data i mem::AnySize * mem::clear_any
 		}
-		data mem::free
+		Data mem::free
 	}
 	// Cleared so a second `release` is a no-op rather than a double free: nothing stops a
 	// caller holding two names for one container, and the freed buffer is what both hold.

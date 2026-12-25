@@ -127,10 +127,10 @@ pub fn fits_u32(v:i64 -- fits:i64) {
 /// @return clamped i64 Value clamped to [-128, 127]
 /// @example 200 limits::clamp_i8 print  // 127
 pub def clamp_i8(v:i64 -- clamped:i64) {
-	I8Min -> lo
-	I8Max -> hi
-	v lo < if { lo } else {
-		v hi > if { hi } else { v }
+	I8Min -> Lo
+	I8Max -> Hi
+	v Lo < if { Lo } else {
+		v Hi > if { Hi } else { v }
 	}
 }
 
@@ -139,10 +139,10 @@ pub def clamp_i8(v:i64 -- clamped:i64) {
 /// @return clamped i64 Value clamped to [-32768, 32767]
 /// @example 50000 limits::clamp_i16 print  // 32767
 pub def clamp_i16(v:i64 -- clamped:i64) {
-	I16Min -> lo
-	I16Max -> hi
-	v lo < if { lo } else {
-		v hi > if { hi } else { v }
+	I16Min -> Lo
+	I16Max -> Hi
+	v Lo < if { Lo } else {
+		v Hi > if { Hi } else { v }
 	}
 }
 

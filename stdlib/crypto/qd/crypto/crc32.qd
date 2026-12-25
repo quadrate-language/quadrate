@@ -35,27 +35,27 @@ pub struct Crc32 {
 
 // Generate CRC32 lookup table entry
 fn crc32_make_entry(index:i64 -- entry:i64) {
-	-> crc
+	-> Crc
 	0 8 1 for j {
-		crc 1 bits::shr -> shifted
-		shifted Crc32Poly bits::xor -> xored
-		crc 1 bits::and 1 == if {
-			xored -> crc
+		Crc 1 bits::shr -> Shifted
+		Shifted Crc32Poly bits::xor -> Xored
+		Crc 1 bits::and 1 == if {
+			Xored -> Crc
 		} else {
-			shifted -> crc
+			Shifted -> Crc
 		}
 	}
-	crc
+	Crc
 }
 
 // Create CRC32 lookup table
 fn crc32_make_table( -- tbl:ptr) {
-	2048 mem::alloc! -> tbl
+	2048 mem::alloc! -> Tbl
 	0 256 1 for i {
-		i crc32_make_entry -> entry
-		entry tbl i 8 * mem::set_i64
+		i crc32_make_entry -> Entry
+		Entry Tbl i 8 * mem::set_i64
 	}
-	tbl
+	Tbl
 }
 
 /// Update CRC32 state with additional data.
@@ -63,28 +63,28 @@ fn crc32_make_table( -- tbl:ptr) {
 /// @param data str Data to hash
 /// @return c2 Crc32 Updated hasher state
 pub def (c:Crc32) update(data:str -- c2:Crc32) {
-	c <<state -> state
-	c <<tbl -> tbl
+	c <<state -> State
+	c <<tbl -> Tbl
 
 	// Lazy init table
-	tbl 0 == if {
-		crc32_make_table -> tbl
+	Tbl 0 == if {
+		crc32_make_table -> Tbl
 	}
 
 	// Bytes, not characters: a string is checksummed as the UTF-8 it holds
-	data strings::byte_len -> slen
-	data strings::data -> bytes
+	data strings::byte_len -> SLen
+	data strings::data -> Bytes
 
-	0 slen 1 for i {
-		bytes i mem::get_byte -> byte
-		state byte bits::xor 255 bits::and -> index
-		tbl index 8 * mem::get_i64 state 8 bits::shr bits::xor -> state
+	0 SLen 1 for i {
+		Bytes i mem::get_byte -> Byte
+		State Byte bits::xor 255 bits::and -> Index
+		Tbl Index 8 * mem::get_i64 State 8 bits::shr bits::xor -> State
 	}
 
 	// Return new Crc32 with updated state
 	Crc32 {
-		state = state
-		tbl = tbl
+		state = State
+		tbl = Tbl
 	}
 }
 
@@ -99,31 +99,31 @@ pub fn (c:Crc32) value( -- crc:i64) {
 /// @param c Crc32 The hasher state
 /// @return hex str CRC32 as lowercase hex string
 pub fn (c:Crc32) hex( -- hex:str) {
-	c value -> crc
+	c value -> Crc
 
-	8 mem::alloc! -> buf
+	8 mem::alloc! -> Buf
 	0 8 1 for i {
-		crc 28 i 4 * - bits::shr 15 bits::and -> nibble
-		nibble 10 < if {
-			48 nibble +
+		Crc 28 i 4 * - bits::shr 15 bits::and -> Nibble
+		Nibble 10 < if {
+			48 Nibble +
 		} else {
-			87 nibble +
+			87 Nibble +
 		}
-		-> char
-		char buf i mem::set_byte
+		-> Char
+		Char Buf i mem::set_byte
 	}
 
-	buf 8 mem::to_string -> result
-	buf mem::free
-	result
+	Buf 8 mem::to_string -> Result
+	Buf mem::free
+	Result
 }
 
 /// Free resources used by CRC32 hasher.
 /// @param c Crc32 The hasher state to free
 pub fn (c:Crc32) release() {
-	c <<tbl -> tbl
-	tbl 0 != if {
-		tbl mem::free
+	c <<tbl -> Tbl
+	Tbl 0 != if {
+		Tbl mem::free
 	}
 }
 
@@ -132,20 +132,20 @@ pub fn (c:Crc32) release() {
 /// @return crc i64 CRC32 checksum
 /// @example "Hello" crypto::crc32 -> Crc
 pub fn crc32(s:str -- crc:i64) {
-	Crc32 {} swap update -> c
-	c value -> result
-	c release
-	result
+	Crc32 {} swap update -> C
+	C value -> Result
+	C release
+	Result
 }
 
 /// One-shot CRC32 as hex string.
 /// @param s str Input string
 /// @return hex str CRC32 as 8-character hex string
 pub fn crc32_hex(s:str -- hex:str) {
-	Crc32 {} swap update -> c
-	c hex -> result
-	c release
-	result
+	Crc32 {} swap update -> C
+	C hex -> Result
+	C release
+	Result
 }
 
 /// Verify data against expected CRC32.

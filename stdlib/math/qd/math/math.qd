@@ -441,12 +441,12 @@ pub fn (v:Vec2) length_sq( -- result:f64) {
 /// @return result Vec2 Unit vector in same direction
 /// @example V2 normalize -> Unit
 pub fn (v:Vec2) normalize( -- result:Vec2) {
-	v <<x v <<x * v <<y v <<y * + math::sqrt -> mag
-	mag 0.0 > if {
-		1.0 mag / -> inv_mag
+	v <<x v <<x * v <<y v <<y * + math::sqrt -> Mag
+	Mag 0.0 > if {
+		1.0 Mag / -> InvMag
 		Vec2 {
-			x = v <<x inv_mag *
-			y = v <<y inv_mag *
+			x = v <<x InvMag *
+			y = v <<y InvMag *
 		}
 	} else {
 		vec2_zero
@@ -495,11 +495,11 @@ pub fn (v:Vec2) angle( -- result:f64) {
 /// @return result Vec2 Rotated vector
 /// @example V2 1.57 rotate -> Rotated
 pub def (v:Vec2) rotate(angle:f64 -- result:Vec2) {
-	angle math::cos -> c
-	angle math::sin -> s
+	angle math::cos -> C
+	angle math::sin -> S
 	Vec2 {
-		x = v <<x c * v <<y s * -
-		y = v <<x s * v <<y c * +
+		x = v <<x C * v <<y S * -
+		y = v <<x S * v <<y C * +
 	}
 }
 
@@ -656,13 +656,13 @@ pub fn (v:Vec3) length_sq( -- result:f64) {
 /// @return result Vec3 Unit vector in same direction
 /// @example V3 normalize -> Unit
 pub fn (v:Vec3) normalize( -- result:Vec3) {
-	v <<x v <<x * v <<y v <<y * + v <<z v <<z * + math::sqrt -> mag
-	mag 0.0 > if {
-		1.0 mag / -> inv_mag
+	v <<x v <<x * v <<y v <<y * + v <<z v <<z * + math::sqrt -> Mag
+	Mag 0.0 > if {
+		1.0 Mag / -> InvMag
 		Vec3 {
-			x = v <<x inv_mag *
-			y = v <<y inv_mag *
-			z = v <<z inv_mag *
+			x = v <<x InvMag *
+			y = v <<y InvMag *
+			z = v <<z InvMag *
 		}
 	} else {
 		vec3_zero
@@ -698,11 +698,11 @@ pub def (v:Vec3) lerp(other:Vec3 t:f64 -- result:Vec3) {
 /// @return result Vec3 Reflected vector
 /// @example V3 Normal reflect -> Reflected
 pub def (v:Vec3) reflect(n:Vec3 -- result:Vec3) {
-	v <<x n <<x * v <<y n <<y * + v <<z n <<z * + 2.0 * -> factor
+	v <<x n <<x * v <<y n <<y * + v <<z n <<z * + 2.0 * -> Factor
 	Vec3 {
-		x = v <<x n <<x factor * -
-		y = v <<y n <<y factor * -
-		z = v <<z n <<z factor * -
+		x = v <<x n <<x Factor * -
+		y = v <<y n <<y Factor * -
+		z = v <<z n <<z Factor * -
 	}
 }
 
@@ -722,23 +722,23 @@ pub def (v:Vec3) distance(other:Vec3 -- result:f64) {
 /// @return result f64 Angle in radians [0, π]
 /// @example V3 Other3 angle_between -> A
 pub def (v:Vec3) angle_between(other:Vec3 -- result:f64) {
-	v <<x other <<x * v <<y other <<y * + v <<z other <<z * + -> dot_val
-	v <<x v <<x * v <<y v <<y * + v <<z v <<z * + math::sqrt -> v_len
-	other <<x other <<x * other <<y other <<y * + other <<z other <<z * + math::sqrt -> o_len
-	v_len o_len * -> len_product
-	len_product 0.0 == if {
+	v <<x other <<x * v <<y other <<y * + v <<z other <<z * + -> DotVal
+	v <<x v <<x * v <<y v <<y * + v <<z v <<z * + math::sqrt -> VLen
+	other <<x other <<x * other <<y other <<y * + other <<z other <<z * + math::sqrt -> OLen
+	VLen OLen * -> LenProduct
+	LenProduct 0.0 == if {
 		0.0
 	} else {
 		// Rounding can push the cosine of (anti)parallel vectors just outside acos's domain.
 		// Not math::clamp: it would turn a NaN into a bound and hide it.
-		dot_val len_product / -> cosine
-		cosine 1.0 > if {
+		DotVal LenProduct / -> Cosine
+		Cosine 1.0 > if {
 			0.0
 		} else {
-			cosine -1.0 < if {
+			Cosine -1.0 < if {
 				math::Pi
 			} else {
-				cosine math::acos
+				Cosine math::acos
 			}
 		}
 	}
@@ -786,8 +786,8 @@ pub def v3_length(x:f64 y:f64 z:f64 -- l:f64) { x x * y y * + z z * + math::sqrt
 /// A vector on the stack scaled to length 1; the zero vector stays zero.
 /// @example 1.0 2.0 2.0 math::v3_normalize  // 1/3 2/3 2/3
 pub def v3_normalize(x:f64 y:f64 z:f64 -- x:f64 y:f64 z:f64) {
-	x x * y y * + z z * + math::sqrt -> mag
-	mag 0.0 > if { 1.0 mag / -> recip x recip * y recip * z recip * } else { 0.0 0.0 0.0 }
+	x x * y y * + z z * + math::sqrt -> Mag
+	Mag 0.0 > if { 1.0 Mag / -> Recip x Recip * y Recip * z Recip * } else { 0.0 0.0 0.0 }
 }
 
 // ============================================================================
@@ -888,14 +888,14 @@ pub fn (v:Vec4) length( -- result:f64) {
 /// @return result Vec4 Unit vector in same direction
 /// @example V4 normalize -> Unit
 pub fn (v:Vec4) normalize( -- result:Vec4) {
-	v <<x v <<x * v <<y v <<y * + v <<z v <<z * + v <<w v <<w * + math::sqrt -> mag
-	mag 0.0 > if {
-		1.0 mag / -> inv_mag
+	v <<x v <<x * v <<y v <<y * + v <<z v <<z * + v <<w v <<w * + math::sqrt -> Mag
+	Mag 0.0 > if {
+		1.0 Mag / -> InvMag
 		Vec4 {
-			x = v <<x inv_mag *
-			y = v <<y inv_mag *
-			z = v <<z inv_mag *
-			w = v <<w inv_mag *
+			x = v <<x InvMag *
+			y = v <<y InvMag *
+			z = v <<z InvMag *
+			w = v <<w InvMag *
 		}
 	} else {
 		vec4_zero
@@ -1000,14 +1000,14 @@ pub fn (q:Quat) length( -- result:f64) {
 /// @return result Quat Unit quaternion
 /// @example Q normalize -> UnitQ
 pub fn (q:Quat) normalize( -- result:Quat) {
-	q <<w q <<w * q <<x q <<x * + q <<y q <<y * + q <<z q <<z * + math::sqrt -> mag
-	mag 0.0 > if {
-		1.0 mag / -> inv_mag
+	q <<w q <<w * q <<x q <<x * + q <<y q <<y * + q <<z q <<z * + math::sqrt -> Mag
+	Mag 0.0 > if {
+		1.0 Mag / -> InvMag
 		Quat {
-			w = q <<w inv_mag *
-			x = q <<x inv_mag *
-			y = q <<y inv_mag *
-			z = q <<z inv_mag *
+			w = q <<w InvMag *
+			x = q <<x InvMag *
+			y = q <<y InvMag *
+			z = q <<z InvMag *
 		}
 	} else {
 		quat_identity
@@ -1026,14 +1026,14 @@ pub def (q:Quat) dot(other:Quat -- result:f64) {
 /// @return result Quat Inverse quaternion
 /// @example Q inverse -> QInv
 pub fn (q:Quat) inverse( -- result:Quat) {
-	q <<w q <<w * q <<x q <<x * + q <<y q <<y * + q <<z q <<z * + -> len_sq
-	len_sq 0.0 > if {
-		1.0 len_sq / -> inv_len_sq
+	q <<w q <<w * q <<x q <<x * + q <<y q <<y * + q <<z q <<z * + -> LenSq
+	LenSq 0.0 > if {
+		1.0 LenSq / -> InvLenSq
 		Quat {
-			w = q <<w inv_len_sq *
-			x = q <<x neg inv_len_sq *
-			y = q <<y neg inv_len_sq *
-			z = q <<z neg inv_len_sq *
+			w = q <<w InvLenSq *
+			x = q <<x neg InvLenSq *
+			y = q <<y neg InvLenSq *
+			z = q <<z neg InvLenSq *
 		}
 	} else {
 		quat_identity
@@ -1052,8 +1052,8 @@ pub fn (q:Quat) length_sq( -- result:f64) {
 /// @return result Quat Interpolated quaternion
 /// @example Q OtherQ 0.5 slerp -> Mid
 pub def (q:Quat) slerp(other:Quat t:f64 -- result:Quat) {
-	q <<w other <<w * q <<x other <<x * + q <<y other <<y * + q <<z other <<z * + -> dot_val
-	dot_val 0.0 < if {
+	q <<w other <<w * q <<x other <<x * + q <<y other <<y * + q <<z other <<z * + -> DotVal
+	DotVal 0.0 < if {
 		// Take the shortest path: negate `other` so the interpolation does not go the long
 		// way round. Build a negated copy rather than writing through `other`, which is the
 		// caller's quaternion. (`other .w` here was never valid syntax -- `.` is not an
@@ -1064,9 +1064,9 @@ pub def (q:Quat) slerp(other:Quat t:f64 -- result:Quat) {
 			y = other <<y neg
 			z = other <<z neg
 		} -> other
-		dot_val neg -> dot_val
+		DotVal neg -> DotVal
 	}
-	dot_val 0.9995 > if {
+	DotVal 0.9995 > if {
 		Quat {
 			w = q <<w other <<w q <<w - t * +
 			x = q <<x other <<x q <<x - t * +
@@ -1074,19 +1074,19 @@ pub def (q:Quat) slerp(other:Quat t:f64 -- result:Quat) {
 			z = q <<z other <<z q <<z - t * +
 		} normalize
 	} else {
-		dot_val math::acos -> theta
-		theta t * -> theta_t
-		theta_t math::sin -> sin_t
-		theta math::sin -> sin_theta
-		theta_t math::cos q <<w * sin_t other <<w q <<w dot_val * - * sin_theta / + -> w_r
-		theta_t math::cos q <<x * sin_t other <<x q <<x dot_val * - * sin_theta / + -> x_r
-		theta_t math::cos q <<y * sin_t other <<y q <<y dot_val * - * sin_theta / + -> y_r
-		theta_t math::cos q <<z * sin_t other <<z q <<z dot_val * - * sin_theta / + -> z_r
+		DotVal math::acos -> Theta
+		Theta t * -> ThetaT
+		ThetaT math::sin -> SinT
+		Theta math::sin -> SinTheta
+		ThetaT math::cos q <<w * SinT other <<w q <<w DotVal * - * SinTheta / + -> WR
+		ThetaT math::cos q <<x * SinT other <<x q <<x DotVal * - * SinTheta / + -> XR
+		ThetaT math::cos q <<y * SinT other <<y q <<y DotVal * - * SinTheta / + -> YR
+		ThetaT math::cos q <<z * SinT other <<z q <<z DotVal * - * SinTheta / + -> ZR
 		Quat {
-			w = w_r
-			x = x_r
-			y = y_r
-			z = z_r
+			w = WR
+			x = XR
+			y = YR
+			z = ZR
 		}
 	}
 }
@@ -1096,22 +1096,22 @@ pub def (q:Quat) slerp(other:Quat t:f64 -- result:Quat) {
 /// @return result Vec3 Rotated vector
 /// @example Q Point rotate_vec3 -> Rotated
 pub def (q:Quat) rotate_vec3(v:Vec3 -- result:Vec3) {
-	q <<x 2.0 * -> qx2
-	q <<y 2.0 * -> qy2
-	q <<z 2.0 * -> qz2
-	q <<w qx2 * -> wx2
-	q <<w qy2 * -> wy2
-	q <<w qz2 * -> wz2
-	q <<x qx2 * -> xx2
-	q <<x qy2 * -> xy2
-	q <<x qz2 * -> xz2
-	q <<y qy2 * -> yy2
-	q <<y qz2 * -> yz2
-	q <<z qz2 * -> zz2
+	q <<x 2.0 * -> Qx2
+	q <<y 2.0 * -> Qy2
+	q <<z 2.0 * -> Qz2
+	q <<w Qx2 * -> Wx2
+	q <<w Qy2 * -> Wy2
+	q <<w Qz2 * -> Wz2
+	q <<x Qx2 * -> Xx2
+	q <<x Qy2 * -> Xy2
+	q <<x Qz2 * -> Xz2
+	q <<y Qy2 * -> Yy2
+	q <<y Qz2 * -> Yz2
+	q <<z Qz2 * -> Zz2
 	Vec3 {
-		x = v <<x 1.0 yy2 - zz2 - * v <<y xy2 wz2 - * + v <<z xz2 wy2 + * +
-		y = v <<x xy2 wz2 + * v <<y 1.0 xx2 - zz2 - * + v <<z yz2 wx2 - * +
-		z = v <<x xz2 wy2 - * v <<y yz2 wx2 + * + v <<z 1.0 xx2 - yy2 - * +
+		x = v <<x 1.0 Yy2 - Zz2 - * v <<y Xy2 Wz2 - * + v <<z Xz2 Wy2 + * +
+		y = v <<x Xy2 Wz2 + * v <<y 1.0 Xx2 - Zz2 - * + v <<z Yz2 Wx2 - * +
+		z = v <<x Xz2 Wy2 - * v <<y Yz2 Wx2 + * + v <<z 1.0 Xx2 - Yy2 - * +
 	}
 }
 
@@ -1121,13 +1121,13 @@ pub def (q:Quat) rotate_vec3(v:Vec3 -- result:Vec3) {
 /// @return result Quat Rotation quaternion
 /// @example Axis 1.57 math::quat_from_axis_angle -> Q
 pub def quat_from_axis_angle(axis:Vec3 angle:f64 -- result:Quat) {
-	angle 0.5 * -> half_angle
-	half_angle math::sin -> s
+	angle 0.5 * -> HalfAngle
+	HalfAngle math::sin -> S
 	Quat {
-		w = half_angle math::cos
-		x = axis <<x s *
-		y = axis <<y s *
-		z = axis <<z s *
+		w = HalfAngle math::cos
+		x = axis <<x S *
+		y = axis <<y S *
+		z = axis <<z S *
 	}
 }
 
@@ -1138,20 +1138,20 @@ pub def quat_from_axis_angle(axis:Vec3 angle:f64 -- result:Quat) {
 /// @return result Quat Rotation quaternion
 /// @example 0.0 1.57 0.0 math::quat_from_euler -> Q
 pub def quat_from_euler(pitch:f64 yaw:f64 roll:f64 -- result:Quat) {
-	pitch 0.5 * -> hp
-	yaw 0.5 * -> hy
-	roll 0.5 * -> hr
-	hp math::cos -> cp
-	hp math::sin -> sp
-	hy math::cos -> cy
-	hy math::sin -> sy
-	hr math::cos -> cr
-	hr math::sin -> sr
+	pitch 0.5 * -> Hp
+	yaw 0.5 * -> Hy
+	roll 0.5 * -> Hr
+	Hp math::cos -> Cp
+	Hp math::sin -> Sp
+	Hy math::cos -> Cy
+	Hy math::sin -> Sy
+	Hr math::cos -> Cr
+	Hr math::sin -> Sr
 	Quat {
-		w = cp cy cr * * sp sy sr * * +
-		x = sp cy cr * * cp sy sr * * -
-		y = cp sy cr * * sp cy sr * * +
-		z = cp cy sr * * sp sy cr * * -
+		w = Cp Cy Cr * * Sp Sy Sr * * +
+		x = Sp Cy Cr * * Cp Sy Sr * * -
+		y = Cp Sy Cr * * Sp Cy Sr * * +
+		z = Cp Cy Sr * * Sp Sy Cr * * -
 	}
 }
 
@@ -1326,20 +1326,20 @@ pub def mat4_scaling(sx_v:f64 sy_v:f64 sz_v:f64 -- m:Mat4) {
 /// @return m Mat4 Rotation matrix
 /// @example 1.57 math::mat4_rotation_x -> M
 pub def mat4_rotation_x(angle:f64 -- m:Mat4) {
-	angle math::cos -> c
-	angle math::sin -> s
+	angle math::cos -> C
+	angle math::sin -> S
 	Mat4 {
 		m00 = 1.0
 		m01 = 0.0
 		m02 = 0.0
 		m03 = 0.0
 		m10 = 0.0
-		m11 = c
-		m12 = s
+		m11 = C
+		m12 = S
 		m13 = 0.0
 		m20 = 0.0
-		m21 = s neg
-		m22 = c
+		m21 = S neg
+		m22 = C
 		m23 = 0.0
 		m30 = 0.0
 		m31 = 0.0
@@ -1353,20 +1353,20 @@ pub def mat4_rotation_x(angle:f64 -- m:Mat4) {
 /// @return m Mat4 Rotation matrix
 /// @example 1.57 math::mat4_rotation_y -> M
 pub def mat4_rotation_y(angle:f64 -- m:Mat4) {
-	angle math::cos -> c
-	angle math::sin -> s
+	angle math::cos -> C
+	angle math::sin -> S
 	Mat4 {
-		m00 = c
+		m00 = C
 		m01 = 0.0
-		m02 = s neg
+		m02 = S neg
 		m03 = 0.0
 		m10 = 0.0
 		m11 = 1.0
 		m12 = 0.0
 		m13 = 0.0
-		m20 = s
+		m20 = S
 		m21 = 0.0
-		m22 = c
+		m22 = C
 		m23 = 0.0
 		m30 = 0.0
 		m31 = 0.0
@@ -1380,15 +1380,15 @@ pub def mat4_rotation_y(angle:f64 -- m:Mat4) {
 /// @return m Mat4 Rotation matrix
 /// @example 1.57 math::mat4_rotation_z -> M
 pub def mat4_rotation_z(angle:f64 -- m:Mat4) {
-	angle math::cos -> c
-	angle math::sin -> s
+	angle math::cos -> C
+	angle math::sin -> S
 	Mat4 {
-		m00 = c
-		m01 = s
+		m00 = C
+		m01 = S
 		m02 = 0.0
 		m03 = 0.0
-		m10 = s neg
-		m11 = c
+		m10 = S neg
+		m11 = C
 		m12 = 0.0
 		m13 = 0.0
 		m20 = 0.0
@@ -1432,21 +1432,21 @@ pub def (m:Mat4) mul(other:Mat4 -- result:Mat4) {
 /// @example M determinant -> Det
 pub fn (m:Mat4) determinant( -- result:f64) {
 	// Compute 2x2 determinants for submatrices
-	m <<m22 m <<m33 * m <<m23 m <<m32 * - -> s0
-	m <<m21 m <<m33 * m <<m23 m <<m31 * - -> s1
-	m <<m21 m <<m32 * m <<m22 m <<m31 * - -> s2
-	m <<m20 m <<m33 * m <<m23 m <<m30 * - -> s3
-	m <<m20 m <<m32 * m <<m22 m <<m30 * - -> s4
-	m <<m20 m <<m31 * m <<m21 m <<m30 * - -> s5
+	m <<m22 m <<m33 * m <<m23 m <<m32 * - -> S0
+	m <<m21 m <<m33 * m <<m23 m <<m31 * - -> S1
+	m <<m21 m <<m32 * m <<m22 m <<m31 * - -> S2
+	m <<m20 m <<m33 * m <<m23 m <<m30 * - -> S3
+	m <<m20 m <<m32 * m <<m22 m <<m30 * - -> S4
+	m <<m20 m <<m31 * m <<m21 m <<m30 * - -> S5
 
 	// Compute 3x3 cofactors for first row
-	m <<m11 s0 * m <<m12 s1 * - m <<m13 s2 * + -> c0
-	m <<m10 s0 * m <<m12 s3 * - m <<m13 s4 * + -> c1
-	m <<m10 s1 * m <<m11 s3 * - m <<m13 s5 * + -> c2
-	m <<m10 s2 * m <<m11 s4 * - m <<m12 s5 * + -> c3
+	m <<m11 S0 * m <<m12 S1 * - m <<m13 S2 * + -> C0
+	m <<m10 S0 * m <<m12 S3 * - m <<m13 S4 * + -> C1
+	m <<m10 S1 * m <<m11 S3 * - m <<m13 S5 * + -> C2
+	m <<m10 S2 * m <<m11 S4 * - m <<m12 S5 * + -> C3
 
 	// Combine using first row
-	m <<m00 c0 * m <<m01 c1 * - m <<m02 c2 * + m <<m03 c3 * -
+	m <<m00 C0 * m <<m01 C1 * - m <<m02 C2 * + m <<m03 C3 * -
 }
 
 /// Matrix inverse.
@@ -1454,66 +1454,66 @@ pub fn (m:Mat4) determinant( -- result:f64) {
 /// @example M inverse -> MInv
 pub fn (m:Mat4) inverse( -- result:Mat4) {
 	// Compute 2x2 determinants for bottom-right
-	m <<m22 m <<m33 * m <<m23 m <<m32 * - -> s0
-	m <<m21 m <<m33 * m <<m23 m <<m31 * - -> s1
-	m <<m21 m <<m32 * m <<m22 m <<m31 * - -> s2
-	m <<m20 m <<m33 * m <<m23 m <<m30 * - -> s3
-	m <<m20 m <<m32 * m <<m22 m <<m30 * - -> s4
-	m <<m20 m <<m31 * m <<m21 m <<m30 * - -> s5
+	m <<m22 m <<m33 * m <<m23 m <<m32 * - -> S0
+	m <<m21 m <<m33 * m <<m23 m <<m31 * - -> S1
+	m <<m21 m <<m32 * m <<m22 m <<m31 * - -> S2
+	m <<m20 m <<m33 * m <<m23 m <<m30 * - -> S3
+	m <<m20 m <<m32 * m <<m22 m <<m30 * - -> S4
+	m <<m20 m <<m31 * m <<m21 m <<m30 * - -> S5
 
 	// Compute 2x2 determinants for top-right and bottom-left
-	m <<m02 m <<m13 * m <<m03 m <<m12 * - -> t0
-	m <<m01 m <<m13 * m <<m03 m <<m11 * - -> t1
-	m <<m01 m <<m12 * m <<m02 m <<m11 * - -> t2
-	m <<m00 m <<m13 * m <<m03 m <<m10 * - -> t3
-	m <<m00 m <<m12 * m <<m02 m <<m10 * - -> t4
-	m <<m00 m <<m11 * m <<m01 m <<m10 * - -> t5
+	m <<m02 m <<m13 * m <<m03 m <<m12 * - -> T0
+	m <<m01 m <<m13 * m <<m03 m <<m11 * - -> T1
+	m <<m01 m <<m12 * m <<m02 m <<m11 * - -> T2
+	m <<m00 m <<m13 * m <<m03 m <<m10 * - -> T3
+	m <<m00 m <<m12 * m <<m02 m <<m10 * - -> T4
+	m <<m00 m <<m11 * m <<m01 m <<m10 * - -> T5
 
 	// Compute cofactors
-	m <<m11 s0 * m <<m12 s1 * - m <<m13 s2 * + -> c00
-	m <<m10 s0 * neg m <<m12 s3 * + m <<m13 s4 * - -> c01
-	m <<m10 s1 * m <<m11 s3 * - m <<m13 s5 * + -> c02
-	m <<m10 s2 * neg m <<m11 s4 * + m <<m12 s5 * - -> c03
+	m <<m11 S0 * m <<m12 S1 * - m <<m13 S2 * + -> C00
+	m <<m10 S0 * neg m <<m12 S3 * + m <<m13 S4 * - -> C01
+	m <<m10 S1 * m <<m11 S3 * - m <<m13 S5 * + -> C02
+	m <<m10 S2 * neg m <<m11 S4 * + m <<m12 S5 * - -> C03
 
-	m <<m01 s0 * neg m <<m02 s1 * + m <<m03 s2 * - -> c10
-	m <<m00 s0 * m <<m02 s3 * - m <<m03 s4 * + -> c11
-	m <<m00 s1 * neg m <<m01 s3 * + m <<m03 s5 * - -> c12
-	m <<m00 s2 * m <<m01 s4 * - m <<m02 s5 * + -> c13
+	m <<m01 S0 * neg m <<m02 S1 * + m <<m03 S2 * - -> C10
+	m <<m00 S0 * m <<m02 S3 * - m <<m03 S4 * + -> C11
+	m <<m00 S1 * neg m <<m01 S3 * + m <<m03 S5 * - -> C12
+	m <<m00 S2 * m <<m01 S4 * - m <<m02 S5 * + -> C13
 
-	m <<m31 t0 * m <<m32 t1 * - m <<m33 t2 * + -> c20
-	m <<m30 t0 * neg m <<m32 t3 * + m <<m33 t4 * - -> c21
-	m <<m30 t1 * m <<m31 t3 * - m <<m33 t5 * + -> c22
-	m <<m30 t2 * neg m <<m31 t4 * + m <<m32 t5 * - -> c23
+	m <<m31 T0 * m <<m32 T1 * - m <<m33 T2 * + -> C20
+	m <<m30 T0 * neg m <<m32 T3 * + m <<m33 T4 * - -> C21
+	m <<m30 T1 * m <<m31 T3 * - m <<m33 T5 * + -> C22
+	m <<m30 T2 * neg m <<m31 T4 * + m <<m32 T5 * - -> C23
 
-	m <<m21 t0 * neg m <<m22 t1 * + m <<m23 t2 * - -> c30
-	m <<m20 t0 * m <<m22 t3 * - m <<m23 t4 * + -> c31
-	m <<m20 t1 * neg m <<m21 t3 * + m <<m23 t5 * - -> c32
-	m <<m20 t2 * m <<m21 t4 * - m <<m22 t5 * + -> c33
+	m <<m21 T0 * neg m <<m22 T1 * + m <<m23 T2 * - -> C30
+	m <<m20 T0 * m <<m22 T3 * - m <<m23 T4 * + -> C31
+	m <<m20 T1 * neg m <<m21 T3 * + m <<m23 T5 * - -> C32
+	m <<m20 T2 * m <<m21 T4 * - m <<m22 T5 * + -> C33
 
 	// Compute determinant using first row of cofactor matrix
-	m <<m00 c00 * m <<m01 c01 * + m <<m02 c02 * + m <<m03 c03 * + -> det
+	m <<m00 C00 * m <<m01 C01 * + m <<m02 C02 * + m <<m03 C03 * + -> Det
 
-	det math::abs 0.000001 < if {
+	Det math::abs 0.000001 < if {
 		mat4_identity
 	} else {
-		1.0 det / -> inv_det
+		1.0 Det / -> InvDet
 		Mat4 {
-			m00 = c00 inv_det *
-			m01 = c10 inv_det *
-			m02 = c20 inv_det *
-			m03 = c30 inv_det *
-			m10 = c01 inv_det *
-			m11 = c11 inv_det *
-			m12 = c21 inv_det *
-			m13 = c31 inv_det *
-			m20 = c02 inv_det *
-			m21 = c12 inv_det *
-			m22 = c22 inv_det *
-			m23 = c32 inv_det *
-			m30 = c03 inv_det *
-			m31 = c13 inv_det *
-			m32 = c23 inv_det *
-			m33 = c33 inv_det *
+			m00 = C00 InvDet *
+			m01 = C10 InvDet *
+			m02 = C20 InvDet *
+			m03 = C30 InvDet *
+			m10 = C01 InvDet *
+			m11 = C11 InvDet *
+			m12 = C21 InvDet *
+			m13 = C31 InvDet *
+			m20 = C02 InvDet *
+			m21 = C12 InvDet *
+			m22 = C22 InvDet *
+			m23 = C32 InvDet *
+			m30 = C03 InvDet *
+			m31 = C13 InvDet *
+			m32 = C23 InvDet *
+			m33 = C33 InvDet *
 		}
 	}
 }
@@ -1523,21 +1523,21 @@ pub fn (m:Mat4) inverse( -- result:Mat4) {
 /// @return result Vec3 Transformed point
 /// @example M Point transform_point -> Transformed
 pub def (m:Mat4) transform_point(v:Vec3 -- result:Vec3) {
-	m <<m00 v <<x * m <<m10 v <<y * + m <<m20 v <<z * + m <<m30 + -> rx
-	m <<m01 v <<x * m <<m11 v <<y * + m <<m21 v <<z * + m <<m31 + -> ry
-	m <<m02 v <<x * m <<m12 v <<y * + m <<m22 v <<z * + m <<m32 + -> rz
-	m <<m03 v <<x * m <<m13 v <<y * + m <<m23 v <<z * + m <<m33 + -> rw
-	rw math::abs 0.000001 > if {
+	m <<m00 v <<x * m <<m10 v <<y * + m <<m20 v <<z * + m <<m30 + -> Rx
+	m <<m01 v <<x * m <<m11 v <<y * + m <<m21 v <<z * + m <<m31 + -> Ry
+	m <<m02 v <<x * m <<m12 v <<y * + m <<m22 v <<z * + m <<m32 + -> Rz
+	m <<m03 v <<x * m <<m13 v <<y * + m <<m23 v <<z * + m <<m33 + -> Rw
+	Rw math::abs 0.000001 > if {
 		Vec3 {
-			x = rx rw /
-			y = ry rw /
-			z = rz rw /
+			x = Rx Rw /
+			y = Ry Rw /
+			z = Rz Rw /
 		}
 	} else {
 		Vec3 {
-			x = rx
-			y = ry
-			z = rz
+			x = Rx
+			y = Ry
+			z = Rz
 		}
 	}
 }
@@ -1562,38 +1562,38 @@ pub def (m:Mat4) transform_vec4(v:Vec4 -- result:Vec4) {
 /// @return m Mat4 View matrix
 /// @example Eye Target Up math::mat4_look_at -> View
 pub def mat4_look_at(eye:Vec3 target:Vec3 up:Vec3 -- m:Mat4) {
-	eye <<x target <<x - -> fx
-	eye <<y target <<y - -> fy
-	eye <<z target <<z - -> fz
-	fx fx * fy fy * + fz fz * + math::sqrt -> f_len
-	f_len 0.0 > if { fx f_len / -> fx fy f_len / -> fy fz f_len / -> fz }
-	up <<y fz * up <<z fy * - -> sx
-	up <<z fx * up <<x fz * - -> sy
-	up <<x fy * up <<y fx * - -> sz
-	sx sx * sy sy * + sz sz * + math::sqrt -> s_len
-	s_len 0.0 > if { sx s_len / -> sx sy s_len / -> sy sz s_len / -> sz }
-	fy sz * fz sy * - -> ux
-	fz sx * fx sz * - -> uy
-	fx sy * fy sx * - -> uz
-	sx eye <<x * sy eye <<y * + sz eye <<z * + neg -> dot_s_eye
-	ux eye <<x * uy eye <<y * + uz eye <<z * + neg -> dot_u_eye
-	fx eye <<x * fy eye <<y * + fz eye <<z * + neg -> dot_f_eye
+	eye <<x target <<x - -> Fx
+	eye <<y target <<y - -> Fy
+	eye <<z target <<z - -> Fz
+	Fx Fx * Fy Fy * + Fz Fz * + math::sqrt -> FLen
+	FLen 0.0 > if { Fx FLen / -> Fx Fy FLen / -> Fy Fz FLen / -> Fz }
+	up <<y Fz * up <<z Fy * - -> Sx
+	up <<z Fx * up <<x Fz * - -> Sy
+	up <<x Fy * up <<y Fx * - -> Sz
+	Sx Sx * Sy Sy * + Sz Sz * + math::sqrt -> SLen
+	SLen 0.0 > if { Sx SLen / -> Sx Sy SLen / -> Sy Sz SLen / -> Sz }
+	Fy Sz * Fz Sy * - -> Ux
+	Fz Sx * Fx Sz * - -> Uy
+	Fx Sy * Fy Sx * - -> Uz
+	Sx eye <<x * Sy eye <<y * + Sz eye <<z * + neg -> DotSEye
+	Ux eye <<x * Uy eye <<y * + Uz eye <<z * + neg -> DotUEye
+	Fx eye <<x * Fy eye <<y * + Fz eye <<z * + neg -> DotFEye
 	Mat4 {
-		m00 = sx
-		m01 = ux
-		m02 = fx
+		m00 = Sx
+		m01 = Ux
+		m02 = Fx
 		m03 = 0.0
-		m10 = sy
-		m11 = uy
-		m12 = fy
+		m10 = Sy
+		m11 = Uy
+		m12 = Fy
 		m13 = 0.0
-		m20 = sz
-		m21 = uz
-		m22 = fz
+		m20 = Sz
+		m21 = Uz
+		m22 = Fz
 		m23 = 0.0
-		m30 = dot_s_eye
-		m31 = dot_u_eye
-		m32 = dot_f_eye
+		m30 = DotSEye
+		m31 = DotUEye
+		m32 = DotFEye
 		m33 = 1.0
 	}
 }
@@ -1606,15 +1606,15 @@ pub def mat4_look_at(eye:Vec3 target:Vec3 up:Vec3 -- m:Mat4) {
 /// @return m Mat4 Perspective projection matrix
 /// @example 1.047 1.777 0.1 100.0 math::mat4_perspective -> Proj
 pub def mat4_perspective(fov:f64 aspect:f64 near:f64 far:f64 -- m:Mat4) {
-	fov 0.5 * math::tan -> tan_half_fov
-	1.0 tan_half_fov / -> f
+	fov 0.5 * math::tan -> TanHalfFov
+	1.0 TanHalfFov / -> F
 	Mat4 {
-		m00 = f aspect /
+		m00 = F aspect /
 		m01 = 0.0
 		m02 = 0.0
 		m03 = 0.0
 		m10 = 0.0
-		m11 = f
+		m11 = F
 		m12 = 0.0
 		m13 = 0.0
 		m20 = 0.0
@@ -1663,30 +1663,30 @@ pub def mat4_orthographic(left:f64 right:f64 bottom:f64 top:f64 near:f64 far:f64
 /// @return m Mat4 Rotation matrix
 /// @example OtherQ math::mat4_from_quat -> RotMat
 pub def mat4_from_quat(q:Quat -- m:Mat4) {
-	q <<x 2.0 * -> x2
-	q <<y 2.0 * -> y2
-	q <<z 2.0 * -> z2
-	q <<x x2 * -> xx
-	q <<x y2 * -> xy
-	q <<x z2 * -> xz
-	q <<y y2 * -> yy
-	q <<y z2 * -> yz
-	q <<z z2 * -> zz
-	q <<w x2 * -> wx
-	q <<w y2 * -> wy
-	q <<w z2 * -> wz
+	q <<x 2.0 * -> X2
+	q <<y 2.0 * -> Y2
+	q <<z 2.0 * -> Z2
+	q <<x X2 * -> Xx
+	q <<x Y2 * -> Xy
+	q <<x Z2 * -> Xz
+	q <<y Y2 * -> Yy
+	q <<y Z2 * -> Yz
+	q <<z Z2 * -> Zz
+	q <<w X2 * -> Wx
+	q <<w Y2 * -> Wy
+	q <<w Z2 * -> Wz
 	Mat4 {
-		m00 = 1.0 yy - zz -
-		m01 = xy wz +
-		m02 = xz wy -
+		m00 = 1.0 Yy - Zz -
+		m01 = Xy Wz +
+		m02 = Xz Wy -
 		m03 = 0.0
-		m10 = xy wz -
-		m11 = 1.0 xx - zz -
-		m12 = yz wx +
+		m10 = Xy Wz -
+		m11 = 1.0 Xx - Zz -
+		m12 = Yz Wx +
 		m13 = 0.0
-		m20 = xz wy +
-		m21 = yz wx -
-		m22 = 1.0 xx - yy -
+		m20 = Xz Wy +
+		m21 = Yz Wx -
+		m22 = 1.0 Xx - Yy -
 		m23 = 0.0
 		m30 = 0.0
 		m31 = 0.0
@@ -1722,12 +1722,12 @@ pub def sign(x:f64 -- result:f64) {
 /// @return result f64 Smoothly interpolated value [0, 1]
 /// @example 0.0 1.0 0.5 math::smoothstep print  // 0.5
 pub def smoothstep(edge0:f64 edge1:f64 x_v:f64 -- result:f64) {
-	// Clamp t to [0, 1]
-	x_v edge0 - edge1 edge0 - / -> t
-	t 0.0 < if { 0.0 -> t }
-	t 1.0 > if { 1.0 -> t }
+	// Clamp T to [0, 1]
+	x_v edge0 - edge1 edge0 - / -> T
+	T 0.0 < if { 0.0 -> T }
+	T 1.0 > if { 1.0 -> T }
 	// Hermite polynomial: 3t² - 2t³
-	t t * 3.0 2.0 t * - *
+	T T * 3.0 2.0 T * - *
 }
 
 /// Smoother step interpolation (quintic, zero first and second derivatives at edges).
@@ -1737,12 +1737,12 @@ pub def smoothstep(edge0:f64 edge1:f64 x_v:f64 -- result:f64) {
 /// @return result f64 Smoothly interpolated value [0, 1]
 /// @example 0.0 1.0 0.5 math::smootherstep print  // 0.5
 pub def smootherstep(edge0:f64 edge1:f64 x_v:f64 -- result:f64) {
-	// Clamp t to [0, 1]
-	x_v edge0 - edge1 edge0 - / -> t
-	t 0.0 < if { 0.0 -> t }
-	t 1.0 > if { 1.0 -> t }
+	// Clamp T to [0, 1]
+	x_v edge0 - edge1 edge0 - / -> T
+	T 0.0 < if { 0.0 -> T }
+	T 1.0 > if { 1.0 -> T }
 	// Quintic polynomial: 6t⁵ - 15t⁴ + 10t³
-	t t * t * t 6.0 * 15.0 - t * 10.0 + *
+	T T * T * T 6.0 * 15.0 - T * 10.0 + *
 }
 
 /// Cubic Hermite spline interpolation.
@@ -1756,17 +1756,17 @@ pub def smootherstep(edge0:f64 edge1:f64 x_v:f64 -- result:f64) {
 /// @example 0.0 1.0 4.0 5.0 0.5 math::cubic_hermite print
 pub def cubic_hermite(p0:f64 p1:f64 p2:f64 p3:f64 t:f64 -- result:f64) {
 	// Catmull-Rom tangents
-	p2 p0 - 0.5 * -> m1
-	p3 p1 - 0.5 * -> m2
+	p2 p0 - 0.5 * -> M1
+	p3 p1 - 0.5 * -> M2
 	// Hermite basis functions
-	t t * -> t2
-	t2 t * -> t3
-	2.0 t3 * 3.0 t2 * - 1.0 + -> h00
-	t3 2.0 t2 * - t + -> h10
-	3.0 t2 * 2.0 t3 * - -> h01
-	t3 t2 - -> h11
+	t t * -> T2
+	T2 t * -> T3
+	2.0 T3 * 3.0 T2 * - 1.0 + -> H00
+	T3 2.0 T2 * - t + -> H10
+	3.0 T2 * 2.0 T3 * - -> H01
+	T3 T2 - -> H11
 	// Interpolate
-	h00 p1 * h10 m1 * + h01 p2 * + h11 m2 * +
+	H00 p1 * H10 M1 * + H01 p2 * + H11 M2 * +
 }
 
 /// Evaluate quadratic Bezier curve.
@@ -1777,9 +1777,9 @@ pub def cubic_hermite(p0:f64 p1:f64 p2:f64 p3:f64 t:f64 -- result:f64) {
 /// @return result f64 Point on curve
 /// @example 0.0 1.0 2.0 0.5 math::bezier2 print  // 1
 pub def bezier2(p0:f64 p1:f64 p2:f64 t:f64 -- result:f64) {
-	1.0 t - -> u
+	1.0 t - -> U
 	// B(t) = (1-t)²p0 + 2(1-t)tp1 + t²p2
-	u u * p0 * 2.0 u * t * p1 * + t t * p2 * +
+	U U * p0 * 2.0 U * t * p1 * + t t * p2 * +
 }
 
 /// Evaluate cubic Bezier curve.
@@ -1791,11 +1791,11 @@ pub def bezier2(p0:f64 p1:f64 p2:f64 t:f64 -- result:f64) {
 /// @return result f64 Point on curve
 /// @example 0.0 0.5 0.5 1.0 0.5 math::bezier3 print
 pub def bezier3(p0:f64 p1:f64 p2:f64 p3:f64 t:f64 -- result:f64) {
-	1.0 t - -> u
-	u u * -> u2
-	t t * -> t2
+	1.0 t - -> U
+	U U * -> U2
+	t t * -> T2
 	// B(t) = (1-t)³p0 + 3(1-t)²tp1 + 3(1-t)t²p2 + t³p3
-	u2 u * p0 * 3.0 u2 * t * p1 * + 3.0 u * t2 * p2 * + t2 t * p3 * +
+	U2 U * p0 * 3.0 U2 * t * p1 * + 3.0 U * T2 * p2 * + T2 t * p3 * +
 }
 
 /// Evaluate quadratic Bezier curve for Vec2.
@@ -1805,12 +1805,12 @@ pub def bezier3(p0:f64 p1:f64 p2:f64 p3:f64 t:f64 -- result:f64) {
 /// @param t f64 Parameter [0, 1]
 /// @return result Vec2 Point on curve
 pub def bezier2_vec2(p0:Vec2 p1:Vec2 p2:Vec2 t:f64 -- result:Vec2) {
-	1.0 t - -> u
-	u u * -> u2
-	t t * -> t2
+	1.0 t - -> U
+	U U * -> U2
+	t t * -> T2
 	Vec2 {
-		x = u2 p0 <<x * 2.0 u * t * p1 <<x * + t2 p2 <<x * +
-		y = u2 p0 <<y * 2.0 u * t * p1 <<y * + t2 p2 <<y * +
+		x = U2 p0 <<x * 2.0 U * t * p1 <<x * + T2 p2 <<x * +
+		y = U2 p0 <<y * 2.0 U * t * p1 <<y * + T2 p2 <<y * +
 	}
 }
 
@@ -1822,14 +1822,14 @@ pub def bezier2_vec2(p0:Vec2 p1:Vec2 p2:Vec2 t:f64 -- result:Vec2) {
 /// @param t f64 Parameter [0, 1]
 /// @return result Vec2 Point on curve
 pub def bezier3_vec2(p0:Vec2 p1:Vec2 p2:Vec2 p3:Vec2 t:f64 -- result:Vec2) {
-	1.0 t - -> u
-	u u * -> u2
-	t t * -> t2
-	u2 u * -> u3
-	t2 t * -> t3
+	1.0 t - -> U
+	U U * -> U2
+	t t * -> T2
+	U2 U * -> U3
+	T2 t * -> T3
 	Vec2 {
-		x = u3 p0 <<x * 3.0 u2 * t * p1 <<x * + 3.0 u * t2 * p2 <<x * + t3 p3 <<x * +
-		y = u3 p0 <<y * 3.0 u2 * t * p1 <<y * + 3.0 u * t2 * p2 <<y * + t3 p3 <<y * +
+		x = U3 p0 <<x * 3.0 U2 * t * p1 <<x * + 3.0 U * T2 * p2 <<x * + T3 p3 <<x * +
+		y = U3 p0 <<y * 3.0 U2 * t * p1 <<y * + 3.0 U * T2 * p2 <<y * + T3 p3 <<y * +
 	}
 }
 
@@ -1841,15 +1841,15 @@ pub def bezier3_vec2(p0:Vec2 p1:Vec2 p2:Vec2 p3:Vec2 t:f64 -- result:Vec2) {
 /// @param t f64 Parameter [0, 1]
 /// @return result Vec3 Point on curve
 pub def bezier3_vec3(p0:Vec3 p1:Vec3 p2:Vec3 p3:Vec3 t:f64 -- result:Vec3) {
-	1.0 t - -> u
-	u u * -> u2
-	t t * -> t2
-	u2 u * -> u3
-	t2 t * -> t3
+	1.0 t - -> U
+	U U * -> U2
+	t t * -> T2
+	U2 U * -> U3
+	T2 t * -> T3
 	Vec3 {
-		x = u3 p0 <<x * 3.0 u2 * t * p1 <<x * + 3.0 u * t2 * p2 <<x * + t3 p3 <<x * +
-		y = u3 p0 <<y * 3.0 u2 * t * p1 <<y * + 3.0 u * t2 * p2 <<y * + t3 p3 <<y * +
-		z = u3 p0 <<z * 3.0 u2 * t * p1 <<z * + 3.0 u * t2 * p2 <<z * + t3 p3 <<z * +
+		x = U3 p0 <<x * 3.0 U2 * t * p1 <<x * + 3.0 U * T2 * p2 <<x * + T3 p3 <<x * +
+		y = U3 p0 <<y * 3.0 U2 * t * p1 <<y * + 3.0 U * T2 * p2 <<y * + T3 p3 <<y * +
+		z = U3 p0 <<z * 3.0 U2 * t * p1 <<z * + 3.0 U * T2 * p2 <<z * + T3 p3 <<z * +
 	}
 }
 
@@ -1860,11 +1860,11 @@ pub def bezier3_vec3(p0:Vec3 p1:Vec3 p2:Vec3 p3:Vec3 t:f64 -- result:Vec3) {
 /// @return result f64 Interpolation factor t where lerp(a, b, t) = v
 /// @example 0.0 10.0 5.0 math::inverse_lerp print  // 0.5
 pub def inverse_lerp(a:f64 b:f64 v:f64 -- result:f64) {
-	b a - -> diff
-	diff math::abs 0.000001 < if {
+	b a - -> Diff
+	Diff math::abs 0.000001 < if {
 		0.0
 	} else {
-		v a - diff /
+		v a - Diff /
 	}
 }
 
@@ -1877,6 +1877,6 @@ pub def inverse_lerp(a:f64 b:f64 v:f64 -- result:f64) {
 /// @return result f64 Remapped value
 /// @example 0.0 10.0 0.0 100.0 5.0 math::remap print  // 50
 pub def remap(in_min:f64 in_max:f64 out_min:f64 out_max:f64 v:f64 -- result:f64) {
-	v in_min - in_max in_min - / -> t
-	out_min out_max out_min - t * +
+	v in_min - in_max in_min - / -> T
+	out_min out_max out_min - T * +
 }

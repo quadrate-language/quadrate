@@ -50,46 +50,46 @@ pub struct Queue<T> {
 /// Returns the updated queue which must be captured.
 /// @example Q 42 enqueue! -> Q  // re-bind the returned queue
 pub def (q:Queue<T>) enqueue<T>(val:T -- q2:Queue<T>)! {
-	q <<data -> data
-	q <<head -> head
-	q <<tail -> tail
-	q <<len -> len
-	q <<cap -> cap
+	q <<data -> Data
+	q <<head -> Head
+	q <<tail -> Tail
+	q <<len -> Len
+	q <<cap -> Cap
 
 	// Grow capacity if full
-	len cap >= cap 0 == or if {
-		cap 0 == if { 8 } else { cap 2 * } -> new_cap
-		new_cap mem::AnySize * mem::alloc? -> new_data
-		new_data new_cap mem::AnySize * mem::zero
+	Len Cap >= Cap 0 == or if {
+		Cap 0 == if { 8 } else { Cap 2 * } -> NewCap
+		NewCap mem::AnySize * mem::alloc? -> NewData
+		NewData NewCap mem::AnySize * mem::zero
 
 		// Copy elements in order (unwrap circular buffer)
-		cap 0 > if {
-			0 -> i
+		Cap 0 > if {
+			0 -> I
 			loop {
-				i len >= if { break }
-				head i + cap % -> src_idx
-				data src_idx mem::AnySize * mem::get_any -> v
-				v new_data i mem::AnySize * mem::set_any
-				data src_idx mem::AnySize * mem::clear_any
-				i 1 + -> i
+				I Len >= if { break }
+				Head I + Cap % -> SrcIdx
+				Data SrcIdx mem::AnySize * mem::get_any -> V
+				V NewData I mem::AnySize * mem::set_any
+				Data SrcIdx mem::AnySize * mem::clear_any
+				I 1 + -> I
 			}
-			data mem::free
+			Data mem::free
 		}
 
-		new_data -> data
-		0 -> head
-		len -> tail
-		new_cap -> cap
+		NewData -> Data
+		0 -> Head
+		Len -> Tail
+		NewCap -> Cap
 	}
 
-	val data tail mem::AnySize * mem::set_any
+	val Data Tail mem::AnySize * mem::set_any
 
-	tail 1 + cap % -> new_tail
+	Tail 1 + Cap % -> NewTail
 
 	// Written through the receiver, and the receiver is what comes back: a container is a
 	// reference (3.2.1), and a fresh struct over the same buffer leaves every earlier copy
 	// live and pointing at a buffer the next grow reallocates and `release` frees.
-	q data >>data head >>head new_tail >>tail len 1 + >>len cap >>cap
+	q Data >>data Head >>head NewTail >>tail Len 1 + >>len Cap >>cap
 }
 
 /// Remove and return the front element.
@@ -97,40 +97,40 @@ pub def (q:Queue<T>) enqueue<T>(val:T -- q2:Queue<T>)! {
 /// Returns the value and updated queue.
 /// @example Q dequeue! -> Val Q2
 pub fn (q:Queue<T>) dequeue<T>( -- val:T q2:Queue<T>)! {
-	q <<len -> len
+	q <<len -> Len
 
-	len 0 == if {
+	Len 0 == if {
 		"dequeue: queue is empty" 1 panic
 	}
 
-	q <<data -> data
-	q <<head -> head
-	q <<tail -> tail
-	q <<cap -> cap
+	q <<data -> Data
+	q <<head -> Head
+	q <<tail -> Tail
+	q <<cap -> Cap
 
-	data head mem::AnySize * mem::get_any -> val
-	data head mem::AnySize * mem::clear_any
+	Data Head mem::AnySize * mem::get_any -> Val
+	Data Head mem::AnySize * mem::clear_any
 
-	head 1 + cap % -> new_head
+	Head 1 + Cap % -> NewHead
 
-	val
-	q new_head >>head len 1 - >>len
+	Val
+	q NewHead >>head Len 1 - >>len
 }
 
 /// View the front element without removing it.
 /// Returns error if queue is empty.
 /// @example Q peek! -> Val
 pub fn (q:Queue<T>) peek<T>( -- val:T)! {
-	q <<len -> len
+	q <<len -> Len
 
-	len 0 == if {
+	Len 0 == if {
 		"peek: queue is empty" 1 panic
 	}
 
-	q <<data -> data
-	q <<head -> head
+	q <<data -> Data
+	q <<head -> Head
 
-	data head mem::AnySize * mem::get_any
+	Data Head mem::AnySize * mem::get_any
 }
 
 /// Get the number of elements in the queue.
@@ -148,16 +148,16 @@ pub fn (q:Queue<T>) is_empty<T>( -- b:i64) {
 /// Free the queue's memory.
 /// @example Q release
 pub fn (q:Queue<T>) release<T>() {
-	q <<data -> data
-	data 0 != if {
+	q <<data -> Data
+	Data 0 != if {
 		// Let go of every element still queued: a string or a struct in one is ours to release.
-		q <<head -> head
-		q <<len -> len
-		q <<cap -> cap
-		0 len 1 for i {
-			data head i + cap % mem::AnySize * mem::clear_any
+		q <<head -> Head
+		q <<len -> Len
+		q <<cap -> Cap
+		0 Len 1 for i {
+			Data Head i + Cap % mem::AnySize * mem::clear_any
 		}
-		data mem::free
+		Data mem::free
 	}
 	// Cleared so a second `release` is a no-op rather than a double free: nothing stops a
 	// caller holding two names for one container, and the freed buffer is what both hold.

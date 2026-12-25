@@ -22,54 +22,54 @@ const Sha512Block = 128
 // Build inner or outer padded buffer: (key_pad XOR pad_byte) || message_bytes
 // Returns a ptr and its length. Caller must free the ptr.
 // Outputs are declared in push order: the length goes on the stack first, the buffer
-// pointer on top, matching the body's closing `total result`. Callers bind them as
-// `-> buf -> len`.
+// pointer on top, matching the body's closing `Total Result`. Callers bind them as
+// `-> Buf -> Len`.
 def build_hmac_input(key:str block_size:i64 pad_byte:i64 msg_buf:ptr msg_len:i64 -- result_len:i64 result:ptr)! {
-	key mem::from_string -> klen -> kbuf
-	defer { kbuf mem::free }
+	key mem::from_string -> KLen -> KBuf
+	defer { KBuf mem::free }
 
 	// Prepare key block (zero-padded to block_size)
-	block_size mem::alloc? -> kpad
-	defer { kpad mem::free }
-	kpad block_size mem::zero
+	block_size mem::alloc? -> KPad
+	defer { KPad mem::free }
+	KPad block_size mem::zero
 
-	klen block_size > if {
+	KLen block_size > if {
 		// Key too long: hash it first
 		block_size Sha256Block == if {
-			kbuf klen sha256_bytes? -> khex
-			khex hex::decode -> kraw
-			kraw mem::from_string -> rawlen -> rawbuf
-			kpad rawbuf rawlen mem::copy
-			rawbuf mem::free
+			KBuf KLen sha256_bytes? -> KHex
+			KHex hex::decode -> KRaw
+			KRaw mem::from_string -> RawLen -> RawBuf
+			KPad RawBuf RawLen mem::copy
+			RawBuf mem::free
 		} else {
-			kbuf klen sha512_bytes? -> khex
-			khex hex::decode -> kraw
-			kraw mem::from_string -> rawlen -> rawbuf
-			kpad rawbuf rawlen mem::copy
-			rawbuf mem::free
+			KBuf KLen sha512_bytes? -> KHex
+			KHex hex::decode -> KRaw
+			KRaw mem::from_string -> RawLen -> RawBuf
+			KPad RawBuf RawLen mem::copy
+			RawBuf mem::free
 		}
 	} else {
-		kpad kbuf klen mem::copy
+		KPad KBuf KLen mem::copy
 	}
 
 	// XOR key with pad byte
-	0 -> i
+	0 -> I
 	loop {
-		i block_size >= if { break }
-		kpad i mem::get_byte pad_byte bits::xor -> xored
-		xored kpad i mem::set_byte
-		i 1 + -> i
+		I block_size >= if { break }
+		KPad I mem::get_byte pad_byte bits::xor -> Xored
+		Xored KPad I mem::set_byte
+		I 1 + -> I
 	}
 
 	// Allocate result: block_size + msg_len
-	block_size msg_len + -> total
-	total mem::alloc? -> result
+	block_size msg_len + -> Total
+	Total mem::alloc? -> Result
 	// Copy key pad into first block_size bytes
-	result kpad block_size mem::copy
+	Result KPad block_size mem::copy
 	// Copy message after key pad
-	result block_size mem::ptr_add msg_buf msg_len mem::copy
+	Result block_size mem::ptr_add msg_buf msg_len mem::copy
 
-	total result
+	Total Result
 }
 
 /// Compute HMAC-SHA256.
@@ -78,25 +78,25 @@ def build_hmac_input(key:str block_size:i64 pad_byte:i64 msg_buf:ptr msg_len:i64
 /// @return mac str 64-character hex HMAC
 /// @example "Jefe" "what do ya want for nothing?" crypto::hmac_sha256! -> Mac
 pub def hmac_sha256(key:str message:str -- mac:str)! {
-	message mem::from_string -> mlen -> mbuf
+	message mem::from_string -> MLen -> MBuf
 
 	// Inner: SHA256((key XOR ipad) || message)
-	key Sha256Block 54 mbuf mlen build_hmac_input? -> inner_buf -> inner_len
-	inner_buf inner_len sha256_bytes? -> inner_hex
-	mbuf mem::free
-	inner_buf mem::free
+	key Sha256Block 54 MBuf MLen build_hmac_input? -> InnerBuf -> InnerLen
+	InnerBuf InnerLen sha256_bytes? -> InnerHex
+	MBuf mem::free
+	InnerBuf mem::free
 
 	// Decode inner hash from hex to raw bytes
-	inner_hex hex::decode -> inner_raw
-	inner_raw mem::from_string -> inner_raw_len -> inner_raw_buf
+	InnerHex hex::decode -> InnerRaw
+	InnerRaw mem::from_string -> InnerRawLen -> InnerRawBuf
 
 	// Outer: SHA256((key XOR opad) || inner_hash_bytes)
-	key Sha256Block 92 inner_raw_buf inner_raw_len build_hmac_input? -> outer_buf -> outer_len
-	outer_buf outer_len sha256_bytes? -> mac
-	inner_raw_buf mem::free
-	outer_buf mem::free
+	key Sha256Block 92 InnerRawBuf InnerRawLen build_hmac_input? -> OuterBuf -> OuterLen
+	OuterBuf OuterLen sha256_bytes? -> Mac
+	InnerRawBuf mem::free
+	OuterBuf mem::free
 
-	mac
+	Mac
 }
 
 /// Compute HMAC-SHA512.
@@ -105,23 +105,23 @@ pub def hmac_sha256(key:str message:str -- mac:str)! {
 /// @return mac str 128-character hex HMAC
 /// @example "Jefe" "what do ya want for nothing?" crypto::hmac_sha512! -> Mac
 pub def hmac_sha512(key:str message:str -- mac:str)! {
-	message mem::from_string -> mlen -> mbuf
+	message mem::from_string -> MLen -> MBuf
 
 	// Inner: SHA512((key XOR ipad) || message)
-	key Sha512Block 54 mbuf mlen build_hmac_input? -> inner_buf -> inner_len
-	inner_buf inner_len sha512_bytes? -> inner_hex
-	mbuf mem::free
-	inner_buf mem::free
+	key Sha512Block 54 MBuf MLen build_hmac_input? -> InnerBuf -> InnerLen
+	InnerBuf InnerLen sha512_bytes? -> InnerHex
+	MBuf mem::free
+	InnerBuf mem::free
 
 	// Decode inner hash from hex to raw bytes
-	inner_hex hex::decode -> inner_raw
-	inner_raw mem::from_string -> inner_raw_len -> inner_raw_buf
+	InnerHex hex::decode -> InnerRaw
+	InnerRaw mem::from_string -> InnerRawLen -> InnerRawBuf
 
 	// Outer: SHA512((key XOR opad) || inner_hash_bytes)
-	key Sha512Block 92 inner_raw_buf inner_raw_len build_hmac_input? -> outer_buf -> outer_len
-	outer_buf outer_len sha512_bytes? -> mac
-	inner_raw_buf mem::free
-	outer_buf mem::free
+	key Sha512Block 92 InnerRawBuf InnerRawLen build_hmac_input? -> OuterBuf -> OuterLen
+	OuterBuf OuterLen sha512_bytes? -> Mac
+	InnerRawBuf mem::free
+	OuterBuf mem::free
 
-	mac
+	Mac
 }

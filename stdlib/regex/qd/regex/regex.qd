@@ -90,7 +90,7 @@ fn state_at(re:Nfa idx:i64 -- s:State) {
 // Add a state to the regex, returns state index. The array grows with the pattern, so there
 // is no limit to run into.
 def add_state(re:Nfa stype:i64 -- idx:i64) {
-	re <<nstates -> n
+	re <<nstates -> N
 	State {
 		kind = stype
 		ch = 0
@@ -98,10 +98,10 @@ def add_state(re:Nfa stype:i64 -- idx:i64) {
 		out2 = -1
 		cclass = 0
 		cclass_end = 0
-	} -> s
-	re <<states s append drop
-	re n 1 + >>nstates drop
-	n
+	} -> S
+	re <<states S append drop
+	re N 1 + >>nstates drop
+	N
 }
 
 // Add the codepoints lo to hi to the class being parsed
@@ -114,20 +114,20 @@ def add_range(re:Nfa lo:i64 hi:i64 -- ) {
 
 // Test if a class state's ranges hold a codepoint
 def cclass_test(re:Nfa s:State c:i64 -- result:i64) {
-	re <<ranges -> ranges
-	s <<cclass_end -> end
-	0 -> result
-	s <<cclass -> i
+	re <<ranges -> Ranges
+	s <<cclass_end -> End
+	0 -> Result
+	s <<cclass -> I
 	loop {
-		i end >= if { break }
-		ranges i nth -> range
-		c range <<lo >= c range <<hi <= and if {
-			1 -> result
+		I End >= if { break }
+		Ranges I nth -> Range
+		c Range <<lo >= c Range <<hi <= and if {
+			1 -> Result
 			break
 		}
-		i 1 + -> i
+		I 1 + -> I
 	}
-	result
+	Result
 }
 
 // Parser: create parser state
@@ -142,22 +142,22 @@ def parser_new(pattern:str re:Nfa -- ps:Parser) {
 
 // Parser: peek current char (or -1 if at end)
 def parser_peek(ps:Parser -- c:i64) {
-	ps <<pos -> pos
-	ps <<len -> plen
-	pos plen >= if {
+	ps <<pos -> Pos
+	ps <<len -> PLen
+	Pos PLen >= if {
 		-1
 	} else {
-		ps <<pat pos strings::char_at
+		ps <<pat Pos strings::char_at
 	}
 }
 
 // Parser: advance and return current char
 def parser_next(ps:Parser -- c:i64) {
-	ps parser_peek -> c
-	c -1 != if {
+	ps parser_peek -> C
+	C -1 != if {
 		ps ps <<pos 1 + >>pos drop
 	}
-	c
+	C
 }
 
 // The message for a malformed pattern. The offset counts characters, as pos does.
@@ -170,111 +170,111 @@ def parse_escape(ps:Parser -- c:i64)! {
 	ps parser_peek -1 == if {
 		ps "nothing after the backslash" parse_error ErrSyntax panic
 	}
-	ps parser_next -> c
-	c switch {
+	ps parser_next -> C
+	C switch {
 		unicode::n {
-			unicode::newline -> c
+			unicode::newline -> C
 		}
 		unicode::t {
-			unicode::tab -> c
+			unicode::tab -> C
 		}
 		unicode::r {
-			unicode::cr -> c
+			unicode::cr -> C
 		}
 		unicode::digit0 {
-			unicode::nul -> c
+			unicode::nul -> C
 		}
 	}
-	c
+	C
 }
 
 // After a backslash: if a shorthand class comes next (d, w or s), read it, add its ranges
 // and return 1. Otherwise read nothing and return 0.
 def parse_shorthand(ps:Parser -- found:i64) {
-	ps <<nfa -> re
-	1 -> found
+	ps <<nfa -> Re
+	1 -> Found
 	ps parser_peek switch {
 		unicode::d {
-			re unicode::digit0 unicode::digit9 add_range
+			Re unicode::digit0 unicode::digit9 add_range
 		}
 		unicode::w {
-			re unicode::a unicode::z add_range
-			re unicode::A unicode::Z add_range
-			re unicode::digit0 unicode::digit9 add_range
-			re unicode::underscore unicode::underscore add_range
+			Re unicode::a unicode::z add_range
+			Re unicode::A unicode::Z add_range
+			Re unicode::digit0 unicode::digit9 add_range
+			Re unicode::underscore unicode::underscore add_range
 		}
 		unicode::s {
 			// Tab, newline, vertical tab, form feed and carriage return are consecutive
-			re unicode::tab unicode::cr add_range
-			re unicode::space unicode::space add_range
+			Re unicode::tab unicode::cr add_range
+			Re unicode::space unicode::space add_range
 		}
 		_ {
-			0 -> found
+			0 -> Found
 		}
 	}
-	found if {
+	Found if {
 		ps parser_next drop
 	}
-	found
+	Found
 }
 
 // Add a state for the class whose ranges are those from 'first' on, returns state index
 def add_cclass(re:Nfa stype:i64 first:i64 -- idx:i64) {
-	re stype add_state -> idx
-	re idx state_at first >>cclass re <<ranges len >>cclass_end drop
-	idx
+	re stype add_state -> Idx
+	re Idx state_at first >>cclass re <<ranges len >>cclass_end drop
+	Idx
 }
 
 // Parse character class [...], returns state index
 def parse_cclass(ps:Parser -- start:i64)! {
-	ps <<nfa -> re
+	ps <<nfa -> Re
 
 	// Check for negation
-	0 -> negated
+	0 -> Negated
 	ps parser_peek unicode::caret == if {
 		ps parser_next drop
-		1 -> negated
+		1 -> Negated
 	}
 
-	re <<ranges len -> first
+	Re <<ranges len -> First
 
 	// Parse characters until ]
 	loop {
-		ps parser_peek -> c
-		c -1 == c unicode::rbracket == or if {
+		ps parser_peek -> C
+		C -1 == C unicode::rbracket == or if {
 			break
 		}
 
 		ps parser_next drop
 
-		c unicode::backslash == if {
+		C unicode::backslash == if {
 			// A shorthand is a whole class, so a '-' after it is an ordinary character
 			ps parse_shorthand if { continue }
-			ps parse_escape? -> c
+			ps parse_escape? -> C
 		}
 
 		// Check for range
 		ps parser_peek unicode::minus == if {
 			ps parser_next drop
-			ps parser_peek -> end_c
-			end_c unicode::rbracket == end_c -1 == or if {
-				re c c add_range
-				re unicode::minus unicode::minus add_range
+			ps parser_peek -> EndC
+			EndC unicode::rbracket == EndC -1 == or if {
+				Re C C add_range
+				Re unicode::minus unicode::minus add_range
 			} else {
 				ps parser_next drop
-				end_c unicode::backslash == if {
+				EndC unicode::backslash == if {
 					// Nor can a shorthand end a range: "a-\d" is a, - and the digits
 					ps parse_shorthand if {
-						re c c add_range
-						re unicode::minus unicode::minus add_range
+						Re C C add_range
+						Re unicode::minus unicode::minus add_range
 						continue
 					}
-					ps parse_escape? -> end_c
+					ps parse_escape? -> EndC
 				}
-				re c end_c add_range
+				Re C EndC add_range
 			}
 		} else {
-			re c c add_range
+			Re C C add_range
 		}
 	}
 
@@ -283,26 +283,26 @@ def parse_cclass(ps:Parser -- start:i64)! {
 	}
 	ps parser_next drop
 
-	negated if {
+	Negated if {
 		StateType::Ncclass
 	} else {
 		StateType::Cclass
 	}
-	-> stype
-	re stype first add_cclass
+	-> SType
+	Re SType First add_cclass
 }
 
 // Parse atom: char, ., (), [], ^, $
 def parse_atom(ps:Parser -- start:i64 end:i64)! {
-	ps <<nfa -> re
-	ps parser_peek -> c
+	ps <<nfa -> Re
+	ps parser_peek -> C
 
-	c switch {
+	C switch {
 		unicode::lparen {
 			// (
 			ps parser_next drop
 			// The body is a whole pattern of its own, read up to the closing paren
-			ps parse_alt? -> start -> end
+			ps parse_alt? -> Start -> End
 			ps parser_peek -1 == if {
 				ps "missing closing parenthesis" parse_error ErrSyntax panic
 			}
@@ -310,54 +310,54 @@ def parse_atom(ps:Parser -- start:i64 end:i64)! {
 				ps "nothing to repeat" parse_error ErrSyntax panic
 			}
 			ps parser_next drop
-			end start
+			End Start
 		}
 		unicode::lbracket {
 			// [
 			ps parser_next drop
-			ps parse_cclass? -> start
-			start start
+			ps parse_cclass? -> Start
+			Start Start
 		}
 		unicode::dot {
 			// .
 			ps parser_next drop
-			re StateType::Any add_state -> start
-			start start
+			Re StateType::Any add_state -> Start
+			Start Start
 		}
 		unicode::caret {
 			// ^
 			ps parser_next drop
-			re StateType::Bol add_state -> start
-			start start
+			Re StateType::Bol add_state -> Start
+			Start Start
 		}
 		unicode::dollar {
 			// $
 			ps parser_next drop
-			re StateType::Eol add_state -> start
-			start start
+			Re StateType::Eol add_state -> Start
+			Start Start
 		}
 		unicode::backslash {
 			// \
 			ps parser_next drop
-			re <<ranges len -> first
+			Re <<ranges len -> First
 			ps parse_shorthand if {
-				re StateType::Cclass first add_cclass -> start
-				start start
+				Re StateType::Cclass First add_cclass -> Start
+				Start Start
 			} else {
-				ps parse_escape? -> c
-				re StateType::Char add_state -> start
-				re start state_at c >>ch drop
-				start start
+				ps parse_escape? -> C
+				Re StateType::Char add_state -> Start
+				Re Start state_at C >>ch drop
+				Start Start
 			}
 		}
 		_ {
 			// Regular character (not a metachar)
-			c -1 != c unicode::pipe != and c unicode::rparen != and
-			c unicode::asterisk != and c unicode::plus != and c unicode::question != and if {
+			C -1 != C unicode::pipe != and C unicode::rparen != and
+			C unicode::asterisk != and C unicode::plus != and C unicode::question != and if {
 				ps parser_next drop
-				re StateType::Char add_state -> start
-				re start state_at c >>ch drop
-				start start
+				Re StateType::Char add_state -> Start
+				Re Start state_at C >>ch drop
+				Start Start
 			} else {
 				-1 -1
 			}
@@ -376,41 +376,41 @@ def connect_state(re:Nfa sidx:i64 next:i64 -- ) {
 
 // Parse repeat: atom*, atom+, atom?
 def parse_repeat(ps:Parser -- start:i64 end:i64)! {
-	ps <<nfa -> re
-	ps parse_atom? -> astart -> aend
+	ps <<nfa -> Re
+	ps parse_atom? -> AStart -> AEnd
 
-	astart -1 == if {
+	AStart -1 == if {
 		-1 -1
 	} else {
 		ps parser_peek switch {
 			unicode::asterisk {
 				// *
 				ps parser_next drop
-				re StateType::Split add_state -> split
-				re split state_at astart >>out1 drop
-				re aend split connect_state
-				split split
+				Re StateType::Split add_state -> SplitState
+				Re SplitState state_at AStart >>out1 drop
+				Re AEnd SplitState connect_state
+				SplitState SplitState
 			}
 			unicode::plus {
 				// +
 				ps parser_next drop
-				re StateType::Split add_state -> split
-				re aend split connect_state
-				re split state_at astart >>out1 drop
-				split astart
+				Re StateType::Split add_state -> SplitState
+				Re AEnd SplitState connect_state
+				Re SplitState state_at AStart >>out1 drop
+				SplitState AStart
 			}
 			unicode::question {
 				// ?
 				ps parser_next drop
-				re StateType::Split add_state -> split
-				re split state_at astart >>out1 drop
-				re StateType::Split add_state -> join
-				re aend join connect_state
-				re split state_at join >>out2 drop
-				join split
+				Re StateType::Split add_state -> SplitState
+				Re SplitState state_at AStart >>out1 drop
+				Re StateType::Split add_state -> JoinState
+				Re AEnd JoinState connect_state
+				Re SplitState state_at JoinState >>out2 drop
+				JoinState SplitState
 			}
 			_ {
-				aend astart
+				AEnd AStart
 			}
 		}
 	}
@@ -419,51 +419,51 @@ def parse_repeat(ps:Parser -- start:i64 end:i64)! {
 // Parse concatenation. An empty one, as in "()" or "(a|)", is a split with nowhere to go yet:
 // it reads no character, and connect_state gives it its way out.
 def parse_concat(ps:Parser -- start:i64 end:i64)! {
-	ps <<nfa -> re
-	ps parse_repeat? -> start -> end
+	ps <<nfa -> Re
+	ps parse_repeat? -> Start -> End
 
-	start -1 == if {
-		re StateType::Split add_state -> empty
-		empty empty
+	Start -1 == if {
+		Re StateType::Split add_state -> Empty
+		Empty Empty
 	} else {
 		loop {
-			ps parse_repeat? -> nstart -> nend
-			nstart -1 == if {
+			ps parse_repeat? -> NStart -> NEnd
+			NStart -1 == if {
 				break
 			}
-			re end nstart connect_state
-			nend -> end
+			Re End NStart connect_state
+			NEnd -> End
 		}
-		// Return order: push end first, then start (start pops first)
-		end start
+		// Return order: push End first, then Start (Start pops first)
+		End Start
 	}
 }
 
 // Parse alternation
 def parse_alt(ps:Parser -- start:i64 end:i64)! {
-	ps <<nfa -> re
-	ps parse_concat? -> start -> end
+	ps <<nfa -> Re
+	ps parse_concat? -> Start -> End
 
 	loop {
 		ps parser_peek unicode::pipe != if {
 			break
 		}
 		ps parser_next drop
-		ps parse_concat? -> astart -> aend
+		ps parse_concat? -> AStart -> AEnd
 
-		re StateType::Split add_state -> split
-		re split state_at start >>out1 drop
-		re split state_at astart >>out2 drop
+		Re StateType::Split add_state -> SplitState
+		Re SplitState state_at Start >>out1 drop
+		Re SplitState state_at AStart >>out2 drop
 
-		re StateType::Split add_state -> join
-		re end join connect_state
-		re aend join connect_state
+		Re StateType::Split add_state -> JoinState
+		Re End JoinState connect_state
+		Re AEnd JoinState connect_state
 
-		split -> start
-		join -> end
+		SplitState -> Start
+		JoinState -> End
 	}
-	// Return order: push end first, then start (start pops first)
-	end start
+	// Return order: push End first, then Start (Start pops first)
+	End Start
 }
 
 /// Compile a regex pattern.
@@ -472,30 +472,30 @@ def parse_alt(ps:Parser -- start:i64 end:i64)! {
 /// @error ErrSyntax The pattern is malformed. The message says where
 /// @example "[0-9]+" regex::compile! -> Re
 pub def compile(pattern:str -- re:Regex)! {
-	regex_new -> raw
-	pattern raw parser_new -> ps
+	regex_new -> Raw
+	pattern Raw parser_new -> Ps
 
-	ps parse_alt? -> start -> end
+	Ps parse_alt? -> Start -> End
 
 	// Parsing stops at a character it has no use for
-	ps parser_peek switch {
+	Ps parser_peek switch {
 		-1 {
 			// All of it was read
 		}
 		unicode::rparen {
-			ps "unmatched closing parenthesis" parse_error ErrSyntax panic
+			Ps "unmatched closing parenthesis" parse_error ErrSyntax panic
 		}
 		_ {
-			ps "nothing to repeat" parse_error ErrSyntax panic
+			Ps "nothing to repeat" parse_error ErrSyntax panic
 		}
 	}
 
-	raw StateType::Match add_state -> match_state
-	raw end match_state connect_state
-	raw start >>start drop
+	Raw StateType::Match add_state -> MatchState
+	Raw End MatchState connect_state
+	Raw Start >>start drop
 
 	Regex {
-		re = raw
+		re = Raw
 	}
 }
 
@@ -512,9 +512,9 @@ def visit_state(states:ptr visited:ptr idx:i64 listid:i64 -- ) {
 	idx -1 != if {
 		visited idx 8 * mem::get_i64 listid != if {
 			listid visited idx 8 * mem::set_i64
-			states 0 mem::get_i64 1 + -> n
-			idx states n 8 * mem::set_i64
-			n states 0 mem::set_i64
+			states 0 mem::get_i64 1 + -> N
+			idx states N 8 * mem::set_i64
+			N states 0 mem::set_i64
 		}
 	}
 }
@@ -525,25 +525,25 @@ def visit_state(states:ptr visited:ptr idx:i64 listid:i64 -- ) {
 // An anchor reads no character either: it is followed when 'pos', the position the set is for,
 // is the start (^) or the end ($) of a subject of 'slen' characters.
 def addstate(re:Nfa states:ptr visited:ptr idx:i64 listid:i64 pos:i64 slen:i64 -- ) {
-	states 0 mem::get_i64 -> i
+	states 0 mem::get_i64 -> I
 	states visited idx listid visit_state
 	loop {
-		i states 0 mem::get_i64 >= if { break }
-		i 1 + -> i
-		re states i 8 * mem::get_i64 state_at -> s
-		s <<kind switch {
+		I states 0 mem::get_i64 >= if { break }
+		I 1 + -> I
+		re states I 8 * mem::get_i64 state_at -> S
+		S <<kind switch {
 			StateType::Split {
-				states visited s <<out1 listid visit_state
-				states visited s <<out2 listid visit_state
+				states visited S <<out1 listid visit_state
+				states visited S <<out2 listid visit_state
 			}
 			StateType::Bol {
 				pos 0 == if {
-					states visited s <<out1 listid visit_state
+					states visited S <<out1 listid visit_state
 				}
 			}
 			StateType::Eol {
 				pos slen == if {
-					states visited s <<out1 listid visit_state
+					states visited S <<out1 listid visit_state
 				}
 			}
 			_ {
@@ -555,21 +555,21 @@ def addstate(re:Nfa states:ptr visited:ptr idx:i64 listid:i64 pos:i64 slen:i64 -
 
 // Check if state matches character
 def state_matches(re:Nfa idx:i64 c:i64 -- result:i64) {
-	re idx state_at <<kind -> stype
-	stype StateType::Char == if {
+	re idx state_at <<kind -> SType
+	SType StateType::Char == if {
 		re idx state_at <<ch c ==
 	} else {
-		stype StateType::Any == if {
+		SType StateType::Any == if {
 			c -1 !=
 		} else {
-			stype StateType::Cclass == if {
+			SType StateType::Cclass == if {
 				c -1 != if {
 					re re idx state_at c cclass_test
 				} else {
 					0
 				}
 			} else {
-				stype StateType::Ncclass == if {
+				SType StateType::Ncclass == if {
 					c -1 != if {
 						re re idx state_at c cclass_test 0 ==
 					} else {
@@ -587,77 +587,77 @@ def state_matches(re:Nfa idx:i64 c:i64 -- result:i64) {
 /// @param s str String to match
 /// @return result i64 1 if matches, 0 otherwise
 pub def (self:Regex) matches(s:str -- result:i64) {
-	self <<re -> re
-	s len -> slen
-	re <<nstates -> nstates
+	self <<re -> Re
+	s len -> SLen
+	Re <<nstates -> NStates
 
 	// Allocate state sets and visited array
-	nstates 1 + 8 * mem::alloc! -> clist
-	nstates 1 + 8 * mem::alloc! -> nlist
-	nstates 8 * mem::alloc! -> visited
-	visited nstates 8 * mem::zero
+	NStates 1 + 8 * mem::alloc! -> CList
+	NStates 1 + 8 * mem::alloc! -> NList
+	NStates 8 * mem::alloc! -> Visited
+	Visited NStates 8 * mem::zero
 
 	// Unique ID for epsilon closure
-	1 -> listid
+	1 -> ListId
 
 	// Start with initial state
-	0 clist 0 mem::set_i64
-	re clist visited re <<start listid 0 slen addstate
+	0 CList 0 mem::set_i64
+	Re CList Visited Re <<start ListId 0 SLen addstate
 
 	// Process each character
-	0 -> pos
+	0 -> Pos
 	loop {
-		pos slen >= if {
+		Pos SLen >= if {
 			break
 		}
 
-		s pos strings::char_at -> c
-		listid 1 + -> listid
+		s Pos strings::char_at -> C
+		ListId 1 + -> ListId
 
 		// Build next state set
-		0 nlist 0 mem::set_i64
-		clist 0 mem::get_i64 -> n
-		0 -> i
+		0 NList 0 mem::set_i64
+		CList 0 mem::get_i64 -> N
+		0 -> I
 		loop {
-			i n >= if {
+			I N >= if {
 				break
 			}
-			clist i 1 + 8 * mem::get_i64 -> sidx
-			re sidx c state_matches if {
-				re sidx state_at <<out1 -> out
-				re nlist visited out listid pos 1 + slen addstate
+			CList I 1 + 8 * mem::get_i64 -> SIdx
+			Re SIdx C state_matches if {
+				Re SIdx state_at <<out1 -> Out
+				Re NList Visited Out ListId Pos 1 + SLen addstate
 			}
-			i 1 + -> i
+			I 1 + -> I
 		}
 
 		// Swap lists
-		clist -> tmp
-		nlist -> clist
-		tmp -> nlist
+		CList -> Tmp
+		NList -> CList
+		Tmp -> NList
 
-		pos 1 + -> pos
+		Pos 1 + -> Pos
 	}
 
 	// Check for match state
-	0 -> result
-	clist 0 mem::get_i64 -> n
-	0 -> i
+	0 -> Result
+	CList 0 mem::get_i64 -> N
+	0 -> I
 	loop {
-		i n >= result bits::or if {
+		I N >= Result bits::or if {
 			break
 		}
-		clist i 1 + 8 * mem::get_i64 -> sidx
-		re sidx state_at <<kind StateType::Match == if {
-			1 -> result
+		CList I 1 + 8 * mem::get_i64 -> SIdx
+		Re SIdx state_at <<kind StateType::Match == if {
+			1 -> Result
 		}
-		i 1 + -> i
+		I 1 + -> I
 	}
 
-	clist mem::free
-	nlist mem::free
-	visited mem::free
+	CList mem::free
+	NList mem::free
+	Visited mem::free
 
-	result
+	Result
 }
 
 /// Compile and test if pattern matches string.
@@ -667,22 +667,22 @@ pub def (self:Regex) matches(s:str -- result:i64) {
 /// @error ErrSyntax The pattern is malformed. The message says where
 /// @example "hello.*" "hello world" regex::is_match! -> Result
 pub def is_match(pattern:str s:str -- result:i64)! {
-	pattern compile? -> re
-	re s matches -> result
-	re release
-	result
+	pattern compile? -> Re
+	Re s matches -> Result
+	Re release
+	Result
 }
 
 // Add a state and its epsilon closure to a list, recording in 'starts' where the match
 // attempt that reached them began. States already in the list keep the start they have.
 def add_thread(re:Nfa states:ptr starts:ptr visited:ptr idx:i64 listid:i64 start:i64 pos:i64 slen:i64 -- ) {
-	states 0 mem::get_i64 -> i
+	states 0 mem::get_i64 -> I
 	re states visited idx listid pos slen addstate
-	states 0 mem::get_i64 -> n
+	states 0 mem::get_i64 -> N
 	loop {
-		i n >= if { break }
-		start starts i 8 * mem::set_i64
-		i 1 + -> i
+		I N >= if { break }
+		start starts I 8 * mem::set_i64
+		I 1 + -> I
 	}
 }
 
@@ -695,86 +695,86 @@ def add_thread(re:Nfa states:ptr starts:ptr visited:ptr idx:i64 listid:i64 start
 // by start, earliest first, so when two attempts reach the same state the earlier one gets
 // it. The later one is not needed: whatever it could go on to match, the earlier one will.
 def match_from(re:Nfa s:str from:i64 -- start:i64 end:i64) {
-	s len -> slen
-	re <<nstates -> nstates
+	s len -> SLen
+	re <<nstates -> NStates
 
-	nstates 1 + 8 * mem::alloc! -> clist
-	nstates 1 + 8 * mem::alloc! -> nlist
-	nstates 8 * mem::alloc! -> cstarts
-	nstates 8 * mem::alloc! -> nstarts
-	nstates 8 * mem::alloc! -> visited
-	visited nstates 8 * mem::zero
-	0 clist 0 mem::set_i64
+	NStates 1 + 8 * mem::alloc! -> CList
+	NStates 1 + 8 * mem::alloc! -> NList
+	NStates 8 * mem::alloc! -> CStarts
+	NStates 8 * mem::alloc! -> NStarts
+	NStates 8 * mem::alloc! -> Visited
+	Visited NStates 8 * mem::zero
+	0 CList 0 mem::set_i64
 
-	-1 -> mstart
-	-1 -> mend
-	1 -> listid
+	-1 -> MStart
+	-1 -> MEnd
+	1 -> ListId
 
-	from -> pos
+	from -> Pos
 	loop {
-		pos slen > if { break }
+		Pos SLen > if { break }
 
 		// Until something matches, a match can still start here
-		mstart -1 == if {
-			re clist cstarts visited re <<start listid pos pos slen add_thread
+		MStart -1 == if {
+			re CList CStarts Visited re <<start ListId Pos Pos SLen add_thread
 		}
 
 		// Record a match ending here. The list holds the match state at most once, with its
 		// earliest start; attempts later than a match already found were dropped below.
-		clist 0 mem::get_i64 -> n
-		0 -> i
+		CList 0 mem::get_i64 -> N
+		0 -> I
 		loop {
-			i n >= if { break }
-			clist i 1 + 8 * mem::get_i64 -> sidx
-			re sidx state_at <<kind StateType::Match == if {
-				cstarts i 8 * mem::get_i64 -> mstart
-				pos -> mend
+			I N >= if { break }
+			CList I 1 + 8 * mem::get_i64 -> SIdx
+			re SIdx state_at <<kind StateType::Match == if {
+				CStarts I 8 * mem::get_i64 -> MStart
+				Pos -> MEnd
 				break
 			}
-			i 1 + -> i
+			I 1 + -> I
 		}
 
-		pos slen >= if { break }
+		Pos SLen >= if { break }
 
-		s pos strings::char_at -> c
-		listid 1 + -> listid
+		s Pos strings::char_at -> C
+		ListId 1 + -> ListId
 
-		0 nlist 0 mem::set_i64
-		0 -> i
+		0 NList 0 mem::set_i64
+		0 -> I
 		loop {
-			i n >= if { break }
-			cstarts i 8 * mem::get_i64 -> tstart
+			I N >= if { break }
+			CStarts I 8 * mem::get_i64 -> TStart
 			// The rest of the list starts after the match found, so it cannot win
-			mstart -1 != tstart mstart > and if { break }
-			clist i 1 + 8 * mem::get_i64 -> sidx
-			re sidx c state_matches if {
-				re sidx state_at <<out1 -> out
-				re nlist nstarts visited out listid tstart pos 1 + slen add_thread
+			MStart -1 != TStart MStart > and if { break }
+			CList I 1 + 8 * mem::get_i64 -> SIdx
+			re SIdx C state_matches if {
+				re SIdx state_at <<out1 -> Out
+				re NList NStarts Visited Out ListId TStart Pos 1 + SLen add_thread
 			}
-			i 1 + -> i
+			I 1 + -> I
 		}
 
 		// Swap
-		clist -> tmp
-		nlist -> clist
-		tmp -> nlist
-		cstarts -> tmp
-		nstarts -> cstarts
-		tmp -> nstarts
+		CList -> Tmp
+		NList -> CList
+		Tmp -> NList
+		CStarts -> Tmp
+		NStarts -> CStarts
+		Tmp -> NStarts
 
 		// A match was found and nothing is left that could extend or precede it
-		mstart -1 != clist 0 mem::get_i64 0 == and if { break }
+		MStart -1 != CList 0 mem::get_i64 0 == and if { break }
 
-		pos 1 + -> pos
+		Pos 1 + -> Pos
 	}
 
-	clist mem::free
-	nlist mem::free
-	cstarts mem::free
-	nstarts mem::free
-	visited mem::free
+	CList mem::free
+	NList mem::free
+	CStarts mem::free
+	NStarts mem::free
+	Visited mem::free
 
-	mstart mend
+	MStart MEnd
 }
 
 /// Find first match in string. Returns start and end (exclusive) indices.
@@ -795,42 +795,42 @@ pub fn (self:Regex) find(s:str -- start:i64 end:i64) {
 /// @return count i64 Number of matches found
 /// @example "[0-9]+" regex::compile! "a1b22c333" -1 regex::find_all -> Results Count
 pub def (self:Regex) find_all(s:str max:i64 -- results:ptr count:i64) {
-	self <<re -> re
+	self <<re -> Re
 	// Allocate initial results array (grow as needed)
-	64 -> cap
-	cap 2 * 8 * mem::alloc! -> results
-	0 -> count
-	0 -> pos
+	64 -> Cap
+	Cap 2 * 8 * mem::alloc! -> Results
+	0 -> Count
+	0 -> Pos
 
 	loop {
-		max -1 != count max >= and if { break }
+		max -1 != Count max >= and if { break }
 
-		re s pos match_from -> fend -> fstart
-		fstart -1 == if { break }
+		Re s Pos match_from -> FEnd -> FStart
+		FStart -1 == if { break }
 
 		// Grow if needed
-		count cap >= if {
-			cap 2 * -> cap
-			cap 2 * 8 * -> newsize
-			newsize mem::alloc! -> newbuf
-			newbuf results count 2 * 8 * mem::copy
-			results mem::free
-			newbuf -> results
+		Count Cap >= if {
+			Cap 2 * -> Cap
+			Cap 2 * 8 * -> NewSize
+			NewSize mem::alloc! -> NewBuf
+			NewBuf Results Count 2 * 8 * mem::copy
+			Results mem::free
+			NewBuf -> Results
 		}
 
-		fstart results count 2 * 8 * mem::set_i64
-		fend results count 2 * 1 + 8 * mem::set_i64
-		count 1 + -> count
+		FStart Results Count 2 * 8 * mem::set_i64
+		FEnd Results Count 2 * 1 + 8 * mem::set_i64
+		Count 1 + -> Count
 
 		// Advance past this match (at least 1 char to avoid infinite loop on zero-width)
-		fstart fend == if {
-			fend 1 + -> pos
+		FStart FEnd == if {
+			FEnd 1 + -> Pos
 		} else {
-			fend -> pos
+			FEnd -> Pos
 		}
 	}
 
-	results count
+	Results Count
 }
 
 /// Replace all matches with replacement string.
@@ -839,48 +839,48 @@ pub def (self:Regex) find_all(s:str max:i64 -- results:ptr count:i64) {
 /// @return result str String with all matches replaced
 /// @example "[0-9]+" regex::compile! "abc123def456" "#" regex::replace -> Result
 pub def (self:Regex) replace(s:str repl:str -- result:str) {
-	self <<re -> re
-	s len -> slen
-	sb::new -> out
-	0 -> pos
+	self <<re -> Re
+	s len -> SLen
+	sb::new -> Out
+	0 -> Pos
 
 	loop {
-		re s pos match_from -> fend -> fstart
-		fstart -1 == if {
+		Re s Pos match_from -> FEnd -> FStart
+		FStart -1 == if {
 			// Append remaining
-			pos slen < if {
-				s pos slen pos - strings::substring! -> tail
-				out tail sb::append -> out
+			Pos SLen < if {
+				s Pos SLen Pos - strings::substring! -> Tail
+				Out Tail sb::append -> Out
 			}
 			break
 		}
 
 		// Append text before match
-		fstart pos > if {
-			s pos fstart pos - strings::substring! -> before
-			out before sb::append -> out
+		FStart Pos > if {
+			s Pos FStart Pos - strings::substring! -> Before
+			Out Before sb::append -> Out
 		}
 
 		// Append replacement
-		out repl sb::append -> out
+		Out repl sb::append -> Out
 
 		// Advance past match
-		fstart fend == if {
+		FStart FEnd == if {
 			// Zero-width match: copy one char and advance
-			fend slen < if {
-				s fend 1 strings::substring! -> ch
-				out ch sb::append -> out
+			FEnd SLen < if {
+				s FEnd 1 strings::substring! -> Ch
+				Out Ch sb::append -> Out
 			}
-			fend 1 + -> pos
+			FEnd 1 + -> Pos
 		} else {
-			fend -> pos
+			FEnd -> Pos
 		}
 
-		pos slen > if { break }
+		Pos SLen > if { break }
 	}
 
-	out sb::finish -> result
-	result
+	Out sb::finish -> Result
+	Result
 }
 
 /// Count non-overlapping matches in string.
@@ -888,21 +888,21 @@ pub def (self:Regex) replace(s:str repl:str -- result:str) {
 /// @return count i64 Number of matches
 /// @example "[0-9]+" regex::compile! "a1b22c333" regex::match_count -> N
 pub def (self:Regex) match_count(s:str -- count:i64) {
-	self <<re -> re
-	0 -> count
-	0 -> pos
+	self <<re -> Re
+	0 -> Count
+	0 -> Pos
 
 	loop {
-		re s pos match_from -> fend -> fstart
-		fstart -1 == if { break }
-		count 1 + -> count
-		fstart fend == if {
-			fend 1 + -> pos
+		Re s Pos match_from -> FEnd -> FStart
+		FStart -1 == if { break }
+		Count 1 + -> Count
+		FStart FEnd == if {
+			FEnd 1 + -> Pos
 		} else {
-			fend -> pos
+			FEnd -> Pos
 		}
-		pos s len > if { break }
+		Pos s len > if { break }
 	}
 
-	count
+	Count
 }

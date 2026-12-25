@@ -21,12 +21,12 @@ pub struct StringBuilder {
 /// @return sb StringBuilder New empty builder
 /// @example sb::new -> Builder
 pub fn new( -- sb:StringBuilder) {
-	64 -> cap
-	cap mem::alloc! -> buf
+	64 -> Cap
+	Cap mem::alloc! -> Buf
 	StringBuilder {
-		buf = buf
+		buf = Buf
 		len = 0
-		cap = cap
+		cap = Cap
 	}
 }
 
@@ -38,9 +38,9 @@ pub def with_capacity(capacity:i64 -- sb:StringBuilder) {
 	capacity 16 < if {
 		16 -> capacity
 	}
-	capacity mem::alloc! -> buf
+	capacity mem::alloc! -> Buf
 	StringBuilder {
-		buf = buf
+		buf = Buf
 		len = 0
 		cap = capacity
 	}
@@ -51,36 +51,36 @@ pub def with_capacity(capacity:i64 -- sb:StringBuilder) {
 /// @return sb2 StringBuilder Updated builder
 /// @example Builder "hello" sb::append -> Builder
 pub def (sb:StringBuilder) append(s:str -- sb2:StringBuilder) {
-	sb <<buf -> buf
-	sb <<len -> curlen
-	sb <<cap -> cap
+	sb <<buf -> Buf
+	sb <<len -> CurLen
+	sb <<cap -> Cap
 
 	// Bytes, not characters. len counts codepoints, so this used to copy four
 	// bytes of a five-byte string and the appended text came back cut off in the middle
 	// of a character -- "héllo" became "héll".
-	s strings::byte_len -> slen
+	s strings::byte_len -> SLen
 
 	// Check if we need to grow
-	curlen slen + -> newlen
-	newlen cap > if {
+	CurLen SLen + -> NewLen
+	NewLen Cap > if {
 		// Double capacity until it fits
 		loop {
-			cap 2 * -> cap
-			newlen cap <= if {
+			Cap 2 * -> Cap
+			NewLen Cap <= if {
 				break
 			}
 		}
-		buf cap mem::realloc! -> buf
+		Buf Cap mem::realloc! -> Buf
 	}
 
 	// Bulk copy string data using memcpy
-	s strings::data -> sdata
-	buf curlen mem::ptr_add sdata slen mem::copy
+	s strings::data -> SData
+	Buf CurLen mem::ptr_add SData SLen mem::copy
 
 	// Update builder in-place and return
-	sb buf >>buf drop
-	sb newlen >>len drop
-	sb cap >>cap drop
+	sb Buf >>buf drop
+	sb NewLen >>len drop
+	sb Cap >>cap drop
 	sb
 }
 
@@ -89,50 +89,50 @@ pub def (sb:StringBuilder) append(s:str -- sb2:StringBuilder) {
 /// @return sb2 StringBuilder Updated builder
 /// @example Builder 65 sb::append_char -> Builder
 pub def (sb:StringBuilder) append_char(c:i64 -- sb2:StringBuilder) {
-	sb <<buf -> buf
-	sb <<len -> curlen
-	sb <<cap -> cap
+	sb <<buf -> Buf
+	sb <<len -> CurLen
+	sb <<cap -> Cap
 
 	// A codepoint is one to four bytes. Writing the low byte and calling it a character
 	// produced a lone lead or continuation byte for anything above 127 -- not the
 	// character, and not valid UTF-8 either.
-	c 128 < if { 1 } else { c 2048 < if { 2 } else { c 65536 < if { 3 } else { 4 } } } -> width
+	c 128 < if { 1 } else { c 2048 < if { 2 } else { c 65536 < if { 3 } else { 4 } } } -> Width
 
 	// Check if we need to grow
-	curlen width + cap > if {
+	CurLen Width + Cap > if {
 		loop {
-			cap 2 * -> cap
-			curlen width + cap <= if {
+			Cap 2 * -> Cap
+			CurLen Width + Cap <= if {
 				break
 			}
 		}
-		buf cap mem::realloc! -> buf
+		Buf Cap mem::realloc! -> Buf
 	}
 
-	width 1 == if {
-		c buf curlen mem::set_byte
+	Width 1 == if {
+		c Buf CurLen mem::set_byte
 	} else {
-		width 2 == if {
-			192 c 64 / + buf curlen mem::set_byte
-			128 c 63 bits::and + buf curlen 1 + mem::set_byte
+		Width 2 == if {
+			192 c 64 / + Buf CurLen mem::set_byte
+			128 c 63 bits::and + Buf CurLen 1 + mem::set_byte
 		} else {
-			width 3 == if {
-				224 c 4096 / + buf curlen mem::set_byte
-				128 c 64 / 63 bits::and + buf curlen 1 + mem::set_byte
-				128 c 63 bits::and + buf curlen 2 + mem::set_byte
+			Width 3 == if {
+				224 c 4096 / + Buf CurLen mem::set_byte
+				128 c 64 / 63 bits::and + Buf CurLen 1 + mem::set_byte
+				128 c 63 bits::and + Buf CurLen 2 + mem::set_byte
 			} else {
-				240 c 262144 / + buf curlen mem::set_byte
-				128 c 4096 / 63 bits::and + buf curlen 1 + mem::set_byte
-				128 c 64 / 63 bits::and + buf curlen 2 + mem::set_byte
-				128 c 63 bits::and + buf curlen 3 + mem::set_byte
+				240 c 262144 / + Buf CurLen mem::set_byte
+				128 c 4096 / 63 bits::and + Buf CurLen 1 + mem::set_byte
+				128 c 64 / 63 bits::and + Buf CurLen 2 + mem::set_byte
+				128 c 63 bits::and + Buf CurLen 3 + mem::set_byte
 			}
 		}
 	}
 
 	// Update builder in-place
-	sb buf >>buf drop
-	sb curlen width + >>len drop
-	sb cap >>cap drop
+	sb Buf >>buf drop
+	sb CurLen Width + >>len drop
+	sb Cap >>cap drop
 	sb
 }
 
@@ -160,50 +160,50 @@ pub def (sb:StringBuilder) append_int(n:i64 -- sb2:StringBuilder) {
 		sb unicode::digit0 append_char
 	} else {
 		// Count digits
-		0 -> count
-		n -> temp
+		0 -> Count
+		n -> Temp
 		loop {
-			temp 0 == if {
+			Temp 0 == if {
 				break
 			}
-			count 1 + -> count
-			temp 10 / -> temp
+			Count 1 + -> Count
+			Temp 10 / -> Temp
 		}
 
 		// Get current position
-		sb <<buf -> buf
-		sb <<len -> curlen
-		sb <<cap -> cap
+		sb <<buf -> Buf
+		sb <<len -> CurLen
+		sb <<cap -> Cap
 
 		// Ensure capacity
-		curlen count + cap > if {
+		CurLen Count + Cap > if {
 			loop {
-				cap 2 * -> cap
-				curlen count + cap <= if {
+				Cap 2 * -> Cap
+				CurLen Count + Cap <= if {
 					break
 				}
 			}
-			buf cap mem::realloc! -> buf
+			Buf Cap mem::realloc! -> Buf
 		}
 
 		// Write digits backwards from end position
-		curlen count + 1 - -> pos
+		CurLen Count + 1 - -> Pos
 		loop {
 			n 0 == if {
 				break
 			}
-			n 10 % -> digit
-			digit 0 < if { digit neg -> digit }
-			digit unicode::digit0 + -> digit
-			digit buf pos mem::set_byte
-			pos 1 - -> pos
+			n 10 % -> Digit
+			Digit 0 < if { Digit neg -> Digit }
+			Digit unicode::digit0 + -> Digit
+			Digit Buf Pos mem::set_byte
+			Pos 1 - -> Pos
 			n 10 / -> n
 		}
 
 		// Update builder in-place
-		sb buf >>buf drop
-		sb curlen count + >>len drop
-		sb cap >>cap drop
+		sb Buf >>buf drop
+		sb CurLen Count + >>len drop
+		sb Cap >>cap drop
 		sb
 	}
 }
@@ -233,9 +233,9 @@ pub fn (sb:StringBuilder) free() {
 /// @return s str Built string
 /// @example Builder sb::finish -> Result
 pub fn (sb:StringBuilder) finish( -- s:str) {
-	sb <<buf sb <<len mem::to_string -> result
+	sb <<buf sb <<len mem::to_string -> Result
 	sb <<buf mem::free
-	result
+	Result
 }
 
 /// Get the current capacity of the builder.

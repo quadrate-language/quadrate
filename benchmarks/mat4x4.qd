@@ -12,71 +12,71 @@ def mat4_bench(
 	-- checksum:f64
 ) {
 	// A = identity
-	1.0 -> a00  0.0 -> a01  0.0 -> a02  0.0 -> a03
-	0.0 -> a10  1.0 -> a11  0.0 -> a12  0.0 -> a13
-	0.0 -> a20  0.0 -> a21  1.0 -> a22  0.0 -> a23
-	0.0 -> a30  0.0 -> a31  0.0 -> a32  1.0 -> a33
+	1.0 -> A00  0.0 -> A01  0.0 -> A02  0.0 -> A03
+	0.0 -> A10  1.0 -> A11  0.0 -> A12  0.0 -> A13
+	0.0 -> A20  0.0 -> A21  1.0 -> A22  0.0 -> A23
+	0.0 -> A30  0.0 -> A31  0.0 -> A32  1.0 -> A33
 
 	0 n 1 for i {
 		// Row 0
-		a00 b00 * a01 b10 * + a02 b20 * + a03 b30 * + -> r0
-		a00 b01 * a01 b11 * + a02 b21 * + a03 b31 * + -> r1
-		a00 b02 * a01 b12 * + a02 b22 * + a03 b32 * + -> r2
-		a00 b03 * a01 b13 * + a02 b23 * + a03 b33 * + -> r3
-		r0 -> a00  r1 -> a01  r2 -> a02  r3 -> a03
+		A00 b00 * A01 b10 * + A02 b20 * + A03 b30 * + -> R0
+		A00 b01 * A01 b11 * + A02 b21 * + A03 b31 * + -> R1
+		A00 b02 * A01 b12 * + A02 b22 * + A03 b32 * + -> R2
+		A00 b03 * A01 b13 * + A02 b23 * + A03 b33 * + -> R3
+		R0 -> A00  R1 -> A01  R2 -> A02  R3 -> A03
 		// Row 1
-		a10 b00 * a11 b10 * + a12 b20 * + a13 b30 * + -> r0
-		a10 b01 * a11 b11 * + a12 b21 * + a13 b31 * + -> r1
-		a10 b02 * a11 b12 * + a12 b22 * + a13 b32 * + -> r2
-		a10 b03 * a11 b13 * + a12 b23 * + a13 b33 * + -> r3
-		r0 -> a10  r1 -> a11  r2 -> a12  r3 -> a13
+		A10 b00 * A11 b10 * + A12 b20 * + A13 b30 * + -> R0
+		A10 b01 * A11 b11 * + A12 b21 * + A13 b31 * + -> R1
+		A10 b02 * A11 b12 * + A12 b22 * + A13 b32 * + -> R2
+		A10 b03 * A11 b13 * + A12 b23 * + A13 b33 * + -> R3
+		R0 -> A10  R1 -> A11  R2 -> A12  R3 -> A13
 		// Row 2
-		a20 b00 * a21 b10 * + a22 b20 * + a23 b30 * + -> r0
-		a20 b01 * a21 b11 * + a22 b21 * + a23 b31 * + -> r1
-		a20 b02 * a21 b12 * + a22 b22 * + a23 b32 * + -> r2
-		a20 b03 * a21 b13 * + a22 b23 * + a23 b33 * + -> r3
-		r0 -> a20  r1 -> a21  r2 -> a22  r3 -> a23
+		A20 b00 * A21 b10 * + A22 b20 * + A23 b30 * + -> R0
+		A20 b01 * A21 b11 * + A22 b21 * + A23 b31 * + -> R1
+		A20 b02 * A21 b12 * + A22 b22 * + A23 b32 * + -> R2
+		A20 b03 * A21 b13 * + A22 b23 * + A23 b33 * + -> R3
+		R0 -> A20  R1 -> A21  R2 -> A22  R3 -> A23
 		// Row 3
-		a30 b00 * a31 b10 * + a32 b20 * + a33 b30 * + -> r0
-		a30 b01 * a31 b11 * + a32 b21 * + a33 b31 * + -> r1
-		a30 b02 * a31 b12 * + a32 b22 * + a33 b32 * + -> r2
-		a30 b03 * a31 b13 * + a32 b23 * + a33 b33 * + -> r3
-		r0 -> a30  r1 -> a31  r2 -> a32  r3 -> a33
+		A30 b00 * A31 b10 * + A32 b20 * + A33 b30 * + -> R0
+		A30 b01 * A31 b11 * + A32 b21 * + A33 b31 * + -> R1
+		A30 b02 * A31 b12 * + A32 b22 * + A33 b32 * + -> R2
+		A30 b03 * A31 b13 * + A32 b23 * + A33 b33 * + -> R3
+		R0 -> A30  R1 -> A31  R2 -> A32  R3 -> A33
 	}
 
-	a00 a01 + a02 + a03 +
-	a10 + a11 + a12 + a13 +
-	a20 + a21 + a22 + a23 +
-	a30 + a31 + a32 + a33 +
+	A00 A01 + A02 + A03 +
+	A10 + A11 + A12 + A13 +
+	A20 + A21 + A22 + A23 +
+	A30 + A31 + A32 + A33 +
 }
 
 fn main() {
 	"=== Quadrate Mat4x4 Benchmarks ===\n" fmt::printf
 
-	1000000 -> n
+	1000000 -> N
 
 	// B = 30-degree rotation in XY plane
-	0.8660254037844387 -> b00  -0.5 -> b01               0.0 -> b02  0.0 -> b03
-	0.5 -> b10                 0.8660254037844387 -> b11  0.0 -> b12  0.0 -> b13
-	0.0 -> b20                 0.0 -> b21                 1.0 -> b22  0.0 -> b23
-	0.0 -> b30                 0.0 -> b31                 0.0 -> b32  1.0 -> b33
+	0.8660254037844387 -> B00  -0.5 -> B01               0.0 -> B02  0.0 -> B03
+	0.5 -> B10                 0.8660254037844387 -> B11  0.0 -> B12  0.0 -> B13
+	0.0 -> B20                 0.0 -> B21                 1.0 -> B22  0.0 -> B23
+	0.0 -> B30                 0.0 -> B31                 0.0 -> B32  1.0 -> B33
 
 	// Warmup
-	n b00 b01 b02 b03 b10 b11 b12 b13 b20 b21 b22 b23 b30 b31 b32 b33 mat4_bench drop
+	N B00 B01 B02 B03 B10 B11 B12 B13 B20 B21 B22 B23 B30 B31 B32 B33 mat4_bench drop
 
 	// Best of 3
-	9999999999 -> best
-	0.0 -> checksum
+	9999999999 -> Best
+	0.0 -> Checksum
 	0 3 1 for run {
-		time::now -> start
-		n b00 b01 b02 b03 b10 b11 b12 b13 b20 b21 b22 b23 b30 b31 b32 b33 mat4_bench -> cs
-		time::now start - -> elapsed
-		elapsed best < if {
-			elapsed -> best
-			cs -> checksum
+		time::now -> Start
+		N B00 B01 B02 B03 B10 B11 B12 B13 B20 B21 B22 B23 B30 B31 B32 B33 mat4_bench -> Cs
+		time::now Start - -> Elapsed
+		Elapsed Best < if {
+			Elapsed -> Best
+			Cs -> Checksum
 		}
 	}
-	n "Mat4x4 multiply (%d iterations):\n" fmt::printf
-	best 1000000 / "  Time: %d ms\n" fmt::printf
-	checksum "  Result: %.10f\n" fmt::printf
+	N "Mat4x4 multiply (%d iterations):\n" fmt::printf
+	Best 1000000 / "  Time: %d ms\n" fmt::printf
+	Checksum "  Result: %.10f\n" fmt::printf
 }
