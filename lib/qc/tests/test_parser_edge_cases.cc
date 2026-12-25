@@ -1014,6 +1014,16 @@ TEST(UnterminatedStructConstructionIsAnError) {
 	ASSERT(ast.hasErrors(), "a struct construction that reaches end of file must be reported");
 }
 
+TEST(UnterminatedEnumOrStructIsOneError) {
+	for (const char* source : {"enum E {", "enum E { A\nB", "enum E { A = 5", "enum E { A = ", "enum E { A // }",
+				 "enum E { A\nfn main() { }", "struct P {", "struct P { x:i64", "struct P { x:i64 = 5",
+				 "struct P { x:i64 // }", "struct P { x: }", "struct P { x }", "struct P<T> { x:T"}) {
+		Qd::Ast ast;
+		ast.generate(source, false, nullptr);
+		ASSERT(ast.errorCount() == 1, source);
+	}
+}
+
 TEST(BraceInTypeArgumentsIsAnError) {
 	Qd::Ast ast;
 	const char* src = "fn i(){def(i<}>--){}}";

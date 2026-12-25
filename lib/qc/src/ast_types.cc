@@ -37,8 +37,11 @@ namespace Qd {
 		size_t slashPos = SIZE_MAX;
 		size_t lastVariantLine = 0; // for deciding whether a comment trails a variant
 		bool recovering = false;	// after an error, until the next variant: one mistake is one error
+		bool closed = false;
+		const size_t errorsBeforeBody = errorReporter->errorCount();
 		while ((token = u8t_scanner_scan(scanner)) != U8T_EOF) {
 			if (token == '}') {
+				closed = true;
 				break;
 			}
 
@@ -105,6 +108,7 @@ namespace Qd {
 					} else {
 						errorReporter->reportError(scanner, "Expected integer value after '=' in enum");
 						if (token == '}') {
+							closed = true;
 							break; // It closes the enum all the same
 						}
 						recovering = true;
@@ -124,6 +128,12 @@ namespace Qd {
 				// A comma stands alone; what follows it is checked on its own
 				recovering = token != ',';
 			}
+		}
+
+		// Accepted in silence, quadfmt wrote the missing '}' itself. An error in the body may have
+		// taken the '}' with it, and is report enough.
+		if (!closed && errorReporter->errorCount() == errorsBeforeBody) {
+			errorReporter->reportError(scanner, "Expected '}' to close enum (reached end of file)");
 		}
 
 		return enumDecl.release();
@@ -186,6 +196,8 @@ namespace Qd {
 		// Parse struct fields
 		size_t slashPos = SIZE_MAX;
 		size_t lastFieldLine = 0; // for deciding whether a comment trails a field
+		bool closed = false;
+		const size_t errorsBeforeBody = errorReporter->errorCount();
 		while ((token = u8t_scanner_scan(scanner)) != U8T_EOF) {
 			// Handle comments, the same way the enum and struct-construction loops do. Without
 			// this a trailing `// note` on a field line reaches the field parser as a stray
@@ -206,6 +218,7 @@ namespace Qd {
 			slashPos = SIZE_MAX;
 
 			if (token == '}') {
+				closed = true;
 				break;
 			}
 
@@ -300,6 +313,11 @@ namespace Qd {
 
 				structDecl->addField(field);
 			}
+		}
+
+		// As for an enum. `struct P { x: }` is one whose '}' went with the error.
+		if (!closed && errorReporter->errorCount() == errorsBeforeBody) {
+			errorReporter->reportError(scanner, "Expected '}' to close struct (reached end of file)");
 		}
 
 		return structDecl.release();
