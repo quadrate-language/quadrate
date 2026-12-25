@@ -56,6 +56,10 @@ namespace qdcli {
 	std::vector<std::string> getSiblingQdFiles(
 			const std::string& filePath, SiblingPaths paths = SiblingPaths::CANONICAL);
 
+	// The .qd files beside filePath that share some program with it: its siblings, and the
+	// programs and *_test.qd files it is itself a sibling of. Paths as with AS_WRITTEN.
+	std::vector<std::string> getProgramQdFiles(const std::string& filePath);
+
 	// The module search paths the qd.json in `directory` adds: each local dependency's
 	// directory, and each git dependency quadpm has installed. Empty without a qd.json.
 	// A local dependency's path keeps the symlinks `directory` is spelled with, so that quadlsp

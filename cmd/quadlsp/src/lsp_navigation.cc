@@ -493,9 +493,10 @@ static bool occurrenceContains(const NameOccurrence& occurrence, size_t line, si
 		   character <= occurrence.column + occurrence.length;
 }
 
-std::vector<NameOccurrence> QuadrateLSP::findNameOccurrences(const std::string& text, Qd::IAstNode* root,
-		const std::string& word, size_t line, size_t character, bool* isLocal) {
-	const std::vector<std::vector<Qd::IAstNode*>> groups = nameGroups(root, word);
+std::vector<NameOccurrence> QuadrateLSP::findNameOccurrences(const std::string& uri, const std::string& text,
+		Qd::IAstNode* root, const std::string& word, size_t line, size_t character, bool* isLocal) {
+	const std::vector<std::vector<Qd::IAstNode*>> groups =
+			nameGroups(root, word, [&] { return isGlobalInOtherFile(uri, word); });
 	for (size_t i = 1; i < groups.size(); i++) {
 		std::vector<NameOccurrence> occurrences = nameOccurrences(text, groups[i], word, true);
 		if (std::any_of(occurrences.begin(), occurrences.end(), [&](const NameOccurrence& occurrence) {
@@ -595,18 +596,41 @@ json_t* QuadrateLSP::makeNameLocationAt(
 	return makeLocationAt(uri, lspLine, lspColumn, name.size());
 }
 
+static bool declaresGlobalVar(Qd::IAstNode* root, const std::string& name) {
+	const auto& children = root->children();
+	return std::any_of(children.begin(), children.end(), [&](Qd::IAstNode* child) {
+		return child && child->type() == Qd::IAstNode::Type::GLOBAL_VAR_DECLARATION &&
+			   static_cast<Qd::AstNodeGlobalVar*>(child)->name() == name;
+	});
+}
+
+bool QuadrateLSP::isGlobalInOtherFile(const std::string& uri, const std::string& name) {
+	const std::string filePath = lspUriToPath(uri);
+	if (filePath.empty()) {
+		return false;
+	}
+	const std::vector<std::string> paths = qdcli::getProgramQdFiles(filePath);
+	return std::any_of(paths.begin(), paths.end(), [&](const std::string& path) {
+		const std::string text = getDocumentText(lspPathToUri(path));
+		if (text.find(name) == std::string::npos) { // Spares parsing most files
+			return false;
+		}
+		Qd::Ast ast;
+		Qd::IAstNode* root = ast.generate(text.c_str(), false, nullptr);
+		return root && declaresGlobalVar(root, name);
+	});
+}
+
 namespace {
 	// Sorts the nodes that spell a name by what it means there. Follows the validator's scoping: a
 	// variable is in scope from its `->` to the end of the block, and an anonymous function captures
 	// what it reads before binding it.
 	class NameGrouper {
 	public:
-		NameGrouper(Qd::IAstNode* root, const std::string& name) : mName(name) {
-			for (Qd::IAstNode* child : root->children()) {
-				if (child && child->type() == Qd::IAstNode::Type::GLOBAL_VAR_DECLARATION &&
-						static_cast<Qd::AstNodeGlobalVar*>(child)->name() == name) {
-					mIsGlobalVar = true;
-				}
+		NameGrouper(Qd::IAstNode* root, const std::string& name, const std::function<bool()>& isGlobalElsewhere)
+			: mName(name), mIsGlobalElsewhere(isGlobalElsewhere) {
+			if (declaresGlobalVar(root, name)) {
+				mIsGlobalVar = true;
 			}
 			size_t binding = GLOBAL;
 			walk(root, GLOBAL, binding);
@@ -662,10 +686,11 @@ namespace {
 				const auto& names = static_cast<Qd::AstNodeLocal*>(node)->names();
 				if (std::find(names.begin(), names.end(), mName) != names.end()) {
 					// A store to a global binds nothing, and reaches it past a variable of the name
-					if (!mIsGlobalVar) {
+					const bool global = isGlobalVar();
+					if (!global) {
 						binding = own;
 					}
-					mGroups[mIsGlobalVar ? GLOBAL : own].push_back(node);
+					mGroups[global ? GLOBAL : own].push_back(node);
 				}
 				return;
 			}
@@ -780,6 +805,13 @@ namespace {
 			}
 		}
 
+		bool isGlobalVar() {
+			if (!mIsGlobalVar) {
+				mIsGlobalVar = mIsGlobalElsewhere && mIsGlobalElsewhere();
+			}
+			return *mIsGlobalVar;
+		}
+
 		size_t newGroup() {
 			mGroups.emplace_back();
 			return mGroups.size() - 1;
@@ -796,13 +828,15 @@ namespace {
 		}
 
 		const std::string& mName;
-		bool mIsGlobalVar = false;
+		const std::function<bool()>& mIsGlobalElsewhere;
+		std::optional<bool> mIsGlobalVar; // Empty until asked for, as the other files are slow to read
 		std::vector<std::vector<Qd::IAstNode*>> mGroups{1};
 	};
 }
 
-std::vector<std::vector<Qd::IAstNode*>> QuadrateLSP::nameGroups(Qd::IAstNode* root, const std::string& name) {
-	return NameGrouper(root, name).take();
+std::vector<std::vector<Qd::IAstNode*>> QuadrateLSP::nameGroups(
+		Qd::IAstNode* root, const std::string& name, const std::function<bool()>& isGlobalElsewhere) {
+	return NameGrouper(root, name, isGlobalElsewhere).take();
 }
 
 // Find the function declaration that contains the given line/column position
@@ -1764,7 +1798,8 @@ void QuadrateLSP::handleDocumentHighlight(
 		Qd::IAstNode* root = ast.generate(documentText.c_str(), false, nullptr);
 
 		if (root && !ast.hasErrors()) {
-			for (const NameOccurrence& occurrence : findNameOccurrences(documentText, root, word, line, character)) {
+			for (const NameOccurrence& occurrence :
+					findNameOccurrences(uri, documentText, root, word, line, character)) {
 				json_t* location = makeLocationAt(uri, occurrence.line, occurrence.column, occurrence.length);
 				json_t* highlight = json_object();
 				json_object_set(highlight, "range", json_object_get(location, "range"));
@@ -1790,7 +1825,8 @@ void QuadrateLSP::handleReferences(
 		Qd::IAstNode* root = ast.generate(documentText.c_str(), false, nullptr);
 
 		if (root && !ast.hasErrors()) {
-			for (const NameOccurrence& occurrence : findNameOccurrences(documentText, root, word, line, character)) {
+			for (const NameOccurrence& occurrence :
+					findNameOccurrences(uri, documentText, root, word, line, character)) {
 				if (occurrence.declaration && !includeDeclaration) {
 					continue;
 				}
@@ -1810,8 +1846,9 @@ static bool isValidIdentifier(const std::string& name) {
 	return std::all_of(name.begin(), name.end(), isIdentifierChar);
 }
 
-bool QuadrateLSP::findRenameTarget(const std::string& documentText, size_t line, size_t character, std::string& word,
-		std::vector<NameOccurrence>& occurrences, bool& isLocal, std::string& error) {
+bool QuadrateLSP::findRenameTarget(const std::string& uri, const std::string& documentText, size_t line,
+		size_t character, std::string& word, std::vector<NameOccurrence>& occurrences, bool& isLocal,
+		std::string& error) {
 	word = documentText.empty() ? "" : getWordAtPosition(documentText, line, character);
 	if (word.empty()) {
 		error = "No symbol to rename at this position";
@@ -1833,7 +1870,7 @@ bool QuadrateLSP::findRenameTarget(const std::string& documentText, size_t line,
 		return false;
 	}
 
-	occurrences = findNameOccurrences(documentText, root, word, line, character, &isLocal);
+	occurrences = findNameOccurrences(uri, documentText, root, word, line, character, &isLocal);
 	bool atCursor = std::any_of(occurrences.begin(), occurrences.end(),
 			[&](const NameOccurrence& occurrence) { return occurrenceContains(occurrence, line, character); });
 	if (!atCursor) {
@@ -1851,7 +1888,7 @@ void QuadrateLSP::handlePrepareRename(const std::string& id, const std::string& 
 	std::string error;
 	json_t* result = json_null();
 
-	if (findRenameTarget(documentText, line, character, word, occurrences, isLocal, error)) {
+	if (findRenameTarget(uri, documentText, line, character, word, occurrences, isLocal, error)) {
 		for (const NameOccurrence& occurrence : occurrences) {
 			if (occurrenceContains(occurrence, line, character)) {
 				json_t* location = makeLocationAt(uri, occurrence.line, occurrence.column, occurrence.length);
@@ -1884,7 +1921,7 @@ void QuadrateLSP::handleRename(
 	std::vector<NameOccurrence> occurrences;
 	bool isLocal = false;
 	std::string error;
-	if (!findRenameTarget(documentText, line, character, word, occurrences, isLocal, error)) {
+	if (!findRenameTarget(uri, documentText, line, character, word, occurrences, isLocal, error)) {
 		sendError(id, -32803, error);
 		return;
 	}
@@ -1908,22 +1945,43 @@ void QuadrateLSP::handleRename(
 
 	addEdits(uri, occurrences);
 
-	std::string filePath = lspUriToPath(uri);
+	// An edited file takes along the files it shares a program with, such as every program beside a helper file
+	std::vector<std::string> pending;
+	std::set<std::string> visited;
+	auto visit = [&](const std::string& path) { // By real path, as an editor may spell a URI in its own way
+		std::error_code ec;
+		return visited.insert(std::filesystem::weakly_canonical(path, ec).string()).second;
+	};
+	const std::string filePath = lspUriToPath(uri);
 	if (!isLocal && !filePath.empty()) {
-		for (const auto& siblingPath : qdcli::getSiblingQdFiles(filePath, qdcli::SiblingPaths::AS_WRITTEN)) {
-			std::string siblingUri = lspPathToUri(siblingPath);
-			std::string siblingText = getDocumentText(siblingUri);
-			if (siblingText.empty()) {
+		visit(filePath);
+		pending.push_back(filePath);
+	}
+	while (!pending.empty()) {
+		const std::string editedPath = pending.back();
+		pending.pop_back();
+		for (const auto& path : qdcli::getProgramQdFiles(editedPath)) {
+			if (!visit(path)) {
+				continue;
+			}
+			const std::string otherUri = lspPathToUri(path);
+			const std::string text = getDocumentText(otherUri);
+			if (text.find(word) == std::string::npos) {
 				continue;
 			}
 
-			Qd::Ast siblingAst;
-			Qd::IAstNode* siblingRoot = siblingAst.generate(siblingText.c_str(), false, nullptr);
-			if (!siblingRoot || siblingAst.hasErrors()) {
+			Qd::Ast ast;
+			Qd::IAstNode* root = ast.generate(text.c_str(), false, nullptr);
+			if (!root || ast.hasErrors()) {
 				continue;
 			}
 
-			addEdits(siblingUri, nameOccurrences(siblingText, nameGroups(siblingRoot, word)[0], word, false));
+			const auto groups = nameGroups(root, word, [&] { return isGlobalInOtherFile(otherUri, word); });
+			const std::vector<NameOccurrence> found = nameOccurrences(text, groups[0], word, false);
+			if (!found.empty()) {
+				addEdits(otherUri, found);
+				pending.push_back(path);
+			}
 		}
 	}
 

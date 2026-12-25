@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <deque>
 #include <filesystem>
+#include <functional>
 #include <jansson.h>
 #include <map>
 #include <memory>
@@ -299,14 +300,19 @@ private:
 	// Navigation helpers (implemented in lsp_navigation.cc)
 	// The nodes that spell `name`: first those where it is no local or parameter, then those of each
 	// function's variable of the name, a captured one with the function that declares it. Groups may be empty.
-	std::vector<std::vector<Qd::IAstNode*>> nameGroups(Qd::IAstNode* root, const std::string& name);
+	// `isGlobalElsewhere` tells whether another file of the program declares a global of the name; it is
+	// asked only where that matters.
+	std::vector<std::vector<Qd::IAstNode*>> nameGroups(
+			Qd::IAstNode* root, const std::string& name, const std::function<bool()>& isGlobalElsewhere = nullptr);
+	// Whether a file sharing a program with the document declares a global variable of the name
+	bool isGlobalInOtherFile(const std::string& uri, const std::string& name);
 
 	std::vector<NameOccurrence> nameOccurrences(
 			const std::string& text, const std::vector<Qd::IAstNode*>& nodes, const std::string& name, bool local);
-	std::vector<NameOccurrence> findNameOccurrences(const std::string& text, Qd::IAstNode* root,
+	std::vector<NameOccurrence> findNameOccurrences(const std::string& uri, const std::string& text, Qd::IAstNode* root,
 			const std::string& word, size_t line, size_t character, bool* isLocal = nullptr);
-	bool findRenameTarget(const std::string& documentText, size_t line, size_t character, std::string& word,
-			std::vector<NameOccurrence>& occurrences, bool& isLocal, std::string& error);
+	bool findRenameTarget(const std::string& uri, const std::string& documentText, size_t line, size_t character,
+			std::string& word, std::vector<NameOccurrence>& occurrences, bool& isLocal, std::string& error);
 	json_t* findLocalDefinition(const std::string& uri, const std::string& text, Qd::IAstNode* root,
 			const std::string& word, size_t line, size_t character);
 	json_t* makeNameLocation(

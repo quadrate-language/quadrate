@@ -762,6 +762,37 @@ class Runner:
                 self.check("%s of foo finds only its variable in %r" % (method, marked),
                            self.ranges(response) == expected, "got %r" % (response,))
 
+        # A `->` stores to a global of any file of the program: from each `@` every `@` is edited
+        for files in (
+                {"lib.qd": "var @ = 1\n", "main.qd": "fn main() { 2 -> @ @ drop }\n"},
+                {"lib.qd": "fn f() { 2 -> @ @ drop }\n", "main.qd": "var @ = 1\nfn main() { f @ drop }\n"},
+                {"lib.qd": "var @ = 1\n", "b.qd": "def g(foo:i64 -- ) { foo -> @ foo drop }\n",
+                 "main.qd": "fn main() { 1 g fn { 3 -> @ } call }\n", "tool.qd": "fn main() { @ drop }\n",
+                 "lib_test.qd": "test \"t\" { 2 -> @ }\n"},
+                # Each a local: no global, a constant, another program's global, one of a `use`d file
+                {"lib.qd": "fn f() { 1 -> foo foo drop }\n", "main.qd": "fn main() { 2 -> @ @ drop }\n"},
+                {"lib.qd": "const foo = 1\n", "main.qd": "fn main() { 2 -> @ @ drop }\n"},
+                {"tool.qd": "var foo = 1\nfn main() { foo drop }\n", "main.qd": "fn main() { 2 -> @ @ drop }\n"},
+                {"lib.qd": "var foo = 1\n", "main.qd": "use \"lib.qd\"\nfn main() { 2 -> @ @ drop }\n"}):
+            with tempfile.TemporaryDirectory() as directory:
+                expected = set()
+                for name, marked in files.items():
+                    (Path(directory) / name).write_text(marked.replace("@", "foo"))
+                    for number, line in enumerate(marked.split("\n")):
+                        parts = line.split("@")[:-1]
+                        for i in range(len(parts)):
+                            expected.add((name, number, len("foo".join(parts[:i + 1]))))
+                for name, line, character in sorted(expected):
+                    file_uri = "file://" + os.path.join(directory, name)
+                    response = self.answer([did_open(uri=file_uri, text=files[name].replace("@", "foo")),
+                                            self.request(2, "textDocument/rename",
+                                                         dict(self.at(file_uri, line, character + 1), newName="zz"))], 2)
+                    changes = ((response or {}).get("result") or {}).get("changes") or {}
+                    edited = {(os.path.basename(u), e["range"]["start"]["line"], e["range"]["start"]["character"])
+                              for u, edits in changes.items() for e in edits}
+                    self.check("renaming foo at %s:%d:%d edits its uses in every file of %r"
+                               % (name, line, character, files), edited == expected, "got %r" % (response,))
+
         # Definition follows the same scoping: from the `foo` after `^` to the one after `@`
         for marked in (
                 "fn main() { 5 -> foo 1 def(@foo:i64 -- ) { ^foo drop } call foo drop }\n",
