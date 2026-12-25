@@ -1,0 +1,19 @@
+enum E {
+A /* a */ // b
+B = 2 /* a */ /* b */ // c
+C /* a
+	still a */ // b
+D
+}
+struct S {
+x:i64 /* a */ // b
+}
+struct T {
+x:i64 /* a *//* b */
+longer:i64 // only
+// own line
+y /* c */ :i64 /* a */ // b
+}
+struct U {
+x:i64 = 1 /* a */ // b
+}

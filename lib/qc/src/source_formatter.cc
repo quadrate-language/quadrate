@@ -976,7 +976,7 @@ namespace Qd {
 				} else {
 					mOutput << f->name() << ": " << f->typeName();
 				}
-				emitTrailingBodyComment(comments, i + 1);
+				emitTrailingBodyComments(comments, i + 1);
 				mOutput << "\n";
 			}
 			emitBodyCommentsBefore(comments, fields.size());
@@ -1031,7 +1031,7 @@ namespace Qd {
 
 		// Comments recorded inside a struct or enum body. `index` is the number of fields (or
 		// variants) that precede them; a trailing comment shares its line with the item before it
-		// and is emitted by emitTrailingBodyComment instead.
+		// and is emitted by emitTrailingBodyComments instead.
 		template <typename BodyCommentT>
 		void emitBodyCommentsBefore(const std::vector<BodyCommentT>& comments, size_t index) {
 			for (const auto& c : comments) {
@@ -1043,14 +1043,14 @@ namespace Qd {
 			}
 		}
 
+		// More than one can share the line: `x:i64 /* a */ // b`
 		template <typename BodyCommentT>
-		void emitTrailingBodyComment(const std::vector<BodyCommentT>& comments, size_t index) {
+		void emitTrailingBodyComments(const std::vector<BodyCommentT>& comments, size_t index) {
 			for (const auto& c : comments) {
 				if (!c.trailing || commentIndex(c) != index) {
 					continue;
 				}
 				mOutput << " " << (c.isBlock ? "/*" : "//") << c.text << (c.isBlock ? "*/" : "");
-				return; // at most one can share the line
 			}
 		}
 
@@ -1083,7 +1083,7 @@ namespace Qd {
 				} else if (variants[i].hasExplicitValue) {
 					mOutput << " = " << variants[i].valueText;
 				}
-				emitTrailingBodyComment(comments, i + 1);
+				emitTrailingBodyComments(comments, i + 1);
 				mOutput << "\n";
 			}
 			emitBodyCommentsBefore(comments, variants.size());
