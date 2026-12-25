@@ -353,6 +353,27 @@ quaddoc_regressions
 echo ""
 echo "=== quadrepl ==="
 
+# run_repl <input> [args...]: what quadrepl prints for the input. Every line is compiled
+# and linked, two seconds for a short session on an idle machine and many times that beside
+# other test runs, so the limit only has to end a hang. A run that times out or crashes
+# loses the output it had buffered, so how it ended is added as the last line, and kept in
+# REPL_DEATHS for a check that would pass on the output it did get.
+REPL_TIMEOUT=60
+REPL_DEATHS="$WORK_DIR/repl_deaths"
+run_repl() {
+    local input="$1" rc=0 how; shift
+    printf '%b' "$input" | timeout "$REPL_TIMEOUT" "$QUADREPL" "$@" 2>&1 || rc=$?
+    if [ "$rc" -eq 0 ]; then return 0; fi
+    how="exit status $rc"
+    if [ "$rc" -eq 124 ]; then
+        how="timed out after $REPL_TIMEOUT s"
+    elif [ "$rc" -gt 128 ]; then
+        how="killed by signal $((rc - 128))"
+    fi
+    printf '\n[quadrepl: %s]\n' "$how"
+    printf '%s, input: %s\n' "$how" "$input" >> "$REPL_DEATHS"
+}
+
 # The REPL's answer is the last line it writes, but the check keeps the whole
 # output to report. It JITs each line, which means compiling and linking against
 # librt: when that fails -- a rebuild rewriting the archive underneath the suite
@@ -361,7 +382,7 @@ echo "=== quadrepl ==="
 repl_last() {
     local name="$1" want="$2"; shift 2
     local all last
-    all=$(printf '%b' "$1" | timeout 10 "$QUADREPL" "${@:2}" 2>&1 || true)
+    all=$(run_repl "$@")
     last=$(printf '%s' "$all" | tail -1)
     if [ "$last" = "$want" ]; then pass "$name"; else
         fail "$name" "expected $want, got '$last'; full output: $(printf '%s' "$all" | tr '\n' ' ')"; fi
@@ -371,7 +392,7 @@ repl_last "evaluates piped input" 5 '2 3 +\n'
 repl_last "runs instructions from a pipe" hi '"hi" print\n'
 repl_last "--print reports the stack" 3 '1 2 +\n' -p
 
-repl() { printf '%b' "$1" | timeout 20 "$QUADREPL" 2>&1; }
+repl() { run_repl "$1"; }
 
 out=$(repl '5\n3\n+\nstack\n')
 if echo "$out" | grep -q '^  \[0\] 8$'; then pass "values stay on the stack between lines"; else
@@ -407,7 +428,7 @@ if echo "$out" | grep -qx '3' && echo "$out" | grep -q 'Stack is empty'; then pa
 
 out_dir="$WORK_DIR/replay"; mkdir -p "$out_dir"
 (cd "$out_dir" && printf 'use io\n"log.txt" "line\\n" io::append_file!\n1 print\n2 print\n3 print\n' \
-    | timeout 30 "$QUADREPL" > /dev/null 2>&1) || true
+    | timeout "$REPL_TIMEOUT" "$QUADREPL" > /dev/null 2>&1) || true
 written=$(wc -l < "$out_dir/log.txt" 2>/dev/null || echo 0)
 if [ "$written" -eq 1 ]; then pass "a side effect runs once, not once per later line"; else
     fail "a side effect runs once, not once per later line" "wrote $written lines, expected 1"; fi
@@ -604,6 +625,9 @@ quadrepl_regressions() {
     fi
 }
 quadrepl_regressions
+
+if [ ! -s "$REPL_DEATHS" ]; then pass "every quadrepl session above exited cleanly"; else
+    fail "every quadrepl session above exited cleanly" "$(tr '\n' ' ' < "$REPL_DEATHS")"; fi
 
 echo ""
 echo "=== quadfmt stdin ==="
