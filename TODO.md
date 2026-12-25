@@ -119,12 +119,15 @@ Found 2026-09-21. Each of these was reproduced against `quad 0.5.0`; the program
 enough to be inlined here.
 
 - [ ] **R50 -- bad indexing and integer division by zero cannot be caught.** `A 9 nth`, `set`
-      with a bad index and `10 Z /` (`0 -> Z`) all abort with a clear message and a stack trace,
-      and `10 0 /` is a compile error, but `panic` is the only failure a program can catch. The
-      aborts are not routed through the error channel that `ok`/`fail`/`switch`/`!`/`?` read,
-      even inside a fallible function, so the index or divisor check has to be written by hand
-      beforehand. Float division by zero is meanwhile defined as `inf` (§12.1), so the same
-      operator has a fatal case and a total case depending on operand type.
+      with a bad index and `10 Z /` or `10 Z %` (`0 -> Z`) all abort with a clear message and a
+      stack trace, and `10 0 /` is a compile error, but `panic` is the only failure a program can
+      catch. The aborts are not routed through the error channel that `ok`/`fail`/`switch`/`!`/`?`
+      read, even inside a fallible function, so the index or divisor check has to be written by
+      hand beforehand. `nth` on a string, a shift count outside 0..63 and `[n]T` with a negative
+      size abort the same way. Float division by zero is meanwhile defined as `inf` (§12.1), so
+      the same operator has a fatal case and a total case depending on operand type.
+      **Proposal awaiting a decision:** `design/catchable-aborts.md` recommends keeping the abort
+      and adding fallible forms beside it, in a module `checked`.
 
 ## Standard library
 
