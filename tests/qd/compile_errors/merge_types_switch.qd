@@ -1,0 +1,15 @@
+// The arms of a `switch` leave the same types, and without a `_` those it found
+struct P { x:i64 }
+fn arms(c:i64 -- ) {
+	switch { 1 { P { x = 1 } } 2 { null } _ { 5 } } drop
+}
+fn no_default(c:i64 -- ) {
+	7 swap switch { 1 { drop "a" } } drop
+}
+fn valid(c:i64 -- r:P) {
+	switch { 1 { P { x = 1 } } 2 { null } _ { P { x = 2 } return } }
+}
+
+fn main() {
+	2 arms 2 no_default 1 valid drop
+}

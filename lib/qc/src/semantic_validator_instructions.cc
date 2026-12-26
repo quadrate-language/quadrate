@@ -789,9 +789,7 @@ namespace Qd {
 						while (nextNode && nextNode->type() == IAstNode::Type::COMMENT) {
 							nextNode = nextSiblingOf(nextNode);
 						}
-						if (nextNode && nextNode->type() == IAstNode::Type::IF_STATEMENT) {
-							reportStatusTestedByIf(node, "call");
-						}
+						checkStatusTestedDirectly(node, "call", nextNode);
 					}
 				}
 			}

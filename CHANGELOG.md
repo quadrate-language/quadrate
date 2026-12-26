@@ -202,6 +202,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Paths that leave different types where they meet were accepted, and crashed.** `if { 1 } else { "a" }`, `switch` arms, the ways out of a `loop`, and an `if` without an `else` or a loop body that changes a type in place were compared by depth only, and what followed read one path's value as the other's type. Differing known types are a compile error now. `null` still agrees with any struct, array or function value, and unknown and generic types with everything. An `i64` arm against an `f64` arm is an error too: write `1.0`, or `cast<f64>` in the arm.
+- **`if`, `while` and `until` accepted any type as the condition.** Strings were tested by their address and `-0.0` was true. The condition is an `i64` now, as it was for `when` and `unless`: compare anything else first, as in `p null != if`.
+- **`while` and `until` straight after a bare fallible call read its status, 0 on success, as a flag**, so `f while` looped for as long as `f` failed. It is an error, as for `if`: `f ok while`. The interpreter refuses it too.
 - **A fallible `main` that failed exited 0 without a word.** `fn main( -- )! { f? }` now prints the message and code to stderr and exits 1, as a failed `f!` does.
 - **A method named `main` was taken for the program's entry point**, and ran without its receiver.
 - **A program beside the one being compiled was merged into it when its `main` was not written `fn main(` at the start of a line.** `pub fn main`, `inline fn main`, or a `main` after a comment or another function failed with "Duplicate function definition: 'main'". In turn, a helper file with `fn main(` in a block comment was left out. quadc and quadlsp now look at the file's tokens.

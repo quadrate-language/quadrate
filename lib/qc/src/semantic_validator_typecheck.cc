@@ -1324,6 +1324,81 @@ namespace Qd {
 		}
 	} // namespace
 
+	bool SemanticValidator::pointeesDisagree(const std::string& a, const std::string& b) const {
+		return !a.empty() && !b.empty() && !fieldTypesCompatible(a, b) && !fieldTypesCompatible(b, a);
+	}
+
+	std::optional<SemanticValidator::TypeDisagreement> SemanticValidator::mergeStacks(
+			std::vector<StackValueType>& typeStack, std::vector<std::string>& structTypeStack,
+			const std::vector<StackValueType>& otherStack, const std::vector<std::string>& otherStructStack) const {
+		auto open = [](StackValueType type) {
+			return type == StackValueType::ANY || type == StackValueType::UNKNOWN || type == StackValueType::TYPEVAR;
+		};
+		auto named = [](StackValueType type, const std::string& structType) -> std::string {
+			return qdTypeName(type, "_", structType.empty() || structType == "_" ? "ptr" : structType.c_str());
+		};
+		std::optional<TypeDisagreement> found;
+		// By the distance from the top, which both kinds of stack are sure to agree on
+		const size_t depth = std::min(typeStack.size(), otherStack.size());
+		if (structTypeStack.size() < typeStack.size()) {
+			structTypeStack.insert(structTypeStack.begin(), typeStack.size() - structTypeStack.size(), "");
+		}
+		for (size_t below = 0; below < depth; below++) {
+			StackValueType& type = typeStack[typeStack.size() - 1 - below];
+			std::string& structType = structTypeStack[structTypeStack.size() - 1 - below];
+			const StackValueType otherType = otherStack[otherStack.size() - 1 - below];
+			const std::string otherStruct = below < otherStructStack.size()
+													? otherStructStack[otherStructStack.size() - 1 - below]
+													: std::string();
+			if (type == otherType && structType == otherStruct) {
+				continue;
+			}
+			if (open(type) || open(otherType)) {
+				type = StackValueType::UNKNOWN;
+				structType.clear();
+				continue;
+			}
+			if (type != otherType || pointeesDisagree(structType, otherStruct)) {
+				if (!found) {
+					found = TypeDisagreement{named(type, structType), named(otherType, otherStruct),
+							below == 0 ? "on top of the stack" : std::to_string(below) + " below the top of the stack"};
+				}
+				type = StackValueType::UNKNOWN; // said once, here
+				structType.clear();
+				continue;
+			}
+			// `null` and an empty `[]` take the type of what the other path leaves
+			if (structType.empty() || structType == "_" || isPartialArrayOf(structType, otherStruct)) {
+				structType = otherStruct;
+			}
+		}
+		return found;
+	}
+
+	void SemanticValidator::popCondition(const IAstNode* node, const std::string& word,
+			std::vector<StackValueType>& typeStack, std::vector<std::string>& structTypeStack) {
+		const StackValueType type = typeStack.back();
+		typeStack.pop_back();
+		std::string structType;
+		if (!structTypeStack.empty()) {
+			structType = structTypeStack.back();
+			structTypeStack.pop_back();
+		}
+		if (type != StackValueType::FLOAT && type != StackValueType::D128 && type != StackValueType::STRING &&
+				type != StackValueType::PTR) {
+			return;
+		}
+		const char* got = structType.empty() || structType == "_" ? "ptr" : structType.c_str();
+		const std::string msg =
+				"Type error in '" + word + "': expects an i64 condition, got " + qdTypeName(type, "", got);
+		const char* other = type == StackValueType::PTR		 ? "null"
+							: type == StackValueType::STRING ? "\"\""
+							: type == StackValueType::D128	 ? "0.0d"
+															 : "0.0";
+		const std::string hint = std::string("compare it, which leaves an i64: '") + other + " != " + word + "'";
+		reportErrorWithHint(node, msg.c_str(), hint.c_str());
+	}
+
 	// A loop body has to leave the stack exactly as it found it: the next iteration starts where
 	// the last one ended, so a body with a non-zero effect makes the depth at the loop head a
 	// function of the trip count, which is a runtime value.
@@ -1343,7 +1418,8 @@ namespace Qd {
 	// `( -- r:i64)` function whose loop body pushed an unconsumed value each iteration compiled
 	// clean and returned with junk on the stack.
 	void SemanticValidator::checkLoopStackEffect(IAstNode* body, const char* loopKeyword, bool exitsByFallthrough,
-			std::vector<StackValueType>& typeStack, std::vector<std::string>& structTypeStack, size_t bodyEndDepth) {
+			std::vector<StackValueType>& typeStack, std::vector<std::string>& structTypeStack,
+			const std::vector<StackValueType>& bodyEndStack, const std::vector<std::string>& bodyEndStructStack) {
 		// Something in the body already defeated the model (an unresolved name, `read`, an FFI
 		// call); its depth numbers are not evidence of anything.
 		if (mHasUnpredictableStack || !body) {
@@ -1351,6 +1427,21 @@ namespace Qd {
 		}
 
 		const size_t headDepth = typeStack.size();
+		const size_t bodyEndDepth = bodyEndStack.size();
+		const std::vector<StackValueType> headStack = typeStack;
+		const std::vector<std::string> headStructStack = structTypeStack;
+		// Every way out of a `for`, no iteration at all among them, and what each leaves
+		auto leavesFor = [&](const std::vector<StackValueType>& stack, const std::vector<std::string>& structs) {
+			if (exitsByFallthrough) {
+				mergeStacks(typeStack, structTypeStack, stack, structs);
+			}
+		};
+		// What a way back to the head, or out of a `for`, leaves against what the loop started on
+		auto differsFromHead = [&](const std::vector<StackValueType>& stack, const std::vector<std::string>& structs) {
+			std::vector<StackValueType> head = headStack;
+			std::vector<std::string> headStructs = headStructStack;
+			return mergeStacks(head, headStructs, stack, structs);
+		};
 
 		auto describe = [](size_t depth, size_t against) {
 			long long delta = static_cast<long long>(depth) - static_cast<long long>(against);
@@ -1368,6 +1459,15 @@ namespace Qd {
 							  "next iteration starts where the last one ended (bind what you are accumulating "
 							  "to a named local instead)";
 			reportErrorConditional(body, msg.c_str(), true);
+		} else if (!diverges(body)) {
+			if (const auto differs = differsFromHead(bodyEndStack, bodyEndStructStack)) {
+				const std::string msg = std::string(loopKeyword) + " body leaves " + differs->theirs +
+										" where it found " + differs->mine + ", " + differs->where +
+										"; a loop body must leave the stack as it found it, since the next "
+										"iteration starts where the last one ended";
+				reportError(body, msg.c_str());
+			}
+			leavesFor(bodyEndStack, bodyEndStructStack);
 		}
 
 		// `break`, or the `while` / `until` that left on its flag
@@ -1379,7 +1479,13 @@ namespace Qd {
 		};
 
 		const LoopJump* firstBreak = nullptr;
+		std::vector<StackValueType> exitStack;
+		std::vector<std::string> exitStructStack;
 		for (const auto& jump : mLoopJumps) {
+			// One that never runs leaves nothing, unless the whole loop is never reached
+			if (jump.unreachable && !mBody.unreachable) {
+				continue;
+			}
 			if (!jump.isBreak) {
 				if (jump.typeStack.size() != headDepth) {
 					std::string msg = std::string("'continue' leaves the stack ") +
@@ -1387,6 +1493,15 @@ namespace Qd {
 									  " head; 'continue' jumps back to the head, so it has to leave the stack "
 									  "the way an iteration starts";
 					reportErrorConditional(jump.node, msg.c_str(), true);
+				} else if (const auto differs = differsFromHead(jump.typeStack, jump.structTypeStack)) {
+					const std::string msg = "'continue' leaves " + differs->theirs + " where the " + loopKeyword +
+											" head has " + differs->mine + ", " + differs->where +
+											"; 'continue' jumps back to the head, so it has to leave the stack "
+											"the way an iteration starts";
+					reportError(jump.node, msg.c_str());
+				}
+				if (jump.typeStack.size() == headDepth) {
+					leavesFor(jump.typeStack, jump.structTypeStack);
 				}
 				continue;
 			}
@@ -1398,11 +1513,23 @@ namespace Qd {
 									  "' also exits by running off the end of its range, and what follows cannot "
 									  "read a value whose presence depends on which way it left";
 					reportErrorConditional(jump.node, msg.c_str(), true);
+				} else {
+					if (const auto differs = differsFromHead(jump.typeStack, jump.structTypeStack)) {
+						const std::string msg = "'" + exitWord(jump.node) + "' leaves " + differs->theirs +
+												" where the " + loopKeyword + " head has " + differs->mine + ", " +
+												differs->where + "; a '" + loopKeyword +
+												"' also exits by running off the end of its range, and what "
+												"follows cannot read a value whose type depends on which way it left";
+						reportError(jump.node, msg.c_str());
+					}
+					leavesFor(jump.typeStack, jump.structTypeStack);
 				}
 				continue;
 			}
 			if (!firstBreak) {
 				firstBreak = &jump;
+				exitStack = jump.typeStack;
+				exitStructStack = jump.structTypeStack;
 			} else if (jump.typeStack.size() != firstBreak->typeStack.size()) {
 				std::string msg = "'" + exitWord(jump.node) + "' leaves the stack " +
 								  describe(jump.typeStack.size(), firstBreak->typeStack.size()) + " than '" +
@@ -1410,14 +1537,22 @@ namespace Qd {
 								  "' in the same loop; every way out has to agree, since "
 								  "what follows cannot read a value whose presence depends on which one ran";
 				reportErrorConditional(jump.node, msg.c_str(), true);
+			} else if (const auto differs =
+							   mergeStacks(exitStack, exitStructStack, jump.typeStack, jump.structTypeStack)) {
+				const std::string msg = "'" + exitWord(jump.node) + "' leaves " + differs->theirs +
+										" where another way out of the same loop leaves " + differs->mine + ", " +
+										differs->where +
+										"; every way out has to agree, since what follows cannot read a value "
+										"whose type depends on which one ran";
+				reportError(jump.node, msg.c_str());
 			}
 		}
 
 		// A `loop` leaves the stack the way its breaks did. With no break it never falls out at
 		// all, so whatever the parent had still stands.
 		if (!exitsByFallthrough && firstBreak) {
-			typeStack = firstBreak->typeStack;
-			structTypeStack = firstBreak->structTypeStack;
+			typeStack = std::move(exitStack);
+			structTypeStack = std::move(exitStructStack);
 		}
 	}
 
@@ -1868,7 +2003,8 @@ namespace Qd {
 					typeCheckBlock(loopStmt->body(), loopStack, loopVars, loopStructStack);
 				}
 				// Applies the loop's effect: a `loop` leaves the stack the way its breaks did.
-				checkLoopStackEffect(loopStmt->body(), "loop", false, typeStack, structTypeStack, loopStack.size());
+				checkLoopStackEffect(
+						loopStmt->body(), "loop", false, typeStack, structTypeStack, loopStack, loopStructStack);
 				mLoopJumps = std::move(savedJumps);
 				mInLoopBody = wasInLoopBody;
 				break;
@@ -1977,11 +2113,8 @@ namespace Qd {
 									.c_str());
 					break;
 				}
-				typeStack.pop_back();
-				if (!structTypeStack.empty()) {
-					structTypeStack.pop_back();
-				}
-				mLoopJumps.push_back({child, true, typeStack, structTypeStack});
+				popCondition(child, keyword, typeStack, structTypeStack);
+				mLoopJumps.push_back({child, true, typeStack, structTypeStack, mBody.unreachable});
 				break;
 			}
 
@@ -1990,8 +2123,8 @@ namespace Qd {
 				// Record where this jump leaves the stack; the enclosing loop checks it against
 				// the depth at the loop head. Processing continues rather than returning, so
 				// anything written after the jump is still checked as it was before.
-				mLoopJumps.push_back(
-						{child, child->type() == IAstNode::Type::BREAK_STATEMENT, typeStack, structTypeStack});
+				mLoopJumps.push_back({child, child->type() == IAstNode::Type::BREAK_STATEMENT, typeStack,
+						structTypeStack, mBody.unreachable});
 				break;
 			}
 
@@ -2012,8 +2145,8 @@ namespace Qd {
 		}
 	}
 
-	// `!` and `?` only on a fallible callee, `?` only in a fallible caller, and no `if` straight
-	// after a bare fallible call, whose status is 0 on success
+	// `!` and `?` only on a fallible callee, `?` only in a fallible caller, and no `if`,
+	// `while` or `until` straight after a bare fallible call, whose status is 0 on success
 	template <typename Call>
 	void SemanticValidator::checkFallibleCall(Call* call, const FunctionSignature& sig, bool isMethod,
 			const std::string& name, IAstNode* node, size_t i) {
@@ -2037,21 +2170,31 @@ namespace Qd {
 			while (next < node->childCount() && node->child(next)->type() == IAstNode::Type::COMMENT) {
 				next++;
 			}
-			if (next < node->childCount() && node->child(next)->type() == IAstNode::Type::IF_STATEMENT) {
-				reportStatusTestedByIf(call, name);
-			}
+			checkStatusTestedDirectly(call, name, next < node->childCount() ? node->child(next) : nullptr);
 		}
 	}
 
 	// A bare fallible call leaves a status that is `Ok` (0) on success and the error code on
 	// failure, so an `if` straight after it would run its first arm when the call failed --
-	// the opposite of what the same code meant when the status was a success flag. It is an
-	// error rather than a meaning: the status is tested with `ok` or `fail` first.
-	void SemanticValidator::reportStatusTestedByIf(IAstNode* call, const std::string& name) {
-		std::string msg = "'" + name +
-						  "' leaves a status that is 0 on success, so 'if' straight after it would take its "
-						  "first arm when the call failed";
-		std::string hint = "test the status first: '" + name + " ok if { ... }' or '" + name + " fail if { ... }'";
+	// the opposite of what the same code meant when the status was a success flag -- and a
+	// `while` would go on for as long as it fails. It is an error rather than a meaning: the
+	// status is tested with `ok` or `fail` first. `next` is what follows the call.
+	void SemanticValidator::checkStatusTestedDirectly(IAstNode* call, const std::string& name, const IAstNode* next) {
+		std::string word = "if";
+		std::string effect = "take its first arm when the call failed";
+		std::string rest = " { ... }";
+		if (next && next->type() == IAstNode::Type::CONDITIONAL_BREAK) {
+			const auto* exit = static_cast<const AstNodeConditionalBreak*>(next);
+			word = exit->keyword();
+			effect = std::string("leave the loop when the call ") + (exit->breakWhen() ? "failed" : "succeeded");
+			rest.clear();
+		} else if (!next || next->type() != IAstNode::Type::IF_STATEMENT) {
+			return;
+		}
+		const std::string msg = "'" + name + "' leaves a status that is 0 on success, so '" + word +
+								"' straight after it would " + effect;
+		const std::string hint = "test the status first: '" + name + " ok " + word + rest + "' or '" + name + " fail " +
+								 word + rest + "'";
 		reportErrorWithHint(call, msg.c_str(), hint.c_str());
 	}
 
@@ -2709,11 +2852,7 @@ namespace Qd {
 					"push a condition before 'if', e.g. 'x 0 > if { ... }'");
 			return;
 		}
-		// Pop the condition value
-		typeStack.pop_back();
-		if (!structTypeStack.empty()) {
-			structTypeStack.pop_back();
-		}
+		popCondition(child, "if", typeStack, structTypeStack);
 
 		// Analyze branches to track stack effects
 		AstNodeIfStatement* ifStmt = static_cast<AstNodeIfStatement*>(child);
@@ -2770,6 +2909,14 @@ namespace Qd {
 				// function's output.
 				typeStack = thenStack;
 				structTypeStack = thenStructStack;
+				const auto differs = mergeStacks(typeStack, structTypeStack, elseStack, elseStructStack);
+				if (differs && !mHasUnpredictableStack) {
+					const std::string msg = "if/else arms leave different types " + differs->where +
+											" (then: " + differs->mine + ", else: " + differs->theirs +
+											"); both arms must leave the same types, since whatever follows reads "
+											"a value whose type would otherwise depend on which arm ran";
+					reportError(child, msg.c_str());
+				}
 			}
 		} else if (thenBody) {
 			std::vector<StackValueType> thenStack = typeStack;
@@ -2798,6 +2945,17 @@ namespace Qd {
 						"the same depth");
 			}
 			// The pre-`if` stack stands: the arm is neutral, or the error above was reported.
+			if (!diverges(thenBody) && thenStack.size() == typeStack.size()) {
+				const auto differs = mergeStacks(typeStack, structTypeStack, thenStack, thenStructStack);
+				if (differs && !mHasUnpredictableStack) {
+					const std::string msg = "'if' without an 'else' turns " + differs->mine + " into " +
+											differs->theirs + ", " + differs->where +
+											"; the arm may not run, so what follows cannot read a value whose "
+											"type depends on it";
+					reportErrorWithHint(child, msg.c_str(),
+							"leave the types the arm found, or add an 'else' arm that leaves the same ones");
+				}
+			}
 		}
 	}
 
@@ -2911,6 +3069,7 @@ namespace Qd {
 		bool allDiverge = true;
 		bool armsDisagree = false;
 		int disagreeingEffect = 0;
+		std::optional<TypeDisagreement> armTypes;
 
 		for (const auto* caseNode : cases) {
 			if (caseNode->isDefault()) {
@@ -2941,6 +3100,11 @@ namespace Qd {
 			} else if (caseEffect != referenceEffect && !armsDisagree) {
 				armsDisagree = true;
 				disagreeingEffect = caseEffect;
+			} else if (caseEffect == referenceEffect) {
+				const auto differs = mergeStacks(referenceStack, referenceStructStack, caseStack, caseStructStack);
+				if (!armTypes) {
+					armTypes = differs;
+				}
 			}
 		}
 
@@ -2958,6 +3122,23 @@ namespace Qd {
 				std::string msg = "switch without a '_' arm changes the stack by " + std::to_string(referenceEffect) +
 								  "; when no arm matches nothing runs, so the arms must leave the stack "
 								  "as they found it (add a '_' arm with the same effect, or balance the arms)";
+				reportError(child, msg.c_str());
+			} else if (armTypes) {
+				const std::string msg = "switch arms leave different types " + armTypes->where + " (" + armTypes->mine +
+										" and " + armTypes->theirs +
+										"); every arm must leave the same types, since whatever follows reads a "
+										"value whose type would otherwise depend on which arm ran";
+				reportError(child, msg.c_str());
+			}
+		}
+		if (!hasDefault && haveReference && referenceEffect == 0) {
+			// It may match nothing, and then the stack is the one it found
+			const auto differs = mergeStacks(referenceStack, referenceStructStack, typeStack, structTypeStack);
+			if (differs && !mHasUnpredictableStack) {
+				const std::string msg = "switch without a '_' arm turns " + differs->theirs + " into " + differs->mine +
+										", " + differs->where +
+										"; when no arm matches nothing runs, so the arms must leave the types "
+										"they found (or add a '_' arm that leaves the same ones)";
 				reportError(child, msg.c_str());
 			}
 		}
@@ -3053,17 +3234,13 @@ namespace Qd {
 		if (forStmt->body()) {
 			typeCheckBlock(forStmt->body(), loopStack, loopVars, loopStructStack);
 		}
-		checkLoopStackEffect(forStmt->body(), "for", true, typeStack, structTypeStack, loopStack.size());
+		checkLoopStackEffect(forStmt->body(), "for", true, typeStack, structTypeStack, loopStack, loopStructStack);
 		mLocalVariableStructTypes.erase(iterName);
 		mLocalVariableStructTypes.insert(std::move(outerStructType));
 		mLocalVariableFnSignatures.erase(iterName);
 		mLocalVariableFnSignatures.insert(std::move(outerFnSignature));
 		mLoopJumps = std::move(savedJumps);
 		mInLoopBody = wasInLoopBody;
-
-		// A `for` always leaves the stack at the head depth, so the parent stack already
-		// describes what follows. (Types a neutral body rewrote in place are still not
-		// modelled; only the depth is.)
 	}
 
 	void SemanticValidator::typeCheckLocal(IAstNode* child, std::vector<StackValueType>& typeStack,

@@ -1,0 +1,34 @@
+// The arms of an `if` leave the same types, whatever is below them. `null` fits any struct, a type
+// parameter anything, and an arm that diverges leaves nothing.
+struct P { x:i64 }
+struct Q { y:i64 }
+fn scalar(c:i64 -- r:i64) {
+	if { 1 } else { "a" }
+}
+fn number(c:i64 -- ) {
+	if { 1.5 } else { 1 } drop
+}
+fn structs(c:i64 -- ) {
+	if { P { x = 1 } 7 } else { Q { y = 1 } 7 } drop2
+}
+fn arrays(c:i64 -- ) {
+	if { [1] } else { ["a"] } drop
+}
+fn values(c:i64 -- ) {
+	if { fn (a:i64 -- ) { drop } } else { fn (a:str -- ) { drop } } drop
+}
+fn in_place(c:i64 -- r:i64) {
+	5 swap if { drop "abc" }
+}
+fn valid<T>(x:T c:i64 -- r:T) {
+	dup if { P { x = 1 } } else { null } drop
+	dup if { [] } else { [1] } drop
+	dup if { "a" drop2 return } else { 7 } drop
+	dup if { 1 } else { over } drop
+	drop
+}
+
+fn main() {
+	0 scalar print 0 number 0 structs 0 arrays 0 values 0 in_place print
+	1 0 valid print
+}

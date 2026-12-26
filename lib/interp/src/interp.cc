@@ -230,7 +230,8 @@ namespace {
 	}
 
 	// The function a bare fallible call names, or null. Its status is 0 on success, so an `if`
-	// straight after it would take its first arm when the call failed; the compiler refuses that.
+	// straight after it would take its first arm when the call failed, and a `while` go on for as
+	// long as it does; the compiler refuses that.
 	const std::string* bareFallibleCall(const qd_interp* interp, const Qd::IAstNode* node) {
 		if (node->type() != Qd::IAstNode::Type::IDENTIFIER) {
 			return nullptr;
@@ -252,11 +253,15 @@ namespace {
 	bool evalChildren(qd_interp* interp, const Qd::IAstNode* node) {
 		const size_t count = node->childCount();
 		for (size_t i = 0; i < count; i++) {
-			if (i > 0 && node->child(i)->type() == Qd::IAstNode::Type::IF_STATEMENT) {
+			const Qd::IAstNode::Type type = node->child(i)->type();
+			const bool isIf = type == Qd::IAstNode::Type::IF_STATEMENT;
+			if (i > 0 && (isIf || type == Qd::IAstNode::Type::CONDITIONAL_BREAK)) {
 				if (const std::string* name = bareFallibleCall(interp, node->child(i - 1))) {
-					interp->error = "'" + *name +
-									"' leaves a status that is 0 on success; test it with 'ok' or 'fail' " +
-									"before 'if'";
+					interp->error =
+							"'" + *name + "' leaves a status that is 0 on success; test it with 'ok' or 'fail' " +
+							"before '" +
+							(isIf ? "if" : static_cast<const Qd::AstNodeConditionalBreak*>(node->child(i))->keyword()) +
+							"'";
 					return false;
 				}
 			}

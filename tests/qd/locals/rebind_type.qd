@@ -1,5 +1,5 @@
-// A local, or a stack slot where paths meet, may hold an i64 at one point and an f64 at
-// another. Native code has one machine type for each, so these run on the stack.
+// A local may hold an i64 at one point and an f64 at another. Native code has one machine type
+// for each, so these run on the stack. A stack slot where paths meet has one type on all of them.
 
 fn straight(n:i64 -- r:f64) {
 	drop 0 -> r 1.5 -> r r
@@ -26,20 +26,18 @@ fn in_if(n:i64 -- r:i64) {
 
 fn arms(n:i64 -- r:f64) {
 	0 > if {
-		1
+		1 cast<f64>
 	} else {
 		2.5
 	}
-	cast<f64>
 }
 
 fn for_carried(n:i64 -- r:f64) {
 	-> n
-	0
+	0.0
 	0 n 1 for i {
 		drop i cast<f64> 0.5 +
 	}
-	cast<f64>
 }
 
 fn loop_carried(n:i64 -- r:f64) {
@@ -47,13 +45,13 @@ fn loop_carried(n:i64 -- r:f64) {
 	0 -> k
 	0
 	loop {
-		drop k 0.5 +
-		k 1 + -> k
+		drop k 1 + -> k
 		k n >= if {
+			k 0.5 -
 			break
 		}
+		k
 	}
-	cast<f64>
 }
 
 fn two(a:i64 b:f64 -- x:f64 y:i64) {

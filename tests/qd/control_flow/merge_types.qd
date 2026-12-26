@@ -1,0 +1,43 @@
+// What may differ between paths that meet: `null` and a struct, an unknown type and any other,
+// and whatever an arm that diverges leaves
+struct P { x:i64 }
+
+fn pass<T>(x:T c:i64 -- r:T) {
+	if { } else { }
+}
+
+fn dead( -- r:i64) {
+	loop { 1 if { 5 break "a" break } 6 break }
+}
+
+fn early(c:i64 -- r:i64) {
+	if { 1 return "a" } else { 7 }
+}
+
+fn choose(c:i64 -- r:P) {
+	switch {
+		1 { P { x = 1 } }
+		2 { null drop P { x = 2 } return }
+		_ { P { x = 9 } }
+	}
+}
+
+fn truthy(x:any -- ) {
+	if { "yes" } else { "no" } print nl
+}
+
+fn main() {
+	1 if { P { x = 1 } } else { null } <<x print nl
+	0 if { null } else { P { x = 2 } } <<x print nl
+	0 if { [1] } else { [] } len print nl
+	null 0 3 1 for i { drop P { x = i } } <<x print nl
+	5 1 pass print nl
+	dead print nl
+	0 early print nl
+	2 choose <<x print nl
+	3 choose <<x print nl
+	3 truthy
+	0 truthy
+	0 loop { 1 + dup 10 < while } print nl
+	"a" loop { drop 4 break } print nl
+}

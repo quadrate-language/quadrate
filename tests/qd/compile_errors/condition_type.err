@@ -1,0 +1,8 @@
+condition_type.qd:8:10: error: Type error in 'if': expects an i64 condition, got f64
+condition_type.qd:9:8: error: Type error in 'if': expects an i64 condition, got str
+condition_type.qd:10:10: error: Type error in 'if': expects an i64 condition, got d128
+condition_type.qd:11:9: error: Type error in 'if': expects an i64 condition, got []i64
+condition_type.qd:12:17: error: Type error in 'if': expects an i64 condition, got P
+condition_type.qd:13:10: error: Type error in 'if': expects an i64 condition, got ptr
+condition_type.qd:15:7: error: Type error in 'while': expects an i64 condition, got f64
+condition_type.qd:16:7: error: Type error in 'until': expects an i64 condition, got str

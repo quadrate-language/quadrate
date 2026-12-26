@@ -1,0 +1,6 @@
+merge_types_if.qd:6:5: error: if/else arms leave different types on top of the stack (then: i64, else: str)
+merge_types_if.qd:9:5: error: if/else arms leave different types on top of the stack (then: f64, else: i64)
+merge_types_if.qd:12:5: error: if/else arms leave different types 1 below the top of the stack (then: P, else: Q)
+merge_types_if.qd:15:5: error: if/else arms leave different types on top of the stack (then: []i64, else: []str)
+merge_types_if.qd:18:5: error: if/else arms leave different types on top of the stack (then: fn(i64 --), else: fn(str --))
+merge_types_if.qd:21:12: error: 'if' without an 'else' turns i64 into str, on top of the stack

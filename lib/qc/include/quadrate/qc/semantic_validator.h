@@ -134,7 +134,7 @@ namespace Qd {
 		StackValueType resolveFieldType(const std::string& structType, const std::string& fieldName,
 				std::string& fieldStructType, bool* unboundTypeParam = nullptr) const;
 		// The signature of the bare fallible call immediately before node->child(i), or nullptr.
-		void reportStatusTestedByIf(IAstNode* call, const std::string& name);
+		void checkStatusTestedDirectly(IAstNode* call, const std::string& name, const IAstNode* next);
 		void checkStatusTestedByCombinator(const std::string& combinator, IAstNode* block, size_t index,
 				const std::unordered_map<std::string, StackValueType>& localVariables);
 		bool onlyPushesOneValue(
@@ -451,7 +451,27 @@ namespace Qd {
 		// be neutral; `exitsByFallthrough` says whether running off the end of the range is also
 		// an exit (true for `for`, false for `loop`).
 		void checkLoopStackEffect(IAstNode* body, const char* loopKeyword, bool exitsByFallthrough,
-				std::vector<StackValueType>& typeStack, std::vector<std::string>& structTypeStack, size_t bodyEndDepth);
+				std::vector<StackValueType>& typeStack, std::vector<std::string>& structTypeStack,
+				const std::vector<StackValueType>& bodyEndStack, const std::vector<std::string>& bodyEndStructStack);
+
+		// Two known pointer types, structs, arrays or function types, that do not fit each other
+		bool pointeesDisagree(const std::string& a, const std::string& b) const;
+
+		// A value two paths to the same point leave with different types
+		struct TypeDisagreement {
+			std::string mine;
+			std::string theirs;
+			std::string where; // "on top of the stack", "2 below the top of the stack"
+		};
+
+		// Merges into a stack the one another path leaves at the same depth: what is known of a
+		// value afterwards holds on both paths. Returns the topmost value whose known types disagree.
+		std::optional<TypeDisagreement> mergeStacks(std::vector<StackValueType>& typeStack,
+				std::vector<std::string>& structTypeStack, const std::vector<StackValueType>& otherStack,
+				const std::vector<std::string>& otherStructStack) const;
+		// The condition of an `if`, `while` or `until`, taken off the stack: an i64 where its type is known
+		void popCondition(const IAstNode* node, const std::string& word, std::vector<StackValueType>& typeStack,
+				std::vector<std::string>& structTypeStack);
 
 		// True when the current loop body's stack model is already known to be broken, so its
 		// depth-derived errors are not evidence of anything.
@@ -988,6 +1008,7 @@ namespace Qd {
 			bool isBreak;
 			std::vector<StackValueType> typeStack;
 			std::vector<std::string> structTypeStack;
+			bool unreachable; // written after a statement that diverges
 		};
 
 		std::vector<LoopJump> mLoopJumps;

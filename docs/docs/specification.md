@@ -1108,7 +1108,11 @@ test "test name" {
 
 ### 6.1 If-Else
 
-Condition MUST be popped from stack; non-zero MUST be treated as truthy:
+Condition MUST be popped from stack; non-zero MUST be treated as truthy. The condition MUST be an
+`i64`, as it is for `when` and `unless` (§7.7): an implementation MUST reject one known to be of any
+other type. A float, a string or a pointer is compared first, which leaves an `i64`: `X 0.0 != if`,
+`S "" != if`, `P null != if`. A condition whose type is not known at compile time, such as an `any`
+or a type parameter's, is accepted, and is meaningful only when it holds an `i64`.
 
 ```quadrate
 condition if {
@@ -1155,6 +1159,31 @@ This is the one place where the declared stack effect cannot be checked by eye, 
 unreported mismatch is not merely unchecked but wrong: whatever follows the `if` reads a value
 whose identity depends on which arm ran.
 
+The arms MUST also leave the same types. An implementation MUST reject a program in which the types
+known of a value differ between the arms, wherever on the stack the value is:
+
+```quadrate
+// doccheck: expect-error one arm leaves an i64, the other a str
+fn choose(c:i64 -- r:i64) {
+    if { 1 } else { "a" }
+}
+
+fn main() {
+    1 choose print nl
+}
+```
+
+- An `i64` and an `f64` differ: nothing widens where arms meet, as nothing does at a function's
+  outputs. Write `1.0`, or `cast<f64>` in the arm.
+- Two structs, two arrays or two function values differ when their types do.
+- `null` agrees with any struct, array or function value, and an array whose element type is not
+  known with any array.
+- A value whose type is not known, or is a type parameter's or `any`, agrees with every type. After
+  the `if` its type is not known, whichever arm it came from.
+
+The same holds wherever paths meet: at the end of a `switch` (§6.5.1), and at the head and the exits
+of a loop (§6.4.1).
+
 One case is exempt, because the arm never reaches the merge point:
 
 - **A diverging arm.** An arm containing a top-level statement that diverges never reaches the
@@ -1199,9 +1228,9 @@ fn main() {
 ```
 
 An `if` without an `else` is an `if` whose other arm is empty, so the same rule binds it: its
-then-arm MUST leave the stack at the depth it found it, and an implementation MUST reject an arm
-that does not. The reasoning is the one above — the arm may not run, so what follows cannot read
-a value whose presence depends on it — and the exemption for a diverging arm applies here too.
+then-arm MUST leave the stack at the depth it found it, with the types it found, and an
+implementation MUST reject an arm that does not: `5 1 if { drop "abc" }` is an error. The reasoning is the one above — the arm may not run, so what follows cannot read
+a value whose presence or type depends on it — and the exemption for a diverging arm applies here too.
 
 ### 6.2 For Loops
 
@@ -1259,7 +1288,9 @@ loop {
 ### 6.4 Conditional Exits
 
 `while` and `until` are words with the effect `( flag -- )`, written inside the body of a `loop`
-or `for`. Each pops a flag and either leaves the innermost loop or lets the body go on:
+or `for`. Each pops a flag and either leaves the innermost loop or lets the body go on. The flag MUST be an
+`i64`, under the rule for the condition of an `if` (§6.1), and MUST NOT be the untested status of a
+bare fallible call (§10.3):
 
 | Word | Leaves the loop when the flag is |
 |------|----------------------------------|
@@ -1277,12 +1308,32 @@ body the word is written decides the shape of the loop:
 ```
 
 Leaving by `while` or `until` is a `break` taken with the stack as it stands after the flag is
-popped (§6.6), and is checked as one: in a `loop` every exit MUST leave the same depth, and in a
-`for` it MUST leave the depth the loop head had. Pending defers run as for `break`. When the loop
+popped (§6.6), and is checked as one (§6.4.1). Pending defers run as for `break`. When the loop
 goes on, the rest of the body runs on that same stack.
 
 An implementation MUST reject `while` or `until` outside a `loop` or `for`. A `switch` is not a
 loop, so one inside a `switch` with no loop around it is an error.
+
+#### 6.4.1 Loop stack effects
+
+The next iteration starts where the last one ended, so a loop body that reaches its end, and every
+`continue`, MUST leave the stack as the iteration found it, in depth and in types. Types are compared
+as those of the arms of an `if` are (§6.1.1).
+
+- A `for` also ends by running off its range, perhaps without an iteration, so a `break`, `while` or
+  `until` that leaves it MUST leave the depth and the types the loop head had.
+- A `loop` ends only by its exits, which MUST all leave the same depth and the same types. These MAY
+  differ from what the head had.
+
+An implementation MUST reject a loop that breaks these rules. An exit that can never be reached does
+not count.
+
+```quadrate
+// doccheck: expect-error the body turns an i64 into a str
+fn main() {
+    5 0 2 1 for i { drop "a" } print nl
+}
+```
 
 ### 6.5 Switch-Case
 
@@ -1309,10 +1360,10 @@ An implementation MUST reject a label whose type differs from a switch value kno
 #### 6.5.1 Arm stack effects
 
 The rule of §6.1.1 applies to `switch` arms: every arm that reaches the merge point MUST leave
-the stack at the same depth, and an implementation MUST reject a program whose arms disagree.
-Diverging arms are exempt as for `if`. A `switch` with no `_` arm may match nothing, in which
-case no arm runs; its arms MUST therefore leave the stack at the depth it had before the
-`switch`. After a bare fallible call (§10.3) every arm starts from the call's results, which
+the stack at the same depth and with the same types, and an implementation MUST reject a program
+whose arms disagree. Diverging arms are exempt as for `if`. A `switch` with no `_` arm may match nothing, in which
+case no arm runs; its arms MUST therefore leave the stack at the depth and with the types it had
+before the `switch`. After a bare fallible call (§10.3) every arm starts from the call's results, which
 are zero values in the arms a failure reaches.
 
 ### 6.6 Break and Continue
@@ -2123,7 +2174,9 @@ fn main() {
 An implementation MUST reject an `if` written immediately after a bare fallible call. The status
 is `0` on success, so such an `if` would take its first arm when the call failed — the opposite of
 what a reader expects, and of what the same code meant when the status was a success flag. The
-status is tested with `ok` or `fail` first. The same holds for `when` and `unless`: an
+status is tested with `ok` or `fail` first. The same holds for `while` and `until` (§6.4) written
+there, where `h while` would go on looping for as long as `h` fails: an implementation MUST reject
+them too, and the test is `h ok while` or `h fail until`. And it holds for `when` and `unless`: an
 implementation MUST reject one whose condition is the status of a bare fallible call, written as
 the call, a function value and then the combinator (`0 h fn { … } when`).
 

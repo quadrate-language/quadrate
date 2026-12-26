@@ -1,0 +1,3 @@
+fallible_while_without_ok.qd:7:3: error: 'h' leaves a status that is 0 on success, so 'while' straight after it would leave the loop when the call succeeded
+fallible_while_without_ok.qd:8:3: error: 'h' leaves a status that is 0 on success, so 'until' straight after it would leave the loop when the call failed
+fallible_while_without_ok.qd:10:6: error: 'call' leaves a status that is 0 on success, so 'while' straight after it would leave the loop when the call succeeded

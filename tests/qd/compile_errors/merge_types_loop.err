@@ -1,0 +1,5 @@
+merge_types_loop.qd:5:26: error: for body leaves i64 where it found P, on top of the stack
+merge_types_loop.qd:8:29: error: 'until' leaves str where the for head has i64, on top of the stack
+merge_types_loop.qd:11:9: error: loop body leaves str where it found i64, on top of the stack
+merge_types_loop.qd:14:32: error: 'continue' leaves str where the loop head has i64, on top of the stack
+merge_types_loop.qd:17:43: error: 'break' leaves i64 where another way out of the same loop leaves P, on top of the stack

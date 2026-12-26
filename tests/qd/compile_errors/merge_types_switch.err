@@ -1,0 +1,2 @@
+merge_types_switch.qd:4:9: error: switch arms leave different types on top of the stack (P and i64)
+merge_types_switch.qd:7:16: error: switch without a '_' arm turns i64 into str, on top of the stack

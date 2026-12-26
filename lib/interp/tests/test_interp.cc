@@ -1249,6 +1249,10 @@ TEST(AbortAndPropagate) {
 	ASSERT(std::strcmp(top(interp, "err drop"), "\"boom\"") == 0, "with its message");
 	ASSERT(std::strcmp(top(emptied(interp), "0 handled"), "0") == 0, "a failure dealt with is not passed on");
 
+	ASSERT(!qd_interp_eval(emptied(interp), "loop { 4 h while drop }"), "a status is no flag for 'while'");
+	ASSERT(std::strstr(qd_interp_error(interp), "before 'while'") != nullptr, "and says so");
+	ASSERT(std::strcmp(top(emptied(interp), "loop { 4 h ok until }"), "4") == 0, "tested first it is");
+
 	ASSERT(!qd_interp_eval(emptied(interp), "4 h?"), "'?' needs a fallible function around it");
 	ASSERT(qd_interp_eval(interp, "def twice(x:i64 -- r:i64) { x 2 * }"), "declare");
 	ASSERT(!qd_interp_eval(emptied(interp), "4 twice!"), "'!' needs a fallible function");

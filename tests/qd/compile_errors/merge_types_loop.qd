@@ -1,0 +1,26 @@
+// A loop body and a `continue` leave the types the iteration found, the exits of a `for` too, and
+// those of a `loop` the same as each other
+struct P { x:i64 }
+fn for_body( -- ) {
+	P { x = 1 } 0 2 1 for i { drop 5 } drop
+}
+fn for_exit( -- ) {
+	1 0 2 1 for i { drop "a" i until drop 1 } drop
+}
+fn loop_body( -- ) {
+	1 loop { drop "a" 1 until } drop
+}
+fn loop_continue(c:i64 -- ) {
+	-> C 1 loop { C if { drop "a" continue } break } drop
+}
+fn loop_exits(c:i64 -- ) {
+	-> C loop { C if { P { x = 1 } break } 5 break } drop
+}
+fn valid(c:i64 -- ) {
+	-> C 1 loop { C if { drop "a" break 5 break } drop "b" break } print
+	null 0 2 1 for i { drop P { x = i } } <<x print
+}
+
+fn main() {
+	for_body for_exit loop_body 0 loop_continue 0 loop_exits 0 valid
+}

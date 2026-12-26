@@ -1,0 +1,19 @@
+// The condition of `if`, `while` and `until` is an i64, or of a type that is not known
+struct P { x:i64 }
+fn open<T>(x:T y:any -- ) {
+	if { } if { }
+}
+
+fn main() {
+	-0.0 if { }
+	"" if { }
+	1.5d if { }
+	[1] if { }
+	P { x = 1 } if { }
+	null if { }
+	loop {
+		1.5 while
+		"a" until
+	}
+	1 2 open
+}
