@@ -1,0 +1,14 @@
+// Test: neither an `if` nor a `switch` inside the `defer` makes the `break` its own.
+fn main() {
+	0 2 1 for i {
+		defer {
+			i switch {
+				0 {
+					i 0 == if { break }
+				}
+				_ {
+				}
+			}
+		}
+	}
+}

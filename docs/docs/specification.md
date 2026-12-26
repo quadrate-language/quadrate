@@ -1290,7 +1290,13 @@ All four act on the innermost `loop` or `for`. A `switch` is not a loop: written
 arm, they act on the loop around the `switch`, and an implementation MUST reject them in a
 `switch` that has no loop around it. Deferred code (§6.7) runs when the iteration is already over,
 so an implementation MUST also reject them in a `defer` when the loop they would act on is around
-the `defer`.
+the `defer`:
+
+<!-- doccheck: skip the second loop is an error on purpose -->
+```quadrate
+loop { defer { loop { break } } break }   // the inner loop is inside the defer
+loop { defer { break } break }            // Error: the loop is around the defer
+```
 
 ### 6.7 Defer
 

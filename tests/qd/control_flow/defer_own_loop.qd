@@ -1,0 +1,38 @@
+// Test: a loop inside a `defer` keeps its own `break`, `continue`, `while` and `until`, in a
+// function's `defer` and in a loop body's.
+fn in_function() {
+	defer {
+		0 5 1 for i {
+			i 1 == if { continue }
+			i 3 == if { break }
+			"for " print i print nl
+		}
+		0 loop { dup 2 < while "while " print dup print nl 1 + } drop
+		0 loop { 1 + "until " print dup print nl dup 2 >= until } drop
+	}
+	"body" print nl
+}
+
+fn in_loop() {
+	0 3 1 for i {
+		defer {
+			0 5 1 for j {
+				j 1 == if { continue }
+				j switch {
+					3 { break }
+					_ { "defer " print i print " " print j print nl }
+				}
+			}
+			0 loop { dup i < while 1 + } "while " print print nl
+			0 loop { 1 + dup i >= until } "until " print print nl
+		}
+		i 0 == if { continue }
+		"body " print i print nl
+		i 1 == if { break }
+	}
+}
+
+fn main() {
+	in_function
+	in_loop
+}

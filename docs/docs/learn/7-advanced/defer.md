@@ -50,6 +50,9 @@ fn process_file(path:str -- )! {
 A `?` or `panic` inside a `defer` ends that defer; the others still run, and the function then
 fails. If it was already failing, it keeps its first error code.
 
+A `defer` in a loop body runs at the end of the iteration that reached it. It cannot `break` or
+`continue` that loop, nor use `while` or `until` on it; a loop inside the `defer` may use all four.
+
 ## LIFO order
 
 Multiple defers execute in reverse order (last in, first out):

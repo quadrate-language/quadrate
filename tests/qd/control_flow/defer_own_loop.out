@@ -1,0 +1,16 @@
+body
+for 0
+for 2
+while 0
+while 1
+until 1
+until 2
+defer 0 0
+defer 0 2
+while 0
+until 1
+body 1
+defer 1 0
+defer 1 2
+while 1
+until 1

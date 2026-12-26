@@ -1,0 +1,9 @@
+// Test: a `defer` in a `defer` cannot leave the loop around both.
+fn main() {
+	loop {
+		defer {
+			defer { break }
+		}
+		break
+	}
+}

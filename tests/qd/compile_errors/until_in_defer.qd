@@ -1,0 +1,12 @@
+// Test: `until` in a `defer` is an exit from the loop around it, also from a `switch` arm.
+fn main() {
+	0 2 1 for i {
+		i switch {
+			0 {
+				defer { i until }
+			}
+			_ {
+			}
+		}
+	}
+}

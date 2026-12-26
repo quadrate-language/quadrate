@@ -1,0 +1,10 @@
+// Test: a `defer` cannot continue the loop it stands in.
+fn main() {
+	0 2 1 for i {
+		defer {
+			"a" print nl
+			continue
+		}
+		i print nl
+	}
+}
