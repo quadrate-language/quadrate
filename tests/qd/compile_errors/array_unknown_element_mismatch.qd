@@ -1,0 +1,7 @@
+// A local of unknown type leaves the literal's other elements and its depth known
+def g(a:[]str -- ) { a len print nl }
+fn main() {
+	"s" fn { -> e [e 1] g } call
+	"s" fn { -> e [[e]] g } call
+	"s" fn { -> e [e 1 2.0] g } call
+}

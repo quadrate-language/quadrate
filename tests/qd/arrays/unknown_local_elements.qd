@@ -1,0 +1,25 @@
+// Test: an array literal of a local whose type is not known yet, an input of a `fn { }`, is
+// taken where an array of any element type is declared
+struct P { n:i64 }
+struct S { xs:[]i64 }
+var c:[]i64 = [1]
+def g(a:[]i64 -- ) { a len print nl }
+def gg(a:[][]i64 -- ) { a len print nl }
+def gp(a:[]P -- ) { a 0 nth <<n print nl }
+def same<T>(_a:T b:T -- r:T) { b }
+def id<T>(a:[]T -- r:[]T) { a }
+fn main() {
+	3 fn { -> e [e] g } call
+	P { n = 7 } fn { -> e [e] gp } call
+	// An element of known type says what the others are
+	3 fn { -> e [e 1] g [1 e] g } call
+	3 fn { -> e [[e]] gg [[e] [1]] gg [[1] [e]] gg } call
+	// What is read out of it is as unknown as the local
+	3 fn { -> e [e] 0 nth 1 + print nl } call
+	3 fn { -> e [e] -> c } call
+	c 0 nth print nl
+	3 fn { -> e S { xs = [e] } <<xs g } call
+	3 fn { -> e [e] 4 append g [e] clone g } call
+	3 fn { -> e 1 if { [e] } else { [1] } g } call
+	3 fn { -> e [e] id g [e] [1] same g [1] [e] same g } call
+}

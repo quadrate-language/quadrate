@@ -920,6 +920,10 @@ namespace Qd {
 			} else if (elemType == "any") {
 				typeStack.push_back(StackValueType::ANY);
 				structTypeStack.push_back("");
+			} else if (elemType == "_") {
+				// `fn { -> e [e] 0 nth }`: as unknown as `e` itself
+				typeStack.push_back(StackValueType::UNKNOWN);
+				structTypeStack.push_back("_");
 			} else {
 				// Struct element type
 				typeStack.push_back(StackValueType::PTR);

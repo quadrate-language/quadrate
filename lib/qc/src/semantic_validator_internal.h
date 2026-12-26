@@ -411,6 +411,13 @@ inline bool isArrayTypeName(const std::string& t) {
 	return t.size() > 2 && t[0] == '[' && t[1] == ']';
 }
 
+// Whether `partial` is an array whose innermost element type is not known, `[]_` or `[][]_`,
+// and `type` is an array it could turn out to be.
+inline bool isPartialArrayOf(const std::string& partial, const std::string& type) {
+	return isArrayTypeName(partial) && partial.ends_with("[]_") &&
+		   type.starts_with(partial.substr(0, partial.size() - 1));
+}
+
 // A `[]T` handed to something that declared a raw `ptr`. The reason is the same wherever it is
 // caught -- a call argument, a function output, a struct field -- so the wording is too.
 inline std::string rawPtrArrayWhy(const std::string& actual) {
@@ -712,7 +719,11 @@ inline bool unifyTypeName(const std::string& expected, const std::string& actual
 		const std::function<std::string(const std::string&)>& canon, std::string& why, bool strict) {
 	if (expected.empty() || expected == "any" || actual.empty() || expected == "_" || actual == "_") {
 		// The declaration accepts anything, or nothing is known about the argument. `_` is the
-		// type of an inferred `fn { }`'s input or result that its body does not fix.
+		// type of an inferred `fn { }`'s input or result that its body does not fix. It leaves a
+		// type parameter as unknown, until a later argument says what it is.
+		if (actual == "_" && isTypeParamName(expected, typeParams)) {
+			bindings.emplace(expected, actual);
+		}
 		return true;
 	}
 	if (expected == "ptr") {
@@ -739,6 +750,13 @@ inline bool unifyTypeName(const std::string& expected, const std::string& actual
 		auto it = bindings.find(expected);
 		if (it == bindings.end()) {
 			bindings[expected] = actual;
+			return true;
+		}
+		if (it->second == "_" || isPartialArrayOf(it->second, actual)) {
+			it->second = actual;
+			return true;
+		}
+		if (isPartialArrayOf(actual, it->second)) {
 			return true;
 		}
 		if (it->second == actual || canon(it->second) == canon(actual) ||

@@ -377,7 +377,8 @@ namespace Qd {
 		void typeCheckArraySize(
 				class AstNodeArrayLiteral* lit, const std::unordered_map<std::string, StackValueType>& localVariables);
 		// Checks that each element of a `[a b c]` literal leaves one value by itself, and returns
-		// the literal's type: "[]i64", or "[]any" when the elements do not agree on one.
+		// the literal's type: "[]i64", or "[]any" when the elements do not agree on one,
+		// or "[]_" when no element's type is known.
 		std::string typeCheckArrayElements(class AstNodeArrayLiteral* literal,
 				const std::unordered_map<std::string, StackValueType>& localVariables);
 		// Reports a bare reference to an imported function; false when `name` is not one.
@@ -925,9 +926,6 @@ namespace Qd {
 		// When true, output validation is skipped (e.g., 'read' has dynamic stack effect,
 		// or unhandled instructions whose stack effects are unknown)
 		bool mHasUnpredictableStack;
-
-		// An array literal in the expression being checked has an element of unknown type
-		bool mUnresolvedArrayElement = false;
 
 		// Where each `break`/`continue`/`while`/`until` in the loop body being checked leaves the stack. A
 		// `loop` has no fall-through exit, so its breaks are what define the depth after it.

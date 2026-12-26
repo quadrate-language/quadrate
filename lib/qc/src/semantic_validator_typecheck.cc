@@ -2881,7 +2881,8 @@ namespace Qd {
 									  expected != StackValueType::UNKNOWN && expected != StackValueType::TYPEVAR;
 				const bool widens = varType == StackValueType::INT && expected == StackValueType::D128;
 				const bool otherArray = globalIt->second.rfind("[]", 0) == 0 && actualType.rfind("[]", 0) == 0 &&
-										actualType != globalIt->second;
+										actualType != globalIt->second &&
+										!isPartialArrayOf(actualType, globalIt->second);
 				if ((definite && varType != expected && !widens) || otherArray) {
 					const std::string got = !actualType.empty() ? actualType : stackValueTypeToString(varType);
 					reportError(local, ("Type error in '-> " + varName + "': the global is " + globalIt->second +
@@ -3186,18 +3187,9 @@ namespace Qd {
 		std::unordered_map<std::string, StackValueType> scope = localVariables;
 		const auto savedPendingSig = mPendingFnSignature;
 		const bool savedUnpredictable = mHasUnpredictableStack;
-		const bool savedUnresolvedElement = mUnresolvedArrayElement;
 		const size_t errorsBefore = mErrorCount;
 		mHasUnpredictableStack = false;
-		mUnresolvedArrayElement = false;
 		typeCheckBlock(&value, valueTypes, scope, valueStructTypes);
-		// `[en::Limit 2]` in a module whose own pass did not load `en`: a `[]any` only because
-		// the element's type is not known, so nothing is known of the array's either
-		if (mUnresolvedArrayElement && valueTypes.size() == 1 && valueStructTypes.size() == 1 &&
-				valueStructTypes.back().ends_with("[]any")) {
-			valueTypes.back() = StackValueType::UNKNOWN;
-		}
-		mUnresolvedArrayElement = savedUnresolvedElement;
 		const bool countable = !mHasUnpredictableStack && mErrorCount == errorsBefore;
 		mHasUnpredictableStack = mHasUnpredictableStack || savedUnpredictable;
 		mPendingFnSignature = savedPendingSig;
@@ -3235,8 +3227,10 @@ namespace Qd {
 	// run, so each has to leave one value by itself. One that takes a value finds the array
 	// there instead of the element before it: `[i cast<str>]` cast the array.
 	//
-	// Returns the type of the literal: "[]i64", "[][]f64", "[]Point", or "[]any" when the elements
-	// do not agree on one or it cannot be decided.
+	// Returns the type of the literal: "[]i64", "[][]f64", "[]Point", "[]any" when the elements do
+	// not agree on one or it cannot be decided, or "[]_" when no element's type is known yet, as in
+	// `fn { -> e [e] }`. `_` matches any type. An element whose type is not known is taken to agree
+	// with the others, since the array holds one type: `[e 1]` is a "[]i64".
 	std::string SemanticValidator::typeCheckArrayElements(
 			AstNodeArrayLiteral* literal, const std::unordered_map<std::string, StackValueType>& localVariables) {
 		const auto savedPendingSig = mPendingFnSignature;
@@ -3249,7 +3243,11 @@ namespace Qd {
 		std::string elementType;
 		bool agreed = !literal->elements().empty();
 		auto noteElementType = [&](const std::string& name) {
-			if (name.empty() || (!elementType.empty() && name != elementType)) {
+			// `[[1] [e]]`: what is known of either is the type of both
+			if (isPartialArrayOf(name, elementType)) {
+				return;
+			}
+			if (name.empty() || (!elementType.empty() && name != elementType && !isPartialArrayOf(elementType, name))) {
 				agreed = false;
 			}
 			elementType = name;
@@ -3297,7 +3295,7 @@ namespace Qd {
 			}
 
 			if (mHasUnpredictableStack || (types.size() == 1 && types.back() == StackValueType::UNKNOWN)) {
-				mUnresolvedArrayElement = true;
+				continue;
 			}
 			std::string name = arrayElementTypeName(element.get(), localVariables);
 			if (element->type() == IAstNode::Type::STRUCT_CONSTRUCTION && structTypes.size() == 1) {
@@ -3318,7 +3316,10 @@ namespace Qd {
 		mLoopJumps = savedLoopJumps;
 		mHasUnpredictableStack = savedUnpredictable;
 		mPendingFnSignature = savedPendingSig;
-		return agreed ? "[]" + elementType : "[]any";
+		if (!agreed) {
+			return "[]any";
+		}
+		return "[]" + (elementType.empty() ? "_" : elementType);
 	}
 
 	// The struct or type parameter a field of the struct under `structKey` declares, empty
