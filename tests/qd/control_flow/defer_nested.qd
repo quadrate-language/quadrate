@@ -1,0 +1,127 @@
+// Test: a `defer` inside a `defer` runs when the outer one ends, however it ends, and before the
+// next registered defer.
+def check(code:i64 -- )! {
+	code if { "boom" code panic }
+}
+
+fn in_function() {
+	defer { "last" print nl }
+	defer {
+		defer { "first registered" print nl }
+		defer {
+			"second registered" print nl
+			defer { "innermost" print nl }
+		}
+		"outer" print nl
+	}
+	"body" print nl
+}
+
+fn in_loop() {
+	0 2 1 for i {
+		defer {
+			"outer " print i print nl
+			defer { "nested " print i print nl }
+		}
+		"body " print i print nl
+	}
+}
+
+// Armed on 0 only, and run on 0 only, whichever way the iteration ends
+fn not_carried_over() {
+	0 4 1 for i {
+		defer {
+			"outer " print i print nl
+			i 0 == if { defer { "nested " print i print nl } }
+		}
+		i 1 == if { continue }
+		i 2 == if { break }
+		"body " print i print nl
+	}
+}
+
+fn returns() {
+	0 3 1 for i {
+		defer {
+			defer { "nested " print i print nl }
+			"outer " print i print nl
+		}
+		i 1 == if { return }
+	}
+}
+
+// The `return` ends the outer defer: its nested one still runs, one not reached does not
+fn return_in_defer() {
+	defer { "last" print nl }
+	defer {
+		defer { "nested" print nl }
+		1 if { return }
+		defer { "not reached" print nl }
+	}
+}
+
+fn outer_fails( -- r:i64)! {
+	defer { "last" print nl }
+	defer {
+		defer { "nested" print nl }
+		7 check?
+		"not reached" print nl
+	}
+	5
+}
+
+fn nested_fails( -- r:i64)! {
+	defer { "last" print nl }
+	defer {
+		defer { "nested last" print nl }
+		defer { 8 check? "not reached" print nl }
+		"outer" print nl
+	}
+	5
+}
+
+// At the end of an iteration a failing nested defer leaves the function
+fn nested_fails_in_loop( -- r:i64)! {
+	defer { "function" print nl }
+	0 3 1 for i {
+		defer { "loop last" print nl }
+		defer {
+			defer { "nested last" print nl }
+			defer { 9 check? "not reached" print nl }
+			"outer " print i print nl
+		}
+	}
+	5
+}
+
+fn loop_in_defer() {
+	defer {
+		defer { "nested" print nl }
+		0 3 1 for i {
+			defer {
+				defer { "inner " print i print nl }
+				"loop " print i print nl
+			}
+			i 1 == if { break }
+		}
+		"after loop" print nl
+	}
+}
+
+def show(r:i64 status:i64 -- ) {
+	status print " " print r print nl
+}
+
+fn main() {
+	"-- in_function" print nl in_function
+	"-- in_loop" print nl in_loop
+	"-- not_carried_over" print nl not_carried_over
+	"-- returns" print nl returns
+	"-- return_in_defer" print nl return_in_defer
+	"-- outer_fails" print nl outer_fails show
+	"-- nested_fails" print nl nested_fails show
+	"-- nested_fails_in_loop" print nl nested_fails_in_loop show
+	"-- loop_in_defer" print nl loop_in_defer
+	"-- lambda" print nl
+	fn () { defer { defer { "nested" print nl } "outer" print nl } "body" print nl } call
+}

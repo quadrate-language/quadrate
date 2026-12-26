@@ -72,6 +72,28 @@ fn main() {
 // first
 ```
 
+## A defer inside a defer
+
+It runs when the defer around it ends:
+
+```qd
+fn main() {
+	defer {
+		"last" print nl
+	}
+	defer {
+		defer {
+			"inner" print nl
+		}
+		"outer" print nl
+	}
+}
+// Output:
+// outer
+// inner
+// last
+```
+
 ## Resource management
 
 Use defer to manage resources:

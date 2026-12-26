@@ -1252,8 +1252,8 @@ namespace Qd {
 			return;
 		}
 
-		// Copy: generating a defer body can itself register defers (a nested scope), which would
-		// reallocate the vector we are iterating.
+		// Copy: generating a defer body pushes a scope of its own, which can reallocate the stack
+		// this one is in.
 		std::vector<DeferEntry> currentScope = deferScopeStack.back();
 
 		// Execute defers in REVERSE order (LIFO)
@@ -1285,9 +1285,13 @@ namespace Qd {
 			if (!currentFunctionReturnBlock) {
 				currentFunctionReturnBlock = skipBB;
 			}
+			// A `defer` in this one runs when this one ends, however it ends
+			llvm::BasicBlock* endOfDefer = enterDeferScope();
 			for (auto* child : deferNode->children()) {
 				generateNode(child, ctx);
 			}
+			emitDeferScope(ctx);
+			leaveDeferScope(endOfDefer, ctx);
 			currentFunctionReturnBlock = enclosingReturnBlock;
 			if (builder->GetInsertBlock() != nullptr && !isTerminated(builder->GetInsertBlock())) {
 				builder->CreateBr(skipBB);
@@ -1307,17 +1311,18 @@ namespace Qd {
 
 	// A `return`, `?` or `panic` in a loop body goes to a block of the loop's own, which runs the
 	// iteration's defers and carries on to the enclosing loop's, or to the function's return block.
-	llvm::BasicBlock* LlvmGenerator::Impl::enterLoopDeferScope() {
+	// So too in the body of a `defer`, for the defers nested in it.
+	llvm::BasicBlock* LlvmGenerator::Impl::enterDeferScope() {
 		pushDeferScope();
 		llvm::BasicBlock* enclosing = currentFunctionReturnBlock;
 		if (enclosing) {
 			currentFunctionReturnBlock =
-					llvm::BasicBlock::Create(*context, "loop.return", builder->GetInsertBlock()->getParent());
+					llvm::BasicBlock::Create(*context, "scope.return", builder->GetInsertBlock()->getParent());
 		}
 		return enclosing;
 	}
 
-	void LlvmGenerator::Impl::leaveLoopDeferScope(llvm::BasicBlock* enclosing, llvm::Value* ctx) {
+	void LlvmGenerator::Impl::leaveDeferScope(llvm::BasicBlock* enclosing, llvm::Value* ctx) {
 		llvm::BasicBlock* leaveBB = currentFunctionReturnBlock;
 		if (enclosing) {
 			if (deferScopeStack.back().empty() || leaveBB->use_empty()) {

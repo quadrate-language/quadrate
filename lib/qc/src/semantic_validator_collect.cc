@@ -547,6 +547,7 @@ namespace Qd {
 		switch (node->type()) {
 		case IAstNode::Type::FOR_STATEMENT: {
 			std::unordered_set<std::string> childIterators = iterators;
+			childIterators.erase("__defer__");
 			childIterators.insert(static_cast<AstNodeForStatement*>(node)->iteratorName());
 			std::unordered_set<std::string> forLocals = locals;
 			for (auto* child : node->children()) {
@@ -565,7 +566,12 @@ namespace Qd {
 			}
 			// The two are told apart because `while` and `until` need a loop, not just a switch
 			std::unordered_set<std::string> childIterators = iterators;
-			childIterators.insert(node->type() == IAstNode::Type::LOOP_STATEMENT ? "__loop__" : "__switch__");
+			if (node->type() == IAstNode::Type::LOOP_STATEMENT) {
+				childIterators.erase("__defer__");
+				childIterators.insert("__loop__");
+			} else {
+				childIterators.insert("__switch__");
+			}
 			for (auto* child : node->children()) {
 				visit(child, loopLocals, childIterators);
 			}
@@ -617,6 +623,15 @@ namespace Qd {
 		case IAstNode::Type::CONDITIONAL_BREAK:
 			checkLoopControlRef(node, iteratorNames);
 			return;
+		case IAstNode::Type::DEFER_STATEMENT: {
+			// Marks the loops around it as out of reach of a `break`, until a loop inside it
+			std::unordered_set<std::string> deferIterators = iteratorNames;
+			deferIterators.insert("__defer__");
+			for (auto* child : node->children()) {
+				validateReferencesInternal(child, localVariables, deferIterators);
+			}
+			return;
+		}
 		case IAstNode::Type::STRUCT_DECLARATION:
 			checkStructFieldTypes(static_cast<AstNodeStructDeclaration*>(node));
 			// The defaults name what the declaration can see, never a local of a function that
@@ -676,17 +691,26 @@ namespace Qd {
 
 	// `break`, `continue`, `while` and `until` act on the innermost loop. A `switch` is not one
 	// -- a `break` in it leaves the loop around it -- so a switch with no loop around it is not
-	// enough. Accepting it there compiled to nothing: the jump had no loop to go to.
+	// enough. Accepting it there compiled to nothing: the jump had no loop to go to. Nor can a
+	// `defer` leave the loop around it: it runs when the iteration is already over.
 	void SemanticValidator::checkLoopControlRef(IAstNode* node, const std::unordered_set<std::string>& iteratorNames) {
+		bool inLoop = false;
 		for (const auto& name : iteratorNames) {
-			if (name != "__switch__") {
-				return;
-			}
+			inLoop = inLoop || (name != "__switch__" && name != "__defer__");
+		}
+		const bool inDefer = iteratorNames.count("__defer__") > 0;
+		if (inLoop && !inDefer) {
+			return;
 		}
 		std::string keyword = node->type() == IAstNode::Type::BREAK_STATEMENT ? "break"
 							  : node->type() == IAstNode::Type::CONTINUE_STATEMENT
 									  ? "continue"
 									  : static_cast<AstNodeConditionalBreak*>(node)->keyword();
+		if (inLoop) {
+			reportErrorWithHint(node, ("'" + keyword + "' in a 'defer' cannot act on the loop around it").c_str(),
+					"a 'defer' runs when the iteration is already over; to skip the rest of it, use an 'if'");
+			return;
+		}
 		const char* example = node->type() == IAstNode::Type::BREAK_STATEMENT	   ? "loop { done if { break } }"
 							  : node->type() == IAstNode::Type::CONTINUE_STATEMENT ? "loop { skip if { continue } }"
 							  : node->type() == IAstNode::Type::CONDITIONAL_BREAK &&
@@ -1325,7 +1349,7 @@ namespace Qd {
 		// placeholder loop/switch marker is not a real binding and is left out.
 		std::unordered_set<std::string> outerScope = localVariables;
 		for (const auto& iterName : iteratorNames) {
-			if (iterName != "__loop__" && iterName != "__switch__") {
+			if (iterName != "__loop__" && iterName != "__switch__" && iterName != "__defer__") {
 				outerScope.insert(iterName);
 			}
 		}

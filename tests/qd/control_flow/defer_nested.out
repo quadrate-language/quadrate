@@ -1,0 +1,54 @@
+-- in_function
+body
+outer
+second registered
+innermost
+first registered
+last
+-- in_loop
+body 0
+outer 0
+nested 0
+body 1
+outer 1
+nested 1
+-- not_carried_over
+body 0
+outer 0
+nested 0
+outer 1
+outer 2
+-- returns
+outer 0
+nested 0
+outer 1
+nested 1
+-- return_in_defer
+nested
+last
+-- outer_fails
+nested
+last
+7 0
+-- nested_fails
+outer
+nested last
+last
+8 0
+-- nested_fails_in_loop
+outer 0
+nested last
+loop last
+function
+9 0
+-- loop_in_defer
+loop 0
+inner 0
+loop 1
+inner 1
+after loop
+nested
+-- lambda
+body
+outer
+nested

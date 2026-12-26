@@ -1288,7 +1288,9 @@ flag until // Exit innermost loop if flag is non-zero (§6.4)
 
 All four act on the innermost `loop` or `for`. A `switch` is not a loop: written in a `switch`
 arm, they act on the loop around the `switch`, and an implementation MUST reject them in a
-`switch` that has no loop around it.
+`switch` that has no loop around it. Deferred code (§6.7) runs when the iteration is already over,
+so an implementation MUST also reject them in a `defer` when the loop they would act on is around
+the `defer`.
 
 ### 6.7 Defer
 
@@ -1357,6 +1359,10 @@ of each loop around it, then the function's own.
 
 A `defer` in an anonymous function belongs to that function: it MUST run each time the
 anonymous function returns, not when the function around it does.
+
+A `defer` inside a `defer` belongs to the outer one: it MUST run when the outer `defer` ends, also
+when a `return`, a `?` that propagates or a `panic` ends it, and before the next registered `defer`
+runs.
 
 #### 6.7.2 Failure in Deferred Code
 

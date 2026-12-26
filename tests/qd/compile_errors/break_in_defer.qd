@@ -1,0 +1,10 @@
+// Test: a `defer` runs when the iteration is already over, so `break` in one cannot act on the
+// loop around it. It used to crash the compiler.
+fn main() {
+	0 3 1 for i {
+		defer {
+			i 1 == if { break }
+			"rest" print nl
+		}
+	}
+}
