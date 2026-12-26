@@ -1280,7 +1280,8 @@ namespace Qd {
 			builder->CreateStore(builder->getInt1(false), reached);
 			// A function's own defers run once its body is over, so there is no return block left
 			// to go to: a `?`, `panic` or `return` in one ends that defer, and the rest still run.
-			// In a loop's defers it leaves the function, as it does in the loop's body.
+			// So too for a loop's defers when the function is being left from the loop. At the end of
+			// an iteration it leaves the function, by way of the defers of that loop still to run.
 			llvm::BasicBlock* enclosingReturnBlock = currentFunctionReturnBlock;
 			if (!currentFunctionReturnBlock) {
 				currentFunctionReturnBlock = skipBB;
@@ -1303,6 +1304,39 @@ namespace Qd {
 		}
 		emitDeferScope(ctx);
 		deferScopeStack.pop_back();
+	}
+
+	// A `return`, `?` or `panic` in a loop body goes to a block of the loop's own, which runs the
+	// iteration's defers and carries on to the enclosing loop's, or to the function's return block.
+	llvm::BasicBlock* LlvmGenerator::Impl::enterLoopDeferScope() {
+		pushDeferScope();
+		llvm::BasicBlock* enclosing = currentFunctionReturnBlock;
+		if (enclosing) {
+			currentFunctionReturnBlock =
+					llvm::BasicBlock::Create(*context, "loop.return", builder->GetInsertBlock()->getParent());
+		}
+		return enclosing;
+	}
+
+	void LlvmGenerator::Impl::leaveLoopDeferScope(llvm::BasicBlock* enclosing, llvm::Value* ctx) {
+		llvm::BasicBlock* leaveBB = currentFunctionReturnBlock;
+		if (enclosing) {
+			if (deferScopeStack.back().empty() || leaveBB->use_empty()) {
+				// Nothing to run on the way out, or no way out
+				leaveBB->replaceAllUsesWith(enclosing);
+				leaveBB->eraseFromParent();
+			} else {
+				llvm::IRBuilderBase::InsertPointGuard guard(*builder);
+				builder->SetInsertPoint(leaveBB);
+				// The function is already being left, so a `?`, `panic` or `return` in one of these
+				// ends that defer only, as in a function's own.
+				currentFunctionReturnBlock = nullptr;
+				emitDeferScope(ctx);
+				builder->CreateBr(enclosing);
+			}
+			currentFunctionReturnBlock = enclosing;
+		}
+		popDeferScope();
 	}
 
 	std::string LlvmGenerator::Impl::findLastStructConstruction(IAstNode* node) {

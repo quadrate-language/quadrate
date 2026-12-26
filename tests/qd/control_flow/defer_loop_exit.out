@@ -1,0 +1,32 @@
+loop 0
+loop 1
+function
+loop 1
+loop 2
+inner 0
+inner 1
+outer 5
+function
+loop 0
+loop 1
+function
+1 0
+second registered
+first registered
+9 0
+late 0
+loop 0
+only on 0
+loop 1
+body done
+last
+7 0
+last
+function
+9 0
+loop 0
+loop 1
+function
+lambda 0
+lambda 1
+main 0

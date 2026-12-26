@@ -1340,7 +1340,9 @@ fn use_it( -- )! {
 Deferred code registered inside a loop body MUST run at the end of the iteration that
 registered it, and MUST NOT carry over to a later iteration that does not reach the statement
 again. `break` and `continue` MUST run the deferred code registered so far in that iteration
-before transferring control.
+before transferring control. So MUST a `return`, a `?` that propagates (§10.3) or a `panic` that
+leaves the function from a loop body: the deferred code of the innermost loop runs first, then that
+of each loop around it, then the function's own.
 
 A `defer` in an anonymous function belongs to that function: it MUST run each time the
 anonymous function returns, not when the function around it does.

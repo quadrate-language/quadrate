@@ -551,7 +551,7 @@ namespace Qd {
 		loopStack.push_back({loopExitBB, loopIncBB, {}, {}});
 
 		// Push defer scope for this loop - defers will be generated at end of iteration
-		pushDeferScope();
+		llvm::BasicBlock* enclosingReturnBlock = enterLoopDeferScope();
 
 		// Register the iterator variable with its name
 		const std::string& iterName = forStmt->iteratorName();
@@ -589,8 +589,8 @@ namespace Qd {
 		// reference the iterator, so it has to still be in scope here.
 		emitDeferScope(ctx);
 
-		// Pop defer scope (compilation-time cleanup)
-		popDeferScope();
+		// The same defers for a `return`, `?` or `panic` in the body; pops the scope
+		leaveLoopDeferScope(enclosingReturnBlock, ctx);
 
 		restoreLocal(iterName, std::move(hiddenLocal));
 
@@ -693,7 +693,7 @@ namespace Qd {
 		loopStack.push_back({loopExitBB, loopBodyBB, {}, {}});
 
 		// Push defer scope for this loop iteration
-		pushDeferScope();
+		llvm::BasicBlock* enclosingReturnBlock = enterLoopDeferScope();
 
 		if (loopStmt->body()) {
 			generateNode(loopStmt->body(), ctx);
@@ -702,8 +702,8 @@ namespace Qd {
 		// Generate defer execution code at end of loop body
 		emitDeferScope(ctx);
 
-		// Pop defer scope (compilation-time cleanup)
-		popDeferScope();
+		// The same defers for a `return`, `?` or `panic` in the body; pops the scope
+		leaveLoopDeferScope(enclosingReturnBlock, ctx);
 
 		// Only add branch if block doesn't already have a terminator
 		llvm::BasicBlock* loopBlock = builder->GetInsertBlock();
@@ -845,7 +845,8 @@ namespace Qd {
 			}
 			break;
 		case IAstNode::Type::RETURN_STATEMENT:
-			// Return from current function — defers are executed in the return block itself
+			// Return from current function — defers are executed in the return block itself, and
+			// in a loop on the way there (enterLoopDeferScope)
 			if (currentFunctionReturnBlock) {
 				// For native functions, store return value before branching
 				if (useCompileTimeStack && currentNativeInfo) {

@@ -1,0 +1,120 @@
+// Test: a `return`, `?` or `panic` that leaves the function from a loop runs the defers of the
+// iteration first, innermost loop first, then the function's own.
+def check(code:i64 -- )! {
+	code if { "boom" code panic }
+}
+
+fn returns() {
+	defer { "function" print nl }
+	0 3 1 for i {
+		defer { "loop " print i print nl }
+		i 1 == if { return }
+	}
+}
+
+fn returns_from_loop() {
+	0 -> N
+	loop {
+		defer { "loop " print N print nl }
+		N 1 + -> N
+		N 2 == if { return }
+	}
+}
+
+// The outer loop's defer reads the outer `i`; the middle loop has no defer
+fn nested() {
+	defer { "function" print nl }
+	5 7 1 for i {
+		defer { "outer " print i print nl }
+		loop {
+			0 3 1 for i {
+				defer { "inner " print i print nl }
+				i 1 == if { return }
+			}
+			break
+		}
+	}
+}
+
+fn propagates( -- r:i64)! {
+	defer { "function" print nl }
+	0 3 1 for i {
+		defer { "loop " print i print nl }
+		i check?
+	}
+	5
+}
+
+fn panics( -- r:i64)! {
+	0 3 1 for i {
+		defer { "first registered" print nl }
+		defer { "second registered" print nl }
+		"own" 9 panic
+	}
+	5
+}
+
+// Only what the last iteration reached
+fn not_reached() {
+	0 3 1 for i {
+		i 0 == if { defer { "only on 0" print nl } }
+		defer { "loop " print i print nl }
+		i 1 == if { return }
+		defer { "late " print i print nl }
+	}
+}
+
+// At the end of an iteration a failing defer leaves the function; the others still run
+fn defer_fails( -- r:i64)! {
+	0 3 1 for i {
+		defer { "last" print nl }
+		defer { 7 check? "not reached" print nl }
+		defer { "body done" print nl }
+	}
+	5
+}
+
+// Already leaving: a failing defer ends, and the first failure is kept
+fn defers_fail_on_the_way( -- r:i64)! {
+	defer { "function" print nl }
+	0 3 1 for i {
+		defer { "last" print nl }
+		defer { 7 check? "not reached" print nl }
+		defer { 8 check? "not reached" print nl }
+		"own" 9 panic
+	}
+	5
+}
+
+// The `return` ends the outer defer only
+fn loop_in_defer() {
+	defer { "function" print nl }
+	defer {
+		0 3 1 for i {
+			defer { "loop " print i print nl }
+			i 1 == if { return }
+		}
+		"not reached" print nl
+	}
+}
+
+def show(r:i64 status:i64 -- ) {
+	status print " " print r print nl
+}
+
+fn main() {
+	returns
+	returns_from_loop
+	nested
+	propagates show
+	panics show
+	not_reached
+	defer_fails show
+	defers_fail_on_the_way show
+	loop_in_defer
+	fn () { 0 3 1 for i { defer { "lambda " print i print nl } i 1 == if { return } } } call
+	0 2 1 for i {
+		defer { "main " print i print nl }
+		return
+	}
+}

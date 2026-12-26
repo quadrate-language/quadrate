@@ -199,6 +199,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A `defer` in a loop body did not run in a compiled program when `return`, `?` or `panic` left the function from the loop.** It now does, innermost loop first, before the function's own defers.
 - **An array literal of a `fn { }` input is accepted where a typed array is declared.** `3 fn { -> e [e] g } call`, with `g` taking `[]i64`, was refused as a `[]any`: the type of `e` is not known inside the body, and that was taken for a mismatch. The literal's element type is now unknown as `e`'s is, for an argument, a store to a global, a type parameter, and what `nth` reads out of it. An element whose type is known decides for the rest, so `[e 1]` is a `[]i64` and is still refused as a `[]str`.
 - **A `?` in a function's `defer` crashed the compiled program when the call failed** (`Illegal instruction`). It now ends that `defer`, the remaining defers run, and the function fails with the call's code, or with the code of the failure it already had. A `panic` or `return` in a `defer` likewise ends it; the code after it used to run.
 - **`when` or `unless` on the status of a bare fallible call is a compile error**, as `if` is: `0 h fn { 1 print } when` compiled, and ran the function value when `h` failed, since the status is 0 on success. Test it first: `0 h ok fn { … } when`.

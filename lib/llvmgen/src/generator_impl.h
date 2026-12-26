@@ -358,6 +358,7 @@ namespace Qd {
 		std::vector<std::string> librarySearchPaths;
 
 		// Function context
+		// Where a `return`, `?` or `panic` goes: in a loop on the runtime stack, that loop's defers first
 		llvm::BasicBlock* currentFunctionReturnBlock = nullptr;
 		bool currentFunctionIsFallible = false;
 		// i64: the code a fallible function itself failed with, 0 while it has not. The error
@@ -930,6 +931,11 @@ namespace Qd {
 		void emitDeferScope(llvm::Value* ctx);
 		/** @brief emitDeferScope, then pop the scope. */
 		void executeDeferScope(llvm::Value* ctx);
+		/** @brief Push a loop body's defer scope and make its own block the target of a `return`, `?`
+		 *  or `panic` in it. Returns the target of the code around the loop. */
+		llvm::BasicBlock* enterLoopDeferScope();
+		/** @brief Emit that block: the scope's defers, then on to `enclosing`. Pops the scope. */
+		void leaveLoopDeferScope(llvm::BasicBlock* enclosing, llvm::Value* ctx);
 
 		// Analysis helpers
 		void collectLocalNames(IAstNode* node, std::set<std::string>& names);
