@@ -215,6 +215,15 @@ void qd_set_error_msg(qd_context* ctx, const char* msg) {
 	ctx->error_msg = (char*)msg;
 }
 
+// Messages are static literals here (see above), so the pointer serves as the copy.
+char* qd_copy_error_msg(const qd_context* ctx) {
+	return ctx->error_msg;
+}
+
+void qd_restore_error_msg(qd_context* ctx, char* msg) {
+	ctx->error_msg = msg;
+}
+
 // A raised error halts: there is no stderr to report it on and no recovery point. The
 // operation's name, a literal, is left on the context for a debugger.
 __attribute__((noreturn)) void qd_fatal_raise(qd_context* ctx, const char* op, const char* fmt, ...) {

@@ -964,6 +964,28 @@ void qd_debug_print_stack(qd_context* ctx);
  */
 void qd_set_error_msg(qd_context* ctx, const char* msg);
 
+/**
+ * @brief Copy the error message on the context
+ *
+ * Called by generated code when a function first fails, so that what its defers do to the
+ * error state cannot change the message it reports.
+ *
+ * @param ctx Execution context
+ * @return The copy, which the caller owns and hands to qd_restore_error_msg(); NULL if there
+ *         is no message or the allocation fails
+ */
+char* qd_copy_error_msg(const qd_context* ctx);
+
+/**
+ * @brief Put back an error message copied with qd_copy_error_msg()
+ *
+ * Frees the message on the context and replaces it.
+ *
+ * @param ctx Execution context
+ * @param msg Message to restore; the context takes ownership of it. May be NULL
+ */
+void qd_restore_error_msg(qd_context* ctx, char* msg);
+
 /** @} */ // end of CallStack group
 
 /**

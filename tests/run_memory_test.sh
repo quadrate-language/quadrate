@@ -402,6 +402,25 @@ fn main(--) {
 	acc print nl
 }' 20000 4096
 
+# A failing function keeps a copy of its message until it exits, past what its defers fail with.
+check_flat "failure_message" 'def h(z:i64 -- )! {
+	"a message long enough to show up in the heap, from the deferred call" z panic
+}
+
+fn round( -- r:i64)! {
+	defer { 7 h? }
+	defer { 7 h drop }
+	"a message long enough to show up in the heap, from the function itself" 9 panic
+}
+
+fn main(--) {
+	0 -> acc
+	0 @N@ 1 for i {
+		round nip acc + -> acc
+	}
+	acc print nl
+}' 20000 4096
+
 # A struct field holding an array. The field owns a reference the same way a str field
 # does -- construction moves the one the stack held into the slot, and `>>cells` hands
 # back the one it replaced -- but the generated destructor released only the strings and

@@ -70,6 +70,7 @@ namespace Qd {
 		llvm::IRBuilder<> entryBuilder(
 				currentFunctionFailure->getParent(), std::next(currentFunctionFailure->getIterator()));
 		entryBuilder.CreateStore(entryBuilder.getInt64(0), currentFunctionFailure);
+		currentFunctionFailureMsg = createEntryAlloca(ptrTy, "own_failure_msg");
 	}
 
 	// The function being generated fails with the error state as it now is: a `panic` has just
@@ -85,12 +86,22 @@ namespace Qd {
 		llvm::Value* ownCode = builder->CreateSelect(codeIsOk, builder->getInt64(1), code, "own_code");
 		llvm::Value* earlier = builder->CreateLoad(int64Ty, currentFunctionFailure, "earlier_failure");
 		llvm::Value* isFirst = builder->CreateICmpEQ(earlier, builder->getInt64(0), "is_first_failure");
-		builder->CreateStore(builder->CreateSelect(isFirst, ownCode, earlier, "first_failure"), currentFunctionFailure);
+
+		llvm::Function* thisFn = builder->GetInsertBlock()->getParent();
+		auto recordBB = llvm::BasicBlock::Create(*context, "record_failure", thisFn);
+		auto recordedBB = llvm::BasicBlock::Create(*context, "failure_recorded", thisFn);
+		builder->CreateCondBr(isFirst, recordBB, recordedBB);
+		builder->SetInsertPoint(recordBB);
+		builder->CreateStore(ownCode, currentFunctionFailure);
+		// A copy: the context keeps its own, which a defer may still read with `err`
+		builder->CreateStore(builder->CreateCall(copyErrorMsgFn, {ctx}, "own_msg"), currentFunctionFailureMsg);
+		builder->CreateBr(recordedBB);
+		builder->SetInsertPoint(recordedBB);
 	}
 
 	// The exit of a fallible function, after its defers. The error state is made to say how this
 	// function went, whatever calls it handled and its defers made left there: clear on success,
-	// its own code on failure. A failure also goes back to the depth the caller expects, then
+	// its own code and message on failure. A failure also goes back to the depth the caller expects, then
 	// pushes a zero value of each declared result, so a failed call leaves the shape a
 	// successful one does.
 	void LlvmGenerator::Impl::generateFailureExit(
@@ -108,6 +119,9 @@ namespace Qd {
 		auto afterBB = llvm::BasicBlock::Create(*context, "fail_done", thisFn);
 		builder->CreateCondBr(failed, failBB, afterBB);
 		builder->SetInsertPoint(failBB);
+		builder->CreateCall(
+				restoreErrorMsgFn, {ctx, builder->CreateLoad(ptrTy, currentFunctionFailureMsg, "own_failure_msg_ptr")});
+		currentFunctionFailureMsg = nullptr;
 		builder->CreateCall(stackTruncateFn, {ctx, failTarget});
 		generatePushZeroValues(outputTypes, ctx);
 		builder->CreateBr(afterBB);
@@ -901,6 +915,7 @@ namespace Qd {
 		scope.returnBlock = currentFunctionReturnBlock;
 		scope.isFallible = currentFunctionIsFallible;
 		scope.failure = std::exchange(currentFunctionFailure, nullptr);
+		scope.failureMsg = std::exchange(currentFunctionFailureMsg, nullptr);
 		scope.insertBlock = builder->GetInsertBlock();
 		scope.insertPoint = builder->GetInsertPoint();
 		return scope;
@@ -922,6 +937,7 @@ namespace Qd {
 		currentFunctionReturnBlock = scope.returnBlock;
 		currentFunctionIsFallible = scope.isFallible;
 		currentFunctionFailure = scope.failure;
+		currentFunctionFailureMsg = scope.failureMsg;
 		builder->SetInsertPoint(scope.insertBlock, scope.insertPoint);
 	}
 

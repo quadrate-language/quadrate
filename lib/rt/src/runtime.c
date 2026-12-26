@@ -1531,6 +1531,15 @@ void qd_set_error_msg(qd_context* ctx, const char* msg) {
 	// (error_code still indicates the error condition)
 }
 
+char* qd_copy_error_msg(const qd_context* ctx) {
+	return ctx->error_msg ? strdup(ctx->error_msg) : NULL;
+}
+
+void qd_restore_error_msg(qd_context* ctx, char* msg) {
+	free(ctx->error_msg);
+	ctx->error_msg = msg;
+}
+
 // Version Information
 
 const char* qd_version(void) {

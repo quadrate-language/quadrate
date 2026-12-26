@@ -1363,7 +1363,7 @@ anonymous function returns, not when the function around it does.
 In deferred code that runs as the function exits, a `?` that propagates (§10.3), a `panic` or a
 `return` MUST end that `defer` only: the remaining registered defers MUST still run. After a `?`
 or a `panic` the function then fails, even if its body succeeded. If the function had already
-failed, it MUST keep the error code of its first failure.
+failed, it MUST keep the error code and message of its first failure.
 
 ```quadrate
 def cleanup(code:i64 -- )! { "cleanup failed" code panic }

@@ -200,6 +200,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A compiled function that failed was reported with the message of a call that failed in its `defer`.** With `defer { 7 h drop }`, `"own" 9 panic` was reported by `!` as `h`'s message, though the code was its own. The function's own message is now kept with its code.
 - **A nullable field accepted a value of any pointer type.** A `Point`, an array, a function value or a raw `ptr` stored in a `?Node` field (then `*Node`) compiled, and was read back as a `Node`. Only a `Node`, `null` and what another `?Node` field holds are accepted now, in a named or positional construction, by `>>field` and as a field's default.
 - **A `defer` in a loop body did not run in a compiled program when `return`, `?` or `panic` left the function from the loop.** It now does, innermost loop first, before the function's own defers.
 - **An array literal of a `fn { }` input is accepted where a typed array is declared.** `3 fn { -> e [e] g } call`, with `g` taking `[]i64`, was refused as a `[]any`: the type of `e` is not known inside the body, and that was taken for a mismatch. The literal's element type is now unknown as `e`'s is, for an argument, a store to a global, a type parameter, and what `nth` reads out of it. An element whose type is known decides for the rest, so `[e 1]` is a `[]i64` and is still refused as a `[]str`.

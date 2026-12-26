@@ -1,0 +1,54 @@
+// Test: a function that failed reports its own message, whatever its defers do to the error state.
+def h(z:i64 -- )! {
+	"boom" z panic
+}
+
+fn handled( -- r:i64)! {
+	defer { 7 h drop }
+	"own" 9 panic
+}
+
+fn propagated( -- r:i64)! {
+	defer { 7 h? }
+	"own" 9 panic
+}
+
+fn panicked( -- r:i64)! {
+	defer { "late" 6 panic }
+	"own" 9 panic
+}
+
+// The defer still sees the failure, and reading it clears the context's copy
+fn read_in_defer( -- r:i64)! {
+	defer { err print " " print print nl }
+	"own" 9 panic
+}
+
+// The failure is one a `?` passed on
+fn passed_on( -- r:i64)! {
+	defer { handled drop2 }
+	8 h? 5
+}
+
+// Only defers fail: the first to run is the one reported
+fn defers_only( -- r:i64)! {
+	defer { "second" 6 panic }
+	defer { 7 h? }
+	5
+}
+
+// drop the status and the zero result, then show what the call left
+fn show(r:i64 status:i64 -- ) {
+	drop2 err print " " print print nl
+}
+
+fn main() {
+	handled show
+	propagated show
+	panicked show
+	read_in_defer show
+	passed_on show
+	defers_only show
+	fn ( -- r:i64)! { defer { 7 h drop } "lambda" 9 panic } -> F
+	F call show
+}

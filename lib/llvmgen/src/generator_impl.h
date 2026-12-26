@@ -232,6 +232,8 @@ namespace Qd {
 		llvm::Function* printStackTraceFn = nullptr;
 		llvm::Function* installCrashHandlerFn = nullptr;
 		llvm::Function* printErrorMsgFn = nullptr;
+		llvm::Function* copyErrorMsgFn = nullptr;
+		llvm::Function* restoreErrorMsgFn = nullptr;
 
 		// A block that jumps to a merge point, and the compile-time stack it leaves
 		using ArmExit = std::pair<llvm::BasicBlock*, std::vector<llvm::Value*>>;
@@ -365,6 +367,9 @@ namespace Qd {
 		// state on the context cannot say: it also holds the failures the body handled. Null in a
 		// function that is not fallible.
 		llvm::AllocaInst* currentFunctionFailure = nullptr;
+		// ptr: a copy of that failure's message, owned by the function until its failure exit hands
+		// it to the context. Set only when currentFunctionFailure is non-zero.
+		llvm::AllocaInst* currentFunctionFailureMsg = nullptr;
 		bool currentFunctionIsIntegerOnly = false;
 		bool currentFunctionIsMain = false;
 
@@ -625,6 +630,7 @@ namespace Qd {
 			llvm::BasicBlock* returnBlock = nullptr;
 			bool isFallible = false;
 			llvm::AllocaInst* failure = nullptr;
+			llvm::AllocaInst* failureMsg = nullptr;
 			llvm::BasicBlock* insertBlock = nullptr;
 			llvm::BasicBlock::iterator insertPoint;
 		};

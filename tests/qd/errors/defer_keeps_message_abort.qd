@@ -1,0 +1,13 @@
+// Test: `!` reports the function's own failure, not one handled in its defer.
+def h(z:i64 -- )! {
+	"boom" z panic
+}
+
+fn m( -- r:i64)! {
+	defer { 7 h drop }
+	"own" 9 panic
+}
+
+fn main() {
+	m! print nl
+}
