@@ -11,8 +11,11 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 VALGRIND_CMD=""
+VALGRIND_QUADC_FLAGS=""
 if [ "${1:-no}" = "valgrind" ]; then
     VALGRIND_CMD="valgrind --leak-check=full --show-leak-kinds=definite,indirect,possible --track-fds=yes --track-origins=yes --error-exitcode=1 --quiet"
+    source "$SCRIPT_DIR/valgrind_target.sh"
+    VALGRIND_QUADC_FLAGS=$(valgrind_quadc_flags)
 fi
 
 RED='\033[0;31m'
@@ -161,7 +164,7 @@ fn main( -- ) {
 	"DONE" print nl
 }
 EOF
-"$QUADC" -o "$WORK_DIR/server" "$WORK_DIR/server.qd" > "$WORK_DIR/build.log" 2>&1 ||
+"$QUADC" $VALGRIND_QUADC_FLAGS -o "$WORK_DIR/server" "$WORK_DIR/server.qd" > "$WORK_DIR/build.log" 2>&1 ||
     fail "could not compile the server"
 
 # Wait up to 20 seconds for a command to succeed. Usage: wait_for WHAT COMMAND...

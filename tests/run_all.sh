@@ -15,6 +15,8 @@ set -u
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
+source "$SCRIPT_DIR/valgrind_target.sh"
+
 # Configuration
 BUILD_DIR="${BUILD_DIR:-build/debug}"
 QUADC="${QUADC:-$PROJECT_ROOT/$BUILD_DIR/cmd/quadc/quadc}"
@@ -622,7 +624,7 @@ run_single_qd_test() {
             fi
         fi
     else
-        if ! (cd "$PROJECT_ROOT" && "$QUADC" $include_flags "$rel_test_file" -o "$binary" 2>"$compile_log" >/dev/null); then
+        if ! (cd "$PROJECT_ROOT" && "$QUADC" $include_flags ${VALGRIND_QUADC_FLAGS:-} "$rel_test_file" -o "$binary" 2>"$compile_log" >/dev/null); then
             echo "FAIL:compilation failed" > "$result_file"
             cat "$compile_log" >> "$result_file"
             return
@@ -703,6 +705,11 @@ run_qd_tests() {
     # Run tests - sequentially under valgrind, batched otherwise
     if [[ $USE_VALGRIND -eq 1 ]]; then
         # Sequential execution for valgrind
+        local VALGRIND_QUADC_FLAGS
+        if ! VALGRIND_QUADC_FLAGS=$(valgrind_quadc_flags); then
+            log_fail "$suite" "valgrind_target" "clang -dumpmachine failed"
+            return
+        fi
         for test_file in "${filtered_tests[@]}"; do
             local rel_path="${test_file#$test_dir/}"
             local test_name="${rel_path%.qd}"

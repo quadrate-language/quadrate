@@ -13,8 +13,11 @@ PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 # Check if running with valgrind
 USE_VALGRIND="${1:-no}"
 VALGRIND_CMD=""
+VALGRIND_QUADC_FLAGS=""
 if [ "$USE_VALGRIND" = "valgrind" ]; then
     VALGRIND_CMD="valgrind --leak-check=full --show-leak-kinds=definite,indirect,possible --track-fds=yes --track-origins=yes --error-exitcode=1 --quiet"
+    source "$SCRIPT_DIR/valgrind_target.sh"
+    VALGRIND_QUADC_FLAGS=$(valgrind_quadc_flags)
 fi
 
 # Colors for output
@@ -222,7 +225,7 @@ echo -e "${GREEN}done${NC}"
 # Step 4: Compile and run
 echo -n "Compiling test programs... "
 for name in accepted no_cert rogue_cert; do
-    if ! "$QUADC" $INCLUDE_FLAGS -o "$CERT_DIR/$name" "$CERT_DIR/$name.qd" 2>"$CERT_DIR/compile.log"; then
+    if ! "$QUADC" $INCLUDE_FLAGS $VALGRIND_QUADC_FLAGS -o "$CERT_DIR/$name" "$CERT_DIR/$name.qd" 2>"$CERT_DIR/compile.log"; then
         echo -e "${RED}FAIL${NC} (compile error in $name.qd)"
         cat "$CERT_DIR/compile.log"
         exit 1
