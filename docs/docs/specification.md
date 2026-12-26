@@ -1147,8 +1147,8 @@ test "test name" {
 Condition MUST be popped from stack; non-zero MUST be treated as truthy. The condition MUST be an
 `i64`, as it is for `when` and `unless` (§7.7): an implementation MUST reject one known to be of any
 other type. A float, a string or a pointer is compared first, which leaves an `i64`: `X 0.0 != if`,
-`S "" != if`, `P null != if`. A condition whose type is not known at compile time, such as an `any`
-or a type parameter's, is accepted, and is meaningful only when it holds an `i64`.
+`S "" != if`, `P null != if`. A condition whose type is not known until run time, such as an `any`
+or a type parameter's, MUST be checked then, and be a fatal error if it is not an `i64`.
 
 ```quadrate
 condition if {

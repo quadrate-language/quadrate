@@ -1,0 +1,30 @@
+// Test: a condition of unknown type that holds an i64 is tested as one
+fn truth(x:any -- ) {
+	if { "yes" } else { "no" } print nl
+}
+
+def generic<T>(x:T -- ) {
+	x if { "yes" } else { "no" } print nl
+}
+
+def leaves(x:any -- ) {
+	loop {
+		x while
+		"while went on" print nl
+		x until
+		"until went on" print nl
+		break
+	}
+}
+
+fn main() {
+	0 truth
+	-1 truth
+	4294967296 truth
+	1.5 1.5 == truth
+	"a" "b" == truth
+	0 generic
+	7 generic
+	0 leaves
+	1 leaves
+}

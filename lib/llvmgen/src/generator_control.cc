@@ -97,6 +97,37 @@ namespace Qd {
 		}
 	}
 
+	// The type is checked here as well as by the validator, which accepts a value it does not know
+	// the type of: any other type's bits say nothing about truth, and a counted value popped as an
+	// integer would never be released.
+	llvm::Value* LlvmGenerator::Impl::popCondition(const std::string& word, llvm::Value* ctx) {
+		llvm::Function* currentFn = builder->GetInsertBlock()->getParent();
+		auto require = [&](llvm::Value* holds, const std::string& name, const std::string& message) {
+			llvm::BasicBlock* failedBB = llvm::BasicBlock::Create(*context, word + "." + name, currentFn);
+			llvm::BasicBlock* okBB = llvm::BasicBlock::Create(*context, word + "." + name + ".ok", currentFn);
+			builder->CreateCondBr(holds, okBB, failedBB);
+			builder->SetInsertPoint(failedBB);
+			emitFatalError(ctx, ("Fatal error in " + word + ": " + message + "\n").c_str());
+			builder->SetInsertPoint(okBB);
+		};
+
+		const StackAccess sa = getStackAccess(ctx);
+		require(builder->CreateICmpNE(sa.size, builder->getInt64(0), "has_condition"), "underflow",
+				"Stack underflow (requires 1 value for condition)");
+
+		llvm::Value* topIdx = builder->CreateSub(sa.size, builder->getInt64(1), "top_idx");
+		llvm::Value* topElemPtr = builder->CreateGEP(stackElementTy, sa.data, topIdx, "top_elem");
+		llvm::Value* typePtr = builder->CreateStructGEP(stackElementTy, topElemPtr, 1, "type_ptr");
+		llvm::Value* type = builder->CreateLoad(int32Ty, typePtr, "type");
+		require(builder->CreateICmpEQ(type, builder->getInt32(0), "condition_is_int"), "type",
+				"Type error (expected an i64 condition)");
+
+		llvm::Value* valuePtr = builder->CreateStructGEP(stackElementTy, topElemPtr, 0, "value_ptr");
+		llvm::Value* value = builder->CreateLoad(int64Ty, valuePtr, "value64");
+		builder->CreateStore(topIdx, sa.sizePtr);
+		return value;
+	}
+
 	void LlvmGenerator::Impl::generateIf(AstNodeIfStatement* ifStmt, llvm::Value* ctx) {
 		// Compile-time stack path
 		if (useCompileTimeStack) {
@@ -170,45 +201,13 @@ namespace Qd {
 		// Get current function
 		llvm::Function* currentFn = builder->GetInsertBlock()->getParent();
 
+		llvm::Value* value64 = popCondition("if", ctx);
+
 		// Create basic blocks
-		llvm::BasicBlock* underflowBB = llvm::BasicBlock::Create(*context, "if.underflow", currentFn);
-		llvm::BasicBlock* popBB = llvm::BasicBlock::Create(*context, "if.pop", currentFn);
 		llvm::BasicBlock* thenBB = llvm::BasicBlock::Create(*context, "if.then", currentFn);
 		llvm::BasicBlock* elseBB =
 				ifStmt->elseBody() ? llvm::BasicBlock::Create(*context, "if.else", currentFn) : nullptr;
 		llvm::BasicBlock* mergeBB = llvm::BasicBlock::Create(*context, "if.merge", currentFn);
-
-		// Inline pop for condition - direct stack access for performance
-		// ctx is a pointer to a struct with first field being qd_stack* st
-		llvm::Value* stPtr = builder->CreateStructGEP(contextStructTy, ctx, 0, "st_ptr");
-		llvm::Value* st = builder->CreateLoad(ptrTy, stPtr, "st");
-
-		llvm::Value* sizePtr = builder->CreateStructGEP(stackStructTy, st, 2, "size_ptr");
-		llvm::Value* size = builder->CreateLoad(int64Ty, sizePtr, "size");
-
-		// Check for stack underflow before popping
-		llvm::Value* isEmpty = builder->CreateICmpEQ(size, builder->getInt64(0), "is_empty");
-		builder->CreateCondBr(isEmpty, underflowBB, popBB);
-
-		// Generate underflow error block
-		builder->SetInsertPoint(underflowBB);
-		emitFatalError(ctx, "Fatal error in if: Stack underflow (requires 1 value for condition)\n");
-
-		// Continue with normal pop in popBB
-		builder->SetInsertPoint(popBB);
-
-		llvm::Value* dataPtr = builder->CreateStructGEP(stackStructTy, st, 0, "data_ptr");
-		llvm::Value* data = builder->CreateLoad(ptrTy, dataPtr, "data");
-
-		// Access top element value directly: data[size-1].value
-		llvm::Value* topIdx = builder->CreateSub(size, builder->getInt64(1), "top_idx");
-		llvm::Value* topElemPtr = builder->CreateGEP(stackElementTy, data, topIdx, "top_elem");
-		llvm::Value* valuePtr = builder->CreateStructGEP(stackElementTy, topElemPtr, 0, "value_ptr");
-		llvm::Value* value64 = builder->CreateLoad(int64Ty, valuePtr, "value64");
-
-		// Decrement size (inline pop)
-		llvm::Value* newSize = builder->CreateSub(size, builder->getInt64(1), "new_size");
-		builder->CreateStore(newSize, sizePtr);
 
 		// Check if condition is non-zero (compare full i64, not truncated i32)
 		auto isTrue = builder->CreateICmpNE(value64, builder->getInt64(0), "is_true");
@@ -820,30 +819,7 @@ namespace Qd {
 				compileTimeStack.pop_back();
 			}
 		} else {
-			// Inline pop of the flag, matching the shape `if` uses
-			llvm::BasicBlock* underflowBB = llvm::BasicBlock::Create(*context, keyword + ".underflow", currentFn);
-			llvm::BasicBlock* popBB = llvm::BasicBlock::Create(*context, keyword + ".pop", currentFn);
-
-			llvm::Value* stPtr = builder->CreateStructGEP(contextStructTy, ctx, 0, "st_ptr");
-			llvm::Value* st = builder->CreateLoad(ptrTy, stPtr, "st");
-			llvm::Value* sizePtr = builder->CreateStructGEP(stackStructTy, st, 2, "size_ptr");
-			llvm::Value* size = builder->CreateLoad(int64Ty, sizePtr, "size");
-			llvm::Value* isEmpty = builder->CreateICmpEQ(size, builder->getInt64(0), "is_empty");
-			builder->CreateCondBr(isEmpty, underflowBB, popBB);
-
-			builder->SetInsertPoint(underflowBB);
-			emitFatalError(ctx,
-					("Fatal error in " + keyword + ": Stack underflow (requires 1 value for condition)\n").c_str());
-
-			builder->SetInsertPoint(popBB);
-			llvm::Value* dataPtr = builder->CreateStructGEP(stackStructTy, st, 0, "data_ptr");
-			llvm::Value* data = builder->CreateLoad(ptrTy, dataPtr, "data");
-			llvm::Value* topIdx = builder->CreateSub(size, builder->getInt64(1), "top_idx");
-			llvm::Value* topElemPtr = builder->CreateGEP(stackElementTy, data, topIdx, "top_elem");
-			llvm::Value* valuePtr = builder->CreateStructGEP(stackElementTy, topElemPtr, 0, "value_ptr");
-			flag = builder->CreateLoad(int64Ty, valuePtr, "value64");
-			llvm::Value* newSize = builder->CreateSub(size, builder->getInt64(1), "new_size");
-			builder->CreateStore(newSize, sizePtr);
+			flag = popCondition(keyword, ctx);
 		}
 
 		auto leaves = node->breakWhen() ? builder->CreateICmpNE(flag, builder->getInt64(0), keyword + ".test")

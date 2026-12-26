@@ -1,0 +1,9 @@
+// Test: a condition the checker does not know the type of is checked at run time
+def check(x:any -- ) {
+	x if { "yes" } else { "no" } print nl
+}
+
+fn main() {
+	1 check
+	-0.0 check
+}

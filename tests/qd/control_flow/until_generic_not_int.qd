@@ -1,0 +1,17 @@
+// Test: the flag of an `until` is checked at run time when it is a type parameter's
+struct P {
+	x:i64
+}
+
+def check<T>(x:T -- ) {
+	loop {
+		x until
+		"went on" print nl
+		break
+	}
+}
+
+fn main() {
+	0 check
+	P { x = 1 } check
+}

@@ -688,6 +688,9 @@ namespace Qd {
 				llvm::Value* failTarget, const std::vector<std::string>& outputTypes, llvm::Value* ctx);
 
 		// Control flow
+		/// Pops the flag `word` (`if`, `while`, `until`) tests off the run-time stack: a fatal error
+		/// when there is none or it is not an i64
+		llvm::Value* popCondition(const std::string& word, llvm::Value* ctx);
 		void generateIf(AstNodeIfStatement* ifStmt, llvm::Value* ctx);
 		void generateFor(AstNodeForStatement* forStmt, llvm::Value* ctx);
 

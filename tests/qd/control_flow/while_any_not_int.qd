@@ -1,0 +1,13 @@
+// Test: the flag of a `while` is checked at run time when its type is not known
+def check(x:any -- ) {
+	loop {
+		x while
+		"went on" print nl
+		break
+	}
+}
+
+fn main() {
+	1 check
+	"" check
+}
