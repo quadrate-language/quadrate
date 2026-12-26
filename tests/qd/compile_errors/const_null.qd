@@ -1,0 +1,6 @@
+// Test: a constant is a number or a string, and `null` is neither
+const Nothing = null
+
+fn main() {
+	1 print nl
+}

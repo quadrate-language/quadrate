@@ -1,0 +1,10 @@
+Type error in '-> A': the local is str outside this block, but the value is i64
+Type error in '-> B': the local is i64 outside this block, but the value is str
+Type error in '-> C': the local is P outside this block, but the value is i64
+Type error in '-> D': the local is str outside this block, but the value is f64
+Type error in '-> E': the local is str outside this block, but the value is i64
+Type error in '-> G': the local is str outside this block, but the value is i64
+Type error in '-> h': the local is i64 outside this block, but the value is str
+Type error in '-> I': the local is i64 outside this block, but the value is f64
+Type error in '-> J': the local is P outside this block, but the value is Q
+Type error in '-> K': the local is i64 outside this block, but the value is str

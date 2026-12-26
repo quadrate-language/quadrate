@@ -5,6 +5,7 @@ var ptr_slot:ptr = 0
 
 const START = 10
 var initialized:i64 = START
+var enabled = true
 
 fn main() {
 	counter print nl

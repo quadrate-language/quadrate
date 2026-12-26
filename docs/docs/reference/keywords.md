@@ -143,7 +143,7 @@ fn bump() {
 }
 ```
 
-**Inference rules:** integer literal → `i64`, float literal → `f64`, string literal → `str`, const-reference → the const's type (derived from its value shape). Write `:type` explicitly when the inferred default isn't what you want (e.g. `var Handle:ptr = null`).
+**Inference rules:** integer literal, `true`, `false`, `Ok` or `Err` → `i64`, float literal → `f64`, string literal → `str`, const-reference → the const's type (derived from its value shape). Write `:type` explicitly when the inferred default isn't what you want (e.g. `var Handle:ptr = null`).
 
 Supported types: `i64`, `f64`, `d128`, `str`, `ptr`, any struct type, any array type and any function type. Sized integer types are rejected here — a global is a 64-bit slot, so the width would describe nothing (see [sized integer types](types.md#sized-integer-types)). Initializers accept a literal, a reference to a previously-declared `const`, a struct construction (`var P = Point { x = 1.0 y = 2.0 }`), an array literal (`var Cells:[]f64 = [1024]f64`, or `var Seen = []i64`, whose element type says the global's), or a function (`var Show:fn(i64 --) = &plain`). An array or function global needs its type written unless the literal names its element type, and is checked against it: a store of another type is an error, and so is a function that takes or leaves something else. String, struct and array initializers run once before `main` and are stored as a reference-counted pointer in the global; a `str` global that has not been assigned reads as the empty string.
 

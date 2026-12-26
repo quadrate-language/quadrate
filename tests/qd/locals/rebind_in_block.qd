@@ -1,0 +1,57 @@
+// What `->` in a block may still do: keep the type, store or replace a `null`, bind locals of the
+// block's own. Straight-line code may change a local's type.
+struct P {
+	x: i64
+}
+
+fn main() {
+	5 -> A
+	A print nl
+	"s" -> A
+	A print nl
+	1 if { "t" -> A }
+	A print nl
+
+	// `null` and a struct, either way round
+	null -> B
+	1 if { P { x = 4 } -> B }
+	B <<x print nl
+	0 if { null -> B }
+	B <<x print nl
+	1 if { null -> B }
+	B null == print nl
+
+	// Each arm's local is its own
+	1 if { 1 -> C C print nl } else { "c" -> C C print nl }
+	"d" -> C
+	C print nl
+
+	// `->` to an iterator makes a new local, and a closure has the iterator's value
+	0 2 1 for i {
+		fn () { i print nl } -> Show
+		"i" -> i
+		i print nl
+		Show call
+	}
+
+	// A closure's own local hides nothing outside it
+	fn () { 7 -> A A print nl } -> Own
+	Own call
+	A print nl
+
+	// A function value that has run already holds nothing
+	10 -> D
+	1 fn { D + } call print nl
+	[1 2] fn { D + } map -> E
+	"e" -> D
+	D print E len print nl
+
+	// Local to one block, captured there, and bound again outside it
+	1 if {
+		5 -> F
+		fn () { F print nl } -> Print
+		Print call
+	}
+	"f" -> F
+	F print nl
+}

@@ -41,6 +41,9 @@ const MaxRetries = 3
 const BufferSize = 4096
 const InvalidId = -1
 
+// Flags are integers too: true is 1, false is 0
+const Debug = true
+
 // Float constants
 const Pi = 3.14159265358979
 const E = 2.71828182845905

@@ -1,0 +1,16 @@
+// `true`, `false`, `Ok` and `Err` as a var initializer give an i64
+const Debug = true
+
+var Running = true
+var Stopped:i64 = false
+var Status = Err
+var Fine = Ok
+var Copy = Debug
+
+fn main() {
+	Running print Stopped print Status print Fine print Copy print nl
+	$"{Running} {Stopped}" print nl
+	false -> Running
+	Running print nl
+	Status 1 + print nl
+}

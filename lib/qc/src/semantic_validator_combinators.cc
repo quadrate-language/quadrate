@@ -159,7 +159,9 @@ namespace Qd {
 				mLoopJumps.clear();
 				mCurrentFunctionBody = q.literal->body();
 				auto bodyLocals = localVariables;
+				LocalScope savedScope = enterClosure(q.literal, localVariables);
 				typeCheckBlock(q.literal->body(), stack, bodyLocals, structs);
+				leaveClosure(std::move(savedScope));
 				settleInferredReturns(q.literal->body(), stack, structs);
 				mCurrentFunctionFallible = savedFallible;
 				mBody = std::move(savedBody);

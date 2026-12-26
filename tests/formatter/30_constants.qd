@@ -1,6 +1,8 @@
 const PI = 3.14159
 const MAX_SIZE = 1024
 const GREETING = "Hello"
+const DEBUG = true
+const STATUS = Ok
 
 fn main() {
 	PI print nl

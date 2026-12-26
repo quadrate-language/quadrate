@@ -1,0 +1,10 @@
+// Test: a constant written `true` is the same label as `true` and as 1
+const Debug = true
+
+fn main() {
+	1 switch {
+		Debug { "a" print nl }
+		true { "b" print nl }
+		_ { }
+	}
+}

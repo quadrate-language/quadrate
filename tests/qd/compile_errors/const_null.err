@@ -1,0 +1,1 @@
+A constant cannot be 'null': write 'null' where it is used, or declare 'var Name:ptr = null'

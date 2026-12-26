@@ -13,12 +13,15 @@
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 namespace Qd {
 
 	class IAstNode;
+	class AstNodeAnonymousFunction;
 	class AstNodeFunctionDeclaration;
+	class AstNodeLocal;
 	class AstNodeScopedIdentifier;
 	struct StructFieldInit;
 
@@ -502,6 +505,37 @@ namespace Qd {
 		void typeCheckFor(IAstNode* child, const IAstNode* previous, std::vector<StackValueType>& typeStack,
 				std::unordered_map<std::string, StackValueType>& localVariables,
 				std::vector<std::string>& structTypeStack);
+		// A block that may not run, or may run again or later: an arm, a loop body, a `defer`. It
+		// starts from `entryLocals`; a store that leaves a local's type unknown is noted in
+		// `localVariables`. `iterator` is a `for`'s, with its type.
+		void typeCheckNestedBlock(IAstNode* body, std::vector<StackValueType>& typeStack,
+				const std::unordered_map<std::string, StackValueType>& entryLocals,
+				std::unordered_map<std::string, StackValueType>& localVariables,
+				std::vector<std::string>& structTypeStack,
+				const std::pair<std::string, StackValueType>* iterator = nullptr);
+
+		// What `->` needs to know about the locals in scope: see mOuterLocals
+		struct LocalScope {
+			std::unordered_map<std::string, StackValueType> outerLocals;
+			std::unordered_map<std::string, StackValueType> sharedLocals;
+			std::unordered_set<std::string> iteratorNames;
+			bool inDefer;
+		};
+
+		// The body of an anonymous function has only what it captures from outside
+		LocalScope enterClosure(const AstNodeAnonymousFunction* anonFunc,
+				const std::unordered_map<std::string, StackValueType>& enclosingLocals);
+		void leaveClosure(LocalScope&& saved);
+		// Notes the locals of the closure at `block`'s child `index`, which refers to them from now on
+		void shareCapturedLocals(const AstNodeAnonymousFunction* anonFunc, const IAstNode* block, size_t index,
+				const std::unordered_map<std::string, StackValueType>& localVariables);
+		// Notes a local a `defer` reads, which it does when the scope ends
+		void noteDeferredRead(const std::string& name, StackValueType type);
+		// Whether `-> name` may store a value of this type, whose struct type is the top of
+		// `structTypeStack`; reports it when not
+		bool storeKeepsLocalType(const AstNodeLocal* local, const std::string& name, StackValueType type,
+				const std::vector<std::string>& structTypeStack,
+				const std::unordered_map<std::string, StackValueType>& localVariables);
 		void typeCheckLocal(IAstNode* child, std::vector<StackValueType>& typeStack,
 				std::unordered_map<std::string, StackValueType>& localVariables,
 				std::vector<std::string>& structTypeStack);
@@ -794,6 +828,20 @@ namespace Qd {
 		// Track which struct type each local variable holds (for PTR types)
 		// Maps variable name -> struct type name (empty string if not a struct pointer)
 		std::unordered_map<std::string, std::string> mLocalVariableStructTypes;
+
+		// The locals from outside the block being checked, with their types there. Code outside
+		// the block goes by those, so a store in it has to keep them.
+		std::unordered_map<std::string, StackValueType> mOuterLocals;
+
+		// The locals a closure or a `defer` written so far refers to, with the types it was checked with
+		std::unordered_map<std::string, StackValueType> mSharedLocals;
+
+		// Names that stand for a `for` iterator here. `->` to one makes a new local.
+		std::unordered_set<std::string> mIteratorNames;
+
+		// Whether the code being checked is in a `defer`
+		bool mInDefer = false;
+
 		std::string mFinalStackFunction;
 		std::vector<StackValueType> mFinalStackTypes;
 		std::vector<std::string> mFinalStackStructTypes;

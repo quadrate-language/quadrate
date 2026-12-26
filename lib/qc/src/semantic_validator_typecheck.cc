@@ -1120,6 +1120,7 @@ namespace Qd {
 
 			// Clear local variable struct types for this function
 			mLocalVariableStructTypes.clear();
+			mSharedLocals.clear();
 
 			// Initialize type stack with input parameters. They stay on the stack, and any
 			// names they carry are documentation only, unless the function is `def`, which
@@ -1184,6 +1185,7 @@ namespace Qd {
 
 			// Clear local variable struct types for this test
 			mLocalVariableStructTypes.clear();
+			mSharedLocals.clear();
 
 			// Tests have no parameters - start with empty stack. They declare no outputs either: what
 			// one leaves, at its end or at a `return`, is discarded.
@@ -1324,6 +1326,10 @@ namespace Qd {
 		}
 	} // namespace
 
+	static bool isOpenType(StackValueType type) {
+		return type == StackValueType::ANY || type == StackValueType::UNKNOWN || type == StackValueType::TYPEVAR;
+	}
+
 	bool SemanticValidator::pointeesDisagree(const std::string& a, const std::string& b) const {
 		return !a.empty() && !b.empty() && !fieldTypesCompatible(a, b) && !fieldTypesCompatible(b, a);
 	}
@@ -1331,9 +1337,6 @@ namespace Qd {
 	std::optional<SemanticValidator::TypeDisagreement> SemanticValidator::mergeStacks(
 			std::vector<StackValueType>& typeStack, std::vector<std::string>& structTypeStack,
 			const std::vector<StackValueType>& otherStack, const std::vector<std::string>& otherStructStack) const {
-		auto open = [](StackValueType type) {
-			return type == StackValueType::ANY || type == StackValueType::UNKNOWN || type == StackValueType::TYPEVAR;
-		};
 		auto named = [](StackValueType type, const std::string& structType) -> std::string {
 			return qdTypeName(type, "_", structType.empty() || structType == "_" ? "ptr" : structType.c_str());
 		};
@@ -1353,7 +1356,7 @@ namespace Qd {
 			if (type == otherType && structType == otherStruct) {
 				continue;
 			}
-			if (open(type) || open(otherType)) {
+			if (isOpenType(type) || isOpenType(otherType)) {
 				type = StackValueType::UNKNOWN;
 				structType.clear();
 				continue;
@@ -1622,7 +1625,10 @@ namespace Qd {
 					(capturedIt != enclosingLocals.end()) ? capturedIt->second : StackValueType::UNKNOWN;
 		}
 
+		LocalScope savedScope = enterClosure(anonFunc, enclosingLocals);
+
 		auto restore = [&]() {
+			leaveClosure(std::move(savedScope));
 			mLocalVariableStructTypes = savedStructTypes;
 			mCurrentFunctionFallible = savedFallible;
 			mBody = std::move(savedBody);
@@ -1991,7 +1997,6 @@ namespace Qd {
 
 			case IAstNode::Type::LOOP_STATEMENT: {
 				std::vector<StackValueType> loopStack = typeStack;
-				std::unordered_map<std::string, StackValueType> loopVars = localVariables;
 				std::vector<std::string> loopStructStack = structTypeStack;
 
 				bool wasInLoopBody = mInLoopBody;
@@ -2000,7 +2005,7 @@ namespace Qd {
 				mLoopJumps.clear();
 				AstNodeLoopStatement* loopStmt = static_cast<AstNodeLoopStatement*>(child);
 				if (loopStmt->body()) {
-					typeCheckBlock(loopStmt->body(), loopStack, loopVars, loopStructStack);
+					typeCheckNestedBlock(loopStmt->body(), loopStack, localVariables, localVariables, loopStructStack);
 				}
 				// Applies the loop's effect: a `loop` leaves the stack the way its breaks did.
 				checkLoopStackEffect(
@@ -2052,6 +2057,7 @@ namespace Qd {
 			case IAstNode::Type::ANONYMOUS_FUNCTION: {
 				// Anonymous functions push a function pointer onto the stack
 				AstNodeAnonymousFunction* anonFunc = static_cast<AstNodeAnonymousFunction*>(child);
+				shareCapturedLocals(anonFunc, node, i, localVariables);
 
 				if (!anonFunc->hasSignature()) {
 					// `fn { }`: the type is what its body turns out to do, so the body comes first
@@ -2781,6 +2787,7 @@ namespace Qd {
 		auto localIt = localVariables.find(instrName);
 		if (localIt != localVariables.end()) {
 			rejectErrorSuffix(instr, instrName);
+			noteDeferredRead(instrName, localIt->second);
 			// Push the local variable's type onto the stack (variable shadowing)
 			typeStack.push_back(localIt->second);
 			if (localIt->second == StackValueType::PTR) {
@@ -2860,17 +2867,18 @@ namespace Qd {
 		IAstNode* elseBody = ifStmt->elseBody();
 
 		if (thenBody && elseBody) {
+			// Both arms start from the locals as they are here
+			const std::unordered_map<std::string, StackValueType> entryVars = localVariables;
+
 			// Analyze then branch
 			std::vector<StackValueType> thenStack = typeStack;
-			std::unordered_map<std::string, StackValueType> thenVars = localVariables;
 			std::vector<std::string> thenStructStack = structTypeStack;
-			typeCheckBlock(thenBody, thenStack, thenVars, thenStructStack);
+			typeCheckNestedBlock(thenBody, thenStack, entryVars, localVariables, thenStructStack);
 
 			// Analyze else branch
 			std::vector<StackValueType> elseStack = typeStack;
-			std::unordered_map<std::string, StackValueType> elseVars = localVariables;
 			std::vector<std::string> elseStructStack = structTypeStack;
-			typeCheckBlock(elseBody, elseStack, elseVars, elseStructStack);
+			typeCheckNestedBlock(elseBody, elseStack, entryVars, localVariables, elseStructStack);
 
 			// A diverging arm never reaches the merge point and contributes no stack effect.
 			bool thenDiverges = diverges(thenBody);
@@ -2920,9 +2928,8 @@ namespace Qd {
 			}
 		} else if (thenBody) {
 			std::vector<StackValueType> thenStack = typeStack;
-			std::unordered_map<std::string, StackValueType> thenVars = localVariables;
 			std::vector<std::string> thenStructStack = structTypeStack;
-			typeCheckBlock(thenBody, thenStack, thenVars, thenStructStack);
+			typeCheckNestedBlock(thenBody, thenStack, localVariables, localVariables, thenStructStack);
 
 			if (!diverges(thenBody) && !mHasUnpredictableStack && thenStack.size() != typeStack.size()) {
 				// An `if` with no `else` is an `if` whose other arm is empty, so the same rule
@@ -2968,20 +2975,22 @@ namespace Qd {
 		std::vector<std::string> structStackBefore = structTypeStack;
 
 		// Type check the defer body, whose locals end with it
-		std::unordered_map<std::string, StackValueType> deferVars = localVariables;
 		BodyContext savedBody = std::move(mBody);
 		mBody = {};
 		mBody.kind = BodyContext::Kind::Defer;
 		mBody.depth = stackSizeBefore;
 		mBody.unreachable = savedBody.unreachable;
+		const bool savedInDefer = mInDefer;
+		mInDefer = true;
 		bool reachesEnd = true;
 		for (auto* deferChild : child->children()) {
 			if (deferChild && deferChild->type() == IAstNode::Type::BLOCK) {
-				typeCheckBlock(deferChild, typeStack, deferVars, structTypeStack);
+				typeCheckNestedBlock(deferChild, typeStack, localVariables, localVariables, structTypeStack);
 				reachesEnd = reachesEnd && !diverges(deferChild);
 			}
 		}
 		mBody = std::move(savedBody);
+		mInDefer = savedInDefer;
 
 		int deferEffect = static_cast<int>(typeStack.size()) - static_cast<int>(stackSizeBefore);
 		if (deferEffect != 0 && reachesEnd && !mHasUnpredictableStack) {
@@ -3071,6 +3080,9 @@ namespace Qd {
 		int disagreeingEffect = 0;
 		std::optional<TypeDisagreement> armTypes;
 
+		// Every arm starts from the locals as they are here
+		const std::unordered_map<std::string, StackValueType> entryVars = localVariables;
+
 		for (const auto* caseNode : cases) {
 			if (caseNode->isDefault()) {
 				hasDefault = true;
@@ -3081,10 +3093,9 @@ namespace Qd {
 			}
 
 			std::vector<StackValueType> caseStack = typeStack;
-			std::unordered_map<std::string, StackValueType> caseVars = localVariables;
 			std::vector<std::string> caseStructStack = structTypeStack;
 			size_t base = caseStack.size();
-			typeCheckBlock(caseBody, caseStack, caseVars, caseStructStack);
+			typeCheckNestedBlock(caseBody, caseStack, entryVars, localVariables, caseStructStack);
 			int caseEffect = static_cast<int>(caseStack.size()) - static_cast<int>(base);
 
 			if (diverges(caseBody)) {
@@ -3216,14 +3227,13 @@ namespace Qd {
 
 		// Type check body with a copy of the state (loop body effects are complex with break/continue)
 		std::vector<StackValueType> loopStack = typeStack;
-		std::unordered_map<std::string, StackValueType> loopVars = localVariables;
 		std::vector<std::string> loopStructStack = structTypeStack;
 
 		const std::string& iterName = forStmt->iteratorName();
-		loopVars[iterName] = iteratorType;
 		// What an outer variable of the same name was does not describe the iterator
 		auto outerStructType = mLocalVariableStructTypes.extract(iterName);
 		auto outerFnSignature = mLocalVariableFnSignatures.extract(iterName);
+		auto outerShared = mSharedLocals.extract(iterName);
 
 		// Type check the body with error suppression (marks method calls without reporting type errors)
 		// This is necessary because loop bodies can have complex stack effects that are hard to analyze
@@ -3232,15 +3242,155 @@ namespace Qd {
 		auto savedJumps = std::move(mLoopJumps);
 		mLoopJumps.clear();
 		if (forStmt->body()) {
-			typeCheckBlock(forStmt->body(), loopStack, loopVars, loopStructStack);
+			const std::pair<std::string, StackValueType> iterator(iterName, iteratorType);
+			typeCheckNestedBlock(
+					forStmt->body(), loopStack, localVariables, localVariables, loopStructStack, &iterator);
 		}
 		checkLoopStackEffect(forStmt->body(), "for", true, typeStack, structTypeStack, loopStack, loopStructStack);
 		mLocalVariableStructTypes.erase(iterName);
 		mLocalVariableStructTypes.insert(std::move(outerStructType));
 		mLocalVariableFnSignatures.erase(iterName);
 		mLocalVariableFnSignatures.insert(std::move(outerFnSignature));
+		mSharedLocals.erase(iterName);
+		mSharedLocals.insert(std::move(outerShared));
 		mLoopJumps = std::move(savedJumps);
 		mInLoopBody = wasInLoopBody;
+	}
+
+	void SemanticValidator::typeCheckNestedBlock(IAstNode* body, std::vector<StackValueType>& typeStack,
+			const std::unordered_map<std::string, StackValueType>& entryLocals,
+			std::unordered_map<std::string, StackValueType>& localVariables, std::vector<std::string>& structTypeStack,
+			const std::pair<std::string, StackValueType>* iterator) {
+		std::unordered_map<std::string, StackValueType> locals = entryLocals;
+		const auto savedOuter = mOuterLocals;
+		const auto savedIterators = mIteratorNames;
+		for (const auto& [name, type] : entryLocals) {
+			// `-> i` for an iterator makes a new local, so there is nothing outside to keep
+			if (!mIteratorNames.count(name)) {
+				mOuterLocals.try_emplace(name, type);
+			}
+		}
+		if (iterator) {
+			locals[iterator->first] = iterator->second;
+			mOuterLocals.erase(iterator->first);
+			mIteratorNames.insert(iterator->first);
+		}
+
+		typeCheckBlock(body, typeStack, locals, structTypeStack);
+
+		// A value of unknown type stored in the block: what follows cannot go by the old type,
+		// as after arms that leave one on the stack. A pointer keeps the struct it was known by.
+		for (const auto& [name, outerType] : mOuterLocals) {
+			auto after = localVariables.find(name);
+			auto inside = locals.find(name);
+			if (after != localVariables.end() && inside != locals.end() && inside->second != after->second &&
+					isOpenType(inside->second) && after->second != StackValueType::PTR) {
+				after->second = StackValueType::UNKNOWN;
+			}
+		}
+		mOuterLocals = savedOuter;
+		mIteratorNames = savedIterators;
+	}
+
+	SemanticValidator::LocalScope SemanticValidator::enterClosure(const AstNodeAnonymousFunction* anonFunc,
+			const std::unordered_map<std::string, StackValueType>& enclosingLocals) {
+		LocalScope saved{std::move(mOuterLocals), std::move(mSharedLocals), std::move(mIteratorNames), mInDefer};
+		mOuterLocals.clear();
+		mSharedLocals.clear();
+		mIteratorNames.clear();
+		mInDefer = false;
+		for (const std::string& name : anonFunc->capturedVariables()) {
+			// An iterator is captured by value
+			if (saved.iteratorNames.count(name)) {
+				mIteratorNames.insert(name);
+			} else if (auto it = enclosingLocals.find(name); it != enclosingLocals.end()) {
+				mOuterLocals.emplace(name, it->second);
+			}
+		}
+		return saved;
+	}
+
+	void SemanticValidator::leaveClosure(LocalScope&& saved) {
+		mOuterLocals = std::move(saved.outerLocals);
+		mSharedLocals = std::move(saved.sharedLocals);
+		mIteratorNames = std::move(saved.iteratorNames);
+		mInDefer = saved.inDefer;
+	}
+
+	void SemanticValidator::shareCapturedLocals(const AstNodeAnonymousFunction* anonFunc, const IAstNode* block,
+			size_t index, const std::unordered_map<std::string, StackValueType>& localVariables) {
+		// One a combinator or `call` right after it runs is gone before any later store
+		size_t next = index + 1;
+		while (next < block->childCount() && block->child(next) &&
+				block->child(next)->type() == IAstNode::Type::ANONYMOUS_FUNCTION) {
+			next++;
+		}
+		if (!mInDefer && next < block->childCount() && block->child(next) &&
+				block->child(next)->type() == IAstNode::Type::INSTRUCTION) {
+			const std::string& name = static_cast<const AstNodeInstruction*>(block->child(next))->name();
+			const Combinator* combinator = findCombinator(name);
+			const size_t runs = combinator ? combinator->functionValues : (name == "call" ? 1 : 0);
+			if (next - index <= runs && !localVariables.count(name)) {
+				return;
+			}
+		}
+		for (const std::string& name : anonFunc->capturedVariables()) {
+			auto it = localVariables.find(name);
+			if (it != localVariables.end() && !mIteratorNames.count(name)) {
+				mSharedLocals.try_emplace(name, it->second);
+			}
+		}
+	}
+
+	void SemanticValidator::noteDeferredRead(const std::string& name, StackValueType type) {
+		if (mInDefer && mOuterLocals.count(name)) {
+			mSharedLocals.try_emplace(name, type);
+		}
+	}
+
+	bool SemanticValidator::storeKeepsLocalType(const AstNodeLocal* local, const std::string& name, StackValueType type,
+			const std::vector<std::string>& structTypeStack,
+			const std::unordered_map<std::string, StackValueType>& localVariables) {
+		if (mGlobalVarTypes.count(name)) {
+			return true; // checked against its declared type
+		}
+		const auto outer = mOuterLocals.find(name);
+		const bool isNew = !localVariables.count(name) || mIteratorNames.erase(name) > 0;
+		if (isNew && outer == mOuterLocals.end()) {
+			mSharedLocals.erase(name);
+			return true;
+		}
+		const auto shared = mSharedLocals.find(name);
+		if (outer == mOuterLocals.end() && shared == mSharedLocals.end()) {
+			return true;
+		}
+		const StackValueType held = outer != mOuterLocals.end() ? outer->second : shared->second;
+		if (isOpenType(held) || isOpenType(type)) {
+			return true;
+		}
+		const std::string valueStruct = structTypeStack.empty() ? "" : structTypeStack.back();
+		const auto heldIt = mLocalVariableStructTypes.find(name);
+		const std::string heldStruct = heldIt != mLocalVariableStructTypes.end() ? heldIt->second : "";
+		if (held == type && (type != StackValueType::PTR || !pointeesDisagree(heldStruct, valueStruct))) {
+			return true;
+		}
+		auto named = [](StackValueType valueType, const std::string& structType) {
+			return qdTypeName(valueType, "_", structType.empty() || structType == "_" ? "ptr" : structType.c_str());
+		};
+		const std::string was = named(held, heldStruct);
+		const std::string got = named(type, valueStruct);
+		if (outer != mOuterLocals.end()) {
+			const std::string msg = "Type error in '-> " + name + "': the local is " + was +
+									" outside this block, but the value is " + got;
+			const std::string hint = "code outside the block reads it as " + was +
+									 "; convert the value, or bind it to a local of another name";
+			reportErrorWithHint(local, msg.c_str(), hint.c_str());
+		} else {
+			const std::string msg = "Type error in '-> " + name + "': a closure or a 'defer' uses the local as " + was +
+									", but the value is " + got;
+			reportErrorWithHint(local, msg.c_str(), "bind the value to a local of another name");
+		}
+		return false;
 	}
 
 	void SemanticValidator::typeCheckLocal(IAstNode* child, std::vector<StackValueType>& typeStack,
@@ -3290,6 +3440,13 @@ namespace Qd {
 			// Pop the value type from the stack and store it as the variable's type
 			StackValueType varType = typeStack.back();
 			typeStack.pop_back();
+			if (!storeKeepsLocalType(local, varName, varType, structTypeStack, localVariables)) {
+				// Said once, here: what follows sees the type the local had
+				if (!structTypeStack.empty()) {
+					structTypeStack.pop_back();
+				}
+				continue;
+			}
 			localVariables[varName] = varType;
 
 			// `-> name` for a global is a store, and the global keeps its declared type
@@ -3315,7 +3472,13 @@ namespace Qd {
 			if (varType == StackValueType::PTR && !structTypeStack.empty()) {
 				std::string structType = structTypeStack.back();
 				structTypeStack.pop_back();
-				mLocalVariableStructTypes[varName] = structType;
+				// `null` and an empty `[]` stored in a block leave the type the local has outside it
+				auto heldType = mLocalVariableStructTypes.find(varName);
+				const bool untyped = structType.empty() || structType == "_";
+				if (!mOuterLocals.count(varName) || heldType == mLocalVariableStructTypes.end() ||
+						!(untyped || isPartialArrayOf(structType, heldType->second))) {
+					mLocalVariableStructTypes[varName] = structType;
+				}
 				static bool debug = std::getenv("QUADC_DEBUG_MERGE") != nullptr;
 				if (debug) {
 					std::cerr << "[DEBUG TC] Store -> " << varName << " with struct type: " << structType << std::endl;
@@ -4001,6 +4164,7 @@ namespace Qd {
 
 		if (auto localIt = localVariables.find(name); localIt != localVariables.end()) {
 			rejectErrorSuffix(ident, name);
+			noteDeferredRead(name, localIt->second);
 			pushLocalVariable(name, localIt->second, typeStack, structTypeStack);
 			return;
 		}

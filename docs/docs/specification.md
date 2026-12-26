@@ -872,6 +872,36 @@ Variables MUST be stored in function-local allocas and MAY be referenced multipl
 declares another one. A local that nothing reads is diagnosed: a warning, not an error, so the
 program still compiles. A name starting with `_` is deliberately unused and is not.
 
+#### 4.4.1 The Type of a Local
+
+A local has the type of the value last stored in it, and straight-line code MAY store one of another
+type: `5 -> A "s" -> A A print` prints `s`, and `X cast<f64> -> X` is a common way to convert. The type
+at any point MUST NOT depend on which path ran, so an implementation MUST reject an assignment that
+changes a local's known type where other code goes by the old one:
+
+- **In a block.** An assignment in an arm of an `if` or a `switch`, a loop body or a `defer`, to a
+  local from outside that block, MUST keep the type the local has outside it. This holds also when the
+  arm diverges, or when a later assignment in the block would restore the type.
+- **In an anonymous function**, for a variable it captures (§7.5), and in a function value a
+  combinator runs in place (§7.7).
+- **After a closure or a `defer` that uses the local.** A closure refers to the variable itself and a
+  `defer` reads it when the scope ends, so from there on straight-line code MUST keep its type too. A
+  function value that the next word runs, as in `fn { X + } call`, is gone by then and does not count.
+
+```quadrate
+// doccheck: expect-error the arm turns an outer str into an i64
+fn main() {
+    "abc" -> Name
+    1 if { 5 -> Name }
+    Name len print nl
+}
+```
+
+Types are compared as those of the arms of an `if` are (§6.1.1): an `i64` and an `f64` differ, `null`
+MAY be stored in a local that holds a struct, an array or a function value, and a value whose type is
+not known in any local. A local first bound inside a block belongs to it, so each arm MAY bind the same
+new name to a type of its own, and so does the local that `->` makes of a `for` iterator's name.
+
 ---
 
 ## 5. Syntax and Grammar
@@ -910,7 +940,13 @@ const Pi = 3.14159
 const Message = "hello"
 const FromEnv = env("VAR_NAME")
 const WithDefault = env("VAR", "default")
+const Debug = true
 ```
+
+The value is a number, a string, `env(...)`, or one of `true`, `false`, `Ok` and `Err`, which are
+integer literals (§2.3.2) and make the constant an `i64`. `null` is a pointer and MUST be rejected.
+A constant MUST NOT refer to another constant or to an enum variant. The initializer of a `var` MAY
+name a constant declared before it, but not an enum variant.
 
 ### 5.4 Enum Declarations
 
@@ -2917,7 +2953,8 @@ program         = { declaration } ;
 declaration     = use_stmt | const_decl | var_decl | enum_decl | type_alias_decl | struct_decl | fn_decl | import_decl | test_decl ;
 
 use_stmt        = "use" ( identifier | string ) ;
-const_decl      = "const" identifier "=" expression ;
+const_decl      = ["pub"] "const" identifier "=" ( literal | env_call ) ;
+env_call        = "env" "(" string [ "," string ] ")" ;
 var_decl        = ["pub"] "var" identifier [ ":" type ] "=" ( literal | const_name | struct_construction | array_literal | "&" identifier ) ;
 enum_decl       = ["pub"] "enum" identifier "{" { enum_variant } "}" ;
 enum_variant    = identifier [ "=" integer ] ;

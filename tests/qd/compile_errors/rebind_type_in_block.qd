@@ -1,0 +1,90 @@
+// Test: code outside an arm, a loop body or a `defer` goes by the type a local has there, so
+// `->` in the block has to keep it
+struct P {
+	x:i64
+}
+
+struct Q {
+	y:str
+}
+
+fn in_if(c:i64 -- ) {
+	"abc" -> A
+	if { 5 -> A }
+	A len print nl
+}
+
+fn in_else(c:i64 -- ) {
+	1 -> B
+	if { 2 -> B } else { "abc" -> B }
+	B 1 + print nl
+}
+
+fn in_for( -- ) {
+	P { x = 1 } -> C
+	0 2 1 for i {
+		C <<x print nl
+		5 -> C
+	}
+}
+
+fn in_loop( -- ) {
+	"abc" -> D
+	loop {
+		D len print nl
+		1.5 -> D
+	}
+}
+
+fn in_switch(c:i64 -- ) {
+	"abc" -> E
+	switch {
+		1 { 5 -> E }
+		_ { "def" -> E }
+	}
+	E len print nl
+}
+
+fn in_defer( -- ) {
+	"abc" -> G
+	defer { G len print nl }
+	defer { 5 -> G }
+}
+
+def parameter(h:i64 -- ) {
+	h if { "abc" -> h }
+	h 1 + print nl
+}
+
+fn float_in_int(c:i64 -- ) {
+	5 -> I
+	if { 2.5 -> I }
+	I 1 + print nl
+}
+
+fn other_struct(c:i64 -- ) {
+	P { x = 1 } -> J
+	if { Q { y = "a" } -> J }
+	J <<x print nl
+}
+
+fn nested( -- ) {
+	5 -> K
+	0 3 1 for i {
+		i 1 == if { "abc" -> K }
+	}
+	K 1 + print nl
+}
+
+fn main() {
+	1 in_if
+	1 in_else
+	in_for
+	in_loop
+	1 in_switch
+	in_defer
+	1 parameter
+	1 float_in_int
+	1 other_struct
+	nested
+}

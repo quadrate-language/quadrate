@@ -14,12 +14,12 @@ def param(x:i64 -- r:f64) {
 	x
 }
 
-// Only one path rebinds, so the type is not known until run time
+// A branch keeps the type the local has outside it
 fn in_if(n:i64 -- r:i64) {
 	-> n
 	2.5 -> r
 	n 0 > if {
-		7 -> r
+		7.0 -> r
 	}
 	r cast<i64>
 }

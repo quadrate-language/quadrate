@@ -1,0 +1,35 @@
+// Test: a closure refers to the local itself and a `defer` reads it later, so neither the code
+// around them nor the closure may change its type
+fn after_closure( -- ) {
+	"abc" -> A
+	fn ( -- ) { A len print nl } -> Show
+	5 -> A
+	Show call
+}
+
+fn in_closure( -- ) {
+	"abc" -> B
+	fn ( -- ) { B print nl 5 -> B } -> Change
+	Change call
+	B len print nl
+}
+
+fn in_combinator( -- ) {
+	"abc" -> C
+	1 fn { C print nl 5 -> C } when
+	C len print nl
+}
+
+fn after_defer( -- ) {
+	"abc" -> D
+	defer { D len print nl }
+	5 -> D
+	D print nl
+}
+
+fn main() {
+	after_closure
+	in_closure
+	in_combinator
+	after_defer
+}

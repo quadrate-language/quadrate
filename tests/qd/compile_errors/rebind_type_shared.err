@@ -1,0 +1,4 @@
+Type error in '-> A': a closure or a 'defer' uses the local as str, but the value is i64
+Type error in '-> B': the local is str outside this block, but the value is i64
+Type error in '-> C': the local is str outside this block, but the value is i64
+Type error in '-> D': a closure or a 'defer' uses the local as str, but the value is i64

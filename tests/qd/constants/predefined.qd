@@ -1,0 +1,15 @@
+// `true`, `false`, `Ok` and `Err` are integer literals, so a constant and a `var` take them
+const Debug = true
+const Off = false
+const Good = Ok
+pub const Bad = Err
+
+fn f(x:i64 -- r:str) { switch { Debug { "debug" } Off { "off" } _ { "other" } } }
+
+fn main() {
+	Debug print Off print Good print Bad print nl
+	1 f print nl 0 f print nl 2 f print nl
+	$"{Debug} {Off}" print nl
+	Debug if { "on" print nl }
+	Debug 1 + print nl
+}

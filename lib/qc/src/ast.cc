@@ -32,6 +32,11 @@ namespace Qd {
 		return text;
 	}
 
+	// `true`, `false`, `Ok` and `Err`: integer literals by another spelling
+	static bool isPredefinedInteger(std::string_view text) {
+		return text == "true" || text == "false" || text == "Ok" || text == "Err";
+	}
+
 	// Helper to parse constant value after '=' (handles literals and env() function)
 	// Returns the resolved string value, or empty string on error
 	static std::string parseConstantValue(u8t_scanner* scanner, ErrorReporter* errorReporter, const char* src) {
@@ -106,6 +111,12 @@ namespace Qd {
 					errorReporter->reportError(scanner, errorMsg.c_str());
 					return "";
 				}
+			} else if (isPredefinedInteger(text)) {
+				return std::to_string(predefinedConstantValue(text));
+			} else if (strcmp(text, "null") == 0) {
+				errorReporter->reportError(scanner,
+						"A constant cannot be 'null': write 'null' where it is used, or declare 'var Name:ptr = null'");
+				return "";
 			} else {
 				errorReporter->reportError(
 						scanner, "Expected literal value or env() after '=' in constant declaration");
@@ -186,7 +197,7 @@ namespace Qd {
 	// keyword has been consumed. The `:type` annotation is optional; when
 	// omitted, the type is inferred from the initializer literal (or from the
 	// value of the referenced const). Initializer itself is either a literal
-	// (int, float, string) or the name of a previously-declared `const` —
+	// (int, float, string, `true` and the like) or the name of a previously-declared `const` —
 	// the latter is resolved at parse time so codegen sees a plain literal.
 	// `env()` is intentionally not supported here; use a const for env values.
 	// Shared between the `pub var` and bare `var` paths.
@@ -312,6 +323,9 @@ namespace Qd {
 				if (!hasExplicitType) {
 					typeName = "ptr";
 				}
+			} else if (isPredefinedInteger(refName)) {
+				value = std::to_string(predefinedConstantValue(refName));
+				sourceExpr = refName;
 			} else {
 				value = lookupParsedConst(program, refName);
 				if (value.empty()) {
