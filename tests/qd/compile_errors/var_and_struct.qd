@@ -1,0 +1,5 @@
+var A = 1
+
+struct A { x:i64 }
+
+fn main() { }

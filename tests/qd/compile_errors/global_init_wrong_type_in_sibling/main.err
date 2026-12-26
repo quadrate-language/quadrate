@@ -1,0 +1,1 @@
+state.qd:1:17: error: Global 'Label' is str, but its initializer is i64

@@ -1,0 +1,3 @@
+use state
+
+fn main() { state::first state::second + print nl }

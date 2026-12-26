@@ -1,0 +1,5 @@
+struct P { x:i64 }
+
+var G = P { x = 1 x = 2 }
+
+fn main() { G <<x print P { x = 1 x = 2 } <<x print nl }

@@ -1,0 +1,3 @@
+Struct 'B' takes 1 type argument, but 2 are given
+Struct 'Two' takes 2 type arguments, but 1 is given
+Struct 'P' takes 0 type arguments, but 1 is given

@@ -950,6 +950,12 @@ integer literals (§2.3.2) and make the constant an `i64`. `null` is a pointer a
 A constant MUST NOT refer to another constant or to an enum variant. The initializer of a `var` MAY
 name a constant declared before it, but not an enum variant.
 
+A `var` that writes its type, `var Name:type = value`, MUST be given a value of that type. An `i64`
+widens to an `f64` or a `d128` as it does for an argument (§3.7), `null` MAY initialize a `ptr` or a
+struct, `0` MAY initialize a `ptr`, and anything an `any` (§3.5); any other mismatch MUST be rejected. Two `var`s of one name MUST be
+rejected, also when they are in different files of one module or of a program's directory (§9.6, §9.7),
+and so MUST a `var` that shares its name with a constant, a function or a struct.
+
 ### 5.4 Enum Declarations
 
 ```quadrate
@@ -1056,8 +1062,14 @@ Token { kind = TokenType::Int value = 42 } <<kind TokenType::Int == if { "intege
 
 Implementations MUST reject:
 - **Duplicate enum definitions**: Two enums with the same name in the same scope
+- **Duplicate variants**: Two variants with the same name in one enum. Two with the same *value* are allowed
+- **Values out of range**: An explicit value an `i64` cannot hold, or a variant without one after a variant whose value is the largest `i64`
+- **A struct's name**: An enum and a struct with the same name in the same scope
+- **An imported module's name**: An enum named like a module or an `import` namespace in scope in the same file, since `Name::x` could mean either
 - **Unexpected tokens**: Anything in the body other than variants and comments, a comma between variants included
 - **Unknown variants**: Accessing a variant that does not exist in the enum (e.g., `Color::Yellow` when `Yellow` is not defined)
+
+An enum MAY share its name with a function, which is never written before `::`.
 
 ### 5.5 Type Alias Declarations
 
@@ -1110,11 +1122,12 @@ An alias belongs to the module that declares it, in all of its files. Where a fi
   is permitted.
 - `def`: Each input parameter is bound as a local at entry and taken off the stack, so the body
   starts on an empty stack and reads its inputs by name. Every input MUST be named, since each is
-  bound, and a `def` MUST declare at least one input.
+  bound, and a `def` MUST declare at least one input. Two inputs, or an input and the receiver, MUST
+  NOT have the same name, except `_`. An input and an output MAY.
 - `<TypeParams>`: Generic type parameters, and stack variables (`..a`, §3.4.1)
 - `!`: Marks function as fallible (can fail with error)
 
-`pub` comes first, then `inline`, then `fn` or `def`. A receiver (§7.4) is always bound, in a
+`pub` comes first, then `inline`, then `fn` or `def`, each at most once. A receiver (§7.4) is always bound, in a
 `fn` as in a `def`.
 
 An identifier in the body of a `fn` that names one of its inputs, and nothing else in scope,
@@ -1159,6 +1172,8 @@ condition if {
     // else branch (optional)
 }
 ```
+
+An `if` MUST NOT have more than one `else`.
 
 **Chained conditions:**
 ```quadrate
@@ -1389,6 +1404,8 @@ Cases can match:
 - String literals
 - Constants (including scoped: `module::Constant`)
 - Wildcard `_` for default
+
+Each value MUST have at most one case, and there MUST be at most one `_`.
 
 A label matches only a value of its own type: there is no conversion between, say, `1` and `1.0`.
 An implementation MUST reject a label whose type differs from a switch value known to be an
@@ -1890,6 +1907,9 @@ StructName {
 Box<i64> { value = 42 }
 Pair<str, i64> { first = "key" second = 100 }
 ```
+
+A field MUST NOT be given twice, and type arguments, where written, MUST be as many as the struct
+declares.
 
 Without type arguments, as in `Box { value = 42 }`, a field declared as a type parameter may later be
 set to a value of any type. Such a struct is a `Box`, and is refused by a parameter declared `Box<i64>`.

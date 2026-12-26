@@ -443,6 +443,9 @@ namespace Qd {
 					mDefinedEnums.insert(static_cast<AstNodeEnumDeclaration*>(child)->name());
 				} else if (child->type() == IAstNode::Type::GLOBAL_VAR_DECLARATION) {
 					auto* varNode = static_cast<AstNodeGlobalVar*>(child);
+					if (!noteGlobalVar(varNode)) {
+						continue;
+					}
 					mDefinedGlobalVars.insert(varNode->name());
 					mGlobalVarTypes[varNode->name()] = varNode->typeName();
 				}

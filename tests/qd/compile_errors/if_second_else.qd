@@ -1,0 +1,5 @@
+// The second `else` is still parsed as a block, so nothing follows from it
+fn main() {
+	0 if { "a" print } else { "b" print } else { 1 if { "c" print } else { "d" print } }
+	nl
+}

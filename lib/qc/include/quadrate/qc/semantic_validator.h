@@ -338,6 +338,8 @@ namespace Qd {
 		bool collectFunctionDefinition(class AstNodeFunctionDeclaration* func);
 		bool collectConstantDefinition(class AstNodeConstant* constant);
 		bool collectGlobalVarDefinition(class AstNodeGlobalVar* varNode);
+		bool noteGlobalVar(const class AstNodeGlobalVar* varNode);
+		bool conflictsWithGlobalVar(const IAstNode* node, const std::string& name, const char* kind);
 		bool collectEnumDefinition(class AstNodeEnumDeclaration* enumDecl);
 		bool collectTypeAliasDefinition(class AstNodeTypeAlias* typeAlias);
 		bool collectStructDefinition(class AstNodeStructDeclaration* structDecl);
@@ -419,6 +421,9 @@ namespace Qd {
 		void checkLoopControlRef(IAstNode* node, const std::unordered_set<std::string>& iteratorNames);
 		void checkStructFieldTypes(class AstNodeStructDeclaration* structDecl);
 		void checkSwitchCases(class AstNodeSwitchStatement* switchStmt);
+		void checkEnum(const class AstNodeEnumDeclaration* enumDecl);
+		void checkDistinctInputs(const std::vector<std::unique_ptr<IAstNode>>& inputs, const std::string& receiver,
+				const std::string& declaration);
 		const std::string* findLabelConstant(const IAstNode* label) const;
 		const std::string* findScopedConstant(const std::string& scope, const std::string& name) const;
 		bool checkIdentifierRef(class AstNodeIdentifier* ident, const std::unordered_set<std::string>& localVariables,
@@ -448,6 +453,7 @@ namespace Qd {
 		// Pass 3b: Type check the AST
 		void typeCheckFunction(IAstNode* node);
 		void checkGlobalInitializers(IAstNode* program);
+		void checkGlobalValue(class AstNodeGlobalVar* var);
 		// Reports a field whose default constructs, directly or through other defaults, a struct
 		// that takes that same default again: it has no finite value.
 		void checkStructDefaultCycle(const class AstNodeStructField* start);
@@ -761,6 +767,8 @@ namespace Qd {
 		// writable via `-> name`. Tracked separately from constants so the
 		// codegen can emit a load/store pair rather than a baked-in value.
 		std::unordered_set<std::string> mDefinedGlobalVars;
+		// Where each is declared: the file, and the program node of the parse it came from
+		std::unordered_map<std::string, std::pair<std::string, const IAstNode*>> mGlobalVarDeclarations;
 		// Parallel map from global var name to declared type string ("i64",
 		// "f64", "ptr", "str", or a sized-int like "i32"). Used by the
 		// type-check pass to push the correct StackValueType when a global

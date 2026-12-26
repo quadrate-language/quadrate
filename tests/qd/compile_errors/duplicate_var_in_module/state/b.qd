@@ -1,0 +1,3 @@
+var A = 2
+
+pub fn second( -- r:i64) { A }

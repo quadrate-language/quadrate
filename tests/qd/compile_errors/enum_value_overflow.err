@@ -1,0 +1,3 @@
+enum_value_overflow.qd:1:34: error: Enum variant 'B' has no value: the one before it has the largest an i64 can hold
+!variant 'C'
+!variant 'F'

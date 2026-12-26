@@ -300,6 +300,10 @@ namespace Qd {
 					IAstNode* lastChild = (block->childCount() > 0) ? block->child(block->childCount() - 1) : nullptr;
 					if (lastChild && lastChild->type() == IAstNode::Type::IF_STATEMENT) {
 						AstNodeIfStatement* ifStmt = static_cast<AstNodeIfStatement*>(lastChild);
+						const bool repeated = ifStmt->elseBody() != nullptr;
+						if (repeated) {
+							errorReporter->reportError(scanner, "This 'if' already has an 'else'");
+						}
 
 						// Parse else block - must have {
 						token = u8t_scanner_scan(scanner);
@@ -312,8 +316,12 @@ namespace Qd {
 							// Recursively parse the else body
 							parseBlockBody(elseBody, scanner, errorReporter, src, inFunctionBody);
 
-							elseBody->setParent(ifStmt);
-							ifStmt->setElseBody(elseBody);
+							if (repeated) {
+								delete elseBody; // Parsed only to find where it ends
+							} else {
+								elseBody->setParent(ifStmt);
+								ifStmt->setElseBody(elseBody);
+							}
 						}
 						continue; // Skip adding else as a regular statement
 					} else {

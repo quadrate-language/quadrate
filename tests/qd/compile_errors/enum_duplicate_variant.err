@@ -1,0 +1,2 @@
+enum_duplicate_variant.qd:1:14: error: Duplicate variant 'A' in enum 'E'
+!variant 'C'

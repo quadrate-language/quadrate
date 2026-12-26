@@ -1,0 +1,4 @@
+def_duplicate_input.qd:3:15: error: Duplicate input 'a' in 'def f', which binds every input to its name
+Duplicate input 'p' in 'def g'
+!'fn h'
+!Duplicate input 'b'

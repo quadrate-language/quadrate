@@ -19,9 +19,12 @@ namespace Qd {
 	// dispatch still sees the current token. Returns nullptr if the run is not
 	// followed by an identifier at all, which the caller reports.
 	static const char* consumeFunctionModifiers(
-			u8t_scanner* scanner, const char* text, char32_t& token, bool& isInline) {
+			u8t_scanner* scanner, ErrorReporter* errorReporter, const char* text, char32_t& token, bool& isInline) {
 		size_t n;
 		while (text != nullptr && strcmp(text, "inline") == 0) {
+			if (isInline) {
+				errorReporter->reportError(scanner, "'inline' is written twice");
+			}
 			isInline = true;
 			token = scanTypeToken(scanner);
 			if (token != U8T_IDENTIFIER) {
@@ -366,7 +369,7 @@ namespace Qd {
 			varDecl->setInitializerNode(structInit);
 		} else if (valueInit) {
 			varDecl->setInitializerNode(valueInit);
-		} else if (typeName == "str" && !value.empty() && value.front() == '"') {
+		} else if (!value.empty() && value.front() == '"') {
 			// A string global runs its initializer the way a struct global does. A
 			// refcounted string needs a heap header, which no LLVM static initializer can
 			// express, so the literal was simply dropped: `var label = "hello"` compiled
@@ -502,6 +505,9 @@ namespace Qd {
 		if (token == U8T_STRING) {
 			noteUnterminatedString(scanner, src);
 			moduleName = unquoted(u8t_scanner_token_text(scanner, &n));
+			if (moduleName.empty()) {
+				errorReporter->reportError(scanner, "Module '' not found: 'use' needs a module name or a file path");
+			}
 		} else if (token == U8T_IDENTIFIER) {
 			moduleName = u8t_scanner_token_text(scanner, &n);
 			if (u8t_scanner_peek(scanner) == static_cast<char32_t>('.')) {
@@ -730,7 +736,7 @@ namespace Qd {
 		bool isInline = false;
 		bool isPacked = false;
 		if (strcmp(text, "inline") == 0) {
-			text = consumeFunctionModifiers(scanner, text, token, isInline);
+			text = consumeFunctionModifiers(scanner, errorReporter, text, token, isInline);
 			if (text == nullptr || (strcmp(text, "fn") != 0 && strcmp(text, "def") != 0)) {
 				errorReporter->reportError(scanner, "Expected 'fn' or 'def' after 'inline'");
 				synchronize(scanner, errorReporter, src);

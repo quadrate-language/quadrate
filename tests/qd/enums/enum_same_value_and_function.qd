@@ -1,0 +1,16 @@
+// Two variants may share a value, and a function may share an enum's name
+enum E {
+	A
+	B = 0
+	C
+	Max = 9223372036854775807
+}
+
+fn E( -- r:i64) { 5 }
+
+fn main() {
+	E::A E::B == print nl
+	E::C print nl
+	E::Max print nl
+	E print nl
+}

@@ -2819,8 +2819,11 @@ namespace Qd {
 				const std::string& name = varNode->name();
 				// The program's globals keep their plain symbol, which assembly may name
 				const std::string symbol = "qd_global_" + (owner.empty() ? name : owner + "_" + name);
-				const std::string& typeName = varNode->typeName();
+				const std::string typeName = resolveTypeName(varNode->typeName());
 				const std::string value = varNode->value();
+				// An i64 initializer widens to the global's type
+				int64_t integer = 0;
+				const bool isInteger = parseIntegerLiteral(value, integer);
 
 				// `pub` exports the global, as it does a function. This was ignored, so a
 				// `pub var` got internal linkage and nothing outside the LLVM module could
@@ -2840,8 +2843,10 @@ namespace Qd {
 				// nothing to run in main. Without one it is zero, as `0d` reads.
 				if (typeName == "d128") {
 					std::string literal = "0d";
-					if (auto* lit = dynamic_cast<AstNodeLiteral*>(varNode->initializerNode())) {
-						literal = lit->value();
+					if (isD128LiteralText(value)) {
+						literal = value;
+					} else if (isInteger) {
+						literal = std::to_string(integer) + "d";
 					}
 					uint64_t low = 0;
 					uint64_t high = 0;
@@ -2858,7 +2863,7 @@ namespace Qd {
 					continue;
 				}
 
-				if (resolveTypeName(typeName) == "any") {
+				if (typeName == "any") {
 					auto* gv = new llvm::GlobalVariable(*module, stackElementTy, /*isConstant=*/false, varLinkage,
 							anyGlobalInitializer(varNode), symbol);
 					gv->setAlignment(llvm::Align(8));
@@ -2883,7 +2888,7 @@ namespace Qd {
 
 				if (typeName == "f64") {
 					ty = builder->getDoubleTy();
-					const double d = value.empty() ? 0.0 : floatLiteralOr(value, 0.0);
+					const double d = isInteger ? static_cast<double>(integer) : floatLiteralOr(value, 0.0);
 					init = llvm::ConstantFP::get(ty, d);
 				} else if (typeName == "str") {
 					// Reached only when the initializer was not a string literal -- a `str`
@@ -2900,9 +2905,7 @@ namespace Qd {
 					// sites, not on module globals (which aren't part of any
 					// packed record).
 					ty = int64Ty;
-					int64_t iv = 0;
-					parseIntegerLiteral(value, iv);
-					init = builder->getInt64(static_cast<uint64_t>(iv));
+					init = builder->getInt64(static_cast<uint64_t>(integer));
 				}
 
 				auto* gv = new llvm::GlobalVariable(*module, ty, /*isConstant=*/false, varLinkage, init, symbol);

@@ -1,0 +1,2 @@
+struct_literal_duplicate_field.qd:3:9: error: Field 'x' is given twice in struct construction 'P'
+struct_literal_duplicate_field.qd:5:25: error: Field 'x' is given twice in struct construction 'P'

@@ -1,0 +1,15 @@
+10:13: error: Global 'A' is i64, but its initializer is str
+Global 'B' is i64, but its initializer is str
+Global 'C' is f64, but its initializer is str
+Global 'D' is str, but its initializer is i64
+Global 'E' is i64, but its initializer is f64
+Global 'F' is d128, but its initializer is f64
+Global 'G' is Money, but its initializer is f64
+Global 'H' is f64, but its initializer is d128
+Global 'I' is i64, but its initializer is null
+Global 'J' is str, but its initializer is null
+Global 'L' is ptr, but its initializer is i64
+Global 'M' is P, but its initializer is i64
+Global 'N' is P, but its initializer is Q
+Global 'O' is i64, but its initializer is P
+!Global 'Z'

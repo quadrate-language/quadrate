@@ -1,0 +1,11 @@
+struct B<T> { v:T }
+
+struct Two<T, U> { v:T u:U }
+
+struct P { v:i64 }
+
+fn main() {
+	B<i64, i64> { v = 1 } <<v print nl
+	Two<i64> { v = 1 u = 2 } <<v print nl
+	P<i64> { v = 1 } <<v print nl
+}

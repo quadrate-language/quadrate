@@ -1,0 +1,3 @@
+use io
+
+fn mode( -- m:i64) { io::Read }

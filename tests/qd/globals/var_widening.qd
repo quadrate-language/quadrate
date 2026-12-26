@@ -1,0 +1,30 @@
+// An i64 initializer widens to the global's type, through an alias too
+type Money = d128
+type Ratio = f64
+type Name = str
+
+const Seven = 7
+
+var A:f64 = 1
+var B:f64 = 0x10
+var C:d128 = 7
+var D:d128 = Seven
+var E:d128 = -9223372036854775808
+var F:Money = 1.5d
+var G:Ratio = 1.5
+var H:Name = "x"
+var I:Money = 2
+
+fn main() {
+	A 0.5 + print nl
+	B print nl
+	C 0.5d + print nl
+	D print nl
+	E print nl
+	F print nl
+	G print nl
+	H print nl
+	I 0.5d + print nl
+	0.25d -> I
+	I print nl
+}

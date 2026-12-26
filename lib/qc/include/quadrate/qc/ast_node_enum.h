@@ -17,6 +17,10 @@ namespace Qd {
 			/// From after the name to the end of the value, when a comment is among them; else empty.
 			/// quadfmt writes it as it is, since the AST has no place for the comment.
 			std::string valueSource;
+			size_t line = 0;
+			size_t column = 0;
+			/// No explicit value, and the variant before it has the largest an i64 can hold
+			bool overflows = false;
 		};
 
 		AstNodeEnumDeclaration(const std::string& name, bool isPublic = false)
@@ -93,6 +97,16 @@ namespace Qd {
 		void addVariant(const std::string& name, int64_t value, const std::string& valueText,
 				const std::string& valueSource = std::string()) {
 			mVariants.push_back({name, value, true, valueText, valueSource});
+		}
+
+		/// Where the name of the variant last added is, counted as line() and column() are
+		void setLastVariantPosition(size_t line, size_t column) {
+			mVariants.back().line = line;
+			mVariants.back().column = column;
+		}
+
+		void setLastVariantOverflows() {
+			mVariants.back().overflows = true;
 		}
 
 		const std::vector<Variant>& variants() const {

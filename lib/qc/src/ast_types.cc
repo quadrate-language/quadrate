@@ -34,6 +34,7 @@ namespace Qd {
 		signature.reset();
 
 		int64_t nextValue = 0;
+		bool atMaximum = false; // the variant before has INT64_MAX, so there is no next value
 		size_t slashPos = SIZE_MAX;
 		size_t lastVariantLine = 0; // for deciding whether a comment trails a variant
 		bool recovering = false;	// after an error, until the next variant: one mistake is one error
@@ -66,6 +67,8 @@ namespace Qd {
 				const char* variantName = u8t_scanner_token_text(scanner, &n);
 				std::string variantNameStr(variantName);
 				lastVariantLine = currentScannerLine(scanner, src);
+				size_t nameLine, nameColumn;
+				tokenPosition(scanner, src, &nameLine, &nameColumn);
 
 				// Check for explicit value: Name = <integer>
 				bool hasExplicitValue = false;
@@ -119,8 +122,15 @@ namespace Qd {
 					enumDecl->addVariant(variantNameStr, nextValue, valueText, valueSource);
 				} else {
 					enumDecl->addVariant(variantNameStr, nextValue);
+					if (atMaximum) {
+						enumDecl->setLastVariantOverflows();
+					}
 				}
-				nextValue++;
+				enumDecl->setLastVariantPosition(nameLine, nameColumn);
+				atMaximum = nextValue == INT64_MAX;
+				if (!atMaximum) {
+					nextValue++;
+				}
 			} else if (!recovering) {
 				errorReporter->reportError(scanner, token == ',' ? "Commas are not used between enum variants. "
 																   "Use whitespace or newlines to separate them."

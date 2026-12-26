@@ -1,0 +1,3 @@
+enum io { Read = 77 }
+
+fn main() { mode print nl }

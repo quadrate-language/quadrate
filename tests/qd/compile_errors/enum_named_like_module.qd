@@ -1,0 +1,5 @@
+enum io { Read = 77 }
+
+use io
+
+fn main() { io::Read print nl }

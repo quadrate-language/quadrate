@@ -13,6 +13,7 @@
 #include <quadrate/qc/ast_node_array_literal.h>
 #include <quadrate/qc/ast_node_constant.h>
 #include <quadrate/qc/ast_node_defer.h>
+#include <quadrate/qc/ast_node_enum.h>
 #include <quadrate/qc/ast_node_field_access.h>
 #include <quadrate/qc/ast_node_field_set.h>
 #include <quadrate/qc/ast_node_for.h>
@@ -28,6 +29,7 @@
 #include <quadrate/qc/ast_node_parameter.h>
 #include <quadrate/qc/ast_node_scoped.h>
 #include <quadrate/qc/ast_node_struct.h>
+#include <quadrate/qc/ast_node_struct_construction.h>
 #include <quadrate/qc/ast_node_switch.h>
 #include <quadrate/qc/ast_node_test.h>
 #include <quadrate/qc/ast_node_use.h>
@@ -715,6 +717,12 @@ namespace Qd {
 		const auto savedLibraries = mImportedLibraries;
 		const auto savedLibraryFunctions = mImportedLibraryFunctions;
 		std::vector<std::string> scopedImports;
+		std::unordered_set<std::string> ownEnums; // checkEnum compares these with the imports
+		for (const auto* child : root->children()) {
+			if (child && child->type() == IAstNode::Type::ENUM_DECLARATION) {
+				ownEnums.insert(static_cast<const AstNodeEnumDeclaration*>(child)->name());
+			}
+		}
 		// The signature each imported function's name had before, if any
 		std::unordered_map<std::string, std::optional<FunctionSignature>> savedSignatures;
 
@@ -727,6 +735,11 @@ namespace Qd {
 				for (const std::string& n : {used, getPackageFromModuleName(used)}) {
 					if (mImportedModules.insert(n).second) {
 						scopedImports.push_back(n);
+						if (mDefinedEnums.count(n) && !ownEnums.count(n)) {
+							reportError(child, ("Module '" + n + "' conflicts with the enum '" + n +
+													   "' of another file: '" + n + "::' could mean either")
+													   .c_str());
+						}
 					}
 				}
 			} else if (child->type() == IAstNode::Type::IMPORT_STATEMENT) {
@@ -745,6 +758,7 @@ namespace Qd {
 		for (const std::string& n : scopedImports) {
 			mImportedModules.erase(n);
 		}
+		checkGlobalInitializers(root);
 		// The `import` blocks stay in scope: a call of an imported function is typed from them
 		typeCheckFunction(root);
 		warnUnusedLocals(root);
@@ -1169,7 +1183,48 @@ namespace Qd {
 				}
 			} else if ((givenArray || givenFn) && resolveTypeAliasChain(type) != "any") {
 				reportError(var, (prefix + ", which cannot hold " + (givenArray ? "an array" : "a function")).c_str());
+			} else if (var->hasExplicitType()) {
+				checkGlobalValue(var);
 			}
+		}
+	}
+
+	// A global that holds none of those starts with a value of its declared type. An i64 widens to an
+	// f64 or a d128, as an argument does; 0 is a null `ptr`.
+	void SemanticValidator::checkGlobalValue(AstNodeGlobalVar* var) {
+		const std::string type = resolveTypeAliasChain(var->typeName());
+		if (type == "any" || !isValidTypeName(type)) {
+			return; // Holds any value, or was reported where it was declared
+		}
+		const StackValueType expected = stringToStackValueType(type);
+		std::string given;
+		bool fits = false;
+		const IAstNode* init = var->initializerNode();
+		if (init && init->type() == IAstNode::Type::STRUCT_CONSTRUCTION) {
+			given = static_cast<const AstNodeStructConstruction*>(init)->structName();
+			const std::string wanted = canonicalStructName(typeBaseName(type));
+			const std::string made = canonicalStructName(given);
+			fits = made == wanted || structTypesMatch(made, wanted, mMergedModules);
+		} else if (var->sourceExpr() == "null") {
+			given = "null";
+			fits = expected == StackValueType::PTR;
+		} else {
+			const std::string value = var->value();
+			const StackValueType actual = getConstantType(value);
+			given = qdTypeName(actual, "", "ptr");
+			int64_t integer = 0;
+			if (actual != StackValueType::INT) {
+				fits = actual == expected;
+			} else if (expected == StackValueType::PTR) {
+				fits = type == "ptr" && parseIntegerLiteral(value, integer) && integer == 0;
+			} else {
+				fits = expected != StackValueType::STRING;
+			}
+		}
+		if (!fits) {
+			reportError(
+					var, ("Global '" + var->name() + "' is " + var->typeName() + ", but its initializer is " + given)
+								 .c_str());
 		}
 	}
 

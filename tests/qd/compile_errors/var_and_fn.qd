@@ -1,0 +1,5 @@
+var A = 1
+
+fn A() { }
+
+fn main() { }

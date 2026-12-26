@@ -262,6 +262,10 @@ namespace Qd {
 			return false;
 		}
 
+		if (conflictsWithGlobalVar(func, func->name(), "Function")) {
+			return false;
+		}
+
 		mDefinedFunctions.insert(func->name());
 		return true;
 	}
@@ -302,6 +306,10 @@ namespace Qd {
 			return false;
 		}
 
+		if (conflictsWithGlobalVar(constant, constant->name(), "Constant")) {
+			return false;
+		}
+
 		// A const is stored as written and every tier re-reads that text, so a literal
 		// that will not read has to be caught here: downstream it turns into a silent
 		// zero (or, before this check existed, an "Invalid integer constant" from the
@@ -316,6 +324,31 @@ namespace Qd {
 		return true;
 	}
 
+	// The other way round, a `var` after what it shares its name with, is collectGlobalVarDefinition's
+	bool SemanticValidator::conflictsWithGlobalVar(const IAstNode* node, const std::string& name, const char* kind) {
+		if (!mDefinedGlobalVars.count(name)) {
+			return false;
+		}
+		reportError(node, (std::string(kind) + " '" + name + "' conflicts with a var's name").c_str());
+		return true;
+	}
+
+	// Records where a `var` is declared; false, reported, when another one has its name. A file can be
+	// loaded twice, by a `use` and as a sibling, and the second copy of a declaration is no duplicate.
+	bool SemanticValidator::noteGlobalVar(const AstNodeGlobalVar* varNode) {
+		std::string file = mFilename ? mFilename : "";
+		std::error_code ec;
+		if (const auto canonical = std::filesystem::weakly_canonical(file, ec); !ec) {
+			file = canonical.string();
+		}
+		const auto [first, isNew] = mGlobalVarDeclarations.try_emplace(varNode->name(), file, varNode->parent());
+		if (isNew || (first->second.first == file && first->second.second != varNode->parent())) {
+			return true;
+		}
+		reportError(varNode, ("Duplicate var definition: '" + varNode->name() + "'").c_str());
+		return false;
+	}
+
 	// Module-level mutable `var`. Collected here so identifier resolution
 	// can accept both reads (`counter`) and writes (`-> counter`) without
 	// reporting "Undefined identifier".
@@ -326,8 +359,10 @@ namespace Qd {
 		if (!checkNotBuiltinName(varNode)) {
 			return false;
 		}
-		// Skip if already collected (the validator may run its collect pass
-		// twice on the same module — once pre-scan, once proper).
+		if (!noteGlobalVar(varNode)) {
+			return false;
+		}
+		// Another copy of this file is loaded already
 		if (mDefinedGlobalVars.count(varNode->name())) {
 			return false;
 		}
@@ -414,6 +449,10 @@ namespace Qd {
 		if (mDefinedConstants.find(structDecl->name()) != mDefinedConstants.end()) {
 			std::string errorMsg = "Struct '" + structDecl->name() + "' conflicts with constant name";
 			reportError(structDecl, errorMsg.c_str());
+			return false;
+		}
+
+		if (conflictsWithGlobalVar(structDecl, structDecl->name(), "Struct")) {
 			return false;
 		}
 
@@ -608,6 +647,9 @@ namespace Qd {
 		}
 
 		switch (node->type()) {
+		case IAstNode::Type::ENUM_DECLARATION:
+			checkEnum(static_cast<AstNodeEnumDeclaration*>(node));
+			return;
 		case IAstNode::Type::LOCAL:
 			// Insert all names (supports multiple assignment: -> a b c)
 			for (const std::string& name : static_cast<AstNodeLocal*>(node)->names()) {
@@ -850,6 +892,50 @@ namespace Qd {
 	}
 
 	// A switch needs at least one case and no case value twice
+	// An enum's variants, and its name against the others written before a `::` or a `{`. A function,
+	// constant or `var` may share the name: none of them stands where an enum's does.
+	void SemanticValidator::checkEnum(const AstNodeEnumDeclaration* enumDecl) {
+		const std::string& name = enumDecl->name();
+		if (mDefinedStructs.count(name)) {
+			reportError(enumDecl, ("Enum '" + name + "' conflicts with struct name").c_str());
+		}
+		if (mImportedModules.count(name) || mImportedLibraries.count(name)) {
+			reportError(enumDecl, ("Enum '" + name + "' conflicts with the imported module '" + name + "': '" + name +
+										  "::' could mean either")
+										  .c_str());
+		}
+		std::unordered_set<std::string> seen;
+		bool overflowed = false;
+		for (const auto& variant : enumDecl->variants()) {
+			AstNodeIdentifier position(variant.name);
+			position.setPosition(variant.line, variant.column);
+			if (!seen.insert(variant.name).second) {
+				reportError(&position, ("Duplicate variant '" + variant.name + "' in enum '" + name + "'").c_str());
+			}
+			if (variant.overflows && !overflowed) {
+				overflowed = true; // the ones after it have the same cause
+				reportError(&position, ("Enum variant '" + variant.name +
+											   "' has no value: the one before it has the largest an i64 can hold")
+											   .c_str());
+			}
+		}
+	}
+
+	// A `def` binds each input to its name, so of two with one name only the last could be read. A
+	// `_` is never read.
+	void SemanticValidator::checkDistinctInputs(const std::vector<std::unique_ptr<IAstNode>>& inputs,
+			const std::string& receiver, const std::string& declaration) {
+		std::unordered_set<std::string> seen{receiver};
+		for (const auto& input : inputs) {
+			const auto* param = static_cast<const AstNodeParameter*>(input.get());
+			if (param->hasName() && param->name() != "_" && !seen.insert(param->name()).second) {
+				reportError(param, ("Duplicate input '" + param->name() + "' in '" + declaration +
+										   "', which binds every input to its name")
+										   .c_str());
+			}
+		}
+	}
+
 	void SemanticValidator::checkSwitchCases(AstNodeSwitchStatement* switchStmt) {
 		if (switchStmt->cases().empty()) {
 			reportError(switchStmt, "Switch statement must have at least one case");
@@ -857,8 +943,15 @@ namespace Qd {
 
 		// Each value, and the label that first gave it
 		std::unordered_map<std::string, std::string> seenValues;
+		bool hasDefault = false;
 		for (const auto* caseNode : switchStmt->cases()) {
 			const IAstNode* label = caseNode->value();
+			if (caseNode->isDefault()) {
+				if (hasDefault) {
+					reportError(caseNode, "Duplicate default case '_' in switch statement");
+				}
+				hasDefault = true;
+			}
 			if (caseNode->isDefault() || !label) {
 				continue;
 			}
@@ -1121,6 +1214,23 @@ namespace Qd {
 		}
 
 		if (validStruct) {
+			std::unordered_set<std::string> given;
+			for (const auto& fieldInit : construct->fieldInits()) {
+				if (!given.insert(fieldInit.fieldName).second) {
+					reportError(construct, ("Field '" + fieldInit.fieldName +
+												   "' is given twice in struct construction '" + structName + "'")
+												   .c_str());
+				}
+			}
+			const AstNodeStructDeclaration* decl = findStructDeclaration(structName);
+			const size_t typeArgs = construct->typeArgs().size();
+			if (decl != nullptr && typeArgs > 0 && typeArgs != decl->typeParams().size()) {
+				const size_t takes = decl->typeParams().size();
+				reportError(construct, ("Struct '" + structName + "' takes " + std::to_string(takes) +
+											   " type argument" + (takes == 1 ? "" : "s") + ", but " +
+											   std::to_string(typeArgs) + (typeArgs == 1 ? " is" : " are") + " given")
+											   .c_str());
+			}
 			// Validate field initializer expressions
 			for (const auto& fieldInit : construct->fieldInits()) {
 				for (const auto& valueNode : fieldInit.valueNodes) {
@@ -1302,6 +1412,9 @@ namespace Qd {
 	// -> before use
 	void SemanticValidator::validateFunctionRefs(
 			AstNodeFunctionDeclaration* func, const std::unordered_set<std::string>& localVariables) {
+		if (!func->isStack()) {
+			checkDistinctInputs(func->inputParameters(), func->receiverName(), "def " + func->name());
+		}
 		std::unordered_set<std::string> funcLocalVariables = localVariables;
 		std::unordered_set<std::string> funcIterators; // Empty - no iterators in function scope by default
 
@@ -1339,6 +1452,9 @@ namespace Qd {
 	void SemanticValidator::validateAnonymousFunctionRefs(AstNodeAnonymousFunction* anonFunc,
 			const std::unordered_set<std::string>& localVariables,
 			const std::unordered_set<std::string>& iteratorNames) {
+		if (!anonFunc->isStack()) {
+			checkDistinctInputs(anonFunc->inputParameters(), "", "def");
+		}
 		// A new scope for the anonymous function, holding its own parameters
 		std::unordered_set<std::string> anonLocals = lambdaParameterNames(anonFunc);
 		std::unordered_set<std::string> anonIterators;

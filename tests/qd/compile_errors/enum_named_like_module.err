@@ -1,0 +1,1 @@
+enum_named_like_module.qd:1:6: error: Enum 'io' conflicts with the imported module 'io'

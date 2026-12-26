@@ -1,0 +1,11 @@
+struct P { x:i64 }
+
+def f(a:i64 a:i64 -- r:i64) { a }
+
+def (p:P) g(p:i64 -- r:i64) { 1 }
+
+fn h(a:i64 a:i64 -- a:i64) { + }
+
+def k(b:i64 -- b:i64) { b }
+
+fn main() { 2 3 f print nl 2 3 h k print nl }

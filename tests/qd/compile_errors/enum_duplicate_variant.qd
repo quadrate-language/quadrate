@@ -1,0 +1,3 @@
+enum E { A B A C = 1 }
+
+fn main() { E::A E::C + print nl }

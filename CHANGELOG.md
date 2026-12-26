@@ -202,6 +202,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A `var` is held to the type it declares.** `var A:i64 = "s"` stored 0, `var A:i64 = 1.5` stored 1 and `var A:str = 5` an empty string; each is now an error that names both types. An `i64` widens to an `f64` or a `d128`: `var A:d128 = 7` was 0, and so was `var A:f64 = 0x10`. A type alias for `f64`, `str` or `d128` works as the type.
+- **A second `var` of one name is an error**, across the files of a module or a program's directory too, and so is a constant, function or struct declared after a `var` of its name. The first one used to win.
+- **A second `else` on one `if` is an error.** It silently replaced the first.
+- **An `enum` rejects a repeated variant, an auto-incremented value past the largest `i64`, and the name of a struct or an imported module.** The last variant won, the value wrapped, and the enum hid the module.
+- **Things written twice are errors**: an input name in a `def`, the `_` case of a `switch`, a field in a struct literal, `inline`, and more or fewer type arguments than a struct declares, as in `B<i64, i64> { v = 1 }`. So is `use ""`.
 - **`%` on an f64, a string or a pointer is a compile error**, as it was on a `d128`. `1.5 2 %` compiled and stopped at run time with a type error. For two f64s the error points to `math::fmod`.
 - **`call` checks its arguments against the function value's parameters**, as a call by name does, and so does a combinator that calls one. `Other { v = 1 } &take_node call` and a raw `ptr` for a struct parameter compiled, and an i64 for a `str` crashed. An argument that converts now does: `3 &half call`, for a `half` that takes an f64, read the integer's bits as a float. `call` on a generic function value also gives its result the type the arguments fix, and `&f &g drop call` is checked as a call of `f`.
 - **A global of type `any` lost the type of what was stored in it.** After `"s" -> A`, `A print` showed an address, and an `f64` printed as its bits. The global now holds the value with its type and owns it, and its initializer may be a value of any type, an array or a function included.
