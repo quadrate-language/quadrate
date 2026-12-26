@@ -1,0 +1,2 @@
+switch_int_label_on_struct.qd:9:3:
+the case label is int but the value switched on is P

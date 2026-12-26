@@ -683,9 +683,17 @@ A default value MUST leave exactly one value, of a type its field accepts in a s
 
 #### 3.6.3 Switch Behavior
 
-In switch statements, `null` matches the `0` case. There is no special `null` case:
+A `null` label matches a null of any pointer kind: a `ptr`, a struct, an array or a function
+value. It does not match the integer `0`. A `0` label matches both, so a `switch` with a `null` and
+a `0` label has two cases for one value and MUST be rejected (§6.5):
 
 ```quadrate
+null switch {
+    null { "null" print nl }
+    _ { "other" print nl }
+}
+// Output: null
+
 null switch {
     0 { "null/zero" print nl }
     _ { "other" print nl }
@@ -1413,15 +1421,20 @@ Value switch {
 
 Cases can match:
 - Integer literals
+- Floating-point and `d128` literals
 - String literals
+- The predefined constants `true`, `false`, `Ok`, `Err` and `null` (§2.3.2)
 - Constants (including scoped: `module::Constant`)
 - Wildcard `_` for default
+
+An implementation MUST reject any other label, such as the name of a variable or a function.
 
 Each value MUST have at most one case, and there MUST be at most one `_`.
 
 A label matches only a value of its own type: there is no conversion between, say, `1` and `1.0`.
 An implementation MUST reject a label whose type differs from a switch value known to be an
-`i64`, `f64`, `d128` or `str`. On a value whose type is not known until run time, such as an
+`i64`, `f64`, `d128`, `str` or a pointer: a `ptr`, a struct, an array or a function value. A pointer
+accepts the label `null` and, as the exception, an integer label whose value is 0. On a value whose type is not known until run time, such as an
 `any`, a label does not match a value of another type, except that `0` matches `null` (§3.6.3).
 
 #### 6.5.1 Arm stack effects
@@ -2014,6 +2027,8 @@ P <<x            // unchanged
 
 Implementations MUST reject `clone` where the struct type is not known at the call site,
 including on a `ptr`: the type is what gives the size to allocate and the fields to retain.
+
+`clone` of a null, struct or array, MUST stop the program with a fatal error.
 
 `clone` on an array MUST produce a new array of the same element type and length, with the
 elements copied, and is shallow in the same way: a string, array or struct an element refers

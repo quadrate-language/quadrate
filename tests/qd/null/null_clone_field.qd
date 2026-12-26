@@ -1,0 +1,9 @@
+// A null field is cloned as any null struct is
+struct N {
+	v: i64
+	n: ?N
+}
+
+fn main() {
+	N { v = 1 n = null } <<n clone drop
+}

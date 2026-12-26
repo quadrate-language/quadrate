@@ -251,6 +251,18 @@ namespace Qd {
 		llvm::Value* slot = entryBuilder.CreateAlloca(ptrTy, nullptr, "clone_src");
 		builder->CreateCall(qdPopPFn, {ctx, slot});
 		llvm::Value* src = builder->CreateLoad(ptrTy, slot, "clone_src_ptr");
+
+		// A null is accepted where a struct is declared, and there is nothing to copy
+		llvm::BasicBlock* nullBB = llvm::BasicBlock::Create(*context, "clone_null", currentFn);
+		llvm::BasicBlock* okBB = llvm::BasicBlock::Create(*context, "clone_ok", currentFn);
+		builder->CreateCondBr(builder->CreateIsNull(src, "clone_is_null"), nullBB, okBB);
+		builder->SetInsertPoint(nullBB);
+		llvm::FunctionCallee raise = module->getOrInsertFunction(
+				"qd_fatal_raise", llvm::FunctionType::get(builder->getVoidTy(), {contextPtrTy, ptrTy, ptrTy}, true));
+		builder->CreateCall(raise, {ctx, getOrCreateGlobalString("clone"), getOrCreateGlobalString("Null struct")});
+		builder->CreateUnreachable();
+		builder->SetInsertPoint(okBB);
+
 		llvm::Value* copy = builder->CreateCall(cloner, {src}, "clone_result");
 		// The stack held a reference to the original and this consumed it, the same way
 		// printing a value does. Pushing a local retains it, so without this the original

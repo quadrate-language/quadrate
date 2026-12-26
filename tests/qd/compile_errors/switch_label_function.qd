@@ -1,0 +1,14 @@
+// Test: a label that names no constant is refused with its position
+var G = 1
+
+fn helper( -- n:i64) {
+	1
+}
+
+fn main() {
+	1 -> x
+	x switch {
+		helper { "a" print nl }
+		_ { "other" print nl }
+	}
+}

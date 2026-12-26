@@ -1,0 +1,9 @@
+// Cloning a null array stops the program too
+fn copy(a:[]i64 -- ) {
+	clone drop
+}
+
+fn main() {
+	"before" print nl
+	null copy
+}

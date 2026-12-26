@@ -203,6 +203,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`null` works as a `switch` label.** It matches a null of any pointer kind, and is a duplicate of a `0` label. It used to pass validation and fail with "LLVM generation failed". Any other label code generation cannot resolve, such as a variable or a function, is now an error with a position.
+- **A `switch` on a pointer rejects a label it can never match.** On a `ptr`, struct, array or function value only `null` and an integer label of value 0 are accepted; `P { x = 1 } switch { 1 { ... } _ { ... } }` compiled and always took `_`.
+- **`clone` of a null struct stops with `Fatal error in clone: Null struct`** and a stack trace, as a null array does. It was a segmentation fault.
 - **A type alias's declaration is checked.** An alias of a type that does not exist, or that led back to itself, stood for any type and so turned off checking where it was used. Both are errors, the second naming the chain, and so are a second alias of one name, an alias with a struct's name, and one that redefines a built-in type such as `bool`.
 - **`both` compiles a `fn { }` written right before it for each of the two values.** The body was checked on both and compiled once, as the second needs it: `3 4.0 fn { half } both`, for a `half` that takes an f64, read the 3's bits as a float, and a method call in the body called the second value's method on the first. A body that can be is compiled inline now, as for `bi_star`.
 - **A module's signature could not name a struct from a file of the module that loads later.** `fn boxed(p:Point)` in `a.qd` with `Point` in `b.qd` was "Invalid type 'Point'", and as an output the type was dropped without a word, so a later `<<v` could pick another struct's field. Files load in name order, and which file declares what no longer matters.

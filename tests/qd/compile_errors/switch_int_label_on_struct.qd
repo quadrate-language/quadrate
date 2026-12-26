@@ -1,0 +1,12 @@
+// Test: a struct can only match `null` or a 0
+struct P {
+	x: i64
+}
+
+fn main() {
+	P { x = 1 } switch {
+		0 { "null" print nl }
+		1 { "one" print nl }
+		_ { "other" print nl }
+	}
+}

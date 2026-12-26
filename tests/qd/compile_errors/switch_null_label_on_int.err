@@ -1,0 +1,2 @@
+switch_null_label_on_int.qd:4:3:
+the case label is ptr but the value switched on is int

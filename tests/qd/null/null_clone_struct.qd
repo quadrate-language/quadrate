@@ -1,0 +1,13 @@
+// Cloning a null struct stops the program, naming the null
+struct P {
+	x: i64
+}
+
+fn copy(p:P -- ) {
+	clone drop
+}
+
+fn main() {
+	"before" print nl
+	null copy
+}

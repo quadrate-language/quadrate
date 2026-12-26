@@ -1421,6 +1421,8 @@ namespace Qd {
 			return generateD128CaseMatch(text, scrutinee);
 		case AstNodeLiteral::LiteralType::STRING:
 			return generateStringCaseMatch(text, scrutinee);
+		case AstNodeLiteral::LiteralType::NULL_PTR:
+			return generateNullCaseMatch(scrutinee);
 		default:
 			return nullptr;
 		}
@@ -1472,6 +1474,18 @@ namespace Qd {
 			typeMatches = builder->CreateOr(typeMatches, generateSlotTypeMatch(2, scrutinee)); // QD_STACK_TYPE_PTR
 		}
 		return builder->CreateAnd(typeMatches, builder->CreateICmpEQ(value, labelValue), "case_match");
+	}
+
+	// A `null` label matches a null pointer of any kind, and not the integer 0
+	llvm::Value* LlvmGenerator::Impl::generateNullCaseMatch(const SwitchScrutinee& scrutinee) {
+		if (scrutinee.native) {
+			return builder->CreateICmpEQ(
+					scrutinee.native, llvm::Constant::getNullValue(scrutinee.native->getType()), "case_match");
+		}
+		auto* valuePtr = builder->CreateStructGEP(stackElementTy, scrutinee.slot, 0, "value_ptr");
+		auto* value = builder->CreateLoad(int64Ty, valuePtr, "switch_val");
+		return builder->CreateAnd(generateSlotTypeMatch(2, scrutinee), // QD_STACK_TYPE_PTR
+				builder->CreateICmpEQ(value, builder->getInt64(0)), "case_match");
 	}
 
 	llvm::Value* LlvmGenerator::Impl::generateFloatCaseMatch(double label, const SwitchScrutinee& scrutinee) {

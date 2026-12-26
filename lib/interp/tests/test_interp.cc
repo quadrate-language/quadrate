@@ -659,6 +659,8 @@ TEST(Switch) {
 	ASSERT(std::strcmp(top(emptied(interp), "0 switch { 0.0 { 10 } _ { 5 } }"), "5") == 0, "nor 0.0 match 0");
 
 	ASSERT(std::strcmp(top(emptied(interp), "null switch { 1 { 10 } 0 { 20 } _ { 5 } }"), "20") == 0, "0 matches null");
+	ASSERT(std::strcmp(top(emptied(interp), "null switch { null { 10 } _ { 5 } }"), "10") == 0, "so does null");
+	ASSERT(std::strcmp(top(emptied(interp), "0 switch { null { 10 } _ { 5 } }"), "5") == 0, "null does not match 0");
 
 	ASSERT(std::strcmp(top(emptied(interp), "3 switch { 1 { 10 } _ { 5 } } 100 +"), "105") == 0,
 			"execution resumes after the switch");

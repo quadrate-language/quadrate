@@ -568,6 +568,7 @@ namespace Qd {
 				std::unordered_map<std::string, StackValueType>& localVariables,
 				std::vector<std::string>& structTypeStack);
 		StackValueType caseLabelType(IAstNode* label) const;
+		bool isZeroLabel(const IAstNode* label) const;
 		void typeCheckSwitch(IAstNode* child, std::vector<StackValueType>& typeStack,
 				std::unordered_map<std::string, StackValueType>& localVariables,
 				std::vector<std::string>& structTypeStack);

@@ -1,0 +1,7 @@
+// Test: a `null` label can never match an i64
+fn main() {
+	1 switch {
+		null { "n" print nl }
+		_ { "other" print nl }
+	}
+}

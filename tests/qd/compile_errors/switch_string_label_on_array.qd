@@ -1,0 +1,8 @@
+// Test: an array can only match `null` or a 0
+fn main() {
+	[1 2] switch {
+		null { "null" print nl }
+		"a" { "a" print nl }
+		_ { "other" print nl }
+	}
+}

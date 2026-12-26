@@ -740,6 +740,7 @@ namespace Qd {
 		llvm::Value* generateNamedConstantMatch(const std::string& name, const SwitchScrutinee& scrutinee);
 		llvm::Value* generateSlotTypeMatch(uint32_t type, const SwitchScrutinee& scrutinee);
 		llvm::Value* generateIntCaseMatch(int64_t label, const SwitchScrutinee& scrutinee);
+		llvm::Value* generateNullCaseMatch(const SwitchScrutinee& scrutinee);
 		llvm::Value* generateFloatCaseMatch(double label, const SwitchScrutinee& scrutinee);
 		llvm::Value* generateD128CaseMatch(const std::string& text, const SwitchScrutinee& scrutinee);
 		llvm::Value* generateStringCaseMatch(const std::string& literal, const SwitchScrutinee& scrutinee);

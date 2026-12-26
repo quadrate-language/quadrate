@@ -1,0 +1,2 @@
+switch_string_label_on_array.qd:5:3:
+the case label is string but the value switched on is []i64

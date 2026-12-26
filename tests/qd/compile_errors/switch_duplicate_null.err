@@ -1,0 +1,2 @@
+Duplicate case value 'null:0' in switch statement: it equals the earlier 'int:0'
+!LLVM generation failed

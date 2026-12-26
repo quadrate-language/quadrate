@@ -3023,6 +3023,18 @@ namespace Qd {
 		return StackValueType::UNKNOWN;
 	}
 
+	// Whether a case label is an integer 0, by whatever name: it matches a null as well
+	bool SemanticValidator::isZeroLabel(const IAstNode* label) const {
+		if (label->type() == IAstNode::Type::LITERAL) {
+			const auto* lit = static_cast<const AstNodeLiteral*>(label);
+			return lit->literalType() == AstNodeLiteral::LiteralType::BOOL
+						   ? predefinedConstantValue(lit->value()) == 0
+						   : caseValueKey(lit->value()) == caseValueKey("0");
+		}
+		const std::string* value = findLabelConstant(label);
+		return value && caseValueKey(*value) == caseValueKey("0");
+	}
+
 	void SemanticValidator::typeCheckSwitch(IAstNode* child, std::vector<StackValueType>& typeStack,
 			std::unordered_map<std::string, StackValueType>& localVariables,
 			std::vector<std::string>& structTypeStack) {
@@ -3035,7 +3047,11 @@ namespace Qd {
 		// Pop the switch value
 		const StackValueType scrutineeType = typeStack.back();
 		typeStack.pop_back();
+		std::string scrutineeName = stackValueTypeToString(scrutineeType);
 		if (!structTypeStack.empty()) {
+			if (scrutineeType == StackValueType::PTR && !structTypeStack.back().empty()) {
+				scrutineeName = structTypeStack.back();
+			}
 			structTypeStack.pop_back();
 		}
 
@@ -3045,27 +3061,39 @@ namespace Qd {
 
 		// A label matches only a value of its own type. One of another type could never be
 		// taken -- 1.5 and 1.5d are different numbers -- and the program would say nothing
-		// about it.
-		const bool concreteScrutinee = scrutineeType == StackValueType::INT || scrutineeType == StackValueType::FLOAT ||
-									   scrutineeType == StackValueType::D128 || scrutineeType == StackValueType::STRING;
+		// about it. The exception is a 0, which matches a null.
+		auto isConcrete = [](StackValueType type) {
+			return type == StackValueType::INT || type == StackValueType::FLOAT || type == StackValueType::D128 ||
+				   type == StackValueType::STRING || type == StackValueType::PTR;
+		};
 		for (const auto* caseNode : cases) {
-			if (!concreteScrutinee || caseNode->isDefault() || caseNode->value() == nullptr) {
+			IAstNode* label = caseNode->value();
+			if (caseNode->isDefault() || label == nullptr) {
 				continue;
 			}
-			IAstNode* label = caseNode->value();
+			if (label->type() != IAstNode::Type::LITERAL && !findLabelConstant(label)) {
+				// A name nothing defines was reported when it was looked up
+				if (!mUndefinedNodes.count(label)) {
+					reportError(label, "A case label must be a literal, a constant or an enum variant");
+				}
+				continue;
+			}
 			const StackValueType labelType = caseLabelType(label);
-			const bool concreteLabel = labelType == StackValueType::INT || labelType == StackValueType::FLOAT ||
-									   labelType == StackValueType::D128 || labelType == StackValueType::STRING;
-			if (!concreteLabel || labelType == scrutineeType) {
+			if (!isConcrete(scrutineeType) || !isConcrete(labelType) || labelType == scrutineeType ||
+					(scrutineeType == StackValueType::PTR && isZeroLabel(label))) {
 				continue;
 			}
 			const std::string labelName = stackValueTypeToString(labelType);
-			const std::string valueName = stackValueTypeToString(scrutineeType);
 			const std::string msg = "Type error in 'switch': the case label is " + labelName +
-									" but the value switched on is " + valueName;
-			const std::string hint = scrutineeType == StackValueType::D128
-											 ? "write the label as a d128: '1.5d'"
-											 : "a label of type " + labelName + " matches only a value of that type";
+									" but the value switched on is " + scrutineeName;
+			std::string hint = "a label of type " + labelName + " matches only a value of that type";
+			if (scrutineeType == StackValueType::PTR) {
+				hint = "the only labels a pointer can match are 'null' and '0'";
+			} else if (labelType == StackValueType::PTR) {
+				hint = "'null' matches only a null pointer";
+			} else if (scrutineeType == StackValueType::D128) {
+				hint = "write the label as a d128: '1.5d'";
+			}
 			reportErrorWithHint(label, msg.c_str(), hint.c_str());
 		}
 

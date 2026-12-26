@@ -1425,6 +1425,9 @@ namespace {
 			return held != nullptr && Qd::decodeStringLiteral(text) == held;
 		}
 
+		case Qd::AstNodeLiteral::LiteralType::NULL_PTR:
+			return subject.type == QD_STACK_TYPE_PTR && subject.value.p == nullptr;
+
 		default:
 			resolved = false;
 			return false;

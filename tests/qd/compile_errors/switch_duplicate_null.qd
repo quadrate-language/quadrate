@@ -1,0 +1,8 @@
+// Test: a 0 label matches a null, so `null` and `0` are two cases for one value
+fn main() {
+	null switch {
+		0 { "a" print nl }
+		null { "b" print nl }
+		_ { }
+	}
+}

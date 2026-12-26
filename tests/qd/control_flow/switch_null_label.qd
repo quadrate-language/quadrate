@@ -1,0 +1,108 @@
+// A `null` label matches a null of any pointer kind, and nothing else
+struct P {
+	x: i64
+}
+
+struct N {
+	v: i64
+	n: ?N
+}
+
+const None = 0
+
+fn of_struct(p:P -- ) {
+	switch {
+		null { "null" }
+		_ { "other" }
+	}
+	print nl
+}
+
+fn of_array(a:[]i64 -- ) {
+	switch {
+		null { "null" }
+		_ { "other" }
+	}
+	print nl
+}
+
+fn of_ptr(p:ptr -- ) {
+	switch {
+		null { "null" }
+		_ { "other" }
+	}
+	print nl
+}
+
+fn of_function(f:fn(i64 -- i64) -- ) {
+	switch {
+		null { "null" }
+		_ { "other" }
+	}
+	print nl
+}
+
+fn of_any(a:any -- ) {
+	switch {
+		1 { "one" }
+		"s" { "str" }
+		null { "null" }
+		_ { "other" }
+	}
+	print nl
+}
+
+// An integer label of value 0 matches a null too, whatever it is called
+fn by_zero(p:P -- ) {
+	dup switch {
+		0 { "0 " }
+		_ { "other " }
+	}
+	print
+	dup switch {
+		None { "None " }
+		_ { "other " }
+	}
+	print
+	switch {
+		Ok { "Ok" }
+		_ { "other" }
+	}
+	print nl
+}
+
+fn double(x:i64 -- y:i64) {
+	2 *
+}
+
+fn main() {
+	null switch {
+		null { "null" }
+		_ { "other" }
+	}
+	print nl
+
+	null of_struct
+	P { x = 1 } of_struct
+	null of_array
+	[1 2] of_array
+	null of_ptr
+	[1]fn(i64 -- i64) 0 nth of_function
+	&double of_function
+
+	null of_any
+	0 of_any
+	1 of_any
+	"s" of_any
+	0.0 of_any
+	P { x = 1 } of_any
+
+	null by_zero
+	P { x = 1 } by_zero
+
+	N { v = 1 n = null } <<n switch {
+		null { "end" }
+		_ { "more" }
+	}
+	print nl
+}

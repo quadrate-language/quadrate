@@ -961,7 +961,7 @@ namespace Qd {
 				if (lit->literalType() == AstNodeLiteral::LiteralType::BOOL) {
 					key = caseValueKey(std::to_string(predefinedConstantValue(lit->value())));
 				} else if (lit->literalType() == AstNodeLiteral::LiteralType::NULL_PTR) {
-					key = written;
+					key = caseValueKey("0"); // a 0 label matches a null too
 				} else {
 					key = caseValueKey(lit->value());
 				}
