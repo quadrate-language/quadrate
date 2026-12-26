@@ -1182,6 +1182,63 @@ TEST(RecoveryRestoresCallDepth) {
 	qd_free_context(ctx);
 }
 
+// Runs print(ctx) with stderr going to a file, and returns what it wrote
+static void capture_stderr(void (*print)(qd_context*), qd_context* ctx, char* out, size_t size) {
+	out[0] = '\0';
+	FILE* file = tmpfile();
+	if (file == NULL) {
+		return;
+	}
+	fflush(stderr);
+	int saved = dup(STDERR_FILENO);
+	dup2(fileno(file), STDERR_FILENO);
+	print(ctx);
+	fflush(stderr);
+	dup2(saved, STDERR_FILENO);
+	close(saved);
+	rewind(file);
+	out[fread(out, 1, size - 1, file)] = '\0';
+	fclose(file);
+}
+
+static void print_failed_here(qd_context* ctx) {
+	qd_print_error_msg(ctx, "here");
+}
+
+// Calls past the recorded maximum are counted, so that returning from them leaves the callers
+TEST(CallStackSurvivesDeepRecursion) {
+	static char out[65536];
+	const size_t deep = QD_MAX_CALL_STACK_DEPTH + 100;
+	qd_context* ctx = qd_create_context(64);
+	qd_push_call(ctx, "main", "main.qd", 1);
+	for (size_t i = 0; i < deep; i++) {
+		qd_push_call(ctx, "recurse", "main.qd", 2);
+	}
+
+	// 1 + 356 calls, of which 256 are recorded
+	capture_stderr(qd_print_stack_trace, ctx, out, sizeof(out));
+	ASSERT(strstr(out, "\t... 101 deeper calls not recorded\n\t101: recurse(main.qd:2)\n") != NULL,
+			"the trace says what it leaves out");
+	ASSERT(strstr(out, "\t356: main(main.qd:1)\n") != NULL, "the trace reaches main");
+	capture_stderr(print_failed_here, ctx, out, sizeof(out));
+	ASSERT(strstr(out, "recurse -> ... 101 more -> here failed\n") != NULL, "so does the error chain");
+
+	qd_context* clone = qd_clone_context(ctx);
+	ASSERT(clone != NULL, "a context with a deep call stack can be cloned");
+
+	for (size_t i = 0; i < deep; i++) {
+		qd_pop_call(ctx);
+		qd_pop_call(clone);
+	}
+	capture_stderr(qd_print_stack_trace, ctx, out, sizeof(out));
+	ASSERT_STR_EQ("\nStack trace:\n\t0: main(main.qd:1)\n", out, "main is still on the call stack");
+	capture_stderr(qd_print_stack_trace, clone, out, sizeof(out));
+	ASSERT_STR_EQ("\nStack trace:\n\t0: main(main.qd:1)\n", out, "and on the clone's");
+
+	qd_free_context(clone);
+	qd_free_context(ctx);
+}
+
 TEST(CallNullFunctionValue) {
 	qd_context* ctx = qd_create_context(64);
 	qd_push_p(ctx, NULL);

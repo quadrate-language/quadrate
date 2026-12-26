@@ -1225,6 +1225,11 @@ void qd_free_context(qd_context* ctx) {
 	free(ctx);
 }
 
+// How many frames the call stack arrays hold; call_stack_depth counts past their end
+static size_t recorded_calls(const qd_context* ctx) {
+	return ctx->call_stack_depth < QD_MAX_CALL_STACK_DEPTH ? ctx->call_stack_depth : QD_MAX_CALL_STACK_DEPTH;
+}
+
 qd_context* qd_clone_context(const qd_context* src) {
 	if (src == NULL) {
 		return NULL;
@@ -1283,7 +1288,8 @@ qd_context* qd_clone_context(const qd_context* src) {
 
 	/* Copy call stack */
 	ctx->call_stack_depth = src->call_stack_depth;
-	for (size_t i = 0; i < src->call_stack_depth; i++) {
+	const size_t recorded = recorded_calls(src);
+	for (size_t i = 0; i < recorded; i++) {
 		ctx->call_stack[i] = src->call_stack[i];
 		ctx->call_stack_files[i] = src->call_stack_files[i];
 		ctx->call_stack_lines[i] = src->call_stack_lines[i];
@@ -1298,8 +1304,9 @@ void qd_push_call(qd_context* ctx, const char* func_name, const char* file, size
 		ctx->call_stack[ctx->call_stack_depth] = func_name;
 		ctx->call_stack_files[ctx->call_stack_depth] = file;
 		ctx->call_stack_lines[ctx->call_stack_depth] = line;
-		ctx->call_stack_depth++;
 	}
+	// Counted even when there is no room to record it, so that its pop is matched
+	ctx->call_stack_depth++;
 }
 
 void qd_pop_call(qd_context* ctx) {
@@ -1377,7 +1384,11 @@ void qd_print_stack_trace(qd_context* ctx) {
 		return;
 	}
 	fprintf(stderr, "\n%sStack trace:%s\n", color_start, color_end);
-	for (size_t i = ctx->call_stack_depth; i > 0; i--) {
+	const size_t recorded = recorded_calls(ctx);
+	if (ctx->call_stack_depth > recorded) {
+		fprintf(stderr, "\t... %zu deeper calls not recorded\n", ctx->call_stack_depth - recorded);
+	}
+	for (size_t i = recorded; i > 0; i--) {
 		size_t idx = i - 1;
 		size_t frame_num = ctx->call_stack_depth - i;
 		const char* func_name = ctx->call_stack[idx];
@@ -1404,18 +1415,20 @@ void qd_print_error_msg(qd_context* ctx, const char* func_name) {
 	fprintf(stderr, "%sFatal error:%s ", color_red, color_reset);
 
 	// Build error chain from call stack (bottom to top, i.e., main -> ... -> current)
-	if (ctx->call_stack_depth > 0) {
-		for (size_t i = 0; i < ctx->call_stack_depth; i++) {
-			const char* name = ctx->call_stack[i];
-			// Extract just the function name (after :: if present)
-			const char* short_name = strrchr(name, ':');
-			if (short_name && short_name > name && *(short_name - 1) == ':') {
-				short_name++; // Skip past ::
-			} else {
-				short_name = name;
-			}
-			fprintf(stderr, "%s%s%s -> ", color_dim, short_name, color_reset);
+	const size_t recorded = recorded_calls(ctx);
+	for (size_t i = 0; i < recorded; i++) {
+		const char* name = ctx->call_stack[i];
+		// Extract just the function name (after :: if present)
+		const char* short_name = strrchr(name, ':');
+		if (short_name && short_name > name && *(short_name - 1) == ':') {
+			short_name++; // Skip past ::
+		} else {
+			short_name = name;
 		}
+		fprintf(stderr, "%s%s%s -> ", color_dim, short_name, color_reset);
+	}
+	if (ctx->call_stack_depth > recorded) {
+		fprintf(stderr, "%s... %zu more%s -> ", color_dim, ctx->call_stack_depth - recorded, color_reset);
 	}
 
 	// Print the failing function name

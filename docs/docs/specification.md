@@ -2652,7 +2652,7 @@ typedef struct {
     const char* call_stack[256];
     const char* call_stack_files[256];
     size_t call_stack_lines[256];
-    size_t call_stack_depth;
+    size_t call_stack_depth;   // May exceed 256; only the outermost 256 are recorded
 } qd_context;
 ```
 

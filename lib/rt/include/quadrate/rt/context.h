@@ -71,7 +71,8 @@ typedef struct {
 	const char* call_stack[QD_MAX_CALL_STACK_DEPTH];
 	const char* call_stack_files[QD_MAX_CALL_STACK_DEPTH]; ///< Source files
 	size_t call_stack_lines[QD_MAX_CALL_STACK_DEPTH];	   ///< Line numbers
-	size_t call_stack_depth;							   ///< Current depth of the call stack
+	/// Current depth. Counts past QD_MAX_CALL_STACK_DEPTH; only the outermost calls are recorded
+	size_t call_stack_depth;
 
 	void* userdata; ///< User-defined data pointer for embedders
 
