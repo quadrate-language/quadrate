@@ -1,0 +1,11 @@
+// Test: a bound the checker does not know the type of is checked at run time
+def up_to(n:any -- ) {
+	0 n 1 for i {
+		i print nl
+	}
+}
+
+fn main() {
+	2 up_to
+	"a" up_to
+}

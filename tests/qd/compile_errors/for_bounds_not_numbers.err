@@ -1,0 +1,7 @@
+Type error in 'for': the start must be an i64 or an f64, got str
+Type error in 'for': the end must be an i64 or an f64, got P
+Type error in 'for': the step must be an i64 or an f64, got str
+Type error in 'for': the end must be an i64 or an f64, got []i64
+Type error in 'for': the end must be an i64 or an f64, got ptr
+Type error in 'for': the start must be an i64 or an f64, got d128
+Type error in 'for': the step must be an i64 or an f64, got d128

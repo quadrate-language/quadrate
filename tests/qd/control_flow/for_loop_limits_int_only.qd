@@ -1,0 +1,11 @@
+// Test: the same in a `main` of integers only, which has a path of its own
+fn main() {
+	9223372036854775805 9223372036854775807 5 for i {
+		i print nl
+	}
+	5 -> by
+	9223372036854775800 9223372036854775807 by for i {
+		i print nl
+	}
+	0 print nl
+}

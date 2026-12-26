@@ -1,0 +1,6 @@
+// Test: a step of 0 never reaches the end; a literal one is known now
+fn main() {
+	0 3 0 for i {
+		i print nl
+	}
+}

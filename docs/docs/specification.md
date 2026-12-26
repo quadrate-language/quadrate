@@ -1197,6 +1197,22 @@ The iterator MUST start at `start` and advance by `step`, and `end` is exclusive
 while the iterator is below `end` for a positive step, and above it for a negative one. `0 10 1
 for` runs for 0 through 9, and `10 7 -1 for` for 10, 9 and 8.
 
+The three bounds MUST each be an `i64` or an `f64`. An implementation MUST reject fewer than three
+values, and a bound of any other type (`str`, `ptr`, `d128`, a struct, an array), at compile time.
+A bound whose type is not known until run time, such as an `any` or a type parameter's, MUST be
+checked then, and be a fatal error if it is not a number.
+
+- When all three are `i64`, the iterator is an `i64`. A next value beyond the range of an `i64` is
+  beyond `end` too, so it MUST end the loop rather than wrap around: `9223372036854775805
+  9223372036854775807 5 for` runs once.
+- When any of them is an `f64`, the other two are converted to `f64` and the iterator is an `f64`:
+  `0 2 0.5 for` runs for 0.0, 0.5, 1.0 and 1.5. Each value is the one before plus `step`, rounded as
+  any `f64` sum, so a step too small to change the iterator repeats it without end.
+
+A `step` of 0, or 0.0, would never reach `end`. It MUST be a fatal error when the loop is entered,
+even if the range is empty, and an implementation MUST reject a literal 0 at compile time. Use
+`loop` (§6.3) to repeat without an end.
+
 The iterator is scoped to the body. There it MUST take precedence over a variable of the same name
 declared outside the loop, which the loop leaves unchanged.
 

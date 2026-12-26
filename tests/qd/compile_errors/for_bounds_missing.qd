@@ -1,0 +1,6 @@
+// Test: `for` needs a start, an end and a step. Two compiled, and crashed at run time.
+fn main() {
+	0 3 for i {
+		i print nl
+	}
+}

@@ -1,5 +1,7 @@
 #include "generator_impl.h"
 
+#include <optional>
+
 namespace Qd {
 
 	// The arms share the stack from before the branch as a prefix, so they line up from the
@@ -247,7 +249,8 @@ namespace Qd {
 	}
 
 	void LlvmGenerator::Impl::generateFor(AstNodeForStatement* forStmt, llvm::Value* ctx) {
-		const ForBounds bounds = popForBounds(ctx);
+		const ForBounds bounds = popForBounds(forStmt, ctx);
+		emitStepZeroCheck(bounds, ctx);
 		if (useCompileTimeStack) {
 			generateForNative(forStmt, bounds, ctx);
 		} else {
@@ -255,7 +258,70 @@ namespace Qd {
 		}
 	}
 
-	LlvmGenerator::Impl::ForBounds LlvmGenerator::Impl::popForBounds(llvm::Value* ctx) {
+	// The step of a `for` when it is an integer literal: the node right before the loop
+	static std::optional<int64_t> literalStep(const AstNodeForStatement* forStmt) {
+		const IAstNode* block = forStmt->parent();
+		if (block == nullptr) {
+			return std::nullopt;
+		}
+		const IAstNode* previous = nullptr;
+		for (size_t i = 0; i < block->childCount(); i++) {
+			const IAstNode* child = block->child(i);
+			if (child != forStmt) {
+				previous = child;
+				continue;
+			}
+			if (previous == nullptr || previous->type() != IAstNode::Type::LITERAL) {
+				return std::nullopt;
+			}
+			const auto* literal = static_cast<const AstNodeLiteral*>(previous);
+			int64_t value = 0;
+			if (literal->literalType() != AstNodeLiteral::LiteralType::INTEGER ||
+					!parseIntegerLiteral(literal->value(), value)) {
+				return std::nullopt;
+			}
+			return value;
+		}
+		return std::nullopt;
+	}
+
+	// A step of 0 would never reach the end, so it is a fatal error, whatever the range
+	void LlvmGenerator::Impl::emitStepZeroCheck(const ForBounds& bounds, llvm::Value* ctx) {
+		llvm::Value* isZero;
+		if (bounds.step->getType()->isDoubleTy()) {
+			isZero = builder->CreateFCmpOEQ(bounds.step, zeroOf(builder->getDoubleTy()), "step_is_zero");
+		} else {
+			isZero = builder->CreateICmpEQ(bounds.step, builder->getInt64(0), "step_is_zero");
+		}
+		if (bounds.isFloatLoop != nullptr) {
+			llvm::Value* isZeroFloat =
+					builder->CreateFCmpOEQ(bounds.stepFloat, zeroOf(builder->getDoubleTy()), "step_is_zero_f");
+			isZero = builder->CreateSelect(bounds.isFloatLoop, isZeroFloat, isZero, "step_is_zero_sel");
+		}
+		if (auto* known = llvm::dyn_cast<llvm::ConstantInt>(isZero); known != nullptr && known->isZero()) {
+			return;
+		}
+		llvm::Function* currentFn = builder->GetInsertBlock()->getParent();
+		llvm::BasicBlock* zeroBB = llvm::BasicBlock::Create(*context, "for.stepzero", currentFn);
+		llvm::BasicBlock* okBB = llvm::BasicBlock::Create(*context, "for.stepok", currentFn);
+		builder->CreateCondBr(isZero, zeroBB, okBB);
+		builder->SetInsertPoint(zeroBB);
+		emitFatalError(ctx, "Fatal error in for: The step is 0, so the loop would never end\n");
+		builder->SetInsertPoint(okBB);
+	}
+
+	LlvmGenerator::Impl::ForStep LlvmGenerator::Impl::advanceIterator(llvm::Value* iterator, llvm::Value* step) {
+		// The body ran with the iterator short of the end, so there is room for one more
+		if (auto* known = llvm::dyn_cast<llvm::ConstantInt>(step);
+				known != nullptr && (known->isOne() || known->isMinusOne())) {
+			return {builder->CreateAdd(iterator, step, "next_i"), nullptr};
+		}
+		llvm::Value* sum = builder->CreateBinaryIntrinsic(llvm::Intrinsic::sadd_with_overflow, iterator, step);
+		return {builder->CreateExtractValue(sum, 0, "next_i"), builder->CreateExtractValue(sum, 1, "next_overflows")};
+	}
+
+	LlvmGenerator::Impl::ForBounds LlvmGenerator::Impl::popForBounds(
+			const AstNodeForStatement* forStmt, llvm::Value* ctx) {
 		ForBounds bounds;
 
 		// Compile-time stack path: pop start/end/step from compile-time stack
@@ -266,6 +332,13 @@ namespace Qd {
 			compileTimeStack.pop_back();
 			bounds.start = compileTimeStack.back();
 			compileTimeStack.pop_back();
+			// One float makes the loop a float one
+			if (bounds.start->getType()->isDoubleTy() || bounds.end->getType()->isDoubleTy() ||
+					bounds.step->getType()->isDoubleTy()) {
+				bounds.start = asNativeType(bounds.start, NativeParamType::F64);
+				bounds.end = asNativeType(bounds.end, NativeParamType::F64);
+				bounds.step = asNativeType(bounds.step, NativeParamType::F64);
+			}
 		} else if (currentFunctionIsIntegerOnly) {
 			// Fast path for integer-only functions: inline pops, no type checking
 			// Pop start, end, step directly as integers (in reverse order: step, end, start)
@@ -273,77 +346,71 @@ namespace Qd {
 			bounds.end = generateInlinePopInt(ctx);
 			bounds.start = generateInlinePopInt(ctx);
 		} else {
-			// Pop start, end, step from stack (in reverse order: step, end, start)
-			auto stackFieldPtr = builder->CreateStructGEP(llvm::StructType::get(*context,
-																  {
-																		  ptrTy,   // qd_stack* st
-																		  int64Ty, // int64_t error_code
-																		  ptrTy,   // char* error_msg
-																		  int32Ty, // int argc
-																		  ptrTy,   // char** argv
-																		  ptrTy	   // char* program_name
-																  }),
-					ctx, 0, "st_ptr");
-			auto stack = builder->CreateLoad(ptrTy, stackFieldPtr, "st");
+			auto sa = getStackAccess(ctx);
+			llvm::Function* currentFn = builder->GetInsertBlock()->getParent();
+			auto require = [&](llvm::Value* holds, const std::string& name, const char* message) {
+				llvm::BasicBlock* failedBB = llvm::BasicBlock::Create(*context, "for." + name, currentFn);
+				llvm::BasicBlock* okBB = llvm::BasicBlock::Create(*context, "for." + name + ".ok", currentFn);
+				builder->CreateCondBr(holds, okBB, failedBB);
+				builder->SetInsertPoint(failedBB);
+				emitFatalError(ctx, message);
+				builder->SetInsertPoint(okBB);
+			};
+			require(builder->CreateICmpUGE(sa.size, builder->getInt64(3), "has_bounds"), "underflow",
+					"Fatal error in for: Stack underflow (requires a start, an end and a step)\n");
 
-			// Create allocas in entry block to avoid stack growth in nested loops
-			llvm::BasicBlock& entryBlock = builder->GetInsertBlock()->getParent()->getEntryBlock();
-			llvm::IRBuilder<> entryBuilder(&entryBlock, entryBlock.getFirstInsertionPt());
-			auto stepElemPtr = entryBuilder.CreateAlloca(stackElementTy, nullptr, "step_elem");
-			auto endElemPtr = entryBuilder.CreateAlloca(stackElementTy, nullptr, "end_elem");
-			auto startElemPtr = entryBuilder.CreateAlloca(stackElementTy, nullptr, "start_elem");
-
-			builder->CreateCall(stackPopFn, {stack, stepElemPtr});
-			builder->CreateCall(stackPopFn, {stack, endElemPtr});
-			builder->CreateCall(stackPopFn, {stack, startElemPtr});
-
-			// Extract values (stackElementTy layout: { i64 value, i32 type, i1 is_error_tainted })
-			// The i64 field is a union that holds either int or float bits
-			// Type field: 0=INT, 1=FLOAT, 2=PTR, 3=STR
-			//
-			// Each bound is read in both domains, since only the element's own
-			// type tag says which one holds the value. Converting all three the
-			// way the *start* is tagged, as this did, reads an integer end or
-			// step as a double's bits and vice versa.
+			// Slot layout: { value, i32 type, i8 tainted, i8 ptr_kind }, the value being the bits of
+			// an int or a double as the type says: 0=INT, 1=FLOAT
 			struct Bound {
-				llvm::Value* asInt;
-				llvm::Value* asFloat;
-				llvm::Value* isFloat;
+				llvm::Value* bits;
+				llvm::Value* type;
 			};
 
-			auto readBound = [&](llvm::Value* elemPtr, const std::string& name) {
-				llvm::Value* typePtr = builder->CreateStructGEP(stackElementTy, elemPtr, 1, name + "_type_ptr");
-				llvm::Value* type = builder->CreateLoad(int32Ty, typePtr, name + "_type");
-
-				llvm::Value* valuePtr = builder->CreateStructGEP(stackElementTy, elemPtr, 0, name + "_value_ptr");
-				llvm::Value* bits = builder->CreateLoad(int64Ty, valuePtr, name + "_bits");
-
-				Bound bound;
-				bound.isFloat = builder->CreateICmpEQ(type, builder->getInt32(1), name + "_is_float");
-
-				llvm::Value* bitsAsFloat = builder->CreateBitCast(bits, builder->getDoubleTy(), name + "_as_float");
-				bound.asInt = builder->CreateSelect(
-						bound.isFloat, builder->CreateFPToSI(bitsAsFloat, int64Ty, name + "_float_to_int"), bits, name);
-				bound.asFloat = builder->CreateSelect(bound.isFloat, bitsAsFloat,
-						builder->CreateSIToFP(bits, builder->getDoubleTy(), name + "_int_to_float"), name + "_f");
-				return bound;
+			auto readBound = [&](uint64_t fromTop, const std::string& name) {
+				llvm::Value* index = builder->CreateSub(sa.size, builder->getInt64(fromTop), name + "_idx");
+				llvm::Value* slot = builder->CreateGEP(stackElementTy, sa.data, index, name + "_slot");
+				llvm::Value* valuePtr = builder->CreateStructGEP(stackElementTy, slot, 0, name + "_value_ptr");
+				llvm::Value* typePtr = builder->CreateStructGEP(stackElementTy, slot, 1, name + "_type_ptr");
+				return Bound{builder->CreateLoad(int64Ty, valuePtr, name + "_bits"),
+						builder->CreateLoad(int32Ty, typePtr, name + "_type")};
 			};
+			const Bound start = readBound(3, "start");
+			const Bound end = readBound(2, "end");
+			const Bound step = readBound(1, "step");
 
-			const Bound startBound = readBound(startElemPtr, "start");
-			const Bound endBound = readBound(endElemPtr, "end");
-			const Bound stepBound = readBound(stepElemPtr, "step");
+			// Or'ed together, the types are 0 for three ints, 1 when there is a float among numbers,
+			// and more when anything else is there: a value of a type the checker did not know
+			llvm::Value* types = builder->CreateOr(builder->CreateOr(start.type, end.type), step.type, "bound_types");
+			require(builder->CreateICmpULE(types, builder->getInt32(1), "bounds_are_numbers"), "type",
+					"Fatal error in for: Type error (expected an i64 or f64 start, end and step)\n");
+			builder->CreateStore(builder->CreateSub(sa.size, builder->getInt64(3), "new_size"), sa.sizePtr);
 
-			bounds.start = startBound.asInt;
-			bounds.end = endBound.asInt;
-			bounds.step = stepBound.asInt;
+			auto asFloat = [&](const Bound& bound, const std::string& name) {
+				llvm::Type* doubleTy = builder->getDoubleTy();
+				return builder->CreateSelect(
+						builder->CreateICmpEQ(bound.type, builder->getInt32(1), name + "_is_float"),
+						builder->CreateBitCast(bound.bits, doubleTy, name + "_as_float"),
+						builder->CreateSIToFP(bound.bits, doubleTy, name + "_int_to_float"), name + "_f");
+			};
+			bounds.start = start.bits;
+			bounds.end = end.bits;
+			bounds.step = step.bits;
+			bounds.startFloat = asFloat(start, "start");
+			bounds.endFloat = asFloat(end, "end");
+			bounds.stepFloat = asFloat(step, "step");
+			// One float makes the loop a float one, as on the compile-time-stack path
+			bounds.isFloatLoop = builder->CreateICmpNE(types, builder->getInt32(0), "is_float_loop");
+		}
 
-			bounds.startFloat = startBound.asFloat;
-			bounds.endFloat = endBound.asFloat;
-			bounds.stepFloat = stepBound.asFloat;
-
-			// The start decides which domain the loop counts in, as it does on
-			// the compile-time-stack path
-			bounds.isFloatLoop = startBound.isFloat;
+		// A literal step is what was just popped. Known here, it settles the direction, and lets a
+		// step of 1 do without the overflow check.
+		if (!useCompileTimeStack) {
+			if (const std::optional<int64_t> literal = literalStep(forStmt)) {
+				bounds.step = builder->getInt64(static_cast<uint64_t>(*literal));
+				if (bounds.stepFloat != nullptr) {
+					bounds.stepFloat = llvm::ConstantFP::get(builder->getDoubleTy(), static_cast<double>(*literal));
+				}
+			}
 		}
 
 		return bounds;
@@ -474,21 +541,31 @@ namespace Qd {
 		}
 
 		llvm::Value* nextIter;
+		llvm::Value* overflows = nullptr;
 		if (iterVar->getType()->isDoubleTy()) {
 			nextIter = builder->CreateFAdd(iterVar, bounds.step, "next_i");
 		} else {
-			nextIter = builder->CreateAdd(iterVar, bounds.step, "next_i");
+			const ForStep next = advanceIterator(iterVar, bounds.step);
+			nextIter = next.value;
+			overflows = next.overflows;
 		}
 		iterVar->addIncoming(nextIter, loopIncBB);
 
 		addStackBackEdge(stackPHIs, {loopIncBB, incStack});
-		builder->CreateBr(loopHeaderBB);
+		if (overflows != nullptr) {
+			builder->CreateCondBr(overflows, loopExitBB, loopHeaderBB);
+		} else {
+			builder->CreateBr(loopHeaderBB);
+		}
 
 		// Exit block
 		builder->SetInsertPoint(loopExitBB);
 
 		// The range running out leaves the header's stack, and each `break` its own
 		std::vector<ArmExit> exits{{loopHeaderBB, headerStack}};
+		if (overflows != nullptr) {
+			exits.emplace_back(loopIncBB, incStack);
+		}
 		exits.insert(exits.end(), loop.breaks.begin(), loop.breaks.end());
 		mergeExitStacks(exits, headerStack.size(), "exit.stk");
 	}
@@ -516,7 +593,7 @@ namespace Qd {
 
 		// A float iterator alongside the integer one, advanced in step with it.
 		// Both are live; which one the condition and the body read is settled by
-		// the start element's type tag, a runtime value here.
+		// the bounds' type tags, runtime values here.
 		llvm::PHINode* iterFloatVar = nullptr;
 		if (bounds.isFloatLoop != nullptr) {
 			iterFloatVar = builder->CreatePHI(builder->getDoubleTy(), 2, "x");
@@ -614,15 +691,24 @@ namespace Qd {
 
 		loopStack.pop_back();
 
-		// Loop increment (use plain add to avoid UB on overflow near INT64_MAX)
+		// Loop increment
 		builder->SetInsertPoint(loopIncBB);
-		auto nextIter = builder->CreateAdd(iterVar, bounds.step, "next_i");
-		iterVar->addIncoming(nextIter, loopIncBB);
+		const ForStep next = advanceIterator(iterVar, bounds.step);
+		llvm::Value* overflows = next.overflows;
+		iterVar->addIncoming(next.value, loopIncBB);
 		if (iterFloatVar != nullptr) {
 			auto nextIterFloat = builder->CreateFAdd(iterFloatVar, bounds.stepFloat, "next_x");
 			iterFloatVar->addIncoming(nextIterFloat, loopIncBB);
+			// The integer half of a float loop counts nothing
+			if (overflows != nullptr) {
+				overflows = builder->CreateSelect(bounds.isFloatLoop, builder->getFalse(), overflows, "next_ends");
+			}
 		}
-		builder->CreateBr(loopHeaderBB);
+		if (overflows != nullptr) {
+			builder->CreateCondBr(overflows, loopExitBB, loopHeaderBB);
+		} else {
+			builder->CreateBr(loopHeaderBB);
+		}
 
 		// Continue after loop
 		builder->SetInsertPoint(loopExitBB);

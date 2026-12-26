@@ -137,6 +137,21 @@ fn main() {
 }
 ```
 
+The step cannot be 0: a literal 0 is a compile error, and a computed one a fatal error.
+
+## Counting in fractions
+
+The bounds are integers or floats. If any of the three is a float, so is the iterator:
+
+```qd
+fn main() {
+	0 2 0.5 for x {
+		x print nl
+	}
+	// Output: 0 0.5 1 1.5, one per line
+}
+```
+
 ## for with an accumulator
 
 As with `times` and `each`, a value under the range is carried along:

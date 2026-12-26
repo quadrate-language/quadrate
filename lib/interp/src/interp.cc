@@ -569,13 +569,8 @@ namespace {
 			}
 		}
 
-		double numbers[3] = {0.0, 0.0, 0.0};
-		for (size_t i = 0; i < 3; i++) {
-			if (bounds[i].type == QD_STACK_TYPE_INT) {
-				numbers[i] = static_cast<double>(bounds[i].value.i);
-			} else if (bounds[i].type == QD_STACK_TYPE_FLOAT) {
-				numbers[i] = bounds[i].value.f;
-			} else {
+		for (const qd_stack_element_t& element : bounds) {
+			if (element.type != QD_STACK_TYPE_INT && element.type != QD_STACK_TYPE_FLOAT) {
 				qd_release_slot(&bounds[0]);
 				qd_release_slot(&bounds[1]);
 				qd_release_slot(&bounds[2]);
@@ -584,11 +579,41 @@ namespace {
 			}
 		}
 
-		// The start decides the iterator's type, as it does in the compiled tier
-		const bool isFloat = bounds[2].type == QD_STACK_TYPE_FLOAT;
-		const double step = numbers[0];
-		const double end = numbers[1];
-		double iterator = numbers[2];
+		// One float makes the loop a float one, as it does in the compiled tier
+		bool isFloat = false;
+		for (const qd_stack_element_t& element : bounds) {
+			isFloat = isFloat || element.type == QD_STACK_TYPE_FLOAT;
+		}
+		auto asFloat = [](const qd_stack_element_t& element) {
+			return element.type == QD_STACK_TYPE_FLOAT ? element.value.f : static_cast<double>(element.value.i);
+		};
+		const double stepFloat = asFloat(bounds[0]);
+		const double endFloat = asFloat(bounds[1]);
+		double iteratorFloat = asFloat(bounds[2]);
+		// Counted as integers, not as doubles, which cannot tell the large ones apart
+		const int64_t step = isFloat ? 0 : bounds[0].value.i;
+		const int64_t end = isFloat ? 0 : bounds[1].value.i;
+		int64_t iterator = isFloat ? 0 : bounds[2].value.i;
+
+		if (isFloat ? stepFloat == 0.0 : step == 0) {
+			interp->error = "the step of 'for' is 0, so the loop would never end";
+			return false;
+		}
+
+		auto inRange = [&]() {
+			if (isFloat) {
+				return stepFloat < 0.0 ? iteratorFloat > endFloat : iteratorFloat < endFloat;
+			}
+			return step < 0 ? iterator > end : iterator < end;
+		};
+		// False when the next value is past what an i64 holds, and so past the end
+		auto advance = [&]() {
+			if (isFloat) {
+				iteratorFloat += stepFloat;
+				return true;
+			}
+			return !__builtin_add_overflow(iterator, step, &iterator);
+		};
 
 		const std::string& name = statement->iteratorName();
 		const Qd::IAstNode* body = statement->body();
@@ -609,12 +634,12 @@ namespace {
 		}
 
 		bool ok = true;
-		for (; (step < 0.0) ? (iterator > end) : (iterator < end); iterator += step) {
+		for (bool more = inRange(); more; more = advance() && inRange()) {
 			Local& slot = interp->frames.back()[name];
 			releaseLocal(slot); // in case the body rebound the name
 			slot.type = isFloat ? QD_STACK_TYPE_FLOAT : QD_STACK_TYPE_INT;
-			slot.i = static_cast<int64_t>(iterator);
-			slot.f = iterator;
+			slot.i = iterator;
+			slot.f = iteratorFloat;
 			slot.s.clear();
 
 			bool stop = false;

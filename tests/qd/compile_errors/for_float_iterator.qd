@@ -1,0 +1,6 @@
+// Test: one f64 among the bounds makes the iterator an f64, wherever it stands
+fn main() {
+	0 2 0.5 for i {
+		i "x" + print nl
+	}
+}

@@ -1,0 +1,58 @@
+// Test: the next value being past what an i64 holds ends a `for`. It wrapped around to the
+// other end of the range, and the loop went on for ever.
+def count(first:i64 last:i64 by:i64 -- n:i64) {
+	// Native-eligible: the compile-time-stack path. The count is carried on the stack
+	first last by -> s -> e -> b
+	0 b e s for i {
+		i drop 1 +
+	}
+}
+
+def count_continue(first:i64 last:i64 by:i64 -- n:i64) {
+	first last by -> s -> e -> b
+	0 b e s for i {
+		i 2 % 0 == if {
+			10 + continue
+		}
+		1 +
+	}
+}
+
+def count_ones(first:i64 last:i64 -- n:i64) {
+	first last -> e -> b
+	0 b e 1 for i {
+		i drop 1 +
+	}
+}
+
+fn main() {
+	9223372036854775805 9223372036854775807 5 for i {
+		i print nl
+	}
+	-9223372036854775806 -9223372036854775807 -5 for i {
+		i print nl
+	}
+	9223372036854775805 9223372036854775807 1 for i {
+		i print nl
+	}
+	-9223372036854775806 -9223372036854775808 -1 for i {
+		i print nl
+	}
+
+	// The step a value known at run time only, and a string to keep it off the integer path
+	"step" print nl
+	5 -> by
+	9223372036854775800 9223372036854775807 by for i {
+		defer {
+			"." print nl
+		}
+		i print nl
+	}
+
+	9223372036854775805 9223372036854775807 5 count print nl
+	-9223372036854775806 -9223372036854775807 -5 count print nl
+	9223372036854775804 9223372036854775807 2 count_continue print nl
+	9223372036854775805 9223372036854775807 count_ones print nl
+	0 10 3 count print nl
+	"done" print nl
+}

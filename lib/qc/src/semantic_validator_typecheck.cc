@@ -1708,7 +1708,7 @@ namespace Qd {
 				break;
 
 			case IAstNode::Type::FOR_STATEMENT:
-				typeCheckFor(child, typeStack, localVariables, structTypeStack);
+				typeCheckFor(child, i > 0 ? node->child(i - 1) : nullptr, typeStack, localVariables, structTypeStack);
 				break;
 
 			case IAstNode::Type::LOOP_STATEMENT: {
@@ -2808,20 +2808,69 @@ namespace Qd {
 		}
 	}
 
-	void SemanticValidator::typeCheckFor(IAstNode* child, std::vector<StackValueType>& typeStack,
-			std::unordered_map<std::string, StackValueType>& localVariables,
+	// Whether `node` is a literal zero, `0` or `0.0`
+	static bool isLiteralZero(const IAstNode* node) {
+		if (node == nullptr || node->type() != IAstNode::Type::LITERAL) {
+			return false;
+		}
+		const auto* lit = static_cast<const AstNodeLiteral*>(node);
+		if (lit->literalType() == AstNodeLiteral::LiteralType::INTEGER) {
+			int64_t value = 0;
+			return parseIntegerLiteral(lit->value(), value) && value == 0;
+		}
+		// One too small for an f64 is zero as well: it is the value the loop would step by
+		return lit->literalType() == AstNodeLiteral::LiteralType::FLOAT &&
+			   std::strtod(lit->value().c_str(), nullptr) == 0.0;
+	}
+
+	// `previous` is what stands before the `for` in its block, or null: the step, if it is a literal
+	void SemanticValidator::typeCheckFor(IAstNode* child, const IAstNode* previous,
+			std::vector<StackValueType>& typeStack, std::unordered_map<std::string, StackValueType>& localVariables,
 			std::vector<std::string>& structTypeStack) {
 		// For loops: pop 3 values (start, end, step), type check body with iterator variable
 		AstNodeForStatement* forStmt = static_cast<AstNodeForStatement*>(child);
 
-		// Pop start, end, step from type stack
-		for (int popIdx = 0; popIdx < 3; popIdx++) {
-			if (!typeStack.empty()) {
-				typeStack.pop_back();
-				if (!structTypeStack.empty()) {
-					structTypeStack.pop_back();
-				}
+		// Where something took or left an unknown number of values, the depth here is not evidence;
+		// the generated code checks it then
+		if (typeStack.size() < 3) {
+			reportErrorConditionalWithHint(child,
+					"Type error in 'for': Stack underflow (requires 3 values: start, end and step)",
+					"push all three before 'for', e.g. '0 10 1 for i { ... }'", !mHasUnpredictableStack);
+		}
+
+		// The bounds are i64 or f64. One f64 among them makes the loop count in f64, and an i64
+		// beside it widens, as in arithmetic; one of unknown type leaves the iterator's unknown.
+		size_t integers = 0;
+		bool anyFloat = false;
+		for (const char* bound : {"step", "end", "start"}) {
+			if (typeStack.empty()) {
+				break;
 			}
+			const StackValueType type = typeStack.back();
+			typeStack.pop_back();
+			std::string structType;
+			if (!structTypeStack.empty()) {
+				structType = structTypeStack.back();
+				structTypeStack.pop_back();
+			}
+			integers += type == StackValueType::INT ? 1 : 0;
+			anyFloat = anyFloat || type == StackValueType::FLOAT;
+			if (type == StackValueType::STRING || type == StackValueType::PTR || type == StackValueType::D128) {
+				const bool named = !structType.empty() && structType != "_";
+				const std::string msg = std::string("Type error in 'for': the ") + bound +
+										" must be an i64 or an f64, got " +
+										qdTypeName(type, "", named ? structType.c_str() : "ptr");
+				reportErrorWithHint(child, msg.c_str(), "'for' takes a start, an end and a step, all numbers");
+			}
+		}
+		const StackValueType iteratorType = anyFloat		? StackValueType::FLOAT
+											: integers == 3 ? StackValueType::INT
+															: StackValueType::UNKNOWN;
+
+		// As for a literal zero divisor: what is certain to fail at run time is said here
+		if (isLiteralZero(previous)) {
+			reportErrorWithHint(child, "The step of 'for' is the literal 0, so the loop would never end",
+					"count up with a positive step or down with a negative one; 'loop' repeats without an end");
 		}
 
 		// Type check body with a copy of the state (loop body effects are complex with break/continue)
@@ -2829,9 +2878,8 @@ namespace Qd {
 		std::unordered_map<std::string, StackValueType> loopVars = localVariables;
 		std::vector<std::string> loopStructStack = structTypeStack;
 
-		// Add iterator variable as INT
 		const std::string& iterName = forStmt->iteratorName();
-		loopVars[iterName] = StackValueType::INT;
+		loopVars[iterName] = iteratorType;
 		// What an outer variable of the same name was does not describe the iterator
 		auto outerStructType = mLocalVariableStructTypes.extract(iterName);
 		auto outerFnSignature = mLocalVariableFnSignatures.extract(iterName);

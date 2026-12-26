@@ -21,7 +21,7 @@ fn main() {
 		x print nl
 	}
 
-	// The start decides the domain; an integer end and step come along
+	// One float makes the loop a float one; an integer end and step come along
 	0.0 3 1 for x {
 		x print nl
 	}

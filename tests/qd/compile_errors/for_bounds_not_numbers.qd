@@ -1,0 +1,28 @@
+// Test: the bounds of a `for` are i64 or f64
+struct P {
+	x:i64
+}
+
+fn main() {
+	"a" 3 1 for i {
+		i print
+	}
+	0 P { x = 1 } 1 for i {
+		i print
+	}
+	0 3 "a" for i {
+		i print
+	}
+	0 [1 2] 1 for i {
+		i print
+	}
+	0 null 1 for i {
+		i print
+	}
+	0d 2 1 for i {
+		i print
+	}
+	0 2 0.5d for i {
+		i print
+	}
+}

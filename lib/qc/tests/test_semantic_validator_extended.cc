@@ -370,13 +370,13 @@ TEST(ContinueOutsideLoop) {
 }
 
 TEST(BreakInIf) {
-	const char* src = "fn main() { for { 1 if { break } } }";
+	const char* src = "fn main() { 0 3 1 for i { 1 if { break } } }";
 	size_t errors = validateCode(src);
 	ASSERT(errors == 0, "break in if inside loop should succeed");
 }
 
 TEST(NestedBreak) {
-	const char* src = "fn main() { for { for { break } } }";
+	const char* src = "fn main() { 0 3 1 for i { 0 3 1 for j { break } } }";
 	size_t errors = validateCode(src);
 	ASSERT(errors == 0, "break in nested loop should succeed");
 }

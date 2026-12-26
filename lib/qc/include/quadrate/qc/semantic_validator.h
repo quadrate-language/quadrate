@@ -477,7 +477,7 @@ namespace Qd {
 		void typeCheckSwitch(IAstNode* child, std::vector<StackValueType>& typeStack,
 				std::unordered_map<std::string, StackValueType>& localVariables,
 				std::vector<std::string>& structTypeStack);
-		void typeCheckFor(IAstNode* child, std::vector<StackValueType>& typeStack,
+		void typeCheckFor(IAstNode* child, const IAstNode* previous, std::vector<StackValueType>& typeStack,
 				std::unordered_map<std::string, StackValueType>& localVariables,
 				std::vector<std::string>& structTypeStack);
 		void typeCheckLocal(IAstNode* child, std::vector<StackValueType>& typeStack,

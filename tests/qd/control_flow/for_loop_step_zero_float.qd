@@ -1,0 +1,8 @@
+// Test: a step of 0.0 is one as well, whatever the range
+fn main() {
+	0.0 -> by
+	"before" print nl
+	3 0 by for x {
+		x print nl
+	}
+}

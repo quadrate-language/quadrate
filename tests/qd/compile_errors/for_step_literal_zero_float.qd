@@ -1,0 +1,6 @@
+// Test: the same for a float step
+fn main() {
+	0.0 3.0 0.0 for x {
+		x print nl
+	}
+}

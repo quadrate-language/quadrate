@@ -1,0 +1,47 @@
+// Test: an f64 anywhere among the bounds makes the loop count in f64. The start alone decided,
+// so an f64 step beside an i64 start was truncated: to 0 here, and the loop never ended.
+fn total( -- t:f64) {
+	0.0 0 2 0.5 for x {
+		x +
+	}
+}
+
+def up_to<T>(n:T -- ) {
+	0 n 1 for i {
+		i print nl
+	}
+}
+
+def up_to_any(n:any -- ) {
+	0 n 1 for i {
+		i print nl
+	}
+}
+
+fn main() {
+	0 2 0.5 for x {
+		x print nl
+	}
+	"end" print nl
+	0 1.5 1 for x {
+		x 0.25 + print nl
+	}
+	"start" print nl
+	2.5 0 -1 for x {
+		x print nl
+	}
+	"native" print nl
+	total print nl
+
+	// A bound whose type is known at run time only
+	"open" print nl
+	2 up_to
+	1.5 up_to
+	2 up_to_any
+	1.5 up_to_any
+	2 fn {
+		0 swap 1 for i {
+			i print nl
+		}
+	} call
+}

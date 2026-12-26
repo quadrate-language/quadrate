@@ -1,0 +1,12 @@
+// Test: a step of 0 is a fatal error, on the native path too
+def count(by:i64 -- n:i64) {
+	by -> s
+	0 0 3 s for i {
+		i +
+	}
+}
+
+fn main() {
+	3 count print nl
+	0 count print nl
+}

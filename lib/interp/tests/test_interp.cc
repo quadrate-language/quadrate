@@ -813,8 +813,22 @@ TEST(ForLoops) {
 	// The iterator is an ordinary local, so loops nest
 	ASSERT(std::strcmp(top(emptied(interp), "0 0 3 1 for i { 0 3 1 for j { i j * + } }"), "9") == 0, "for loops nest");
 
-	// A float start makes a float iterator
+	// A float among the bounds makes a float iterator
 	ASSERT(std::strcmp(top(emptied(interp), "0.0 0.0 2.0 0.5 for x { x + }"), "3") == 0, "a float loop steps by 0.5");
+
+	ASSERT(std::strcmp(top(emptied(interp), "0 0 2 0.5 for x { x + }"), "3") == 0, "a float step is not truncated");
+
+	// The range ends where the i64s do, and large ones are counted exactly
+	ASSERT(std::strcmp(top(emptied(interp), "0 9223372036854775805 9223372036854775807 5 for i { 1 + }"), "1") == 0,
+			"a step past the largest i64 ends the loop");
+	ASSERT(std::strcmp(top(emptied(interp), "0 -9223372036854775806 -9223372036854775807 -5 for i { 1 + }"), "1") == 0,
+			"and so does one past the smallest");
+	ASSERT(std::strcmp(top(emptied(interp), "0 9223372036854775804 9223372036854775807 1 for i { 1 + }"), "3") == 0,
+			"three values below the largest i64");
+
+	ASSERT(!qd_interp_eval(emptied(interp), "0 3 0 for i { }"), "a step of 0 is refused");
+	ASSERT(std::strstr(qd_interp_error(interp), "step") != nullptr, "and says so");
+	ASSERT(!qd_interp_eval(emptied(interp), "0.0 3.0 0.0 for x { }"), "a float step of 0 too");
 
 	ASSERT(!qd_interp_eval(emptied(interp), "1 2 for i { }"), "too few bounds is refused");
 	ASSERT(std::strstr(qd_interp_error(interp), "start") != nullptr, "and says what is missing");

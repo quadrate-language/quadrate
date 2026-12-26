@@ -1,0 +1,10 @@
+// Test: the same with the values a function is given
+fn f(n:i64 -- ) {
+	1 for i {
+		i print nl
+	}
+}
+
+fn main() {
+	3 f
+}

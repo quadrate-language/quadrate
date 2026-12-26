@@ -480,7 +480,7 @@ namespace Qd {
 		// The float half of a `for` iterator on the runtime-stack path, where the
 		// bounds carry their type at run time rather than in the IR. The loop
 		// advances both an integer and a float iterator and reads whichever the
-		// start element's type selects; `iteratorVars` holds the integer half.
+		// bounds' types select; `iteratorVars` holds the integer half.
 		// Absent for a loop whose bounds are known to be integers.
 		struct FloatIterator {
 			llvm::Value* value;	  ///< the double iterator
@@ -705,7 +705,17 @@ namespace Qd {
 			llvm::Value* isFloatLoop = nullptr;
 		};
 
-		ForBounds popForBounds(llvm::Value* ctx);
+		ForBounds popForBounds(const AstNodeForStatement* forStmt, llvm::Value* ctx);
+		void emitStepZeroCheck(const ForBounds& bounds, llvm::Value* ctx);
+
+		// An i64 iterator's next value, and whether it is past what an i64 holds, which ends the
+		// loop. `overflows` is null when it cannot be: a step known to be 1 or -1.
+		struct ForStep {
+			llvm::Value* value;
+			llvm::Value* overflows;
+		};
+
+		ForStep advanceIterator(llvm::Value* iterator, llvm::Value* step);
 		// The loop with the stack held in SSA values (compileTimeStack), and on the runtime stack
 		void generateForNative(AstNodeForStatement* forStmt, const ForBounds& bounds, llvm::Value* ctx);
 		void generateForOnStack(AstNodeForStatement* forStmt, const ForBounds& bounds, llvm::Value* ctx);
