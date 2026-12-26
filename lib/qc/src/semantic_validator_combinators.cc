@@ -11,9 +11,11 @@
 #include <cstdlib>
 #include <filesystem>
 #include <map>
+#include <memory>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 #include <quadrate/qc/ast_node.h>
@@ -25,11 +27,23 @@
 #include <quadrate/qc/semantic_validator.h>
 #include <quadrate/qc/string_literal.h>
 
+#include "ast_copy.h"
+
 namespace Qd {
 
 #include "semantic_validator_internal.h"
 
 	namespace {
+		// Adds the nodes of `copy` whose originals are in `nodes`
+		void addCopied(const IAstNode* original, const IAstNode* copy, std::unordered_set<const IAstNode*>& nodes) {
+			if (nodes.count(original)) {
+				nodes.insert(copy);
+			}
+			for (size_t i = 0; i < original->childCount(); i++) {
+				addCopied(original->child(i), copy->child(i), nodes);
+			}
+		}
+
 		// A function value a combinator takes, and the literal that wrote it when that is the
 		// node right before the combinator
 		struct Quotation {
@@ -342,10 +356,24 @@ namespace Qd {
 			std::string yStruct;
 			pop(yType, yStruct);
 			pop(xType, xStruct);
+			// A body written in place is walked once for each value, and what a walk leaves on the
+			// nodes -- casts, methods, struct types -- is for that value's type. So each has a body
+			// of its own.
+			Quotation second = quotations[0];
+			if (second.literal && !second.literal->hasSignature() && second.literal->body()) {
+				if (!second.literal->secondRun()) {
+					std::unique_ptr<AstNodeAnonymousFunction> copy(AstCopier().copyFunction(second.literal));
+					copy->setParent(second.literal->parent());
+					second.literal->setSecondRun(std::move(copy));
+				}
+				addCopied(second.literal, second.literal->secondRun(), mUndefinedNodes);
+				second.literal = second.literal->secondRun();
+			}
 			push(xType, xStruct);
 			run(quotations[0], typeStack, structTypeStack);
 			push(yType, yStruct);
-			run(quotations[0], typeStack, structTypeStack);
+			// `casts` has a place for quotations[0], which any other function value still is
+			run(second.literal == quotations[0].literal ? quotations[0] : second, typeStack, structTypeStack);
 		} else if (conditional) {
 			pop(xType, xStruct);
 			if (xType != StackValueType::INT && !isOpen(xType)) {

@@ -11,28 +11,20 @@
 #include <vector>
 
 #include <quadrate/qc/ast_node.h>
-#include <quadrate/qc/ast_node_break.h>
-#include <quadrate/qc/ast_node_case.h>
-#include <quadrate/qc/ast_node_conditional_break.h>
-#include <quadrate/qc/ast_node_continue.h>
-#include <quadrate/qc/ast_node_field_access.h>
-#include <quadrate/qc/ast_node_field_set.h>
 #include <quadrate/qc/ast_node_for.h>
 #include <quadrate/qc/ast_node_function.h>
-#include <quadrate/qc/ast_node_function_pointer.h>
 #include <quadrate/qc/ast_node_global_var.h>
 #include <quadrate/qc/ast_node_identifier.h>
 #include <quadrate/qc/ast_node_if.h>
 #include <quadrate/qc/ast_node_instruction.h>
 #include <quadrate/qc/ast_node_literal.h>
 #include <quadrate/qc/ast_node_local.h>
-#include <quadrate/qc/ast_node_loop.h>
 #include <quadrate/qc/ast_node_parameter.h>
 #include <quadrate/qc/ast_node_scoped.h>
-#include <quadrate/qc/ast_node_switch.h>
 #include <quadrate/qc/ast_node_test.h>
 #include <quadrate/qc/inline_words.h>
 
+#include "ast_copy.h"
 #include "ast_node_block.h"
 #include "ast_walk.h"
 
@@ -41,8 +33,8 @@ namespace Qd {
 	namespace {
 		using Names = std::unordered_set<std::string>;
 
-		// Whether a body can be copied into a caller and mean the same there: built only of the
-		// nodes Copier knows, with nothing in it about the function it is in
+		// Whether a body can be copied into a caller and mean the same there: built only of
+		// nodes listed here, with nothing in it about the function it is in
 		bool splicable(const IAstNode* node, int loopDepth) {
 			if (!node) {
 				return true;
@@ -345,14 +337,36 @@ namespace Qd {
 		// on them. The word's own locals become hidden names, which no source can spell, so none is
 		// the caller's; and hidden names, those lowering made among them, get a suffix of the copy's
 		// own, so two copies in one function do not share a local.
-		class Copier {
+		class Copier : public AstCopier {
 		public:
 			Copier(size_t id, const Names& locals) : mSuffix("_inl" + std::to_string(id)), mLocals(locals) {
 			}
 
-			IAstNode* copy(const IAstNode* node) {
-				IAstNode* out = make(node);
-				out->setPosition(node->line(), node->column());
+		protected:
+			// `$.` starts no name lowering makes
+			std::string rename(const std::string& name) const override {
+				if (isHiddenName(name)) {
+					return name + mSuffix;
+				}
+				return mLocals.count(name) ? "$." + name + mSuffix : name;
+			}
+
+			IAstNode* makeIdentifier(const AstNodeIdentifier* node) override {
+				// A local carries nothing from the validator
+				if (isLocal(node->name())) {
+					return new AstNodeIdentifier(rename(node->name()));
+				}
+				return AstCopier::makeIdentifier(node);
+			}
+
+			IAstNode* makeInstruction(const AstNodeInstruction* node) override {
+				// A local that shares a builtin's name is read by what the parser takes for the
+				// builtin. Any other is the builtin, whatever the caller declares.
+				if (!node->neverLocal() && isLocal(node->name())) {
+					return new AstNodeIdentifier(rename(node->name()));
+				}
+				auto* out = new AstNodeInstruction(*node);
+				out->setNeverLocal(true);
 				return out;
 			}
 
@@ -362,134 +376,6 @@ namespace Qd {
 
 			bool isLocal(const std::string& name) const {
 				return isHiddenName(name) || mLocals.count(name) > 0;
-			}
-
-			// `$.` starts no name lowering makes
-			std::string rename(const std::string& name) const {
-				if (isHiddenName(name)) {
-					return name + mSuffix;
-				}
-				return mLocals.count(name) ? "$." + name + mSuffix : name;
-			}
-
-			IAstNode* owned(IAstNode* child, IAstNode* parent) {
-				if (child) {
-					child->setParent(parent);
-				}
-				return child;
-			}
-
-			IAstNode* make(const IAstNode* node) {
-				switch (node->type()) {
-				case IAstNode::Type::BLOCK: {
-					auto* out = new AstNodeBlock();
-					for (size_t i = 0; i < node->childCount(); i++) {
-						out->addChild(owned(copy(node->child(i)), out));
-					}
-					return out;
-				}
-				case IAstNode::Type::IF_STATEMENT: {
-					const auto* src = static_cast<const AstNodeIfStatement*>(node);
-					auto* out = new AstNodeIfStatement();
-					if (src->thenBody()) {
-						out->setThenBody(owned(copy(src->thenBody()), out));
-					}
-					if (src->elseBody()) {
-						out->setElseBody(owned(copy(src->elseBody()), out));
-					}
-					return out;
-				}
-				case IAstNode::Type::LOOP_STATEMENT: {
-					const auto* src = static_cast<const AstNodeLoopStatement*>(node);
-					auto* out = new AstNodeLoopStatement();
-					if (src->body()) {
-						out->setBody(owned(copy(src->body()), out));
-					}
-					return out;
-				}
-				case IAstNode::Type::FOR_STATEMENT: {
-					const auto* src = static_cast<const AstNodeForStatement*>(node);
-					auto* out = new AstNodeForStatement();
-					out->setIteratorName(rename(src->iteratorName()));
-					if (src->body()) {
-						out->setBody(owned(copy(src->body()), out));
-					}
-					return out;
-				}
-				case IAstNode::Type::SWITCH_STATEMENT: {
-					const auto* src = static_cast<const AstNodeSwitchStatement*>(node);
-					auto* out = new AstNodeSwitchStatement();
-					for (const AstNodeCase* c : src->cases()) {
-						out->addCase(static_cast<AstNodeCase*>(owned(copy(c), out)));
-					}
-					return out;
-				}
-				case IAstNode::Type::CASE_STATEMENT: {
-					const auto* src = static_cast<const AstNodeCase*>(node);
-					auto* out = new AstNodeCase(src->value() ? copy(src->value()) : nullptr, src->isDefault());
-					if (out->value()) {
-						out->value()->setParent(out);
-					}
-					if (src->body()) {
-						out->setBody(owned(copy(src->body()), out));
-					}
-					return out;
-				}
-				case IAstNode::Type::LOCAL: {
-					const auto* src = static_cast<const AstNodeLocal*>(node);
-					std::vector<std::string> names;
-					for (const std::string& name : src->names()) {
-						names.push_back(rename(name));
-					}
-					if (src->isWordEnd()) {
-						AstNodeLocal* end = AstNodeLocal::wordEnd(names, src->nativeCaller());
-						if (src->replacedCall()) {
-							end->setReplacedCall(std::unique_ptr<IAstNode>(copy(src->replacedCall())), src->copySize());
-						}
-						return end;
-					}
-					return new AstNodeLocal(names);
-				}
-				case IAstNode::Type::IDENTIFIER: {
-					const auto* src = static_cast<const AstNodeIdentifier*>(node);
-					// A local carries nothing from the validator
-					if (isLocal(src->name())) {
-						return new AstNodeIdentifier(rename(src->name()));
-					}
-					return new AstNodeIdentifier(*src);
-				}
-				case IAstNode::Type::LITERAL:
-					return new AstNodeLiteral(*static_cast<const AstNodeLiteral*>(node));
-				case IAstNode::Type::INSTRUCTION: {
-					// A local that shares a builtin's name is read by what the parser takes for the
-					// builtin. Any other is the builtin, whatever the caller declares.
-					const auto* src = static_cast<const AstNodeInstruction*>(node);
-					if (!src->neverLocal() && isLocal(src->name())) {
-						return new AstNodeIdentifier(rename(src->name()));
-					}
-					auto* out = new AstNodeInstruction(*src);
-					out->setNeverLocal(true);
-					return out;
-				}
-				case IAstNode::Type::SCOPED_IDENTIFIER:
-					return new AstNodeScopedIdentifier(*static_cast<const AstNodeScopedIdentifier*>(node));
-				case IAstNode::Type::FIELD_ACCESS:
-					return new AstNodeFieldAccess(*static_cast<const AstNodeFieldAccess*>(node));
-				case IAstNode::Type::FIELD_SET:
-					return new AstNodeFieldSet(*static_cast<const AstNodeFieldSet*>(node));
-				case IAstNode::Type::FUNCTION_POINTER_REFERENCE:
-					return new AstNodeFunctionPointerReference(
-							*static_cast<const AstNodeFunctionPointerReference*>(node));
-				case IAstNode::Type::CONDITIONAL_BREAK:
-					return new AstNodeConditionalBreak(*static_cast<const AstNodeConditionalBreak*>(node));
-				case IAstNode::Type::BREAK_STATEMENT:
-					return new AstNodeBreak();
-				case IAstNode::Type::CONTINUE_STATEMENT:
-					return new AstNodeContinue();
-				default:
-					// splicable() let nothing else through
-					return new AstNodeBlock();
-				}
 			}
 		};
 

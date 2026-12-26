@@ -1821,7 +1821,8 @@ values from the top of the stack and the values they work on from below them:
 A combinator MUST be type-checked by doing what it does to the modelled stack: a function value it
 runs on the stack (`dip`, `dip2`, `keep`, `keep2`, `bi`, `tri`, `bi_star`, `tri_star`, `both`,
 `when`, `unless`, `times`, `each`) MAY take and leave any number of values, and its effect is
-applied where it runs. The function value of `times` and `each` runs again on what it leaves, and
+applied where it runs. A `fn { }` written right before `both` MUST be checked and compiled for the
+type of each of its two values. The function value of `times` and `each` runs again on what it leaves, and
 that of `when` and `unless` may not run at all, so it MUST leave the stack as it found it, in depth
 and in types. The condition of `when` and `unless` MUST be an `i64`. The function value of `map`,
 `filter`, `any`, `all`, `find`, `index` and `scan` MUST take one value and leave one, a flag for all

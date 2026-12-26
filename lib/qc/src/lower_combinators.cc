@@ -8,6 +8,7 @@
 //   x y p q bi_star    -> $y  P  $y Q
 //   x y z p q r tri_star -> $z -> $y  P  $y Q  $z R
 //   x y q both         -> $q -> $y -> $x  $x $q call  $y $q call
+//                         `both` after a `fn { }` with a copy for each value is a bi_star
 //   c q when           -> if { Q }
 //   c q unless         -> not if { Q }
 //   n q times          -> $n  0 $n 1 for $i { Q }
@@ -216,6 +217,7 @@ namespace Qd {
 					return;
 				}
 				case IAstNode::Type::BLOCK: {
+					splitBoth(static_cast<AstNodeBlock*>(node));
 					Names inner = scope;
 					lowerChildren(node, inner);
 					lowerBlock(static_cast<AstNodeBlock*>(node));
@@ -344,6 +346,32 @@ namespace Qd {
 				out.push_back(loop);
 			}
 
+			// `x y fn { P } both`, where the validator made a copy of the body for the second value,
+			// is `x y fn { P } fn { P } bi_star`. It makes one only where `both` is the builtin.
+			void splitBoth(AstNodeBlock* block) {
+				for (size_t i = 1; i < block->childCount(); i++) {
+					IAstNode* site = block->child(i);
+					IAstNode* before = block->child(i - 1);
+					if (site->type() != IAstNode::Type::INSTRUCTION ||
+							static_cast<AstNodeInstruction*>(site)->name() != "both" ||
+							before->type() != IAstNode::Type::ANONYMOUS_FUNCTION) {
+						continue;
+					}
+					auto* first = static_cast<AstNodeAnonymousFunction*>(before);
+					if (!first->secondRun()) {
+						continue;
+					}
+					mLine = site->line();
+					mColumn = site->column();
+					std::vector<IAstNode*> out = {first->releaseSecondRun().release(), instr("bi_star")};
+					for (IAstNode* n : out) {
+						n->setParent(block);
+					}
+					block->replaceChildWithMany(i, out);
+					i++;
+				}
+			}
+
 			// Runs once lowerTree has marked the block's instructions
 			void lowerBlock(AstNodeBlock* block) {
 				for (size_t i = 0; i < block->childCount(); i++) {
@@ -404,7 +432,7 @@ namespace Qd {
 
 				// Each function value, bottom first: the body to splice in, or the local it is
 				// bound to. The ones written in place are the nodes right before the combinator.
-				// `both` runs its function value twice, so it is never spliced in.
+				// A `both` still here runs its one function value twice, so it is never spliced in.
 				const size_t count = combinator.functionValues;
 				// What the validator found each run to convert. A body spliced in has no `call` to
 				// convert at, so one that needs it is called.

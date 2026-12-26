@@ -4,6 +4,7 @@
 #include "ast_node.h"
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace Qd {
@@ -162,6 +163,22 @@ namespace Qd {
 			return mInferredType;
 		}
 
+		// For a `fn { }` written right before `both`, which runs it on two values: the copy that
+		// runs on the second, made by the validator. What the validator leaves on a node depends on
+		// the types the node runs on, and the two values may differ in type. Not a child: the
+		// walks before lowering see the body once.
+		void setSecondRun(std::unique_ptr<AstNodeAnonymousFunction> copy) {
+			mSecondRun = std::move(copy);
+		}
+
+		AstNodeAnonymousFunction* secondRun() const {
+			return mSecondRun.get();
+		}
+
+		std::unique_ptr<AstNodeAnonymousFunction> releaseSecondRun() {
+			return std::move(mSecondRun);
+		}
+
 	private:
 		IAstNode* mParent;
 		std::unique_ptr<IAstNode> mBody;
@@ -172,6 +189,7 @@ namespace Qd {
 		bool mThrows = false;
 		bool mHasSignature = true;
 		std::string mInferredType;
+		std::unique_ptr<AstNodeAnonymousFunction> mSecondRun;
 		size_t mLine;
 		size_t mColumn;
 	};

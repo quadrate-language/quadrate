@@ -4,6 +4,7 @@ qc_sources = files(
 		'src/ast_expressions.cc',
 		'src/ast_declarations.cc',
 		'src/ast_types.cc',
+		'src/ast_copy.cc',
 		'src/ast_printer.cc',
 		'src/inline_words.cc',
 		'src/lower_combinators.cc',

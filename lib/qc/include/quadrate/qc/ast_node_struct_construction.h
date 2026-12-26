@@ -121,6 +121,10 @@ namespace Qd {
 			return it != mDefaultCasts.end() ? it->second : CastDirection::NONE;
 		}
 
+		const std::unordered_map<std::string, CastDirection>& defaultCasts() const {
+			return mDefaultCasts;
+		}
+
 		void setDefaultCasts(std::unordered_map<std::string, CastDirection> casts) {
 			mDefaultCasts = std::move(casts);
 		}

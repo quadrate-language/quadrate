@@ -1,0 +1,43 @@
+// `both` on two values of different types: the body written in place is checked and compiled for
+// each, with the casts, methods and calls that value needs.
+struct Sq {
+	side: f64
+}
+
+struct Rect {
+	name: str
+	w:    f64
+	h:    f64
+}
+
+def (s:Sq) area(k:f64 -- a:f64) { s <<side s <<side * k * }
+def (r:Rect) area(k:f64 -- a:f64) { r <<w r <<h * k * }
+
+fn half(x:f64 -- y:f64) { 2.0 / }
+fn wide(x:d128 -- y:d128) { 2d * }
+fn twice(x:i64 -- y:i64) { 2 * }
+
+fn main() {
+	// The cast is needed for one value only, whichever it is
+	3 4.0 fn { half } both print nl print nl
+	3.0 5 fn { half } both print nl print nl
+	3 0.5d fn { wide } both print nl print nl
+
+	// Two methods of one name
+	Sq {
+		side = 3.0
+	} Rect { name = "r" w = 2.0 h = 5.0 } fn { 1 area } both print nl print nl
+
+	// The function value the body calls has another type each time
+	&half &twice fn { -> f 3 f call } both print nl print nl
+
+	// A body with locals and a return, which is called
+	10 -> n
+	3 4.0 fn { half -> h h 1.0 > if { h n cast<f64> + return } h } both print nl print nl
+
+	// Nested, in another combinator, and in an expression
+	1 2.0 fn { 3 fn { half } both + } both print nl print nl
+
+	// A string and an array
+	"ab" [1 2 3] fn { len } both print nl print nl
+}

@@ -202,6 +202,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`both` compiles a `fn { }` written right before it for each of the two values.** The body was checked on both and compiled once, as the second needs it: `3 4.0 fn { half } both`, for a `half` that takes an f64, read the 3's bits as a float, and a method call in the body called the second value's method on the first. A body that can be is compiled inline now, as for `bi_star`.
 - **A module's signature could not name a struct from a file of the module that loads later.** `fn boxed(p:Point)` in `a.qd` with `Point` in `b.qd` was "Invalid type 'Point'", and as an output the type was dropped without a word, so a later `<<v` could pick another struct's field. Files load in name order, and which file declares what no longer matters.
 - **A `var` is held to the type it declares.** `var A:i64 = "s"` stored 0, `var A:i64 = 1.5` stored 1 and `var A:str = 5` an empty string; each is now an error that names both types. An `i64` widens to an `f64` or a `d128`: `var A:d128 = 7` was 0, and so was `var A:f64 = 0x10`. A type alias for `f64`, `str` or `d128` works as the type.
 - **A second `var` of one name is an error**, across the files of a module or a program's directory too, and so is a constant, function or struct declared after a `var` of its name. The first one used to win.
