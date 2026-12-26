@@ -296,8 +296,9 @@ namespace Qd {
 		}
 
 		// Special handling for 'panic' instruction in fallible functions
-		// After calling qd_panic, we need to return immediately to prevent further execution
-		if (name == "panic" && currentFunctionIsFallible && currentFunctionReturnBlock) {
+		// After calling qd_panic, we need to return immediately to prevent further execution.
+		// The failure slot, unlike currentFunctionIsFallible, is still there in the defers.
+		if (name == "panic" && currentFunctionFailure && currentFunctionReturnBlock) {
 			builder->CreateBr(currentFunctionReturnBlock);
 		}
 

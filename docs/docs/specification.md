@@ -1345,6 +1345,27 @@ before transferring control.
 A `defer` in an anonymous function belongs to that function: it MUST run each time the
 anonymous function returns, not when the function around it does.
 
+#### 6.7.2 Failure in Deferred Code
+
+In deferred code that runs as the function exits, a `?` that propagates (§10.3), a `panic` or a
+`return` MUST end that `defer` only: the remaining registered defers MUST still run. After a `?`
+or a `panic` the function then fails, even if its body succeeded. If the function had already
+failed, it MUST keep the error code of its first failure.
+
+```quadrate
+def cleanup(code:i64 -- )! { "cleanup failed" code panic }
+
+fn work( -- r:i64)! {
+    defer { "still runs" print nl }
+    defer { 7 cleanup? }
+    5
+}
+
+fn main() {
+    work print nl drop    // still runs, then 7: the status of the failed call
+}
+```
+
 ---
 
 ## 7. Functions

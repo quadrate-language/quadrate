@@ -1,0 +1,92 @@
+// Test: a `?`, `panic` or `return` inside a defer ends that defer. The other defers still run,
+// and a `?` or `panic` makes the function fail, with the code of its first failure.
+def check(code:i64 -- )! {
+	code if { "boom" code panic }
+}
+
+fn fails_in_defer( -- r:i64)! {
+	defer { "last" print nl }
+	defer { 7 check? "not reached" print nl }
+	defer { "first" print nl }
+	5
+}
+
+fn passes_in_defer( -- r:i64)! {
+	defer { 0 check? "reached" print nl }
+	5
+}
+
+fn first_failure_wins( -- r:i64)! {
+	defer { 7 check? }
+	defer { 8 check? }
+	"own" 9 panic
+}
+
+fn two_defers_fail( -- r:i64)! {
+	defer { 7 check? }
+	defer { 8 check? }
+	5
+}
+
+fn panics_in_defer( -- s:str f:f64)! {
+	defer { "last" print nl }
+	defer { "own" 6 panic "not reached" print nl }
+	"text" 2.5
+}
+
+fn fails_in_branch(c:i64 -- r:i64)! {
+	-> C
+	defer {
+		C if { C check? "not reached" print nl } else { "fine" print nl }
+		"end" print nl
+	}
+	5
+}
+
+// The loop is in the defer
+fn loop_in_defer( -- r:i64)! {
+	defer { "last" print nl }
+	defer { 0 4 1 for i { i print nl i 2 == if { i check? } } }
+	5
+}
+
+// The defer is in the loop, so its `?` leaves the loop and the function
+fn defer_in_loop( -- r:i64)! {
+	defer { "last" print nl }
+	0 4 1 for i {
+		defer { i check? }
+		i print nl
+	}
+	5
+}
+
+// A string held by the defer when it ends early
+fn holds_string( -- r:i64)! {
+	defer { 42 cast<str> -> S 4 check? S print nl }
+	5
+}
+
+fn returns_in_defer() {
+	defer { "last" print nl }
+	defer { 1 if { return } "not reached" print nl }
+}
+
+def show(r:i64 status:i64 -- ) {
+	status print " " print r print nl
+}
+
+fn main() {
+	fails_in_defer show
+	passes_in_defer show
+	first_failure_wins show
+	two_defers_fail show
+	panics_in_defer print " " print print " [" print print "]" print nl
+	0 fails_in_branch show
+	3 fails_in_branch show
+	loop_in_defer show
+	defer_in_loop show
+	holds_string show
+	returns_in_defer
+	fn ( -- r:i64)! { defer { "last" print nl } defer { 7 check? } 5 } -> F
+	F call show
+}

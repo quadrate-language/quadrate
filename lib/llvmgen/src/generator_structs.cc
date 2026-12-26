@@ -1278,16 +1278,17 @@ namespace Qd {
 			// Disarm before running, so a defer inside a loop body does not fire again on a
 			// later iteration that did not reach it.
 			builder->CreateStore(builder->getInt1(false), reached);
-			for (auto* child : deferNode->children()) {
-				// If the child is a block, generate its children directly
-				if (child && child->type() == IAstNode::Type::BLOCK) {
-					for (auto* innerChild : child->children()) {
-						generateNode(innerChild, ctx);
-					}
-				} else {
-					generateNode(child, ctx);
-				}
+			// A function's own defers run once its body is over, so there is no return block left
+			// to go to: a `?`, `panic` or `return` in one ends that defer, and the rest still run.
+			// In a loop's defers it leaves the function, as it does in the loop's body.
+			llvm::BasicBlock* enclosingReturnBlock = currentFunctionReturnBlock;
+			if (!currentFunctionReturnBlock) {
+				currentFunctionReturnBlock = skipBB;
 			}
+			for (auto* child : deferNode->children()) {
+				generateNode(child, ctx);
+			}
+			currentFunctionReturnBlock = enclosingReturnBlock;
 			if (builder->GetInsertBlock() != nullptr && !isTerminated(builder->GetInsertBlock())) {
 				builder->CreateBr(skipBB);
 			}

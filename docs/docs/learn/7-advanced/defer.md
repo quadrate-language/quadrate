@@ -47,6 +47,9 @@ fn process_file(path:str -- )! {
 }
 ```
 
+A `?` or `panic` inside a `defer` ends that defer; the others still run, and the function then
+fails. If it was already failing, it keeps its first error code.
+
 ## LIFO order
 
 Multiple defers execute in reverse order (last in, first out):

@@ -73,7 +73,8 @@ namespace Qd {
 	}
 
 	// The function being generated fails with the error state as it now is: a `panic` has just
-	// run, or a `?` is about to propagate
+	// run, or a `?` is about to propagate. The first failure is the one reported: one in a defer
+	// does not replace the failure that led there.
 	void LlvmGenerator::Impl::generateRecordFailure(llvm::Value* ctx) {
 		if (!currentFunctionFailure) {
 			return;
@@ -81,8 +82,10 @@ namespace Qd {
 		llvm::Value* code = generateReadErrorState(ctx, "own_error").code;
 		// A failure is never `Ok`, whatever code it carried
 		llvm::Value* codeIsOk = builder->CreateICmpEQ(code, builder->getInt64(0), "own_code_is_ok");
-		builder->CreateStore(
-				builder->CreateSelect(codeIsOk, builder->getInt64(1), code, "own_code"), currentFunctionFailure);
+		llvm::Value* ownCode = builder->CreateSelect(codeIsOk, builder->getInt64(1), code, "own_code");
+		llvm::Value* earlier = builder->CreateLoad(int64Ty, currentFunctionFailure, "earlier_failure");
+		llvm::Value* isFirst = builder->CreateICmpEQ(earlier, builder->getInt64(0), "is_first_failure");
+		builder->CreateStore(builder->CreateSelect(isFirst, ownCode, earlier, "first_failure"), currentFunctionFailure);
 	}
 
 	// The exit of a fallible function, after its defers. The error state is made to say how this
