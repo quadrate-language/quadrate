@@ -1,0 +1,109 @@
+// Test: a fallible function fails only by its own `panic` or `?`. A failure it handled, or one
+// in its defers, is not its own; nor does a call in a defer hide the failure it did have.
+struct Box {
+	n:i64
+}
+
+def fails(code:i64 -- r:i64)! {
+	"boom" code panic
+}
+
+def passes(x:i64 -- r:i64)! {
+	x
+}
+
+fn handles( -- r:i64)! {
+	7 fails drop drop 5
+}
+
+fn handles_and_returns( -- r:i64)! {
+	7 fails fail if {
+		drop 6
+		return
+	}
+}
+
+// The inner failure is handled in a function that cannot fail
+fn quiet() {
+	7 fails drop drop
+}
+
+fn calls_quiet( -- s:str f:f64)! {
+	quiet
+	"text" 2.5
+}
+
+fn (b:Box) handled( -- r:i64)! {
+	7 fails drop drop
+	b <<n
+}
+
+fn handles_then_panics( -- r:i64)! {
+	7 fails drop drop
+	"own" 9 panic
+}
+
+fn handles_then_propagates( -- r:i64)! {
+	7 fails drop drop
+	8 fails?
+}
+
+fn propagates_success( -- r:i64)! {
+	handles? 1 +
+}
+
+fn reads_err( -- r:i64)! {
+	7 fails drop drop
+	err nip
+}
+
+fn defer_fails( -- r:i64)! {
+	defer { 7 fails drop drop }
+	10
+}
+
+fn defer_passes_after_panic( -- r:i64)! {
+	defer { 1 passes drop drop }
+	"own" 9 panic
+}
+
+fn defer_fails_after_propagate( -- r:i64)! {
+	defer { 7 fails drop drop }
+	8 fails?
+}
+
+fn loops( -- r:i64)! {
+	0 3 1 for i {
+		i 1 + fails drop drop
+	}
+	11
+}
+
+def show(r:i64 status:i64 -- ) {
+	status print " " print r print nl
+}
+
+fn main() {
+	handles show
+	handles_and_returns show
+	calls_quiet print " " print print " " print print nl
+	Box { n = 3 } handled show
+	handles_then_panics show
+	handles_then_propagates show
+	propagates_success show
+	reads_err show
+	defer_fails show
+	defer_passes_after_panic show
+	defer_fails_after_propagate show
+	loops show
+	handles! print nl
+
+	// The state is clear after a success, so `err` has no code to report
+	handles drop drop err print nl drop
+
+	// A lambda marked `!`, and a lambda inside a fallible function
+	fn ( -- r:i64)! { 7 fails drop drop 12 } -> F
+	F call show
+	fn ( -- r:i64)! { 7 fails drop drop "own" 9 panic } -> G
+	G call show
+}

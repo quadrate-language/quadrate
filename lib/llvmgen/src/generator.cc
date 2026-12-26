@@ -1921,6 +1921,7 @@ namespace Qd {
 		if (funcNode->throws()) {
 			failTarget =
 					generateFailTarget(funcNode->inputParameters().size() + (funcNode->hasReceiver() ? 1 : 0), ctx);
+			createFailureSlot();
 		}
 
 		// Scan for captured variables to enable escaped closures

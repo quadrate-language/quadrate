@@ -199,6 +199,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A compiled fallible function that handled an inner failure and succeeded was reported as failed**: its results were replaced with zeros and its status was the inner call's code. A function now fails only by its own `panic` or `?`. A fallible call in a `defer` no longer hides, or replaces the code of, the failure of the function it runs in.
 - **Sorting a large descending array took quadratic time and could overflow the stack**, `sort::by` included: 20,000 elements took 6 s, and crashed at `-O0`. `sort::by` turns to heapsort when its partitions stop shrinking.
 - **`!` and `?` on something that cannot fail are compile errors.** `A 9 nth?`, `10 2 /!`, `[1] len?`, and the same on a local, a constant, a global or a struct being built, compiled and the suffix did nothing: `nth?` read as if it propagated, and aborted. It is now `Cannot use '?' operator on 'nth': it is not fallible`, as for a function. On a `call` of an untyped `ptr` the suffix is an error too, since what is called is not known.
 - **`strings::split` returns `ErrInvalidArg` for an empty delimiter instead of aborting**, so the caller's `switch` or `ok` sees it.

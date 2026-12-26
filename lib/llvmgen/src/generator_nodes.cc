@@ -64,15 +64,46 @@ namespace Qd {
 		return builder->CreateSub(entryDepth, builder->getInt64(consumed), "fail_target");
 	}
 
-	// The failure exit of a fallible function: back to the depth the caller expects, then a zero
-	// value of each declared result, so a failed call leaves the shape a successful one does
+	// Where the function being generated records its own failure: none so far
+	void LlvmGenerator::Impl::createFailureSlot() {
+		currentFunctionFailure = createEntryAlloca(int64Ty, "own_failure");
+		llvm::IRBuilder<> entryBuilder(
+				currentFunctionFailure->getParent(), std::next(currentFunctionFailure->getIterator()));
+		entryBuilder.CreateStore(entryBuilder.getInt64(0), currentFunctionFailure);
+	}
+
+	// The function being generated fails with the error state as it now is: a `panic` has just
+	// run, or a `?` is about to propagate
+	void LlvmGenerator::Impl::generateRecordFailure(llvm::Value* ctx) {
+		if (!currentFunctionFailure) {
+			return;
+		}
+		llvm::Value* code = generateReadErrorState(ctx, "own_error").code;
+		// A failure is never `Ok`, whatever code it carried
+		llvm::Value* codeIsOk = builder->CreateICmpEQ(code, builder->getInt64(0), "own_code_is_ok");
+		builder->CreateStore(
+				builder->CreateSelect(codeIsOk, builder->getInt64(1), code, "own_code"), currentFunctionFailure);
+	}
+
+	// The exit of a fallible function, after its defers. The error state is made to say how this
+	// function went, whatever calls it handled and its defers made left there: clear on success,
+	// its own code on failure. A failure also goes back to the depth the caller expects, then
+	// pushes a zero value of each declared result, so a failed call leaves the shape a
+	// successful one does.
 	void LlvmGenerator::Impl::generateFailureExit(
 			llvm::Value* failTarget, const std::vector<std::string>& outputTypes, llvm::Value* ctx) {
-		ErrorState exitState = generateReadErrorState(ctx, "fail_exit");
+		llvm::Value* ownCode = builder->CreateLoad(int64Ty, currentFunctionFailure, "own_failure_code");
+		currentFunctionFailure = nullptr;
+		llvm::Value* failed = builder->CreateICmpNE(ownCode, builder->getInt64(0), "own_failed");
+		builder->CreateStore(
+				ownCode, builder->CreateStructGEP(contextStructTy, ctx, CTX_FIELD_ERROR_CODE, "exit_error_code_ptr"));
+		builder->CreateStore(builder->CreateZExt(failed, int64Ty, "exit_has_error"),
+				builder->CreateStructGEP(contextStructTy, ctx, CTX_FIELD_HAS_ERROR, "exit_has_error_ptr"));
+
 		llvm::Function* thisFn = builder->GetInsertBlock()->getParent();
 		auto failBB = llvm::BasicBlock::Create(*context, "fail_exit", thisFn);
 		auto afterBB = llvm::BasicBlock::Create(*context, "fail_done", thisFn);
-		builder->CreateCondBr(exitState.failed, failBB, afterBB);
+		builder->CreateCondBr(failed, failBB, afterBB);
 		builder->SetInsertPoint(failBB);
 		builder->CreateCall(stackTruncateFn, {ctx, failTarget});
 		generatePushZeroValues(outputTypes, ctx);
@@ -124,6 +155,7 @@ namespace Qd {
 			builder->CreateCondBr(hasError, errorBlock, continueBlock);
 
 			builder->SetInsertPoint(errorBlock);
+			generateRecordFailure(ctx);
 			if (currentFunctionReturnBlock) {
 				builder->CreateBr(currentFunctionReturnBlock);
 			} else {
@@ -865,6 +897,7 @@ namespace Qd {
 		scope.testErrorAlloca = std::exchange(testErrorAlloca, nullptr);
 		scope.returnBlock = currentFunctionReturnBlock;
 		scope.isFallible = currentFunctionIsFallible;
+		scope.failure = std::exchange(currentFunctionFailure, nullptr);
 		scope.insertBlock = builder->GetInsertBlock();
 		scope.insertPoint = builder->GetInsertPoint();
 		return scope;
@@ -885,6 +918,7 @@ namespace Qd {
 		testErrorAlloca = scope.testErrorAlloca;
 		currentFunctionReturnBlock = scope.returnBlock;
 		currentFunctionIsFallible = scope.isFallible;
+		currentFunctionFailure = scope.failure;
 		builder->SetInsertPoint(scope.insertBlock, scope.insertPoint);
 	}
 
@@ -934,6 +968,9 @@ namespace Qd {
 		currentFunctionIsFallible = anonFunc->throws();
 		llvm::Value* failTarget =
 				anonFunc->throws() ? generateFailTarget(anonFunc->inputParameters().size(), anonCtx) : nullptr;
+		if (failTarget) {
+			createFailureSlot();
+		}
 
 		// The lambda's own variables that lambdas inside it capture
 		collectAllCapturesFromAST(anonFunc->body(), heapAllocatedCaptures);

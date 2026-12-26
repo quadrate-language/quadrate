@@ -360,6 +360,10 @@ namespace Qd {
 		// Function context
 		llvm::BasicBlock* currentFunctionReturnBlock = nullptr;
 		bool currentFunctionIsFallible = false;
+		// i64: the code a fallible function itself failed with, 0 while it has not. The error
+		// state on the context cannot say: it also holds the failures the body handled. Null in a
+		// function that is not fallible.
+		llvm::AllocaInst* currentFunctionFailure = nullptr;
 		bool currentFunctionIsIntegerOnly = false;
 		bool currentFunctionIsMain = false;
 
@@ -619,6 +623,7 @@ namespace Qd {
 			llvm::Value* testErrorAlloca = nullptr;
 			llvm::BasicBlock* returnBlock = nullptr;
 			bool isFallible = false;
+			llvm::AllocaInst* failure = nullptr;
 			llvm::BasicBlock* insertBlock = nullptr;
 			llvm::BasicBlock::iterator insertPoint;
 		};
@@ -670,6 +675,8 @@ namespace Qd {
 				const std::vector<std::string>* nativeOutputs = nullptr);
 		void generatePushZeroValues(const std::vector<std::string>& types, llvm::Value* ctx);
 		llvm::Value* generateFailTarget(size_t consumed, llvm::Value* ctx);
+		void createFailureSlot();
+		void generateRecordFailure(llvm::Value* ctx);
 		void generateFailureExit(
 				llvm::Value* failTarget, const std::vector<std::string>& outputTypes, llvm::Value* ctx);
 

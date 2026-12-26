@@ -291,6 +291,10 @@ namespace Qd {
 			generateFallibleCallEpilogue(ctx, "call", inst->abortOnError(), inst->propagateOnError());
 		}
 
+		if (name == "panic") {
+			generateRecordFailure(ctx);
+		}
+
 		// Special handling for 'panic' instruction in fallible functions
 		// After calling qd_panic, we need to return immediately to prevent further execution
 		if (name == "panic" && currentFunctionIsFallible && currentFunctionReturnBlock) {
