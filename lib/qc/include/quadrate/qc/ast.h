@@ -122,6 +122,14 @@ namespace Qd {
 		std::vector<ErrorInfo> mErrors;	 ///< Detailed error information
 	};
 
+	/**
+	 * @brief Whether a source text declares a function named `main`, which makes it a program
+	 *
+	 * Reads the tokens without parsing them, so it is cheap and works on source that does not
+	 * parse. A method named `main`, or an imported C function, is not one.
+	 */
+	bool declaresMain(const char* src);
+
 } // namespace Qd
 
 #endif // QD_QC_AST_H

@@ -1435,10 +1435,14 @@ void qd_print_error_msg(qd_context* ctx, const char* func_name) {
 	fprintf(stderr, "%s", func_name);
 
 	if (ctx->error_msg && ctx->error_msg[0] != '\0') {
-		fprintf(stderr, " failed: %s\n", ctx->error_msg);
+		fprintf(stderr, " failed: %s", ctx->error_msg);
 	} else {
-		fprintf(stderr, " failed\n");
+		fprintf(stderr, " failed");
 	}
+	if (ctx->error_code != 0) {
+		fprintf(stderr, " (code %" PRId64 ")", ctx->error_code);
+	}
+	fputc('\n', stderr);
 }
 
 void qd_debug_print_stack(qd_context* ctx) {

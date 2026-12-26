@@ -1,0 +1,13 @@
+// Test: a fallible main that handled a failure, or returns early, succeeds
+fn f( -- )! {
+	"boom" 3 panic
+}
+
+fn main( -- )! {
+	f print nl
+	1 if {
+		"done" print nl
+		return
+	}
+	"not reached" 4 panic
+}

@@ -1,0 +1,3 @@
+// Test: nor is there a caller's stack for main to reach into
+fn main<..a>(..a -- ..a) {
+}

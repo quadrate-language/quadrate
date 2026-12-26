@@ -1,0 +1,5 @@
+// Test: programs beside this one are left out however their main is written, and a helper that
+// only mentions one in a comment or a string is merged in
+fn main() {
+	helper print nl
+}

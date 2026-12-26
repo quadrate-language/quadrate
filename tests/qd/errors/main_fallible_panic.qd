@@ -1,0 +1,7 @@
+// Test: a main that panics runs its defers, reports the failure and exits non-zero
+fn main( -- )! {
+	defer {
+		"deferred" print nl
+	}
+	"boom" 3 panic
+}

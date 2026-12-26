@@ -815,6 +815,56 @@ namespace Qd {
 		return ordered;
 	}
 
+	// `fn` or `def` before a name only ever declares a function, so bodies need no tracking, and one
+	// left open while it is typed does not hide the `main` after it. The functions in an import
+	// block are declared the same way, and that block is skipped.
+	bool declaresMain(const char* src) {
+		if (src[0] == '#' && src[1] == '!') {
+			src += strcspn(src, "\r\n");
+		}
+		u8t_scanner scanner;
+		if (!u8t_scanner_init(&scanner, src)) {
+			return false;
+		}
+		enum class After {
+			OTHER,
+			FN,
+			IMPORT,		  // `import`
+			IMPORT_HEAD,  // its strings and `as`
+			IMPORT_BLOCK, // inside its braces
+		} after = After::OTHER;
+		char32_t token;
+		while ((token = u8t_scanner_scan(&scanner)) != U8T_EOF) {
+			if (token == U'/' && *scanner._str == '/') {
+				scanner._str += strcspn(scanner._str, "\r\n");
+				continue;
+			}
+			if (token == U'/' && *scanner._str == '*') {
+				scanner._str = blockCommentEnd(scanner._str + 1);
+				scanner._str += *scanner._str == '\0' ? 0 : 2;
+				continue;
+			}
+			size_t n;
+			const char* word = token == U8T_IDENTIFIER ? u8t_scanner_token_text(&scanner, &n) : "";
+			if (after == After::IMPORT_BLOCK) {
+				after = token == U'}' ? After::OTHER : after;
+			} else if (after == After::FN && strcmp(word, "main") == 0) {
+				return true;
+			} else if (strcmp(word, "fn") == 0 || strcmp(word, "def") == 0) {
+				after = After::FN;
+			} else if (strcmp(word, "import") == 0) {
+				after = After::IMPORT;
+			} else if (token == U8T_STRING && (after == After::IMPORT || after == After::IMPORT_HEAD)) {
+				after = After::IMPORT_HEAD;
+			} else if (after == After::IMPORT_HEAD && strcmp(word, "as") == 0) {
+				continue;
+			} else {
+				after = after == After::IMPORT_HEAD && token == U'{' ? After::IMPORT_BLOCK : After::OTHER;
+			}
+		}
+		return false;
+	}
+
 	IAstNode* Ast::generate(const char* src, bool dumpTokens, const char* filename) {
 		// For this parse only, however it returns
 		struct ParseOptions {

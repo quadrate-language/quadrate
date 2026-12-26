@@ -81,6 +81,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Breaking: `main` cannot have inputs or outputs.** `fn main(a:i64 -- )` compiled and underflowed at run time, and what `fn main( -- r:i64)` returned was dropped. Both are compile errors, as they are for `_start` with `--freestanding`. Use `os::args` and `os::exit`.
+- **A failure that ends the program reports its code**: `Fatal error: main -> f failed: boom (code 3)`.
 - **Breaking: the nullable field type `*T` is written `?T` (R62).** `next:*Node` is `next:?Node`: a field that holds a `Node` or `null`. Structs are references already, so it never was a pointer to one. `?T` goes where `*T` did, on struct fields only, and `*Node` is an error that names the new spelling. `quadfmt --migrate` rewrites the fields.
 - **Breaking: `sort` is generic, and its functions of one element type are gone (R69).** `asc`, `desc`, `is_sorted`, `search`, `smallest` and `largest` take an array of `i64`, `f64`, `d128` or `str`; `by`, `is_sorted_by`, `lower_bound_by`, `reverse` and `unique` take any array, structs included. `quadfmt --migrate` renames the calls:
 
@@ -200,6 +202,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A fallible `main` that failed exited 0 without a word.** `fn main( -- )! { f? }` now prints the message and code to stderr and exits 1, as a failed `f!` does.
+- **A method named `main` was taken for the program's entry point**, and ran without its receiver.
+- **A program beside the one being compiled was merged into it when its `main` was not written `fn main(` at the start of a line.** `pub fn main`, `inline fn main`, or a `main` after a comment or another function failed with "Duplicate function definition: 'main'". In turn, a helper file with `fn main(` in a block comment was left out. quadc and quadlsp now look at the file's tokens.
 - **`return` did not check the type or number of values it leaves.** `fn f( -- r:i64) { "a" return }` compiled and crashed its caller, and `1 2 return` with one output was accepted. A `return` is checked now as the end of the body is, in functions, methods and lambdas: surplus values, an unconsumed input included, are an error. The ways out of a `fn { }` must agree, and a `return` in a `defer` must leave the stack as the `defer` found it; that one was checked against the function's outputs.
 - **A function whose every path ends in `return` or `panic` was rejected** with "body leaves 0 value(s)". An `if`/`else` or a `switch` with a `_` whose arms all diverge, and a `loop` with no exit, now count as diverging, so no unreachable value is needed after them.
 - **`for` did not check its start, end and step.** `0 3 for i { }` compiled and crashed, and strings, structs and d128 values were counted through as addresses or truncated. Fewer than three values is a compile error now, as is a bound that is not an `i64` or `f64`; one of unknown type is checked at run time. An `f64` anywhere among the three makes the loop count in `f64`, where the start alone decided and `0 2 0.5 for` never ended.

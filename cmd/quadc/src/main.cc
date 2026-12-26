@@ -78,9 +78,12 @@ static bool isInDirectory(const std::string& filePath, const std::unordered_set<
 
 static bool definesFunction(Qd::IAstNode* root, const std::string& name) {
 	for (auto* child : root->children()) {
-		if (child && child->type() == Qd::IAstNode::Type::FUNCTION_DECLARATION &&
-				static_cast<Qd::AstNodeFunctionDeclaration*>(child)->name() == name) {
-			return true;
+		if (child && child->type() == Qd::IAstNode::Type::FUNCTION_DECLARATION) {
+			const auto* func = static_cast<Qd::AstNodeFunctionDeclaration*>(child);
+			// A method of that name is not the function
+			if (func->name() == name && !func->hasReceiver()) {
+				return true;
+			}
 		}
 	}
 	return false;

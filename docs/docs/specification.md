@@ -57,7 +57,7 @@ A Quadrate program MUST consist of:
 4. Function declarations
 5. A `main` function (entry point)
 
-Execution MUST begin at `main`, which operates on a shared runtime stack.
+Execution MUST begin at `main` (§7.1.1), which operates on a shared runtime stack.
 
 ---
 
@@ -1469,6 +1469,34 @@ fn main() {
 }
 ```
 
+#### 7.1.1 The `main` Function
+
+A program starts at the function `main` of the file being compiled. It is written with
+`fn` (a `def` must have inputs to bind), MAY be `pub` or `inline`, and MAY be fallible:
+
+<!-- doccheck: compile-only ends the program with a failure, as described below -->
+```quadrate
+fn main( -- )! {
+    "no configuration" 3 panic
+}
+```
+
+- `main` MUST NOT have inputs or outputs, since nothing supplies or receives them. An
+  implementation MUST reject one that does. A program reads its command line with `os::args`, and
+  sets its exit code with `os::exit`.
+- When `main` returns, the program ends with exit code 0.
+- When a fallible `main` fails, by `panic` or `?`, its defers run, and the program then ends as if
+  `main` had been called with `!` (§10.3): the message and the error code are written to standard
+  error, and the exit code is non-zero. It is not the error code, which need not fit in one.
+- `?` in a `main` that is not marked `!` is an error, as in any other function.
+
+A method named `main` is not the entry point. Nor is a `main` in a module or an embedded script,
+which is an ordinary function there and may have any signature.
+
+In freestanding mode the entry point is `_start`, or `main` when there is none, and both follow
+these rules. There is no standard error or exit code: when the entry point ends, whether or not it
+failed, the program halts.
+
 ### 7.2 Function Calls
 
 Functions are called by name; arguments must already be on stack:
@@ -1994,7 +2022,9 @@ fn helper_function() { }
 A program's own directory is a namespace too: the `.qd` files beside the file being compiled are merged into the program, with no `use`. Excluded are:
 
 - test files (`*_test.qd`);
-- files with their own `fn main`, which are programs of their own;
+- files that declare a function `main` (§7.1.1), which are programs of their own. How the
+  declaration is laid out, and any `pub` or `inline` before it, does not matter; a `main` in a
+  comment or a string, a method named `main`, or one in an `import` block does not count;
 - a file the program brings in with `use "file.qd"`, or that brings the program in, which the `use` already loads.
 
 Where a directory sits does not matter: one named `lib` or `tests` is a namespace like any other. A directory of independent programs therefore gives each one a `main`, and keeps a helper that only one of them uses in a directory with that program.

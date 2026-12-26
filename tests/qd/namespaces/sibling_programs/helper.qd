@@ -1,0 +1,8 @@
+/*
+fn main() { }
+/* nested */ fn main() { }
+*/
+fn helper( -- s:str) {
+	"fn main() { }" drop
+	"helper"
+}

@@ -140,6 +140,8 @@ namespace Qd {
 		bool onlyPushesOneValue(
 				const IAstNode* node, const std::unordered_map<std::string, StackValueType>& localVariables) const;
 		void checkStackVariableDeclarations(class AstNodeFunctionDeclaration* func);
+		// Reports a program's entry point that takes or returns values.
+		void checkEntrySignature(class AstNodeFunctionDeclaration* func);
 		bool applyStackReach(IAstNode* site, IAstNode* block, const std::string& name, const FunctionSignature& sig,
 				const std::map<std::string, std::string>& bindings, std::vector<StackValueType>& typeStack,
 				std::vector<std::string>& structTypeStack, bool& reachesBelow, size_t& belowCount,

@@ -930,8 +930,9 @@ void qd_coverage_report(int use_color);
 /**
  * @brief Print a formatted error message for a failed function
  *
- * Prints "Fatal error: function 'name' failed: <error_msg>" to stderr.
- * If ctx->error_msg is empty, omits the ": <error_msg>" part.
+ * Prints "Fatal error: <callers> -> name failed: <error_msg> (code <error_code>)" to stderr.
+ * If ctx->error_msg is empty, omits the ": <error_msg>" part, and if ctx->error_code is 0,
+ * the code.
  *
  * @param ctx Execution context
  * @param func_name Name of the function that failed

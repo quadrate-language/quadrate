@@ -1449,6 +1449,14 @@ namespace Qd {
 		// return previously skipped along with everything else.
 		currentFunctionReturnBlock = returnBB;
 
+		// A fallible main records its failure as any fallible function does
+		llvm::Value* failTarget = nullptr;
+		if (funcNode->throws()) {
+			currentFunctionIsFallible = true;
+			failTarget = generateFailTarget(0, ctx);
+			createFailureSlot();
+		}
+
 		// Initialize defer scope stack for this function
 		deferScopeStack.clear();
 		pushDeferScope();
@@ -1479,8 +1487,19 @@ namespace Qd {
 		// Clean up local variables (free strings)
 		generateLocalCleanup();
 
+		if (failTarget) {
+			generateFailureExit(failTarget, {}, ctx);
+			currentFunctionIsFallible = false;
+		}
+
 		// Pop from call stack
 		builder->CreateCall(popCallFn, {ctx});
+
+		// Nothing is above main to handle its failure, so it ends the program as a failed `main!`
+		// would: the message and code on stderr, and a non-zero exit code
+		if (failTarget) {
+			generateFallibleCallEpilogue(ctx, "main", true, false);
+		}
 
 		// Free context
 		builder->CreateCall(freeContextFn, {ctx});
@@ -2870,6 +2889,11 @@ namespace Qd {
 		generateStructCloners(); // after the destructors: a cloner carries the struct's destructor
 	}
 
+	// Whether a function is the program's entry point `name`. A method of that name is not one.
+	static bool isEntryFunction(const AstNodeFunctionDeclaration* funcNode, const char* name) {
+		return funcNode->name() == name && !funcNode->hasReceiver();
+	}
+
 	bool LlvmGenerator::Impl::generatesCMain(IAstNode* root) {
 		// Determine if we should generate a C main() entry point
 		// Check if there's a 'main' function in the root AND the module name looks like standalone
@@ -2877,7 +2901,7 @@ namespace Qd {
 		bool hasMainFunction = false;
 		for (auto* child : root->children()) {
 			if (auto funcNode = dynamic_cast<AstNodeFunctionDeclaration*>(child)) {
-				if (funcNode->name() == "main") {
+				if (isEntryFunction(funcNode, "main")) {
 					hasMainFunction = true;
 					break;
 				}
@@ -2897,7 +2921,7 @@ namespace Qd {
 		for (auto* child : root->children()) {
 			if (auto funcNode = dynamic_cast<AstNodeFunctionDeclaration*>(child)) {
 				// Skip main function declaration in standalone mode - it will be the C main
-				if (generateCMain && funcNode->name() == "main") {
+				if (generateCMain && isEntryFunction(funcNode, "main")) {
 					continue;
 				}
 				// Create function declaration with proper module prefix
@@ -3046,7 +3070,7 @@ namespace Qd {
 		for (auto* child : root->children()) {
 			if (auto funcNode = dynamic_cast<AstNodeFunctionDeclaration*>(child)) {
 				// Skip main function in standalone mode - handle separately
-				if (generateCMain && funcNode->name() == "main" && !testMode) {
+				if (generateCMain && isEntryFunction(funcNode, "main") && !testMode) {
 					continue;
 				}
 				// Generate as regular user function with module name prefix
@@ -3136,7 +3160,7 @@ namespace Qd {
 		if (generateCMain && !testMode) {
 			for (auto* child : root->children()) {
 				if (auto funcNode = dynamic_cast<AstNodeFunctionDeclaration*>(child)) {
-					if (funcNode->name() == "main") {
+					if (isEntryFunction(funcNode, "main")) {
 						if (!generateFunction(funcNode, true)) {
 							return false;
 						}
@@ -3156,7 +3180,7 @@ namespace Qd {
 			AstNodeFunctionDeclaration* entryFn = nullptr;
 			for (auto* child : root->children()) {
 				if (auto fn = dynamic_cast<AstNodeFunctionDeclaration*>(child)) {
-					if (fn->name() == "_start") {
+					if (isEntryFunction(fn, "_start")) {
 						entryFn = fn;
 						break;
 					}
@@ -3165,7 +3189,7 @@ namespace Qd {
 			if (!entryFn) {
 				for (auto* child : root->children()) {
 					if (auto fn = dynamic_cast<AstNodeFunctionDeclaration*>(child)) {
-						if (fn->name() == "main") {
+						if (isEntryFunction(fn, "main")) {
 							entryFn = fn;
 							break;
 						}

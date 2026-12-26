@@ -200,32 +200,9 @@ namespace qdcli {
 		return content ? qdImportsIn(*content, filePath) : std::unordered_set<std::string>();
 	}
 
-	// Whether a source text has a main() function (quick text search)
-	static bool hasMainFunction(std::istream& source) {
-		std::string line;
-		while (std::getline(source, line)) {
-			// Look for "fn main(" at the start of a line (possibly with leading whitespace)
-			size_t pos = line.find("fn main(");
-			if (pos != std::string::npos) {
-				// Check if it's at the start of line (ignoring whitespace)
-				bool isStart = true;
-				for (size_t i = 0; i < pos; i++) {
-					if (line[i] != ' ' && line[i] != '\t') {
-						isStart = false;
-						break;
-					}
-				}
-				if (isStart) {
-					return true;
-				}
-			}
-		}
-		return false;
-	}
-
 	static bool hasMainFunction(const std::string& file) {
-		std::ifstream source(file);
-		return hasMainFunction(source);
+		const auto content = tryReadFile(file);
+		return content && Qd::declaresMain(content->c_str());
 	}
 
 	static bool isTestFile(const std::string& path) {
@@ -254,11 +231,7 @@ namespace qdcli {
 					std::filesystem::weakly_canonical(std::filesystem::absolute(path)).string();
 
 			auto inputHasMain = [&] {
-				if (!text) {
-					return hasMainFunction(canonicalInput);
-				}
-				std::istringstream source(*text);
-				return hasMainFunction(source);
+				return text ? Qd::declaresMain(text->c_str()) : hasMainFunction(canonicalInput);
 			};
 
 			// A program or a test file is merged into nothing

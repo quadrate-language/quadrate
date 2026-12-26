@@ -1116,6 +1116,7 @@ namespace Qd {
 			mFloorStackVariable = func->inputStackVariable();
 			mCurrentFunctionBody = func->body();
 			checkStackVariableDeclarations(func);
+			checkEntrySignature(func);
 
 			// Clear local variable struct types for this function
 			mLocalVariableStructTypes.clear();
@@ -2290,6 +2291,28 @@ namespace Qd {
 					}
 				}
 			}
+		}
+	}
+
+	// Nothing calls the entry point but the start of the program, which has no values to give it
+	// and none to take back. A module's own `main`, or one in an embedded script, is called by name
+	// like any function, so only a program's file is checked.
+	void SemanticValidator::checkEntrySignature(AstNodeFunctionDeclaration* func) {
+		const bool isEntry = func->name() == "main" || (mFreestandingMode && func->name() == "_start");
+		if (!isEntry || mIsModuleFile || func->hasReceiver()) {
+			return;
+		}
+		if (!func->inputParameters().empty() || !func->inputStackVariable().empty()) {
+			reportErrorWithHint(func,
+					("Function '" + func->name() + "' is where the program starts, and cannot have inputs").c_str(),
+					mFreestandingMode ? "nothing supplies them"
+									  : "nothing supplies them; read the command line with 'os::args'");
+		}
+		if (!func->outputParameters().empty() || !func->outputStackVariable().empty()) {
+			reportErrorWithHint(func,
+					("Function '" + func->name() + "' is where the program starts, and cannot have outputs").c_str(),
+					mFreestandingMode ? "nothing receives them"
+									  : "nothing receives them; set the exit code with 'os::exit'");
 		}
 	}
 

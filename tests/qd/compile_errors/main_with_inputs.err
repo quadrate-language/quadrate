@@ -1,0 +1,2 @@
+main_with_inputs.qd:2:
+Function 'main' is where the program starts, and cannot have inputs

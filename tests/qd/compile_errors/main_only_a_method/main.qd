@@ -1,0 +1,8 @@
+// Test: a method named main is not the entry point
+struct P {
+	x:i64
+}
+
+fn (p:P) main( -- ) {
+	p <<x print nl
+}

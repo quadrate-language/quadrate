@@ -1,0 +1,4 @@
+// Test: nothing supplies an input of main
+fn main(a:i64 -- ) {
+	drop
+}

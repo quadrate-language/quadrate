@@ -1,0 +1,4 @@
+/* prog */ inline fn
+main() {
+	"split" print nl
+}

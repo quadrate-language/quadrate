@@ -292,6 +292,30 @@ if command -v clang > /dev/null 2>&1; then
     fi
 fi
 
+# ===================================================================
+# A fallible main that fails is a failure in every way of running it
+# ===================================================================
+printf 'fn f( -- )! { "boom" 3 panic }\nfn main( -- )! { f? "no" print nl }\n' > main_fails.qd
+for flags in "-r -O0" "-r -O2" "-r --no-jit -O0" "-r --no-jit -O2" "-r -g"; do
+    stdout=$("$QUADC" $flags main_fails.qd 2> main_fails.err)
+    code=$?
+    if [[ $code -ne 0 && -z "$stdout" ]] && grep -qF 'main failed: boom (code 3)' main_fails.err; then
+        pass "a failed main is reported and exits non-zero ($flags)"
+    else
+        fail "a failed main must be reported and exit non-zero ($flags)" "exit $code: $stdout $(cat main_fails.err)"
+    fi
+done
+
+for entry in _start main; do
+    printf 'fn %s(a:i64 -- r:i64) { }\n' "$entry" > entry_values.qd
+    output=$("$QUADC" --freestanding entry_values.qd -o entry_values.o 2>&1)
+    if [[ $? -ne 0 && "$output" == *"'$entry'"*"cannot have inputs"*"cannot have outputs"* ]]; then
+        pass "--freestanding rejects inputs and outputs of $entry"
+    else
+        fail "--freestanding must reject inputs and outputs of $entry" "$output"
+    fi
+done
+
 # A call to another module's word keeps the caller's native version when the word has one.
 # Whether it did depended on declaration order: the program is declared before its modules, so
 # `bits::mask` had no native version yet when `add32` was looked at, and sha256, built of such

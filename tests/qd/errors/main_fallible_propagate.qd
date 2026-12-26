@@ -1,0 +1,10 @@
+// Test: `?` in a fallible main ends the program with the callee's failure
+fn f( -- )! {
+	"boom" 256 panic
+}
+
+fn main( -- )! {
+	"before" print nl
+	f?
+	"after" print nl
+}

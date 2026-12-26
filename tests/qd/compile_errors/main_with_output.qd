@@ -1,0 +1,4 @@
+// Test: nothing receives an output of main
+fn main( -- r:i64) {
+	3
+}

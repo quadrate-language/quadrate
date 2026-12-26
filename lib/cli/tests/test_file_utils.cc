@@ -240,6 +240,57 @@ TEST(CollectFiles_Sorted) {
 	ASSERT(files[2].find("z.qd") != std::string::npos, "third should be z.qd");
 }
 
+// ============================================================================
+// getSiblingQdFiles tests
+// ============================================================================
+
+// Whether a file holding `source` beside a program is merged into it
+static bool isMerged(const std::string& source) {
+	TempDir dir;
+	qdcli::writeFile(dir.pathStr() + "/main.qd", "fn main() { }");
+	qdcli::writeFile(dir.pathStr() + "/other.qd", source);
+	return qdcli::getSiblingQdFiles(dir.pathStr() + "/main.qd").size() == 1;
+}
+
+TEST(SiblingFiles_ProgramsAreLeftOut) {
+	for (const char* source : {
+				 "fn main() { }",
+				 "def main() { }",
+				 "pub fn main() { }",
+				 "inline fn main() { }",
+				 "pub inline fn main() { }",
+				 "fn f() { } fn main() { f }",
+				 "/* prog */ fn main() { }",
+				 "/* a /* nested */ b */ fn main() { }",
+				 "fn\nmain() { }",
+				 "fn /* the */ // entry\r\n main ( -- )! { }",
+				 "#!/usr/bin/env -S \"quadc -r\nfn main() { }",
+				 "// \"\nfn main() { }",
+				 "fn f() {\nfn main() { }", // f's body is still being typed
+				 "import \"libm.so\" as \"m\" {\n fn cos(x:f64 -- r:f64)\n}\nfn main() { }",
+		 }) {
+		ASSERT(!isMerged(source), source);
+	}
+}
+
+TEST(SiblingFiles_HelpersAreMerged) {
+	for (const char* source : {
+				 "",
+				 "fn helper() { }",
+				 "/*\nfn main() { }\n*/\nfn helper() { }",
+				 "/* /* */\nfn main() { }\n*/ fn helper() { }",
+				 "// fn main() { }",
+				 "fn helper() { \"\nfn main() { }\" print }",
+				 "fn main_feature() { }",
+				 "fn (p:P) main() { }",
+				 "fn helper() { &main call }",
+				 "import \"libx.so\" as \"x\" {\n fn main( -- )\n}",
+				 "#! fn main() { }",
+		 }) {
+		ASSERT(isMerged(source), source);
+	}
+}
+
 // Main - required for test executable
 int main() {
 	return UC_PrintResults();

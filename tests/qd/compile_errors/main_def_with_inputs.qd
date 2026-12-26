@@ -1,0 +1,4 @@
+// Test: nor of one written with def
+def main(x:i64 -- ) {
+	x print
+}
