@@ -1,0 +1,6 @@
+main.qd:5:10: error: Function 'secret' in module 'shapes' is private
+main.qd:6:10: error: Method call 'shapes::area': a 'shapes::P' must be pushed first
+main.qd:10:12: error: Function 'inner' in module 'shapes' is private
+main.qd:11:12: error: Function 'mixed' in module 'shapes' is private
+!main.qd:12:
+!main.qd:13:

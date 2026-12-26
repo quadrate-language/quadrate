@@ -1,0 +1,18 @@
+// A module's method does not decide the visibility of its function of the same name
+use shapes
+
+fn main() {
+	shapes::go
+	shapes::hidden
+	shapes::far
+	shapes::run
+
+	// A method is called by the module's name too; a private one is not what is meant here
+	shapes::P {
+		x = 7
+	} -> p
+	p shapes::later
+	p shapes::go drop
+	p shapes::shown
+	3 shapes::twice print nl
+}

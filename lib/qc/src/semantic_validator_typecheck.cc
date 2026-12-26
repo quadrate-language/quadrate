@@ -4551,6 +4551,15 @@ namespace Qd {
 
 		auto sigIt = mFunctionSignatures.find(qualifiedName);
 		if (sigIt != mFunctionSignatures.end()) {
+			// A private function that a public method of the same name got past checkScopedRef
+			const auto& functions = mModuleFunctions[moduleName];
+			const auto& methods = mModuleMethods[moduleName];
+			const auto funcIt = functions.find(functionName);
+			const auto methodIt = methods.find(functionName);
+			if (moduleName != mCurrentPackage && funcIt != functions.end() && !funcIt->second &&
+					methodIt != methods.end() && methodIt->second) {
+				reportPrivateFunction(scoped, moduleName, functionName);
+			}
 			typeCheckFunctionCall(scoped, sigIt->second, qualifiedName, node, i, typeStack, structTypeStack);
 		} else if (const std::string owner = moduleMethodOwner(moduleName, functionName); !owner.empty()) {
 			// A method of one of the module's structs, with no receiver where it would want one.
@@ -4721,6 +4730,18 @@ namespace Qd {
 			const size_t additionalParams = sig.consumes.size() > 0 ? sig.consumes.size() - 1 : 0;
 			if (searchDepth != additionalParams) {
 				continue;
+			}
+
+			// A private method is not what a call from outside the module means when a public function
+			// has the name. When only another struct's method is public, the call is an error.
+			if (moduleName != mCurrentPackage && !mStructMethods[registeredStructType][methodName]) {
+				const auto& functions = mModuleFunctions[moduleName];
+				if (const auto funcIt = functions.find(methodName); funcIt != functions.end() && funcIt->second) {
+					continue;
+				}
+				if (mModuleMethods[moduleName][methodName]) {
+					reportPrivateFunction(scoped, moduleName, methodName);
+				}
 			}
 
 			checkFallibleCall(scoped, sig, true, methodName, node, i);

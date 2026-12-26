@@ -487,10 +487,13 @@ namespace Qd {
 			return;
 		}
 
-		// If this is a function declaration, add it with its visibility
+		// If this is a function declaration, add it with its visibility. A method is not one, and
+		// may share a function's name: collectModuleMethods has those.
 		if (node->type() == IAstNode::Type::FUNCTION_DECLARATION) {
 			AstNodeFunctionDeclaration* func = static_cast<AstNodeFunctionDeclaration*>(node);
-			functions[func->name()] = func->isPublic();
+			if (!func->hasReceiver()) {
+				functions[func->name()] = func->isPublic();
+			}
 		}
 		// If this is an import statement, add imported functions, except where the module's own
 		// function has the name
@@ -576,6 +579,9 @@ namespace Qd {
 				// This allows a module to call its own methods when struct type is not yet qualified
 				mStructMethods[structType][methodName] = isPublic;
 				mStructMethodDecls[structType][methodName] = func;
+
+				bool& anyPublic = mModuleMethods[moduleName][methodName];
+				anyPublic = anyPublic || isPublic;
 			}
 		}
 

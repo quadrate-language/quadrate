@@ -1,0 +1,28 @@
+pub fn (p:P) later() {
+	"method later" print nl
+}
+
+// The function of the name is private
+pub fn (p:P) shown() {
+	"method shown" print nl
+}
+
+fn shown() {
+	"function shown" print nl
+}
+
+fn (p:P) twice() {
+	"method twice" print nl
+}
+
+pub fn twice(n:i64 -- r:i64) {
+	2 *
+}
+
+fn (p:P) far() {
+	"method far" print nl
+}
+
+pub fn far() {
+	"function far" print nl
+}

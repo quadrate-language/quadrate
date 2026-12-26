@@ -474,6 +474,7 @@ namespace Qd {
 		mImportedFunctionNames.clear();
 		mLoadedModuleFiles.clear();
 		mModuleFunctions.clear();
+		mModuleMethods.clear();
 		mModuleOwnFunctions.clear();
 		mModuleTypeAliases.clear();
 		mModuleAliases.clear();

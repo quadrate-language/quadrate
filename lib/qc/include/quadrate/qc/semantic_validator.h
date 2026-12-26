@@ -656,6 +656,7 @@ namespace Qd {
 		void typeCheckScopedIdentifier(IAstNode* child, IAstNode* node, size_t i,
 				std::vector<StackValueType>& typeStack, std::vector<std::string>& structTypeStack);
 		std::string moduleMethodOwner(const std::string& module, const std::string& name) const;
+		void reportPrivateFunction(const IAstNode* node, const std::string& module, const std::string& name);
 		std::optional<StackValueType> scopedConstantType(const std::string& scope, const std::string& name) const;
 		bool typeCheckScopedConstant(const std::string& scope, const std::string& name,
 				std::vector<StackValueType>& typeStack, std::vector<std::string>& structTypeStack);
@@ -968,6 +969,10 @@ namespace Qd {
 		// Module functions: maps module name -> set of function names in that module
 		// Maps module name -> (function name -> isPublic flag)
 		std::unordered_map<std::string, std::unordered_map<std::string, bool>> mModuleFunctions;
+
+		// Module name -> names of its structs' methods, callable as `module::method`, and whether any
+		// method of the name is public. Apart from mModuleFunctions: a function may share the name.
+		std::unordered_map<std::string, std::unordered_map<std::string, bool>> mModuleMethods;
 
 		// The functions each module declares itself. One of these takes module::name before a
 		// function of the same name from the module's `import` blocks.

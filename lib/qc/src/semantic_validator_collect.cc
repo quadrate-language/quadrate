@@ -1258,6 +1258,14 @@ namespace Qd {
 		return false;
 	}
 
+	void SemanticValidator::reportPrivateFunction(
+			const IAstNode* node, const std::string& module, const std::string& name) {
+		reportError(node, ("Function '" + name + "' in module '" + module +
+								  "' is private and cannot be accessed from outside the module. Mark it as 'pub fn' "
+								  "to export it.")
+								  .c_str());
+	}
+
 	// A scoped identifier: an enum variant (TokenType::Int), a library function (std::printf)
 	// or a module's function, constant or struct (math::sqrt)
 	void SemanticValidator::checkScopedRef(AstNodeScopedIdentifier* scoped) {
@@ -1350,19 +1358,15 @@ namespace Qd {
 			return;
 		}
 
-		// Check if the function exists in the module
+		// Check if the module has a function or a method of the name, and that one is public. When only
+		// one of them is, the type checker sees which the call means.
 		const auto& functions = moduleIt->second;
-		auto funcIt = functions.find(functionName);
-		if (funcIt != functions.end()) {
-			// Check if the function is public
-			if (!funcIt->second) {
-				std::string errorMsg = "Function '";
-				errorMsg += functionName;
-				errorMsg += "' in module '";
-				errorMsg += scopeName;
-				errorMsg += "' is private and cannot be accessed from outside the module. Mark it as 'pub fn' "
-							"to export it.";
-				reportError(scoped, errorMsg.c_str());
+		const auto& methods = mModuleMethods[scopeName];
+		const auto funcIt = functions.find(functionName);
+		const auto methodIt = methods.find(functionName);
+		if (funcIt != functions.end() || methodIt != methods.end()) {
+			if (!(funcIt != functions.end() && funcIt->second) && !(methodIt != methods.end() && methodIt->second)) {
+				reportPrivateFunction(scoped, scopeName, functionName);
 			}
 			return;
 		}
@@ -1401,6 +1405,9 @@ namespace Qd {
 		errorMsg += "'";
 		// Try to suggest a similar name from the module
 		std::string suggestion = findSimilarNameInMap(functionName, functions);
+		if (suggestion.empty()) {
+			suggestion = findSimilarNameInMap(functionName, methods);
+		}
 		if (!suggestion.empty()) {
 			errorMsg += "; did you mean '" + suggestion + "'?";
 		}

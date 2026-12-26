@@ -1,0 +1,33 @@
+use more.qd
+
+pub struct P {
+	x: i64
+}
+
+pub fn go() {
+	"function go" print nl
+}
+
+// Private, declared after the public function of the name
+fn (p:P) go() {
+	"method go" print nl
+}
+
+fn (p:P) hidden() {
+	"method hidden" print nl
+}
+
+pub fn hidden() {
+	"function hidden" print nl
+}
+
+pub fn run() {
+	P {
+		x = 7
+	} -> p
+	p go
+	p hidden
+	p later
+	go
+	far
+}

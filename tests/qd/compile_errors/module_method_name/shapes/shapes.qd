@@ -1,0 +1,26 @@
+pub struct P {
+	x: i64
+}
+
+fn secret() {
+	"secret" print nl
+}
+
+pub fn (p:P) secret() {
+}
+
+pub fn (p:P) area() {
+}
+
+fn (p:P) inner() {
+}
+
+pub struct Q {
+	x: i64
+}
+
+pub fn (q:Q) mixed() {
+}
+
+fn (p:P) mixed() {
+}

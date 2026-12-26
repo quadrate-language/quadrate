@@ -1,0 +1,14 @@
+// A `pub` method does not export the private function of its name, nor another struct's private method
+use shapes
+
+fn main() {
+	shapes::secret
+	shapes::area
+	shapes::P {
+		x = 1
+	} -> p
+	p shapes::inner
+	p shapes::mixed
+	p shapes::secret
+	p shapes::area
+}
