@@ -43,6 +43,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include <unordered_set>
+#include <utility>
 
 namespace Qd {
 
@@ -68,9 +69,10 @@ namespace Qd {
 				}
 			}
 		}
-		for (ParsedModuleAst& parsed : files) {
-			collectParsedModule(moduleName, std::move(parsed), false);
-		}
+		// What a file of the module uses is another module, complete before this one goes on
+		std::vector<RegisteredModuleFile>* const outer = std::exchange(mRegisteredModuleFiles, nullptr);
+		collectParsedModules(moduleName, std::move(files), false);
+		mRegisteredModuleFiles = outer;
 	}
 
 	ParsedModuleAst SemanticValidator::parseModuleFile(const std::string& source, const std::string& filePath) const {
@@ -301,10 +303,31 @@ namespace Qd {
 			return;
 		}
 		collectModuleTypeAliases(parsed.root, moduleName, mergeIntoMain);
-		collectParsedModule(moduleName, std::move(parsed), mergeIntoMain);
+		std::vector<ParsedModuleAst> files;
+		files.push_back(std::move(parsed));
+		collectParsedModules(moduleName, std::move(files), mergeIntoMain);
 	}
 
-	void SemanticValidator::collectParsedModule(
+	void SemanticValidator::collectParsedModules(
+			const std::string& moduleName, std::vector<ParsedModuleAst>&& files, bool mergeIntoMain) {
+		std::vector<RegisteredModuleFile> registered;
+		const bool isOutermost = mRegisteredModuleFiles == nullptr;
+		if (isOutermost) {
+			mRegisteredModuleFiles = &registered;
+		}
+		for (ParsedModuleAst& parsed : files) {
+			registerParsedModule(moduleName, std::move(parsed), mergeIntoMain);
+		}
+		// A file brought in by a `use "file.qd"` is left to the load that reached it
+		if (isOutermost) {
+			mRegisteredModuleFiles = nullptr;
+			for (const RegisteredModuleFile& file : registered) {
+				analyzeRegisteredModule(file);
+			}
+		}
+	}
+
+	void SemanticValidator::registerParsedModule(
 			const std::string& moduleName, ParsedModuleAst&& parsed, bool mergeIntoMain) {
 		// The cache keeps the AST for the module loop, and is what says the file is loaded: another
 		// file of the module may have brought it in with a `use`
@@ -345,6 +368,12 @@ namespace Qd {
 			const ModuleAliasScope aliases(*this, moduleName, mergeIntoMain);
 			registerModuleDefinitions(moduleName, moduleAstRoot, mergeIntoMain);
 		}
+		mRegisteredModuleFiles->push_back({moduleName, &cached->second, mergeIntoMain});
+	}
+
+	void SemanticValidator::analyzeRegisteredModule(const RegisteredModuleFile& file) {
+		const std::string& moduleName = file.moduleName;
+		IAstNode* moduleAstRoot = file.parsed->root;
 
 		// Collect public imported functions from the module
 		std::unordered_map<std::string, ImportedFunctionInfo> moduleImports;
@@ -371,9 +400,9 @@ namespace Qd {
 
 		// Analyze function signatures for module functions
 		// We use a simplified analysis since we don't need iterative convergence for modules
-		const FileScope scope(*this, filePath, source);
-		const ModuleAliasScope aliases(*this, moduleName, mergeIntoMain);
-		analyzeModuleFunctionSignatures(moduleAstRoot, moduleName, mergeIntoMain);
+		const FileScope scope(*this, file.parsed->filePath, file.parsed->source);
+		const ModuleAliasScope aliases(*this, moduleName, file.mergeIntoMain);
+		analyzeModuleFunctionSignatures(moduleAstRoot, moduleName, file.mergeIntoMain);
 	}
 
 	void SemanticValidator::registerModuleDefinitions(

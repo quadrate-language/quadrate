@@ -366,8 +366,22 @@ namespace Qd {
 				const std::string& filePath, bool mergeIntoMain = false);
 		// Its root is null when the file does not parse
 		ParsedModuleAst parseModuleFile(const std::string& source, const std::string& filePath) const;
-		// Takes in a parsed file of a module: what it uses, then what it defines
-		void collectParsedModule(const std::string& moduleName, ParsedModuleAst&& parsed, bool mergeIntoMain);
+
+		// A file of a module whose definitions are registered and whose signatures are not analyzed
+		struct RegisteredModuleFile {
+			std::string moduleName;
+			const ParsedModuleAst* parsed; // in mParsedModuleAsts
+			bool mergeIntoMain;
+		};
+
+		// Takes in parsed files of a module: registers what each defines, then analyzes their
+		// signatures, which may name a struct of any of them, or of a file one of them uses.
+		void collectParsedModules(
+				const std::string& moduleName, std::vector<ParsedModuleAst>&& files, bool mergeIntoMain);
+		// Loads what one file uses, then registers what it defines
+		void registerParsedModule(const std::string& moduleName, ParsedModuleAst&& parsed, bool mergeIntoMain);
+		// Checks the file's calls of its imported functions and analyzes its signatures
+		void analyzeRegisteredModule(const RegisteredModuleFile& file);
 
 		// Registers everything one file of a module defines: functions, constants, structs, enums,
 		// globals and methods. With mergeIntoMain (a `use "file.qd"` or a directory sibling) the
@@ -1078,6 +1092,8 @@ namespace Qd {
 		std::unordered_map<std::string, ParsedModuleAst> mParsedModuleAsts;
 		// Order in which modules were parsed (for dependency-aware processing)
 		std::vector<std::string> mParsedModuleOrder;
+		// Where the load in progress keeps the files it has yet to analyze; null when there is none
+		std::vector<RegisteredModuleFile>* mRegisteredModuleFiles = nullptr;
 
 		// Sibling files for directory-based namespace system
 		// These are automatically merged into the main namespace

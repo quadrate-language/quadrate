@@ -1,0 +1,13 @@
+// Test: a signature may name a struct of any file of its module, whichever is loaded first
+use shapes
+
+fn main() {
+	shapes::Point {
+		x = 1
+	} shapes::boxed <<v <<x print nl
+	shapes::origin <<x print nl
+	[shapes::Point { x = 1 } shapes::Point { x = 2 }] shapes::all print nl
+	shapes::Holder {
+		v = 1.5
+	} shapes::Point { x = 4 } at <<x print nl
+}

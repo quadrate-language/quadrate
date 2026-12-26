@@ -202,6 +202,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A module's signature could not name a struct from a file of the module that loads later.** `fn boxed(p:Point)` in `a.qd` with `Point` in `b.qd` was "Invalid type 'Point'", and as an output the type was dropped without a word, so a later `<<v` could pick another struct's field. Files load in name order, and which file declares what no longer matters.
 - **A `var` is held to the type it declares.** `var A:i64 = "s"` stored 0, `var A:i64 = 1.5` stored 1 and `var A:str = 5` an empty string; each is now an error that names both types. An `i64` widens to an `f64` or a `d128`: `var A:d128 = 7` was 0, and so was `var A:f64 = 0x10`. A type alias for `f64`, `str` or `d128` works as the type.
 - **A second `var` of one name is an error**, across the files of a module or a program's directory too, and so is a constant, function or struct declared after a `var` of its name. The first one used to win.
 - **A second `else` on one `if` is an error.** It silently replaced the first.
