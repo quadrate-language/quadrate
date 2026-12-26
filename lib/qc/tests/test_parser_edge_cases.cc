@@ -748,7 +748,7 @@ TEST(StrayTokenInParameterListIsAnError) {
 TEST(FunctionTypeKeepsEveryPartOfItsTypes) {
 	const std::pair<const char*, const char*> types[] = {
 			{"fn([]i64 -- i64)", "fn([]i64 -- i64)"},
-			{"fn(Box<i64> -- *P)", "fn(Box<i64> -- *P)"},
+			{"fn(Box<i64> -- ?P)", "fn(Box<i64> -- ?P)"},
 			{"fn(m::Box<i64> x:m::P --)", "fn(m::Box<i64> x:m::P --)"},
 			{"fn(i64 q:fn(y:i64--z:i64)--[]fn(--))", "fn(i64 q:fn(y:i64 -- z:i64) -- []fn(--))"},
 			{"fn(..a x:T -- ..b)", "fn(..a x:T -- ..b)"},
@@ -771,7 +771,7 @@ TEST(CommentsInSignatures) {
 			"def @(@v@:@P@)@g@(@--@)@!@{ v <<x drop }",
 			"def (v:@m@::@P@<@T@,@U@>@) g( -- ) { }",
 			"fn f@<@..a@,@ T@,@U@>@(@..a@ T@ --@ ..a@ U@) { }",
-			"fn f(q:@fn@(@x@:@i64@ m@::@T@<@i64@>@ --@ *@T@)@ Vec@<@[]i64@,@T@> -- ) { }",
+			"fn f(q:@fn@(@x@:@i64@ m@::@T@<@i64@>@ --@ ?@T@)@ Vec@<@[]i64@,@T@> -- ) { }",
 			"fn m() { fn @(@a@:@i64@--@)@{ drop } def @(@a@:@i64@--@)@!@{ a drop } fn @{ } }",
 			"import \"l.so\" as \"l\" { fn @q@(@a@:@[]P@ --@ i64@)@! pub fn r( -- ) }",
 	};
@@ -1049,8 +1049,8 @@ TEST(BraceInTypeArgumentsIsAnError) {
 // The two places type arguments are written, a declared type and a construction, take the same
 // arguments and refuse the same ones
 TEST(TypeArgumentsAreWholeTypes) {
-	const char* valid[] = {"i64", "i64,str", "[]i64", "[][]mod::T", "mod::T", "fn(i64 -- i64)", "Box<[]i64>, str", "*T",
-			"*Box<i64>", "[]*mod::Box<[]str,*T>", "fn([]i64 Box<fn(mod::T<[]str> -- )> -- )"};
+	const char* valid[] = {"i64", "i64,str", "[]i64", "[][]mod::T", "mod::T", "fn(i64 -- i64)", "Box<[]i64>, str", "?T",
+			"?Box<i64>", "[]?mod::Box<[]str,?T>", "fn([]i64 Box<fn(mod::T<[]str> -- )> -- )"};
 	const char* invalid[] = {
 			"", "i64 str", "i64,", ",i64", "[4]i64", "(i64)", "-i64", "mod::", "mod:T", "5", "fn(mod::T<i64 str> -- )"};
 	auto fails = [](const char* args, bool construction) {
@@ -1074,17 +1074,40 @@ TEST(TypeArgumentsAreWholeTypes) {
 	ASSERT(fails("/* c */ i64", true), "a comment in a construction's type arguments");
 }
 
-// `next:*Node<T>` stopped at the `<`, reported as a missing ':'
-TEST(PointerFieldKeepsItsTypeArguments) {
+// `next:?Node<T>` stopped at the `<`, reported as a missing ':'
+TEST(NullableFieldKeepsItsTypeArguments) {
 	Qd::Ast ast;
-	Qd::IAstNode* root = ast.generate("struct Node<T> { v:T next:*Node<T> all:[]*m::Pair<T, []str> }", false, nullptr);
+	Qd::IAstNode* root = ast.generate("struct Node<T> { v:T next:?Node<T> all:[]?m::Pair<T, []str> }", false, nullptr);
 
-	ASSERT(root != nullptr && !ast.hasErrors(), "a pointer to a generic struct must parse");
+	ASSERT(root != nullptr && !ast.hasErrors(), "a nullable generic struct must parse");
 	ASSERT(root->childCount() == 1, "one declaration");
 	const auto* decl = static_cast<const Qd::AstNodeStructDeclaration*>(root->child(0));
 	ASSERT(decl->fields().size() == 3, "three fields");
-	ASSERT(decl->fields()[1]->typeName() == "*Node<T>", "the pointee keeps its type argument");
-	ASSERT(decl->fields()[2]->typeName() == "[]*m::Pair<T,[]str>", "so does a qualified one in an array");
+	ASSERT(decl->fields()[1]->typeName() == "?Node<T>", "the struct keeps its type argument");
+	ASSERT(decl->fields()[2]->typeName() == "[]?m::Pair<T,[]str>", "so does a qualified one in an array");
+}
+
+// `*T` was the spelling of `?T`: wherever a type stands, one error that names the new one
+TEST(OldNullableSpellingIsOneError) {
+	const std::pair<const char*, const char*> sources[] = {
+			{"struct N { v:i64 next:*N }", "`*N` is now written `?N`"},
+			{"struct N { v:i64 next:*N = null w:i64 }", "`*N` is now written `?N`"},
+			{"struct N { all:[]*m::Pair<T, []str> }", "`*m::Pair<T,[]str>` is now written `?m::Pair<T,[]str>`"},
+			{"struct N { b:Box<*T> }", "`*T` is now written `?T`"},
+			{"type P = *N", "`*N` is now written `?N`"},
+			{"fn f(n:*N -- ) { drop }", "`*N` is now written `?N`"},
+			{"var g:*N = null", "`*N` is now written `?N`"},
+	};
+	for (const auto& [src, message] : sources) {
+		Qd::Ast ast;
+		ast.generate(src, false, nullptr);
+		ASSERT(ast.errorCount() == 1, src);
+		ASSERT(ast.getErrors()[0].message == message, src);
+	}
+
+	Qd::Ast product;
+	product.generate("fn f(a:i64 b:i64 -- c:i64) { * }\nfn g( -- r:i64)! { 2 3 * h? * }", false, nullptr);
+	ASSERT(!product.hasErrors(), "a multiplication and a `?` after a call are no types");
 }
 
 // `a = m::Box<i64> { ... }` did not take the '<' as type arguments, so the inner '}' closed the outer

@@ -8,8 +8,8 @@ enum NodeType {
 struct AstNode {
 	kind:i64
 	value:i64
-	left:*AstNode
-	right:*AstNode
+	left:?AstNode
+	right:?AstNode
 }
 
 def eval(n:AstNode -- result:i64) {

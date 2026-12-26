@@ -178,7 +178,7 @@ namespace Qd {
 			return 1;
 		} else if (typeName == "d128") {
 			return 16; // Held in the struct, as in a stack slot
-		} else if (typeName == "str" || typeName.find('*') != std::string::npos) {
+		} else if (typeName == "str" || isNullableTypeName(typeName)) {
 			return 8; // Pointer size
 		} else if (looksLikeStructType(typeName) && isKnownStruct(typeName)) {
 			// Struct-typed field - stored as pointer, not inline
@@ -318,11 +318,10 @@ namespace Qd {
 		}
 	}
 
-	// Whether a field or value of this type holds a struct: `T` or `*T` of a known struct
+	// Whether a field or value of this type holds a struct: `T` or `?T` of a known struct
 	// -- through an alias, and for a generic one whatever its type arguments are
 	bool LlvmGenerator::Impl::holdsStruct(const std::string& typeName) {
-		std::string base = (!typeName.empty() && typeName[0] == '*') ? typeName.substr(1) : typeName;
-		base = resolveTypeName(base);
+		std::string base = resolveTypeName(withoutNullable(resolveTypeName(typeName)));
 		if (const size_t open = base.find('<'); open != std::string::npos) {
 			base.resize(open);
 		}
@@ -552,8 +551,8 @@ namespace Qd {
 			storeTruncated(builder->getInt8Ty(), "int8_val");
 		} else if (type == "d128") {
 			storeSlotValue(loadSlotValue(valuePtr, "d128_val"), fieldPtr);
-		} else if (type == "ptr" || type == "str" || type.find('*') != std::string::npos || isArrayType(type) ||
-				   isFnType(type) || holdsStruct(type)) {
+		} else if (type == "ptr" || type == "str" || isNullableTypeName(type) || isArrayType(type) || isFnType(type) ||
+				   holdsStruct(type)) {
 			llvm::Value* ptrValue = builder->CreateLoad(ptrTy, valuePtr, "ptr_val");
 			// Without the release, a list whose tail pointer moved on leaked every node it had
 			// pointed at. Read before the store, release after it, so old == new nets out to no
@@ -783,34 +782,34 @@ namespace Qd {
 		} else if (matchingField->typeName == "d128") {
 			pushD128At(ctx, bytePtr, "field_value");
 			lastFieldAccessResultType.clear();
-		} else if (matchingField->typeName == "ptr" || matchingField->typeName.find('*') != std::string::npos ||
+		} else if (matchingField->typeName == "ptr" || isNullableTypeName(matchingField->typeName) ||
 				   isArrayType(matchingField->typeName) || isFnType(matchingField->typeName)) {
-			// Handle ptr type, raw pointer types, and array types
+			// A raw `ptr`, a `?T`, an array or a function value
 			llvm::Value* fieldPtr = bytePtr;
 			llvm::Value* ptrValue = builder->CreateLoad(ptrTy, fieldPtr, "field_value");
-			// `*T` points at a struct, and the value read out of it can take a method or a
+			// A `?T` holds a struct, and the value read out of it can take a method or a
 			// chained `<<` exactly as a `T` field's can -- only the name was missing, so
 			// `node <<next -> c  c … method` resolved to a builtin of that name, or to
 			// nothing at all, and `as T` was the only way to say what the field already said.
-			std::string pointeeType;
-			if (matchingField->typeName.size() > 1 && matchingField->typeName[0] == '*') {
-				pointeeType = matchingField->typeName.substr(1);
+			std::string heldType;
+			if (isNullableTypeName(matchingField->typeName)) {
+				heldType = withoutNullable(matchingField->typeName);
 			}
-			const bool pointsAtStruct = !pointeeType.empty() && isKnownStruct(pointeeType);
-			// Retained before the push, since what is read may be released after use. A `*T` of a
+			const bool holdsNullable = !heldType.empty() && isKnownStruct(heldType);
+			// Retained before the push, since what is read may be released after use. A `?T` of a
 			// struct is pushed as one: pushed as an unknown pointer, every copy and release of it
 			// asked the registries what it was.
 			if (isArrayType(matchingField->typeName)) {
 				builder->CreateCall(retainArrayFn, {ptrValue});
 				builder->CreateCall(pushArrayFn, {ctx, ptrValue});
-			} else if (pointsAtStruct) {
+			} else if (holdsNullable) {
 				builder->CreateCall(retainStructFn, {ptrValue});
 				builder->CreateCall(pushStructFn, {ctx, ptrValue});
 			} else {
 				retainAndPushOfType(ctx, ptrValue, matchingField->typeName);
 			}
-			if (pointsAtStruct) {
-				lastFieldAccessResultType = pointeeType;
+			if (holdsNullable) {
+				lastFieldAccessResultType = heldType;
 			} else {
 				lastFieldAccessResultType.clear(); // Raw pointer/array, not a known struct type
 			}

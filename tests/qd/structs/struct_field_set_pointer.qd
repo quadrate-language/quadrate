@@ -1,14 +1,14 @@
-// Test: Mutating pointer fields with dot syntax
+// Test: Mutating nullable fields with dot syntax
 struct Cell {
 	value:i64
-	next:*Cell
+	next:?Cell
 }
 
 fn main() {
 	Cell { value = 1 next = null } -> a
 	Cell { value = 2 next = null } -> b
 
-	// Set pointer field: link b -> a
+	// Set a nullable field: link b -> a
 	b a >>next drop
 	b <<next <<value print nl
 

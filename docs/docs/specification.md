@@ -104,7 +104,7 @@ These identifiers are reserved and MUST evaluate to integer literals:
 | `null` | `0` | Null pointer |
 
 **Note**: `Ok` and `Err` are a status and an error code, not `false` and `true` under other
-names: no error is 0. `null` pushes `0` with pointer type for use in struct pointer fields.
+names: no error is 0. `null` pushes `0` with pointer type for use in nullable struct fields.
 
 #### 2.3.3 Identifiers
 
@@ -406,9 +406,15 @@ struct Person {
 A struct value on the stack MUST be a counted reference to the struct, not a `ptr`
 (§3.5.1): its slot owns a reference, and copying, binding and dropping it move the struct's
 count (§11.2.2). Implementations MUST reject a struct supplied where a `ptr` is declared, and
-MUST accept nothing but a value of that struct type, or `null`, where a struct type or a `*T`
+MUST accept nothing but a value of that struct type where a struct type `T` or a nullable `?T`
 is declared — an arbitrary raw `ptr` is not one, since nothing would say the memory behind it
-holds a `T` with a count to move.
+holds a `T` with a count to move. Whether `null` is accepted as well depends on the declaration:
+
+| Declared | `null` |
+|----------|--------|
+| a field `next:Node` | rejected |
+| a field `next:?Node` | accepted (§3.6.2) |
+| a parameter `n:Node` | currently accepted |
 
 #### 3.2.2 Arrays
 
@@ -615,9 +621,9 @@ A `ptr` is raw memory: an address the program allocated (`mem::alloc`), took fro
 runtime MUST NOT retain or release one. A struct, an array, a string and a function value are
 counted objects and MUST NOT be passed, stored or returned where a `ptr` is declared;
 implementations MUST reject it at compile time, and MUST reject a `ptr` passed where a
-function value, a struct or a `*T` is declared. `null` is a `ptr`, and is the one `ptr` also
-accepted wherever a struct type or a `*T` is (§3.2.1); `var P = null` declares a global that
-holds one.
+function value, a struct or a `?T` is declared. `null` is a `ptr`, and is the one `ptr` also
+accepted for a `?T` field and for a parameter of a struct type (§3.2.1); `var P = null` declares
+a global that holds one.
 
 Memory reached through a `ptr` holds raw words. `mem::get_ptr` reads a raw `ptr` back from it,
 never a struct or an array; a struct kept in raw memory goes through `mem::set_any` and
@@ -625,7 +631,7 @@ never a struct or an array; a struct kept in raw memory goes through `mem::set_a
 
 ### 3.6 Null
 
-The `null` keyword pushes the integer value `0` with pointer semantics. It is used to represent the absence of a value, particularly for pointer-typed struct fields.
+The `null` keyword pushes the integer value `0` with pointer semantics. It is used to represent the absence of a value, particularly for nullable struct fields.
 
 #### 3.6.1 Value Semantics
 
@@ -637,24 +643,28 @@ null 0 == if { "true" print nl }     // "true" — null equals 0
 null print nl                         // null, as any null ptr does
 ```
 
-#### 3.6.2 Pointer Fields
+#### 3.6.2 Nullable Fields
 
-`null` is used to initialize pointer-typed struct fields to indicate "no value":
+A struct field declared `?T` is nullable: it holds a `T` or `null`, which indicates "no value":
 
 ```quadrate
 struct Node {
     value:i64
-    next:*Node
+    next:?Node
 }
 
 Node { value = 10 next = null } -> A
 Node { value = 20 next = A } -> B
 
-B <<next <<value print nl   // 10 — follow pointer chain
+B <<next <<value print nl   // 10 — follow the chain
 ```
 
-A `*T` field holds either a `T`, as a counted reference the field owns (§11.2.2), or `null`;
-an implementation MUST reject any other `ptr`, and any integer, stored into it (§3.2.1). `*T` is
+A struct is a reference already (§3.2.1), so `?` adds nothing but `null`: a field `next:Node`
+refers to a `Node` as well, and MUST reject `null`.
+
+A `?T` field holds either a `T`, as a counted reference the field owns (§11.2.2), or `null`;
+an implementation MUST reject anything else stored into it: another struct, an array, a string, a
+function value, any other `ptr`, and any integer (§3.2.1). `?T` is
 valid only as the type of a struct field, and MUST be rejected as the type of a parameter, an
 output, a local or a global, where the struct type `T` itself is written.
 
@@ -1033,8 +1043,9 @@ Type aliases are resolved at compile time and carry no runtime overhead. They ar
 [pub] [packed] struct Name [<TypeParams>] {
     field1:type1
     field2:type2 = default_value
-    field3:*StructName           // Pointer type
-    field4:*Generic<i64>         // Pointer to a generic struct
+    field3:StructName            // A StructName, never null
+    field4:?StructName           // Nullable: a StructName or null (§3.6.2)
+    field5:?Generic<i64>         // Nullable generic struct
 }
 ```
 
@@ -2177,17 +2188,17 @@ Reference counting alone MUST NOT be expected to reclaim a cycle. Two objects th
 other keep each other's count above zero, so neither is ever freed, and an implementation is NOT
 required to detect this. The memory is unreachable and stays allocated until the process exits.
 
-Only cycles are affected. A non-cyclic chain of pointer-typed fields is reclaimed in full: when
+Only cycles are affected. A non-cyclic chain of struct-typed fields is reclaimed in full: when
 the last reference to the head goes away, releasing it releases the field it holds, and so on down
 the chain.
 
-This is reachable with the pointer-typed struct fields of §3.6.2 — the same `Node` shape the
+This is reachable with the nullable struct fields of §3.6.2 — the same `Node` shape the
 specification uses to illustrate them:
 
 ```quadrate
 struct Node {
     value:i64
-    next:*Node
+    next:?Node
 }
 
 fn main() {
@@ -2794,8 +2805,8 @@ anon_fn         = ( "fn" | "def" ) signature [ "!" ] block   /* captures are imp
 fn_call         = identifier [ "!" ] ;
 
 type            = "i64" | "f64" | "d128" | "str" | "ptr" | "bool" | sized_int
-                | "[]" type | identifier [type_args] | "*" identifier [type_args]
-                | "fn" signature [ "!" ] ;   /* "*" only as a struct field's type, 3.6.2 */
+                | "[]" type | identifier [type_args] | "?" identifier [type_args]
+                | "fn" signature [ "!" ] ;   /* "?" only as a struct field's type, 3.6.2 */
 sized_int       = "i8" | "u8" | "i16" | "u16" | "i32" | "u32" | "u64" ;
 type_args       = "<" type { "," type } ">" ;
 

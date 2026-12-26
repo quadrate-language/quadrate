@@ -1,0 +1,4 @@
+main.qd:9:2: error: Type error in struct construction 'shapes::Holder': Field 'p' expects ?shapes::Point, but got Other
+main.qd:10:26: error: Type error in struct construction 'shapes::Holder': Field 'p' expects ?shapes::Point, but got Other
+main.qd:11:18: error: Type error in struct construction 'Holder': Field 'p' expects ?shapes::Point, but got Other
+field 'p' of struct 'Local' expects ?shapes::Point, but got Other

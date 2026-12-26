@@ -1,9 +1,9 @@
-// Test: the field writes that must keep working -- a *T field taking a real node,
+// Test: the field writes that must keep working -- a ?T field taking a real node,
 // a raw ptr field taking an untyped pointer, and array, fn and struct fields
 // taking their own types.
 use mem
 
-struct Node { value:i64  next:*Node }
+struct Node { value:i64  next:?Node }
 struct Holder { buf:ptr  xs:[]i64  cb:fn(i64 -- i64)  inner:Node }
 
 def double(x:i64 -- r:i64) { x 2 * }

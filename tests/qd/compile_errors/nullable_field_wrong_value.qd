@@ -1,0 +1,33 @@
+// Test: a `?T` field takes a T or `null` and nothing else, whichever way it is written
+use mem
+
+struct Point { x:i64 }
+type MaybeNode = ?Node
+
+fn origin( -- p:Point) { Point { x = 0 } }
+
+struct Node {
+	value: i64
+	next:  ?Node = null
+}
+
+struct Aliased { node:MaybeNode }
+struct WrongDefault { node:?Node = origin }
+struct Item<T> { value:T next:?Item<T> = null }
+
+def raw(p:ptr -- ) {
+	Node { value = 1 next = p } drop
+}
+
+fn main() {
+	Node { value = 1 next = Point { x = 1 } } drop
+	Node { value = 1 next = [1 2] } drop
+	Node { value = 1 next = "s" } drop
+	Node { value = 1 next = fn { 1 } } drop
+	1 Point { x = 1 } Node drop
+	Node { value = 1 } Point { x = 1 } >>next [1.5] >>next 8 mem::alloc! >>next drop
+	Aliased { node = Point { x = 1 } } drop
+	Item<str> { value = "a" } -> item
+	Item<i64> { value = 1 next = item } drop
+	null raw
+}

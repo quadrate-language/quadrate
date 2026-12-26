@@ -587,7 +587,7 @@ namespace Qd {
 			};
 			StackValueType fieldType = StackValueType::UNKNOWN;
 			std::string tracked;
-			bool isPointerField = false;
+			bool isNullableField = false;
 			const bool isOwnTypeParam = isTypeParamName(typeName, structTypeParams);
 			if (typeName == "f64") {
 				fieldType = StackValueType::FLOAT;
@@ -598,14 +598,14 @@ namespace Qd {
 				fieldType = StackValueType::INT;
 			} else if (typeName == "str") {
 				fieldType = StackValueType::STRING;
-			} else if (typeName.size() > 1 && typeName[0] == '*') {
-				// `next:*Node` is a pointer to a struct: a pointer on the stack, but a pointer to
-				// something with a name. Dropping the name is what left a method call on
+			} else if (isNullableTypeName(typeName)) {
+				// `next:?Node` holds a Node or `null`: a pointer on the stack, and what is read
+				// out of it is a Node. Dropping the name is what left a method call on
 				// `n <<next` unresolvable.
 				fieldType = StackValueType::PTR;
-				tracked = qualify(typeName.substr(1));
-				isPointerField = true;
-			} else if (typeName == "ptr" || typeName.find('*') != std::string::npos) {
+				tracked = qualify(withoutNullable(typeName));
+				isNullableField = true;
+			} else if (typeName == "ptr") {
 				// A plain `ptr` field used to record no type at all, which left the field
 				// unchecked: `struct C { data:ptr }` accepted `C { data = [1 2 3] }`, and the
 				// array then reached every raw-buffer function through `c <<data`. Recording
@@ -631,8 +631,8 @@ namespace Qd {
 				if (!tracked.empty()) {
 					mStructFieldStructTypes[key][field->name()] = tracked;
 				}
-				if (isPointerField) {
-					mStructPointerFields[key].insert(field->name());
+				if (isNullableField) {
+					mStructNullableFields[key].insert(field->name());
 				}
 				if (field->hasDefaultValue()) {
 					mStructFieldsWithDefaults[key].insert(field->name());

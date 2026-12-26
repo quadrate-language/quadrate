@@ -721,10 +721,7 @@ namespace Qd {
 				// first: `[]vec2::Vec2` names the same type `vec2::Vec2` does, and looking
 				// for the "::" before peeling them read the module name as "[]vec2" and told
 				// the author to `use []vec2`.
-				std::string namedType = typeName;
-				if (!namedType.empty() && namedType[0] == '*') {
-					namedType.erase(0, 1);
-				}
+				std::string namedType = withoutNullable(typeName);
 				while (isArrayTypeName(namedType)) {
 					namedType.erase(0, 2);
 				}
@@ -775,11 +772,7 @@ namespace Qd {
 					}
 				} else {
 					// Unqualified type - check if it's a primitive or a known struct
-					// Strip pointer prefix (*) if present
-					std::string baseTypeName = typeName;
-					if (!baseTypeName.empty() && baseTypeName[0] == '*') {
-						baseTypeName = baseTypeName.substr(1);
-					}
+					const std::string baseTypeName = withoutNullable(typeName);
 
 					// Type aliases - valid
 					if (mTypeAliases.find(baseTypeName) != mTypeAliases.end() ||

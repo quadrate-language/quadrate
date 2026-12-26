@@ -115,12 +115,12 @@ Writes use the same `-> Name` syntax as locals — if `Name` matches a module-le
 | `Err` | 1 | i64 | The generic error code (a failed call's status is its own error code, which may be another value) |
 | `null` | 0 | ptr | Null pointer |
 
-Use `null` for pointer fields in structs:
+Use `null` for an empty nullable field, `?T`, in a struct:
 
 ```qd
 struct Node {
 	value:i64
-	next:*Node
+	next:?Node
 }
 
 Node { value = 1 next = null }

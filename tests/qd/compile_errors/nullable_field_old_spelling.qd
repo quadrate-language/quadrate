@@ -1,0 +1,9 @@
+// Test: `*T` was the spelling of `?T`. The one error names the new one.
+struct Node {
+	value: i64
+	next:  *Node
+}
+
+fn main() {
+	Node { value = 1 next = null } drop
+}

@@ -1,0 +1,13 @@
+// Test: the same for a module's struct, by name, by position under either name, and set
+use shapes
+
+struct Other { x:i64 }
+
+struct Local { p:?shapes::Point = null }
+
+fn main() {
+	shapes::Holder { p = Other { x = 1 } } drop
+	Other { x = 1 } shapes::Holder drop
+	Other { x = 1 } Holder drop
+	Local {} Other { x = 1 } >>p drop
+}

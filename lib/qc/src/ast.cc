@@ -306,7 +306,7 @@ namespace Qd {
 					typeName = refName;
 				}
 			} else if (refName == "null") {
-				// A `ptr` or `*T` global that starts empty: there is no other way to write one
+				// A `ptr` global that starts empty: there is no other way to write one
 				value = "0";
 				sourceExpr = "null";
 				if (!hasExplicitType) {
@@ -548,7 +548,7 @@ namespace Qd {
 		// every other form came apart silently: `[]str` was read as two stray
 		// tokens `[` `]` and then an unnamed parameter of type `str`, so
 		// `pub fn args( -- args:[]str)` declared a function returning a string.
-		// `fn(...)`, `*T` and, in an output, `mod::T` were lost the same way.
+		// `fn(...)`, `?T` and, in an output, `mod::T` were lost the same way.
 		// Nothing reported any of it.
 		char32_t token;
 		bool isOutput = false;

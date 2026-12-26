@@ -1,14 +1,14 @@
-// Test: a value read out of a `*T` field carries the struct type, so it takes a method
+// Test: a value read out of a `?T` field carries the struct type, so it takes a method
 // and a chained field access without an `as`.
 //
-// `*T` names a struct as surely as `T` does, but the field's type was recorded as a bare
+// `?T` names a struct as surely as `T` does, but the field's type was recorded as a bare
 // pointer and the name thrown away -- so `n <<next -> c  c o add` resolved `add` to the
 // arithmetic builtin ("Expected numeric types, got ptr and ptr"), and a method whose name
 // was not also a builtin resolved to nothing at all and silently emitted no call. `as T`
 // was the only way to say what the declaration already said.
 struct Node {
 	v:    i64
-	next: *Node
+	next: ?Node
 }
 
 struct Total {
@@ -33,7 +33,7 @@ fn main() {
 	c t add_to
 	t <<sum print nl
 
-	// Receiver read out of a *Node field
+	// Receiver read out of a ?Node field
 	c <<next -> second
 	second t add_to
 	t <<sum print nl
@@ -47,7 +47,7 @@ fn main() {
 	c <<next <<next -> deep
 	deep doubled print nl
 
-	// Walking the chain to the end: the loop rebinds a *Node local every iteration
+	// Walking the chain to the end: the loop rebinds a ?Node local every iteration
 	c -> walk
 	0 -> seen
 	loop {

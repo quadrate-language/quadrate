@@ -765,9 +765,9 @@ pub struct Value {
 	isint: i64
 	text:  str
 	key:   str
-	head:  *Value
-	tail:  *Value
-	next:  *Value
+	head:  ?Value
+	tail:  ?Value
+	next:  ?Value
 	count: i64
 	held:  i64
 }

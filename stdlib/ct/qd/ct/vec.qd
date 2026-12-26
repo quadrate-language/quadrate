@@ -47,11 +47,11 @@
 use mem
 
 /// Dynamic array (vector) structure. `Vec<T> {}` is an empty one.
-/// @field data *Slots Element storage (`mem::Slots`), null until the first push
+/// @field data ?Slots Element storage (`mem::Slots`), null until the first push
 /// @field len i64 Current number of elements (0 to cap)
 /// @field cap i64 Allocated capacity in elements
 pub struct Vec<T> {
-	data: *mem::Slots = null
+	data: ?mem::Slots = null
 	len:  i64 = 0
 	cap:  i64 = 0
 }

@@ -9,7 +9,7 @@ struct Node {
 	d:d128 = 7
 	n:i64 = five
 	on:bool = true
-	next:*Node = null
+	next:?Node = null
 	raw:ptr = null
 	xs:[]i64 = []i64
 	ys:[]i64 = [1 2]

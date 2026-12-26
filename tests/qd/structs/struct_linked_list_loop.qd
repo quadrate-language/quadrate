@@ -1,7 +1,7 @@
 // Test: Traverse linked list with a loop
 struct Item {
 	value:i64
-	next:*Item
+	next:?Item
 }
 
 def list_sum(cur:Item -- total:i64) {

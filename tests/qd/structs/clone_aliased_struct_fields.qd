@@ -1,5 +1,5 @@
 // Test: a struct field whose type names its struct through an alias -- behind a
-// pointer (`*Pt`), or as a generic struct with its arguments (`SBox` is `Box<str>`) --
+// pointer (`?Pt`), or as a generic struct with its arguments (`SBox` is `Box<str>`) --
 // holds a reference as a field spelled with the struct's own name does. The copy
 // `clone` makes takes one of its own, so storing over the copy's field leaves the
 // original's alone, and a value read out of a field outlives the struct it was in.
@@ -18,7 +18,7 @@ struct Box<T> {
 type SBox = Box<str>
 
 struct ByPointer {
-	p: *Pt
+	p: ?Pt
 }
 
 struct ByGeneric {

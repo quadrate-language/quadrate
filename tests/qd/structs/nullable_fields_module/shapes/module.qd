@@ -1,0 +1,15 @@
+pub struct Point { x:i64 }
+
+type Pt = Point
+
+pub struct Node<T> {
+	value: T
+	next:  ?Node<T> = null
+}
+
+pub struct Holder {
+	p: ?Point
+	q: ?Pt = null
+}
+
+pub fn make( -- p:Point) { Point { x = 6 } }

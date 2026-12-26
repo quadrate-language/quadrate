@@ -1,1 +1,1 @@
-Type error in struct construction 'Plain': Field 'p' expects Point, but got int
+Type error in struct construction 'Plain': Field 'p' expects ?Point, but got int

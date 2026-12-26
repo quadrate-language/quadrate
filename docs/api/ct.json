@@ -9,7 +9,7 @@
       "name": "Deque",
       "description": "Double-ended queue with elements of type T. `Deque<T> {}` is an empty one.",
       "fields": [
-        {"name": "data", "type": "*Slots", "description": "Circular buffer (`mem::Slots`), null until the first push"},
+        {"name": "data", "type": "?Slots", "description": "Circular buffer (`mem::Slots`), null until the first push"},
         {"name": "head", "type": "i64", "description": "Index of front element"},
         {"name": "tail", "type": "i64", "description": "Index after last element"},
         {"name": "len", "type": "i64", "description": "Number of elements"},
@@ -40,7 +40,7 @@
       "name": "Queue",
       "description": "FIFO Queue with elements of type T. `Queue<T> {}` is an empty one.",
       "fields": [
-        {"name": "data", "type": "*Slots", "description": "Circular buffer (`mem::Slots`), null until the first enqueue"},
+        {"name": "data", "type": "?Slots", "description": "Circular buffer (`mem::Slots`), null until the first enqueue"},
         {"name": "head", "type": "i64", "description": "Index of front element"},
         {"name": "tail", "type": "i64", "description": "Index after last element"},
         {"name": "len", "type": "i64", "description": "Number of elements"},
@@ -62,7 +62,7 @@
       "name": "Vec",
       "description": "Dynamic array (vector) structure. `Vec<T> {}` is an empty one.",
       "fields": [
-        {"name": "data", "type": "*Slots", "description": "Element storage (`mem::Slots`), null until the first push"},
+        {"name": "data", "type": "?Slots", "description": "Element storage (`mem::Slots`), null until the first push"},
         {"name": "len", "type": "i64", "description": "Current number of elements (0 to cap)"},
         {"name": "cap", "type": "i64", "description": "Allocated capacity in elements"}
       ]

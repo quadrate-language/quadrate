@@ -723,7 +723,7 @@ namespace Qd {
 		}
 
 		typeStack.push_back(resultType);
-		structTypeStack.push_back("");
+		structTypeStack.push_back(resultType == StackValueType::PTR ? "ptr" : "");
 		return;
 	}
 
@@ -916,7 +916,7 @@ namespace Qd {
 				structTypeStack.push_back("");
 			} else if (elemType == "ptr") {
 				typeStack.push_back(StackValueType::PTR); // raw memory, as the array was declared
-				structTypeStack.push_back("");
+				structTypeStack.push_back("ptr");
 			} else if (elemType == "any") {
 				typeStack.push_back(StackValueType::ANY);
 				structTypeStack.push_back("");

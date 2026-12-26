@@ -1,0 +1,6 @@
+// Test: `?T` is the type of a struct field only
+struct Node { value:i64 }
+
+fn take(n:?Node -- ) { drop }
+
+fn main() { null take }

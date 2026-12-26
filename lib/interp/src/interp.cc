@@ -1138,7 +1138,7 @@ namespace {
 		if (type == "str") {
 			return qd_push_s(interp->ctx, "") == 0;
 		}
-		if (type == "ptr" || type.compare(0, 1, "[") == 0 || type.compare(0, 1, "*") == 0 ||
+		if (type == "ptr" || type.compare(0, 1, "[") == 0 || Qd::isNullableTypeName(type) ||
 				type.compare(0, 3, "fn(") == 0) {
 			return qd_push_p(interp->ctx, nullptr) == 0;
 		}

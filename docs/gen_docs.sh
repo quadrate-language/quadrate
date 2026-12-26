@@ -27,9 +27,9 @@ EXSEP=$'\x1e'
 # so the row vanished from the table and the text landed in the prose, and `@param f
 # fn(i64 -- i64) ...` kept `fn` as the type and pushed the signature into the description.
 # The forms here are the ones a tag can carry without a ':' in them -- `[]str`, `[][]i64`,
-# `*Node`, `Box<i64>`, `fn(i64 -- i64)`. A qualified `mod::Point` is deliberately not among
+# `?Node`, `Box<i64>`, `fn(i64 -- i64)`. A qualified `mod::Point` is deliberately not among
 # them: the records below are packed with ':' between the fields, so one would split wrong.
-DOC_TYPE_RE='((\[\])*\*?(fn\([^)]*\)|[a-zA-Z_][a-zA-Z0-9_]*(<[^>]*>)?))'
+DOC_TYPE_RE='((\[\])*\??(fn\([^)]*\)|[a-zA-Z_][a-zA-Z0-9_]*(<[^>]*>)?))'
 
 # A pipe inside a table cell ends the cell, so a description that contains one -- math::abs
 # documents its return as `|x|` -- has to be escaped where it lands in a table.

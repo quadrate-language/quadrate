@@ -2,7 +2,7 @@ pub const Max = 10
 
 pub struct Node<T> {
 	v: T
-	next: *Node<T>
+	next: ?Node<T>
 }
 
 pub struct Pair<A, B> {

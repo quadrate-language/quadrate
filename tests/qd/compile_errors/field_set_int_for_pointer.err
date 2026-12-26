@@ -1,1 +1,1 @@
-Type error in field set '>>p': field 'p' of struct 'Plain' is Point, but the value is int
+Type error in field set '>>p': field 'p' of struct 'Plain' is ?Point, but the value is int

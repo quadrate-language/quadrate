@@ -1,0 +1,5 @@
+pub struct Point { x:i64 }
+
+pub struct Holder {
+	p: ?Point
+}

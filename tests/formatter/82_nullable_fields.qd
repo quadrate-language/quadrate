@@ -1,0 +1,13 @@
+struct Node<T> {
+	value:T
+	next:?Node<T>   =   null
+	thing:  ?mod::Thing
+	boxed:Box<?T>
+	all:[]?Node<i64>
+}
+fn half(x:i64 -- r:i64)! { check?   2   * }
+struct Tree {
+	value:i64
+	left:?Tree
+	right_side:?Tree
+}

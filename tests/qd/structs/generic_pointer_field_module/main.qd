@@ -1,5 +1,5 @@
-// Test: a field declared as a pointer to a generic struct, `next:*Node<T>`. The type arguments
-// after a `*T` were not read, so a generic linked list could not be declared with one.
+// Test: a field declared as a nullable generic struct, `next:?Node<T>`. The type arguments
+// after a `?T` were not read, so a generic linked list could not be declared with one.
 use chain
 
 fn main() {

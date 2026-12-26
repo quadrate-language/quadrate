@@ -648,7 +648,7 @@ class Runner:
 
         # A parameter or field is recorded at the last token of its type
         for kind in ("[]i64", "[][]i64", "fn(i64 -- i64)", "fn(foo:i64 -- foo:i64)", "fn(fn(i64 -- ) -- )",
-                     "[]fn(foo:i64 -- )", "ct::Vec<i64>", "ct::Vec<[]i64>", "*i64"):
+                     "[]fn(foo:i64 -- )", "ct::Vec<i64>", "ct::Vec<[]i64>", "?i64"):
             for before in ("", "a:fn(foo:i64 -- ) "):
                 text = "def f(%sfoo:%s -- ) {\n  foo drop\n}\n" % (before, kind)
                 start = 6 + len(before)
@@ -948,7 +948,7 @@ class Runner:
                        list(changes) == [main_uri], "got %r" % (response,))
 
         # A struct is renamed wherever a type names it, `@` marking each place
-        for kind in ("@", "[]@", "[][]@", "[ ] @", "*@", "[]*@", "ct::Vec<@>", "ct::Vec<[]@>", "Two< @ , []@ >",
+        for kind in ("@", "[]@", "[][]@", "[ ] @", "?@", "[]?@", "ct::Vec<@>", "ct::Vec<[]@>", "Two< @ , []@ >",
                      "Two<Two<@,PP>,@>", "fn(@ -- )", "fn(P:@, b:[]@ -- @)", "[]fn(fn(@ -- P:i64) -- @)",
                      "fn(..P @ -- ..P)", "fn(m::P -- @)", "fn(\n  @\n  -- @)"):
             for form in ("struct @ {\n  x:i64\n}\ndef f(a:%s b:@ -- ) {\n  a drop b drop\n}\n",
@@ -976,18 +976,19 @@ class Runner:
         self.check("renaming a struct edits unnamed parameters",
                    self.ranges(rename(text, 0, 7)) == [(0, 7, 8), (3, 8, 9), (3, 13, 14)])
         for form in ("type Ps = []@", "type Fs = fn(P:@, b:[]@ -- ..P)", "type P2 = Two< @ , []@ >",
-                     "var g:[]@ = [1]@", "pub var g:[] @ = [1]@", "var g = [2]@", "var P2:[]P2 = []\nvar h:*@ = null",
+                     "var g:[]@ = [1]@", "pub var g:[] @ = [1]@", "var g = [2]@", "var P2:[]P2 = []\nvar h:?@ = null",
                      "var g:@ = @ { x = 1 }", "var g:B<@> = null // P\nvar h:i64 = 1",
                      "fn f() {\n  [3]@ drop [] @ { x = 1 } drop drop\n}", "fn f() {\n  [ [1 2] len ][]@ drop\n}",
                      "fn f() {\n  [1 /* ]P */]m::Two<@,m::P> drop\n}", "fn f() {\n  [@ { x = 1 }] drop\n}",
                      "struct Q {\n  v:[]@ = [1]@\n}",
+                     "struct Q {\n  v:?@ = null\n  w: ?m::P\n  x:[]?@ y:B<?@>\n}",
                      "fn f() {\n  B<@> { v = @ { x = 1 } } drop\n}",
                      "fn f() {\n  m::Two< []@ , B<@>> { v = [1]@ w = m::B<fn(P:@ -- @)> { } } drop\n}",
                      "fn f() {\n  @<@> { } drop B<m::P> { } drop\n}",
                      "def (v:@) g( -- ) {\n  v <<x drop\n}", "def (v : @<T>) g(a:@ -- b:[]@) {\n  a drop [1]@\n}",
                      "pub def (P:@) g( -- ) {\n  P <<x drop\n}", "def (v :\n  @) g( -- ) {\n  v drop\n}",
                      "def (v:m::P) g(a:@ -- ) {\n  a drop\n}", "def (v:@) f( -- ) { v drop } def (w:@) g( -- ) { w drop }",
-                     "import \"l.so\" as \"l\" {\n  fn q(a:[]@ @ -- P:B<@>)\n  pub fn r( -- *@)!\n}"):
+                     "import \"l.so\" as \"l\" {\n  fn q(a:[]@ @ -- P:B<@>)\n  pub fn r( -- ?@)!\n}"):
             marked = "// \u00e5\nstruct @ {\n  x:i64\n}\n%s\n" % form
             expected = []
             for number, line in enumerate(marked.split("\n")):

@@ -27,7 +27,7 @@ struct Point {
 }
 ```
 
-Field types can be any valid type: `i64`, `f64`, `str`, `ptr`, another struct, or a pointer to a struct (`*StructName`).
+Field types can be any valid type: `i64`, `f64`, `str`, `ptr`, another struct (`StructName`), or a nullable struct (`?StructName`), which holds a `StructName` or `null`. A plain `StructName` field rejects `null`.
 
 ### Default values
 

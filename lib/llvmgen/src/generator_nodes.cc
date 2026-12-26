@@ -558,11 +558,11 @@ namespace Qd {
 	}
 
 	// Whether a global of this type holds a pointer: to a struct, an array, a function value,
-	// or what `ptr` and `*T` name. Everything else that is not a float, d128 or str is an
+	// or what `ptr` names. Everything else that is not a float, d128 or str is an
 	// integer.
 	bool LlvmGenerator::Impl::globalHoldsPointer(const std::string& typeName) {
 		return typeName == "ptr" || typeName.rfind("[]", 0) == 0 || typeName.rfind("fn(", 0) == 0 ||
-			   typeName.find('*') != std::string::npos || isKnownStruct(typeName);
+			   isKnownStruct(typeName);
 	}
 
 	// A `const`, pushed as its spelling says

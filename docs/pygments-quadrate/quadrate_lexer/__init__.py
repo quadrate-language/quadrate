@@ -150,6 +150,9 @@ class QuadrateLexer(RegexLexer):
             (r'[+\-*/%]', Operator),
             (r'<=|>=|==|!=|<|>', Operator),
 
+            # A nullable field type `?T`, and `foo?` and `foo!`
+            (r'[?!]', Operator),
+
             # Array type syntax
             (r'\w+\[\]', Keyword.Type),
 

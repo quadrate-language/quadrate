@@ -233,7 +233,7 @@ test "mem::to_string and from_string keep a NUL byte" {
 }
 
 struct SlotsOwner {
-	slots: *mem::Slots
+	slots: ?mem::Slots
 }
 
 test "mem::new_slots goes with its last reference" {

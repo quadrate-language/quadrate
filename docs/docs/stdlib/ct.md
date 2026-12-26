@@ -65,7 +65,7 @@ Double-ended queue with elements of type T. `Deque<T> {}` is an empty one.
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `data` | `*Slots` | Circular buffer (`mem::Slots`), null until the first push |
+| `data` | `?Slots` | Circular buffer (`mem::Slots`), null until the first push |
 | `head` | `i64` | Index of front element |
 | `tail` | `i64` | Index after last element |
 | `len` | `i64` | Number of elements |
@@ -371,7 +371,7 @@ FIFO Queue with elements of type T. `Queue<T> {}` is an empty one.
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `data` | `*Slots` | Circular buffer (`mem::Slots`), null until the first enqueue |
+| `data` | `?Slots` | Circular buffer (`mem::Slots`), null until the first enqueue |
 | `head` | `i64` | Index of front element |
 | `tail` | `i64` | Index after last element |
 | `len` | `i64` | Number of elements |
@@ -567,7 +567,7 @@ Dynamic array (vector) structure. `Vec<T> {}` is an empty one.
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `data` | `*Slots` | Element storage (`mem::Slots`), null until the first push |
+| `data` | `?Slots` | Element storage (`mem::Slots`), null until the first push |
 | `len` | `i64` | Current number of elements (0 to cap) |
 | `cap` | `i64` | Allocated capacity in elements |
 

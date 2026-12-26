@@ -1139,10 +1139,10 @@ TEST(FreeThatSkipsNothingIsClean) {
 
 TEST(FreeOfCountedStorageIsClean) {
 	// As `ct::Vec`: `mem::Slots` goes with the last reference, so nothing is skipped
-	const std::string slots = "use mem\nstruct V { data:*mem::Slots = null len:i64 = 0 }\n"
+	const std::string slots = "use mem\nstruct V { data:?mem::Slots = null len:i64 = 0 }\n"
 							  "fn (v:V) release() { }\nfn main() { V {} free }\n";
 	ASSERT(freeWarnings(slots).empty(), "counted storage");
-	const std::string raw = "use mem\nstruct V { data:*mem::Slots = null raw:ptr = null }\n"
+	const std::string raw = "use mem\nstruct V { data:?mem::Slots = null raw:ptr = null }\n"
 							"fn (v:V) release() { }\nfn main() { V {} free }\n";
 	ASSERT(freeWarnings(raw).size() == 1, "raw memory beside it");
 }

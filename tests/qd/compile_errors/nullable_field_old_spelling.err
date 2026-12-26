@@ -1,0 +1,2 @@
+nullable_field_old_spelling.qd:4:9: error: `*Node` is now written `?Node`
+with 1 errors

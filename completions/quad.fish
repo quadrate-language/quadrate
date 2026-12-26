@@ -72,7 +72,7 @@ complete -c quadfmt -s c -l check -d 'Report whether files are formatted (exit 1
 complete -c quadfmt -s w -l write -d 'Format files in place'
 complete -c quadfmt -s u -l uses -d 'Add the use statements a file needs and remove the ones it does not'
 complete -c quadfmt -l no-sort-imports -d 'Leave use statements in their original order'
-complete -c quadfmt -l migrate -d 'Rewrite old code: def for functions reading inputs by name, renamed builtins, operator words to symbols'
+complete -c quadfmt -l migrate -d 'Rewrite old code: def for functions reading inputs by name, renamed builtins, operator words to symbols, *T fields to ?T'
 
 # --- quadlint ---------------------------------------------------------------
 complete -c quadlint -f -a '(__quad_qd_files)'

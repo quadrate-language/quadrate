@@ -227,7 +227,7 @@ Every existing call of the rewritten combinators keeps its meaning. `10 20 f dip
 ## Decisions
 
 - **Spelling.** `..a`, Factor's spelling, read as "and the rest". `...a` was the alternative;
-  `*a` clashes with `*T`, the nullable type.
+  `*a` reads as a multiplication, and `?a` clashes with `?T`, the nullable type.
 - **Declared.** In the `<...>` list, as type parameters are, so the head of a signature shows
   that the function reaches into its caller's stack.
 - **Fallibility.** Out of scope. `hof` keeps non-fallible combinators, and a fallible function

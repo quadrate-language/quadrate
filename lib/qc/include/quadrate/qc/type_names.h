@@ -9,6 +9,7 @@
 
 #pragma once
 
+#include <string>
 #include <string_view>
 
 namespace Qd {
@@ -82,6 +83,17 @@ namespace Qd {
 	/// Whether `name` is a type with no declaration: a primitive, a sized integer or a built-in alias
 	inline bool isBuiltinTypeName(std::string_view name) {
 		return isPrimitiveTypeName(name) || isSizedIntTypeName(name) || !builtinTypeAliasTarget(name).empty();
+	}
+
+	/// Whether a type is written `?T`: a `T` or `null`. Only the type itself, so neither
+	/// `[]?T` nor `Box<?T>` is one
+	inline bool isNullableTypeName(std::string_view name) {
+		return name.size() > 1 && name.front() == '?';
+	}
+
+	/// The `T` of a `?T`, and any other type as it is
+	inline std::string withoutNullable(const std::string& name) {
+		return isNullableTypeName(name) ? name.substr(1) : name;
 	}
 
 } // namespace Qd

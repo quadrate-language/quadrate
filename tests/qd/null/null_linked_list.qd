@@ -1,11 +1,11 @@
-// Test: null in struct pointer fields
+// Test: null in nullable struct fields
 struct Item {
 	value:i64
-	next:*Item
+	next:?Item
 }
 
 fn main() {
-	// null as pointer field
+	// null in a nullable field
 	Item { value = 10 next = null } -> a
 	a <<value print nl
 
@@ -13,7 +13,7 @@ fn main() {
 	Item { value = 20 next = a } -> b
 	b <<value print nl
 
-	// Access through pointer field
+	// Access through a nullable field
 	b <<next <<value print nl
 
 	// Three-deep chain

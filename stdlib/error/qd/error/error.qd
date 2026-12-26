@@ -42,7 +42,7 @@ use strings
 pub struct Error {
 	code:    i64
 	message: str
-	cause:   *Error
+	cause:   ?Error
 }
 
 /// Build an error without raising one, for a function that returns a failure as a value.

@@ -373,7 +373,7 @@ fn main() {
 ```qd
 struct Node {
 	value:i64
-	next:*Node
+	next:?Node
 }
 
 fn node_new(value:i64 -- node:Node) {
@@ -455,14 +455,14 @@ fn main() {
 }
 ```
 
-## Pointer fields and recursive structs
+## Nullable fields and recursive structs
 
-Structs can contain pointers to other structs using `*StructName`. This enables linked lists, trees, and other recursive data structures.
+A struct is a reference, so a field `next:Node` already refers to another node. It has to hold one, though: storing `null` in it is a compile error. Write `next:?Node` for a field that holds a `Node` or `null`. That is what linked lists, trees, and other recursive data structures are built with, since they have to end somewhere.
 
 ```qd
 struct Node {
 	value:i64
-	next:*Node
+	next:?Node
 }
 
 fn main() {
@@ -471,18 +471,18 @@ fn main() {
 	2 swap Node
 	3 swap Node
 
-	// Traverse using <<field access through pointers
+	// Traverse using <<field access
 	dup <<value print nl      // 3
 	<<next <<value print nl   // 2
 }
 ```
 
-Use `null` for empty pointer fields. Check for null before accessing:
+Use `null` for an empty nullable field; anything else that is not a `Node` is a compile error. `?` is written on struct fields only. A parameter `n:Node` currently accepts `null` as it is, so check for null before accessing:
 
 ```qd
 struct Node {
 	value:i64
-	next:*Node
+	next:?Node
 }
 
 fn print_list(start:Node -- ) {
@@ -500,8 +500,8 @@ fn print_list(start:Node -- ) {
 ```qd
 struct TreeNode {
 	value:i64
-	left:*TreeNode
-	right:*TreeNode
+	left:?TreeNode
+	right:?TreeNode
 }
 
 fn inorder(n:TreeNode -- ) {

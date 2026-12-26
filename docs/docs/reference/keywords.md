@@ -432,10 +432,10 @@ reported as not matching `IntArray`), so the output is written as `[]i64`.
 
 ### null
 
-Pushes 0 with pointer semantics. Used to represent the absence of a value in pointer fields.
+Pushes 0 with pointer semantics. Used to represent the absence of a value in nullable fields (`?T`).
 
 ```qd
-struct Node { value:i64 next:*Node }
+struct Node { value:i64 next:?Node }
 Node { value = 10 next = null } -> N
 null 0 == if { "true" print nl }   // "true"
 ```

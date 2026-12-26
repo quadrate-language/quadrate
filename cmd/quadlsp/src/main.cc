@@ -2074,7 +2074,7 @@ void QuadrateLSP::handleSemanticTokens(const std::string& id, const std::string&
 
 			// Single character operators
 			if (c == '+' || c == '-' || c == '*' || c == '/' || c == '%' || c == '=' || c == '<' || c == '>' ||
-					c == '!' || c == '&' || c == '|' || c == '^' || c == '~' || c == '@') {
+					c == '!' || c == '?' || c == '&' || c == '|' || c == '^' || c == '~' || c == '@') {
 				addToken(line, col, 1, TOKEN_OPERATOR, 0);
 				i++;
 				col++;

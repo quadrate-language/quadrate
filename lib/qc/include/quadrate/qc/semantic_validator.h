@@ -101,7 +101,9 @@ namespace Qd {
 				IAstNode* node, const char* op, const char* expected, const std::string& type, bool reportErrors);
 		void checkPointerElement(IAstNode* node, const char* op, const std::string& arrayType, StackValueType valType,
 				const std::string& valueType, bool reportErrors);
-		bool isPointerField(const std::string& structName, const std::string& fieldName) const;
+		bool isNullableField(const std::string& structName, const std::string& fieldName) const;
+		std::string fieldTypeAsWritten(const std::string& structName, const std::string& fieldName, StackValueType type,
+				const std::string& tracked) const;
 		bool fieldTakesAddress(const std::string& structType, const std::string& declared) const;
 
 		// Whether a value must be rejected where a field declared `expected` is being written,
@@ -736,11 +738,11 @@ namespace Qd {
 		// Only populated for fields that are struct-typed (i.e., where the type is another struct)
 		std::unordered_map<std::string, std::unordered_map<std::string, std::string>> mStructFieldStructTypes;
 
-		// Fields declared `*T` rather than `T`: maps struct name -> set of field names. Both
+		// Fields declared `?T` rather than `T`: maps struct name -> set of field names. Both
 		// name a struct and both are pointers on the stack, so they share
-		// mStructFieldStructTypes; the difference is that a pointer field may be null, which
+		// mStructFieldStructTypes; the difference is that a nullable field may be null, which
 		// is how every linked structure starts out.
-		std::unordered_map<std::string, std::unordered_set<std::string>> mStructPointerFields;
+		std::unordered_map<std::string, std::unordered_set<std::string>> mStructNullableFields;
 
 		// Struct field order: maps struct name -> vector of field names (in declaration order)
 		std::unordered_map<std::string, std::vector<std::string>> mStructFieldOrder;

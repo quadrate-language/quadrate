@@ -1,10 +1,10 @@
-// Test: struct pointer fields
+// Test: nullable struct fields
 struct Inner {
 	value:f64
 }
 
 struct Outer {
-	inner:*Inner
+	inner:?Inner
 	scale:f64
 }
 

@@ -831,7 +831,8 @@ namespace Qd {
 
 	// The one reader for a type as it is written:
 	//
-	//     type      := '[' ']' type | 'fn' '(' ... ')' | '*'? qualified generics?
+	//     type      := '[' ']' type | 'fn' '(' ... ')' | '?'? qualified generics?
+	//                                                 '?' for a type that may be `null`
 	//     qualified := name ( '::' name )?
 	//     generics  := '<' type ( ',' type )* '>'
 	//
@@ -875,18 +876,25 @@ namespace Qd {
 			arrayPrefix += "[]";
 		}
 
-		const bool isPointer = token == '*';
-		if (isPointer) {
+		// `*T` is what `?T` was once written. It is read as one, so that the only error is the one
+		// naming the new spelling.
+		const bool isOldNullable = token == '*';
+		const u8t_scanner atPrefix = *scanner;
+		const bool isNullable = token == '?' || isOldNullable;
+		if (isNullable) {
 			token = scanTypeToken(scanner);
 		}
 		if (token != U8T_IDENTIFIER) {
-			errorReporter->reportError(scanner, isPointer ? "Expected type name after '*'" : "Expected a type name");
+			errorReporter->reportError(
+					scanner, isOldNullable ? "Expected type name after '*', and a type that may be null is written '?T'"
+							 : isNullable  ? "Expected type name after '?'"
+										   : "Expected a type name");
 			return "";
 		}
 
 		std::string typeStr = u8t_scanner_token_text(scanner, &n);
 		// With no '(' after it, `fn` is an ordinary name, which a struct may have
-		if (!isPointer && typeStr == "fn" && peekTypeChar(scanner) == '(') {
+		if (!isNullable && typeStr == "fn" && peekTypeChar(scanner) == '(') {
 			scanTypeToken(scanner); // consume '('
 			const std::string fnType = parseFnTypeTail(scanner, errorReporter, fnDepth);
 			return fnType.empty() ? "" : arrayPrefix + fnType;
@@ -900,7 +908,11 @@ namespace Qd {
 				return "";
 			}
 		}
-		return arrayPrefix + (isPointer ? "*" : "") + typeStr;
+		if (isOldNullable) {
+			u8t_scanner at = atPrefix; // the error is at the '*'
+			errorReporter->reportError(&at, ("`*" + typeStr + "` is now written `?" + typeStr + "`").c_str());
+		}
+		return arrayPrefix + (isNullable ? "?" : "") + typeStr;
 	}
 
 	// Reads a type at a position where the caller has not scanned its first token yet.

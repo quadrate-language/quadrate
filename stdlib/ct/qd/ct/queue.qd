@@ -38,13 +38,13 @@
 use mem
 
 /// FIFO Queue with elements of type T. `Queue<T> {}` is an empty one.
-/// @field data *Slots Circular buffer (`mem::Slots`), null until the first enqueue
+/// @field data ?Slots Circular buffer (`mem::Slots`), null until the first enqueue
 /// @field head i64 Index of front element
 /// @field tail i64 Index after last element
 /// @field len i64 Number of elements
 /// @field cap i64 Buffer capacity
 pub struct Queue<T> {
-	data: *mem::Slots = null
+	data: ?mem::Slots = null
 	head: i64 = 0
 	tail: i64 = 0
 	len:  i64 = 0

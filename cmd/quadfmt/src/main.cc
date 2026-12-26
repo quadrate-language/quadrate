@@ -31,8 +31,9 @@ void printHelp() {
 			.option('w', "--write", "Format files in place")
 			.option('u', "--uses", "Add the use statements a file needs and remove the ones it does not")
 			.option("--no-sort-imports", "Leave use statements in their original order")
-			.option("--migrate", "Rewrite old code: a function reading its inputs by name becomes `def`, `stack fn` "
-								 "becomes `fn`, renamed builtins and the operators' word forms get their new spelling")
+			.option("--migrate",
+					"Rewrite old code: a function reading its inputs by name becomes `def`, `stack fn` "
+					"becomes `fn`, renamed builtins, the operators' word forms and `*T` fields get their new spelling")
 			.section("Configuration")
 			.text("Options can be set in .quadfmt.json (searched for in the current")
 			.text("directory and its parents):")

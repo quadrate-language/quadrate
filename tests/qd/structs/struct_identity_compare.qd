@@ -9,7 +9,7 @@ use mem
 
 struct Node {
 	v:    i64
-	next: *Node
+	next: ?Node
 }
 
 def (n:Node) is_last(head:Node -- b:i64) {

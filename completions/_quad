@@ -57,7 +57,7 @@ _quadfmt_opts() {
 		'(-w --write)'{-w,--write}'[Format files in place]' \
 		'(-u --uses)'{-u,--uses}'[Add the use statements a file needs and remove the ones it does not]' \
 		'--no-sort-imports[Leave use statements in their original order]' \
-		'--migrate[Rewrite old code\: def for functions reading inputs by name, renamed builtins, operator words to symbols]' \
+		'--migrate[Rewrite old code\: def for functions reading inputs by name, renamed builtins, operator words to symbols, *T fields to ?T]' \
 		$qd_files
 }
 

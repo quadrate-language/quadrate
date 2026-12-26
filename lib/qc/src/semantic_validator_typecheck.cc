@@ -237,15 +237,16 @@ namespace Qd {
 			if (actual.empty()) {
 				actual = qdTypeName(actualType, "", "");
 			}
+			if (actualType == StackValueType::PTR && (actual.empty() || actual == "ptr") &&
+					expected.compare(0, 3, "fn(") == 0) {
+				// A `ptr` is raw memory, never a function value: calling it would jump into data
+				std::string msg = "Type error in function '" + displayName + "': Parameter " + std::to_string(idx + 1) +
+								  " expects the function value '" + expected + "' but got a raw 'ptr'";
+				reportError(site, msg.c_str());
+				ok = false;
+				continue;
+			}
 			if (actual.empty()) {
-				if (actualType == StackValueType::PTR && expected.compare(0, 3, "fn(") == 0) {
-					// A `ptr` is raw memory, never a function value: calling it would jump into data
-					std::string msg = "Type error in function '" + displayName + "': Parameter " +
-									  std::to_string(idx + 1) + " expects the function value '" + expected +
-									  "' but got a raw 'ptr'";
-					reportError(site, msg.c_str());
-					ok = false;
-				}
 				continue; // nothing known about the argument
 			}
 			// The callee's stack variables are renamed for the call, so a caller that spells its own
@@ -282,7 +283,7 @@ namespace Qd {
 			return true;
 		}
 		const std::string type = resolveTypeAliasChain(bound->second);
-		const bool unordered = type == "ptr" || type.compare(0, 1, "*") == 0 || type.compare(0, 2, "[]") == 0 ||
+		const bool unordered = type == "ptr" || isNullableTypeName(type) || type.compare(0, 2, "[]") == 0 ||
 							   type.compare(0, 3, "fn(") == 0 || findStructDeclaration(typeBaseName(type)) != nullptr;
 		if (!unordered) {
 			return true;
@@ -503,23 +504,26 @@ namespace Qd {
 				} else {
 					structType = passThroughStructType(sig, idx, consumedStructTypes);
 				}
+				if (structType.empty() && declared == "ptr") {
+					structType = "ptr"; // raw memory, which a value of no known type need not be
+				}
 			}
 			typeStack.push_back(type);
 			structTypeStack.push_back(structType);
 		}
 	}
 
-	// True when this struct's field was declared `*T` rather than `T`.
-	bool SemanticValidator::isPointerField(const std::string& structName, const std::string& fieldName) const {
-		auto it = mStructPointerFields.find(structName);
-		if (it == mStructPointerFields.end()) {
+	// True when this struct's field was declared `?T` rather than `T`.
+	bool SemanticValidator::isNullableField(const std::string& structName, const std::string& fieldName) const {
+		auto it = mStructNullableFields.find(structName);
+		if (it == mStructNullableFields.end()) {
 			// Module structs may be registered under the unqualified name.
 			size_t colon = structName.rfind("::");
 			if (colon == std::string::npos) {
 				return false;
 			}
-			it = mStructPointerFields.find(structName.substr(colon + 2));
-			if (it == mStructPointerFields.end()) {
+			it = mStructNullableFields.find(structName.substr(colon + 2));
+			if (it == mStructNullableFields.end()) {
 				return false;
 			}
 		}
@@ -550,16 +554,22 @@ namespace Qd {
 	// All five are definite assignments rather than values of unknown provenance, which is what
 	// makes the rule strict: an untyped pointer satisfies only a field that asked for a raw `ptr`,
 	// and a `[]T` never satisfies one, because an array addresses its header rather than its
-	// elements. A field declared `*T` is exempt -- a pointer of unknown provenance is exactly what
-	// `null` is, and `next = null` is how every linked structure starts (specification 3.6.2).
+	// elements.
+	//
+	// A field declared `?T` differs in one thing: it takes `null` too (specification 3.6.2), which
+	// is a pointer with no type of its own. So is a pointer nothing is known about, such as a
+	// global `var P = null`, and that is let through with it. What is declared `ptr` is tracked as
+	// one, and refused.
 	bool SemanticValidator::fieldValueRejected(const std::string& structName, const std::string& fieldName,
 			const std::string& expected, const std::string& actual, std::string& why) const {
-		if (expected.empty() || isPointerField(typeBaseName(structName), fieldName)) {
-			return false; // the field's type was never recorded, or it is a `*T`
+		if (expected.empty()) {
+			return false; // the field's type was never recorded
 		}
+		const bool nullable = isNullableField(typeBaseName(structName), fieldName);
+		const std::string written = (nullable ? "?" : "") + expected;
 		if (actual.empty()) {
-			if (expected == "ptr") {
-				return false; // a raw pointer is what it asked for
+			if (nullable || expected == "ptr") {
+				return false; // `null`, or a raw pointer where one was asked for
 			}
 			why = "expects " + expected + ", but got ptr";
 			return true;
@@ -581,8 +591,26 @@ namespace Qd {
 		if (fieldTypesCompatible(expected, actual, openTypeParams)) {
 			return false;
 		}
-		why = "expects " + expected + ", but got " + actual;
+		if (nullable) {
+			// `q:?Pt` in a module that aliases Pt: the alias is not known outside it, so what the
+			// field holds is not either
+			const std::string base = typeBaseName(canonicalStructName(expected));
+			if (!isStructTypeName(base) && !isBuiltinTypeName(base)) {
+				return false;
+			}
+		}
+		why = "expects " + written + ", but got " + actual;
 		return true;
+	}
+
+	// A field's type for a message: `?Node`, `[]i64`, or the coarse stack type of a field that
+	// tracks no type of its own
+	std::string SemanticValidator::fieldTypeAsWritten(const std::string& structName, const std::string& fieldName,
+			StackValueType type, const std::string& tracked) const {
+		if (tracked.empty()) {
+			return stackValueTypeToString(type);
+		}
+		return (isNullableField(typeBaseName(structName), fieldName) ? "?" : "") + tracked;
 	}
 
 	// Whether an i64 may be stored in a pointer field declared `declared`. It may be an address,
@@ -803,7 +831,10 @@ namespace Qd {
 			if (!isValidTypeName(param->typeString())) {
 				reportError(param, invalidTypeMessage(param->typeString(), parameterSuffix(param)).c_str());
 			}
-			const SignatureType type = signatureType(param->typeString(), "");
+			SignatureType type = signatureType(param->typeString(), "");
+			if (type.name == "ptr") {
+				type.tracked = "ptr"; // raw memory, which a value of no known type need not be
+			}
 			if (bindParams && param->hasName()) {
 				// Named input of a `def`: bound as a local variable
 				localVariables[param->name()] = type.stack;
@@ -3373,8 +3404,7 @@ namespace Qd {
 			if (!isImplicitCastAllowed(actualType, expectedType) || addressAsValue) {
 				std::string errorMsg =
 						"Type error in " + prefix + "expects " +
-						(expectedStructType.empty() ? stackValueTypeToString(expectedType) : expectedStructType) +
-						", but got " +
+						fieldTypeAsWritten(structType, fieldName, expectedType, expectedStructType) + ", but got " +
 						(actualStructType.empty() ? stackValueTypeToString(actualType) : actualStructType);
 				reportError(site, errorMsg.c_str());
 			} else if (shouldWarnImplicitCast(actualType, expectedType)) {
@@ -3815,7 +3845,8 @@ namespace Qd {
 						(!isImplicitCastAllowed(valueType, expected) || addressAsValue)) {
 					std::string msg = "Type error in field set '>>" + fieldName + "': field '" + fieldName +
 									  "' of struct '" + structType + "' is " +
-									  (addressAsValue ? fieldOwnType : stackValueTypeToString(expected)) +
+									  fieldTypeAsWritten(structType, fieldName, expected,
+											  addressAsValue ? fieldOwnType : std::string()) +
 									  ", but the value is " + stackValueTypeToString(valueType);
 					reportError(fieldSet, msg.c_str());
 				} else if (checkable && valueType == expected && expected == StackValueType::PTR) {

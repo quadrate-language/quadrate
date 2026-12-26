@@ -1,0 +1,71 @@
+// Test: a `?T` field takes a T, `null` and what another `?T` field holds, however it is written:
+// by name, by position, by `>>field` and as a default. An alias and a generic struct are types
+// like any other.
+use mem
+
+struct Point { x:i64 }
+type Pt = Point
+type MaybePoint = ?Point
+
+fn origin( -- p:Point) { Point { x = 0 } }
+
+struct Shape {
+	center: ?Point = null
+	corner: ?Pt = origin
+	other:  MaybePoint = null
+}
+
+struct Tree {
+	value: i64
+	left:  ?Tree = null
+	right: ?Tree = null
+}
+
+struct Item<T> {
+	value: T
+	next:  ?Item<T> = null
+}
+
+def push<T>(list:Item<T> value:T -- r:Item<T>) {
+	Item<T> { value = value next = list }
+}
+
+fn sum(t:Tree -- n:i64) {
+	dup null == if {
+		drop 0
+	} else {
+		-> t
+		t <<left sum t <<right sum + t <<value +
+	}
+}
+
+fn main() {
+	// Named, set, and read back out of another nullable field
+	Point { x = 5 } -> p
+	Shape { center = p } -> s
+	s <<center <<x print nl
+	s <<corner <<x print nl
+	s <<other null == print nl
+	s p >>corner s <<center >>other drop
+	s <<corner <<x s <<other <<x + print nl
+	s null >>center <<center null == print nl
+
+	// Positional
+	1 null null Tree -> leaf
+	2 leaf leaf Tree -> tree
+	Tree { value = 3 left = tree right = tree <<left } sum print nl
+
+	// A local that starts empty, and one that was raw memory before it was null
+	null -> head
+	0 4 1 for i { Item<i64> { value = i next = head } -> head }
+	head <<next <<next <<value print nl
+	8 mem::alloc! -> raw
+	raw mem::free
+	null -> raw
+	Shape { center = raw } <<center null == print nl
+
+	Item<str> { value = "a" } "b" push "c" push -> names
+	names <<value print names <<next <<next <<value print nl
+	0 if { null } else { p } -> either
+	Shape { center = either } <<center <<x print nl
+}

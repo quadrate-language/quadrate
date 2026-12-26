@@ -2,7 +2,7 @@
 
 What is open. Finished work is not kept here: `CHANGELOG.md` has the prose and git has the
 history. The `R<n>` identifiers come from full reviews of the language surface -- R1-R47 from
-2026-09-17, R48-R85 from 2026-09-21 -- and are stable, so they can be referred to while working
+2026-09-17, R48-R85 from 2026-09-21, later ones as they came up -- and are stable, so they can be referred to while working
 through them.
 
 ## Language design
@@ -83,18 +83,11 @@ through them.
       parser is inside a signature. With the sign that belongs to a numeric literal (§2.4),
       this makes `-` the most context-dependent character in the grammar.
 
-- [ ] **R62 -- `*T` means "nullable T", not "pointer to T", and is named as the latter.**
-
-          struct N { v:i64 next:N  }   // N { next = null } -> expects N, got ptr
-          struct N { v:i64 next:*N }   // accepted
-
-      Structs are already references (§3.2.1), so `*` adds nothing pointer-shaped; what it
-      actually does is admit `null`. §3.6.2 now says a `*T` field holds a `T` or `null`, but
-      §5.6 still calls it "Pointer type", and the difference from a bare `N` is not stated:
-      §3.2.1 says `null` is accepted where either is declared, which is true of a parameter
-      `n:N` and not of a field. `*T` is a field type only, so a parameter cannot say which it
-      wants. Either rename it to what it does or drop it and make nullability explicit some
-      other way.
+- [ ] **R86 -- a parameter or an output cannot say whether it accepts `null`.** `?T` is a field
+      type only (§3.6.2). A field `n:N` rejects `null`, a parameter `n:N` accepts it, and nothing
+      in the signature says whether the function copes with one. Extending `?T` to parameters and
+      outputs would make a plain `T` reject `null`, which breaks existing code, and it needs a
+      rule for how a null check turns a `?T` into a `T`. It needs a design proposal first.
 
 - [ ] **R64 -- string interpolation takes a name and nothing else.** A hole holds an identifier
       or a module-qualified one, as §2.3.4 and Appendix A now say:

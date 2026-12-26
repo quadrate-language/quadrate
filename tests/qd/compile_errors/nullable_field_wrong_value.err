@@ -1,0 +1,12 @@
+struct declaration 'WrongDefault': Field 'node' expects ?Node, but got Point
+nullable_field_wrong_value.qd:19:2: error: Type error in struct construction 'Node': Field 'next' expects ?Node, but got ptr
+nullable_field_wrong_value.qd:23:2: error: Type error in struct construction 'Node': Field 'next' expects ?Node, but got Point
+Field 'next' expects ?Node, but got []i64
+Field 'next' expects ?Node, but got string
+Field 'next' expects ?Node, but got fn(-- i64)
+nullable_field_wrong_value.qd:27:20: error: Type error in struct construction 'Node': Field 'next' expects ?Node, but got Point
+field 'next' of struct 'Node' expects ?Node, but got Point
+field 'next' of struct 'Node' expects ?Node, but got []f64
+field 'next' of struct 'Node' expects ?Node, but got ptr
+struct construction 'Aliased': Field 'node' expects ?Node, but got Point
+Field 'next' expects ?Item<i64>, but got Item<str>

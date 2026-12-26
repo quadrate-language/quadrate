@@ -1,0 +1,21 @@
+// Test: `?T` with the structs of a module, in the module's own fields and as `?mod::T`
+use shapes
+
+struct Local {
+	p:    ?shapes::Point = null
+	node: ?shapes::Node<i64> = null
+}
+
+fn main() {
+	shapes::Point { x = 5 } -> p
+	shapes::Holder { p = p q = p } <<p <<x print nl
+	p null shapes::Holder <<p <<x print nl
+	p p Holder <<p <<x print nl
+	null p Holder <<p null == print nl
+	Local { p = p } null >>p shapes::make >>p <<p <<x print nl
+
+	shapes::Node<i64> { value = 1 } -> n
+	Local { node = n } <<node <<value print nl
+	shapes::Node<i64> { value = 2 next = n } <<next <<value print nl
+	shapes::Holder { p = null } Local { p = p } <<p >>p <<p <<x print nl
+}

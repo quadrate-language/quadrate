@@ -3,7 +3,7 @@
 // them. A function or lambda that reads its inputs by name becomes `def`; `stack fn` becomes `fn`. Renamed
 // builtins get their new names -- `printv` is `dump` -- and the operators' old word forms
 // their symbols, `add` `+` and `shl` `bits::shl`. `strings::len` is the builtin `len`, and
-// `sort::ints` is `sort::asc`.
+// `sort::ints` is `sort::asc`. A struct field `next:*Node` is `next:?Node`.
 //
 // This cannot use the parser: the old code is exactly what the parser no longer reads. It scans
 // tokens instead, which is enough, because the rewrite only needs to know where a `fn` starts a
@@ -189,6 +189,34 @@ namespace Qd {
 		}
 	}
 
+	namespace {
+		// The `*` of each struct field declared `name:*T`. A `*` straight after a field's `:` can
+		// only be the old spelling of `?`; one in a field's default is a multiplication.
+		std::vector<size_t> oldNullableFields(const std::vector<Token>& t) {
+			std::vector<size_t> found;
+			for (size_t k = 0; k + 1 < t.size(); k++) {
+				if (!is(t, k, "struct") || t[k + 1].kind != Token::Kind::Identifier) {
+					continue;
+				}
+				size_t open = k + 2;
+				if (is(t, open, "<")) {
+					open = matching(t, open, "<", ">") + 1;
+				}
+				if (!is(t, open, "{")) {
+					continue;
+				}
+				const size_t close = matching(t, open, "{", "}");
+				for (size_t j = open + 2; j + 1 < close; j++) {
+					if (is(t, j, "*") && is(t, j - 1, ":") && t[j - 2].kind == Token::Kind::Identifier &&
+							t[j + 1].kind == Token::Kind::Identifier) {
+						found.push_back(j);
+					}
+				}
+			}
+			return found;
+		}
+	}
+
 	std::string migrateSource(const std::string& source) {
 		const std::vector<Token> t = tokenize(source);
 
@@ -300,6 +328,10 @@ namespace Qd {
 			}
 		}
 
+		for (const size_t star : oldNullableFields(t)) {
+			edits.push_back({t[star].start, t[star].end, "?"});
+		}
+
 		// The shifts are bits:: now, so a file that used one needs the module
 		bool usesBits = false;
 		for (size_t k = 0; k + 1 < t.size(); k++) {
@@ -313,8 +345,8 @@ namespace Qd {
 				}
 			}
 			edits.push_back({at, at, at == 0 ? "use bits\n\n" : "\nuse bits"});
-			std::sort(edits.begin(), edits.end(), [](const Edit& a, const Edit& b) { return a.start < b.start; });
 		}
+		std::stable_sort(edits.begin(), edits.end(), [](const Edit& a, const Edit& b) { return a.start < b.start; });
 
 		std::string out = source;
 		for (auto it = edits.rbegin(); it != edits.rend(); ++it) {

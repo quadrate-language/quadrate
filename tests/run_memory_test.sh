@@ -165,7 +165,7 @@ echo "Memory tests"
 
 # A parent with two children, linked through a tail pointer that moves on: the shape
 # every list-building word has, and the one that leaked every node.
-check_flat "struct_graph" 'struct V { head:*V tail:*V next:*V count:i64 }
+check_flat "struct_graph" 'struct V { head:?V tail:?V next:?V count:i64 }
 
 fn mk( -- v:V) {
 	V { head = null tail = null next = null count = 0 }
@@ -486,7 +486,7 @@ check_flat "aliased_struct_fields" 'struct Point { x:i64 y:i64 }
 type Pt = Point
 struct Box<T> { v:T n:i64 }
 type SBox = Box<str>
-struct ByPointer { p:*Pt }
+struct ByPointer { p:?Pt }
 struct ByGeneric { b:SBox }
 
 fn main(--) {

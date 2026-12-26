@@ -1,8 +1,8 @@
-// Test: a field declared as a pointer to a generic struct, `next:*Node<T>`. The type arguments
-// after a `*T` were not read, so a generic linked list could not be declared with one.
+// Test: a field declared as a nullable generic struct, `next:?Node<T>`. The type arguments
+// after a `?T` were not read, so a generic linked list could not be declared with one.
 struct Node<T> {
 	v: T
-	next: *Node<T>
+	next: ?Node<T>
 }
 
 struct Pair<A, B> {
@@ -11,8 +11,8 @@ struct Pair<A, B> {
 }
 
 struct Holder {
-	pair: *Pair<i64,str>
-	list: *Node<i64>
+	pair: ?Pair<i64,str>
+	list: ?Node<i64>
 }
 
 def list_sum(cur:Node<i64> -- total:i64) {

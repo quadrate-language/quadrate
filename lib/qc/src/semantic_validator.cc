@@ -988,7 +988,7 @@ namespace Qd {
 		if (typeStr == "str") {
 			return StackValueType::STRING;
 		}
-		if (typeStr == "ptr" || typeStr.find('*') != std::string::npos) {
+		if (typeStr == "ptr" || isNullableTypeName(typeStr)) {
 			return StackValueType::PTR;
 		}
 		// Check if this is a type parameter (for generic functions)
