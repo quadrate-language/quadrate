@@ -902,7 +902,7 @@ Sort array of strings in descending alphabetical order.
 
 ### `fn` split
 
-Split string by delimiter.
+Split string by delimiter. An empty delimiter is ErrInvalidArg.
 
 **Signature:** `(str:str delim:str -- parts:[]str)!`
 
@@ -917,6 +917,7 @@ Split string by delimiter.
 
 | Error | Description |
 |-------|-------------|
+| `strings::ErrInvalidArg` | The delimiter is empty |
 | `strings::ErrAlloc` | Memory allocation failed |
 
 **Example:**

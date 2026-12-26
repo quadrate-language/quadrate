@@ -421,10 +421,10 @@
       "name": "split",
       "signature": "(str:str delim:str -- parts:[]str)",
       "failable": true,
-      "description": "Split string by delimiter.",
+      "description": "Split string by delimiter. An empty delimiter is ErrInvalidArg.",
       "params": [{"name": "str", "type": "str", "description": "String to split"}, {"name": "delim", "type": "str", "description": "Delimiter string"}],
       "returns": [{"name": "parts", "type": "[]str", "description": "Array of string parts"}],
-      "errors": [{"code": "ErrAlloc", "description": "Memory allocation failed"}],
+      "errors": [{"code": "ErrInvalidArg", "description": "The delimiter is empty"}, {"code": "ErrAlloc", "description": "Memory allocation failed"}],
       "examples": ["\"a,b,c\" \",\" strings::split!  // [\"a\",\"b\",\"c\"]"]
     },
     {

@@ -1802,6 +1802,16 @@ namespace Qd {
 		}
 	}
 
+	// `!` or `?` on a builtin, a local, a constant, a global or a struct being built: none of them can fail, so there
+	// is no error for the suffix to abort on or propagate
+	template <typename Node>
+	void SemanticValidator::rejectErrorSuffix(Node* node, const std::string& name) {
+		if (node->abortOnError() || node->propagateOnError()) {
+			const std::string op = node->abortOnError() ? "!" : "?";
+			reportError(node, ("Cannot use '" + op + "' operator on '" + name + "': it is not fallible").c_str());
+		}
+	}
+
 	// `!` and `?` only on a fallible callee, `?` only in a fallible caller, and no `if` straight
 	// after a bare fallible call, whose status is 0 on success
 	template <typename Call>
@@ -2333,6 +2343,7 @@ namespace Qd {
 		// Check if instruction name shadows a local variable - if so, treat as variable reference
 		auto localIt = localVariables.find(instrName);
 		if (localIt != localVariables.end()) {
+			rejectErrorSuffix(instr, instrName);
 			// Push the local variable's type onto the stack (variable shadowing)
 			typeStack.push_back(localIt->second);
 			if (localIt->second == StackValueType::PTR) {
@@ -2351,6 +2362,11 @@ namespace Qd {
 		// A method named like a builtin, such as `len`
 		if (typeCheckMethodCall(instr, node, i, typeStack, structTypeStack)) {
 			return;
+		}
+
+		// `call` is the one builtin that can fail, which depends on what it calls: checkBuiltinCall
+		if (instrName != "call") {
+			rejectErrorSuffix(instr, instrName);
 		}
 
 		// A literal zero *integer* divisor is knowable now, and reaching it at run time
@@ -3459,16 +3475,19 @@ namespace Qd {
 		const std::string& name = ident->name();
 
 		if (auto localIt = localVariables.find(name); localIt != localVariables.end()) {
+			rejectErrorSuffix(ident, name);
 			pushLocalVariable(name, localIt->second, typeStack, structTypeStack);
 			return;
 		}
 		if (auto constIt = mConstantValues.find(name); constIt != mConstantValues.end()) {
+			rejectErrorSuffix(ident, name);
 			typeStack.push_back(getConstantType(constIt->second));
 			structTypeStack.push_back("");
 			return;
 		}
 		// A module-level `var`, carrying its struct type so that a following `<<field` resolves
 		if (auto globalIt = mGlobalVarTypes.find(name); globalIt != mGlobalVarTypes.end()) {
+			rejectErrorSuffix(ident, name);
 			// A struct, array or function value carries its type, as a local's does, so what
 			// reads it -- `<<field`, `each`, `call` -- is checked against it
 			const std::string type = resolveTypeAliasChain(globalIt->second);
@@ -3485,6 +3504,7 @@ namespace Qd {
 		}
 		// Positional construction, `x y Point`
 		if (const std::string structKey = positionalStructKey(name); !structKey.empty()) {
+			rejectErrorSuffix(ident, name);
 			const std::optional<std::vector<std::string>> fieldOrder = declaredFieldOrder(structKey);
 			ident->setParameterCasts(typeCheckPositionalConstruction(ident, name, structKey,
 					fieldOrder ? &*fieldOrder : nullptr, structKey, typeStack, structTypeStack));
@@ -3772,6 +3792,7 @@ namespace Qd {
 		}
 
 		if (typeCheckScopedConstant(moduleName, functionName, typeStack, structTypeStack)) {
+			rejectErrorSuffix(scoped, qualifiedName);
 			return;
 		}
 
@@ -3780,6 +3801,7 @@ namespace Qd {
 		if (moduleStructsIt != mModuleStructs.end()) {
 			auto structIt = moduleStructsIt->second.find(functionName);
 			if (structIt != moduleStructsIt->second.end() && structIt->second) {
+				rejectErrorSuffix(scoped, qualifiedName);
 				// Its field order from the tables, since the AST node may be invalid
 				auto structFieldOrderIt = mStructFieldOrder.find(qualifiedName);
 				scoped->setParameterCasts(typeCheckPositionalConstruction(scoped, qualifiedName, qualifiedName,

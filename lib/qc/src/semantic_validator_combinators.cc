@@ -97,11 +97,6 @@ namespace Qd {
 		const Combinator* combinator = findCombinator(name);
 		const std::string prefix = "Type error in '" + name + "': ";
 
-		if (instr->abortOnError() || instr->propagateOnError()) {
-			reportError(instr, ("Cannot use '" + std::string(instr->abortOnError() ? "!" : "?") + "' operator on '" +
-									   name + "': it is not fallible")
-									   .c_str());
-		}
 		if (typeStack.size() < combinator->functionValues + combinator->values) {
 			reportError(instr, (prefix + "Stack underflow (requires " + combinatorOperands(name) + ")").c_str());
 			mHasUnpredictableStack = true;

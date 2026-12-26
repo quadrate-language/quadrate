@@ -483,6 +483,14 @@ test "strings::substring reports its documented error" {
 	"hello" 1 3 strings::substring! "ell" testing::assert_eq
 }
 
+test "strings::split reports an empty delimiter" {
+	"a,b" "" strings::split switch {
+		Ok { -> _  "an empty delimiter should not have succeeded" testing::fail }
+		_ { drop err -> code -> _  code strings::ErrInvalidArg testing::assert_eq }
+	}
+	"" "," strings::split! len 1 testing::assert_eq
+}
+
 // The character was pushed as a C string, so codepoint 0 came back empty
 test "strings::from_char 0 is one byte" {
 	0 strings::from_char len 1 testing::assert_eq

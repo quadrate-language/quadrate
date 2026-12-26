@@ -1,0 +1,5 @@
+// Test: `!` on a local, which is not a call
+fn main() {
+	5 -> x
+	x! print nl
+}

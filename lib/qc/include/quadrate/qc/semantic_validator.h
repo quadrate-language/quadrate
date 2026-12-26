@@ -570,6 +570,9 @@ namespace Qd {
 		// `name` is what a diagnostic calls the call: `call`, or the combinator running the value
 		void checkBuiltinCall(IAstNode* node, std::vector<StackValueType>& typeStack,
 				std::vector<std::string>& structTypeStack, bool reportErrors, const char* name = "call");
+		// Reports a `!` or `?` on a name that is not a call which can fail
+		template <typename Node>
+		void rejectErrorSuffix(Node* node, const std::string& name);
 		void typeCheckCombinator(class AstNodeInstruction* instr, IAstNode* block, size_t index,
 				std::vector<StackValueType>& typeStack, std::unordered_map<std::string, StackValueType>& localVariables,
 				std::vector<std::string>& structTypeStack);

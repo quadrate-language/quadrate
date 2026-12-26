@@ -302,6 +302,20 @@ TEST(StrSubstringOutOfBoundsTest) {
 	destroy_test_context(ctx);
 }
 
+TEST(StrSplitEmptyDelimiterTest) {
+	qd_context* ctx = create_test_context();
+
+	qd_push_s(ctx, "a,b");
+	qd_push_s(ctx, "");
+	usr_strings_split(ctx);
+
+	qd_stack_element_t status_elem;
+	qd_stack_pop(ctx->st, &status_elem);
+	ASSERT_EQ(STRINGS_ERR_INVALID_ARG, (int)status_elem.value.i, "an empty delimiter is an error");
+
+	destroy_test_context(ctx);
+}
+
 TEST(StrIndexOfTest) {
 	qd_context* ctx = create_test_context();
 

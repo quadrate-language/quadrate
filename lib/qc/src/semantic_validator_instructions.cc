@@ -842,7 +842,18 @@ namespace Qd {
 			// arity, if-arm and defer checks in every function containing a `call`.
 			return;
 		}
-		// No signature: an untyped `ptr` was called and the effect really is unknown.
+		// No signature: an untyped `ptr` was called and the effect really is unknown. Code
+		// generation has no fallible callee to apply a suffix to, so it would be dropped.
+		if (node && node->type() == IAstNode::Type::INSTRUCTION && strcmp(name, "call") == 0) {
+			const auto* callInst = static_cast<AstNodeInstruction*>(node);
+			if (callInst->abortOnError() || callInst->propagateOnError()) {
+				const std::string op = callInst->abortOnError() ? "!" : "?";
+				reportErrorConditional(node,
+						("Cannot use '" + op + "' operator on 'call': the type of the function called is not known")
+								.c_str(),
+						reportErrors);
+			}
+		}
 		mHasUnpredictableStack = true;
 		return;
 	}

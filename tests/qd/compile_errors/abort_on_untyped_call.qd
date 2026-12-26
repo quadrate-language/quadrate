@@ -1,0 +1,7 @@
+// Test: `!` on a call of an untyped pointer, whose fallibility is not known
+def run(p:ptr -- ) {
+	p call!
+}
+
+fn main() {
+}

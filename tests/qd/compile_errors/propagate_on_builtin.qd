@@ -1,0 +1,8 @@
+// Test: `?` on a builtin, which cannot fail and would abort instead
+fn pick_ninth( -- r:i64)! {
+	[1 2] 9 nth?
+}
+
+fn main() {
+	pick_ninth! print nl
+}

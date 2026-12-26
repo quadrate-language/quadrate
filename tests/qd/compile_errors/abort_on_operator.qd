@@ -1,0 +1,4 @@
+// Test: `!` on an operator, which cannot fail
+fn main() {
+	10 2 /! print nl
+}

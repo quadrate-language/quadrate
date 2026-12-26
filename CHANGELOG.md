@@ -189,6 +189,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`!` and `?` on something that cannot fail are compile errors.** `A 9 nth?`, `10 2 /!`, `[1] len?`, and the same on a local, a constant, a global or a struct being built, compiled and the suffix did nothing: `nth?` read as if it propagated, and aborted. It is now `Cannot use '?' operator on 'nth': it is not fallible`, as for a function. On a `call` of an untyped `ptr` the suffix is an error too, since what is called is not known.
+- **`strings::split` returns `ErrInvalidArg` for an empty delimiter instead of aborting**, so the caller's `switch` or `ok` sees it.
 - **The interpreter ran fallible functions wrongly.** `panic` did not leave the function, `!` and `?` were ignored, a bare call left no status, and `err` was always empty. They now follow the specification; a failed `!` ends the evaluation with the message. `panic` or `?` outside a fallible function, `!` or `?` on something that cannot fail, and an `if` straight after a bare fallible call are refused.
 - **`bits::and`, `bits::or`, `bits::xor`, `bits::not`, `bits::shl` and `bits::shr` were "not defined" in the interpreter.**
 - **Recovering from a fatal error left the functions it unwound on the call stack**, so a host using `qd_recovery_arm()` around compiled code got later stack traces naming functions that were gone. Unwinding now restores the depth. That it also leaks those functions' locals and skips their `defer`s is now documented, in `runtime.h` and the embedding guide.

@@ -122,10 +122,11 @@ import "libstrings.a" as "strings" {
 	/// @example 233 strings::from_char print  // "é"
 	pub fn from_char(char_code:i64 -- str:str)
 
-	/// Split string by delimiter.
+	/// Split string by delimiter. An empty delimiter is ErrInvalidArg.
 	/// @param str str String to split
 	/// @param delim str Delimiter string
 	/// @return parts []str Array of string parts
+	/// @error ErrInvalidArg The delimiter is empty
 	/// @error ErrAlloc Memory allocation failed
 	/// @example "a,b,c" "," strings::split!  // ["a","b","c"]
 	pub fn split(str:str delim:str -- parts:[]str)!

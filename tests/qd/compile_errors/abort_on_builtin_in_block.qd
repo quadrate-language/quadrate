@@ -1,0 +1,6 @@
+// Test: `!` on a builtin inside a block
+fn main() {
+	true if {
+		[1] len! print nl
+	}
+}

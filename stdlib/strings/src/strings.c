@@ -300,7 +300,7 @@ int usr_strings_split(qd_context* ctx) {
 	if (delim_len == 0) {
 		qd_string_release(s);
 		qd_string_release(delim_s);
-		qd_fatal_raise(ctx, "strings::split", "Empty delimiter");
+		return qd_fail(ctx, STRINGS_ERR_INVALID_ARG, "empty delimiter");
 	}
 
 	// Count parts
