@@ -429,7 +429,11 @@ namespace Qd {
 					continue;
 				}
 				if (child->type() == IAstNode::Type::FUNCTION_DECLARATION) {
-					mDefinedFunctions.insert(static_cast<AstNodeFunctionDeclaration*>(child)->name());
+					// A method goes by its mangled name, as in the program's own file: its bare name is
+					// free for a function, constant or local.
+					auto* func = static_cast<AstNodeFunctionDeclaration*>(child);
+					mDefinedFunctions.insert(
+							func->hasReceiver() ? func->receiverType() + "::" + func->name() : func->name());
 				} else if (child->type() == IAstNode::Type::IMPORT_STATEMENT) {
 					auto* import = static_cast<AstNodeImport*>(child);
 					for (const auto& func : import->functions()) {

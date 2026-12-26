@@ -1,0 +1,20 @@
+// Methods whose names main.qd uses for a function, a constant and a local
+pub struct Point {
+	x:i64
+}
+
+pub fn (p:Point) go( -- ) {
+	"method go " print p <<x print nl
+}
+
+pub fn (p:Point) Limit( -- n:i64) {
+	p <<x 100 +
+}
+
+pub fn (p:Point) size( -- n:i64) {
+	p <<x 2 *
+}
+
+pub fn run_go(p:Point -- ) {
+	go
+}

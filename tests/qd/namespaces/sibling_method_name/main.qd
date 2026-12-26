@@ -1,0 +1,17 @@
+// A sibling's method leaves its bare name free, as a method in this file does
+const Limit = 7
+
+fn go( -- ) {
+	"function go" print nl
+}
+
+fn main( -- ) {
+	go
+	&go call
+	Point { x = 5 } -> p
+	p go
+	p run_go
+	Limit print nl
+	p size -> size
+	size print nl
+}
