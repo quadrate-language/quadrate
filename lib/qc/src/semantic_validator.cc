@@ -513,7 +513,8 @@ namespace Qd {
 	}
 
 	void SemanticValidator::preCollectMainDefinitions(IAstNode* program) {
-		if (mSiblingFiles.empty()) {
+		collectModuleTypeAliases(program, "main", true);
+		if (mSiblingFiles.empty() && mNamespaceFiles.empty()) {
 			return;
 		}
 
@@ -532,7 +533,6 @@ namespace Qd {
 		}
 
 		// Collect struct field types and declarations
-		collectModuleTypeAliases(program, "main", true);
 		collectModuleStructFieldTypes(program, "main", true);
 
 		// Collect constants from main file
@@ -557,7 +557,7 @@ namespace Qd {
 		}
 	}
 
-	void SemanticValidator::loadSiblingFiles() {
+	std::vector<std::pair<std::string, const ParsedModuleAst*>> SemanticValidator::loadSiblingFiles() {
 		static bool debugSibling = std::getenv("QUADC_DEBUG_SIBLING") != nullptr;
 
 		if (debugSibling && !mSiblingFiles.empty()) {
@@ -643,13 +643,39 @@ namespace Qd {
 			std::cerr << std::endl;
 		}
 
-		// Pass 2: Now analyze function signatures (all types are known)
-		if (debugSibling && !siblingAsts.empty()) {
-			std::cerr << "[DEBUG SIBLING] Pass 2: analyze function signatures" << std::endl;
+		return siblingAsts;
+	}
+
+	void SemanticValidator::loadNamespaceFiles() {
+		mNamespacePaths.clear();
+		if (mNamespaceFiles.empty()) {
+			return;
 		}
-		for (const auto& [moduleName, parsed] : siblingAsts) {
-			const FileScope scope(*this, parsed->filePath, parsed->source);
-			analyzeModuleFunctionSignatures(parsed->root, moduleName, true);
+		const auto addPath = [this](const std::string& path) {
+			std::error_code ec;
+			const std::string canonical = std::filesystem::weakly_canonical(path, ec).string();
+			mNamespacePaths.insert(ec ? path : canonical);
+		};
+		if (mFilename) {
+			addPath(mFilename);
+		}
+		// Every alias comes before any definition, which may name one of a later file
+		for (const ParsedModuleAst& file : mNamespaceFiles) {
+			addPath(file.filePath);
+			collectModuleTypeAliases(file.root, "main", true);
+		}
+		for (const ParsedModuleAst& file : mNamespaceFiles) {
+			const std::string moduleName = std::filesystem::path(file.filePath).stem().string();
+			mMergedModules.insert(moduleName);
+			for (auto* child : file.root->children()) {
+				if (child && child->type() == IAstNode::Type::USE_STATEMENT) {
+					loadModuleDefinitions(static_cast<AstNodeUse*>(child)->module(), moduleName, false,
+							std::filesystem::path(file.filePath).parent_path().string());
+				}
+			}
+			const FileScope scope(*this, file.filePath, file.source);
+			registerModuleDefinitions(moduleName, file.root, true);
+			mRegisteredModuleFiles->push_back({moduleName, &file, true});
 		}
 	}
 
@@ -864,11 +890,25 @@ namespace Qd {
 		// Sibling pass 0: Collect definitions from main file first (so siblings can reference main file types)
 		// Sibling pass 1: Parse all siblings and collect definitions (structs, functions)
 		// Sibling pass 2: Validate function signatures (requires all types to be known)
+		//
+		// The signatures of the siblings, and of a file that a `use "file.qd"` brings in, wait until
+		// everything is collected: they may name a struct of any file of the namespace.
+		std::vector<RegisteredModuleFile> registered;
+		mRegisteredModuleFiles = &registered;
 		preCollectMainDefinitions(program);
-		loadSiblingFiles();
+		const auto siblings = loadSiblingFiles();
+		loadNamespaceFiles();
 
 		// Pass 1: Collect all function definitions
 		collectDefinitions(program);
+		mRegisteredModuleFiles = nullptr;
+		for (const auto& [moduleName, parsed] : siblings) {
+			const FileScope scope(*this, parsed->filePath, parsed->source);
+			analyzeModuleFunctionSignatures(parsed->root, moduleName, true);
+		}
+		for (const RegisteredModuleFile& file : registered) {
+			analyzeRegisteredModule(file);
+		}
 		printTiming("collectDefinitions");
 
 		// Pass 2: Validate all references

@@ -292,8 +292,8 @@ namespace Qd {
 
 	void SemanticValidator::parseModuleAndCollectFunctions(
 			const std::string& moduleName, const std::string& source, const std::string& filePath, bool mergeIntoMain) {
-		// Skip if already cached (prevents double-parsing of sibling files)
-		if (!filePath.empty() && mParsedModuleAsts.find(filePath) != mParsedModuleAsts.end()) {
+		// Skip if already cached (prevents double-parsing of sibling files), or given to the validator
+		if (mParsedModuleAsts.count(filePath) > 0 || mNamespacePaths.count(filePath) > 0) {
 			return;
 		}
 

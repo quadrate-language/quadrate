@@ -15,6 +15,7 @@ struct ParsedModule {
 	std::string packageDirectory; // For third-party packages, e.g., /path/to/packages/color@master
 	std::unique_ptr<Qd::Ast> ast;
 	Qd::IAstNode* root;
+	std::string source;
 	std::vector<std::string> importedModules;
 	bool hasFFIImports = false;			 // True if module uses FFI (import statement)
 	bool hasNativeStdlibModules = false; // True if module uses stdlib modules with native code

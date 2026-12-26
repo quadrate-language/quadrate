@@ -1,0 +1,3 @@
+const Step = 5
+
+fn base( -- n:i64) { 10 }

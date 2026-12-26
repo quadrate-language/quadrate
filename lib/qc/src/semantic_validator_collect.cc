@@ -284,9 +284,9 @@ namespace Qd {
 		// or if the name so far only came from a merged file import - this file declaring it too is a
 		// shadow, not a redefinition. The name is dropped from that set here so a second declaration
 		// in this file still reports.
+		const bool isPreCollected = mPreCollectedConstants.erase(constant->name()) > 0;
 		if (mMergedImportedConstants.erase(constant->name()) == 0 &&
-				mDefinedConstants.find(constant->name()) != mDefinedConstants.end() &&
-				mPreCollectedConstants.find(constant->name()) == mPreCollectedConstants.end()) {
+				mDefinedConstants.find(constant->name()) != mDefinedConstants.end() && !isPreCollected) {
 			std::string errorMsg = "Duplicate constant definition: '" + constant->name() + "'";
 			reportError(constant, errorMsg.c_str());
 			return false;
@@ -430,9 +430,10 @@ namespace Qd {
 		}
 
 		// Check for duplicate struct name
-		// Skip this check if the struct was pre-collected from main file (for sibling namespace support)
-		if (mDefinedStructs.find(structDecl->name()) != mDefinedStructs.end() &&
-				mPreCollectedStructs.find(structDecl->name()) == mPreCollectedStructs.end()) {
+		// Skip this check if the struct was pre-collected from main file (for sibling namespace support),
+		// once: a second declaration in this file still reports
+		if (mPreCollectedStructs.erase(structDecl->name()) == 0 &&
+				mDefinedStructs.find(structDecl->name()) != mDefinedStructs.end()) {
 			std::string errorMsg = "Duplicate struct definition: '" + structDecl->name() + "'";
 			reportError(structDecl, errorMsg.c_str());
 			return false;

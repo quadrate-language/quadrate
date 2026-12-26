@@ -1,0 +1,5 @@
+use "b.qd"
+
+struct P {
+	x: i64
+}

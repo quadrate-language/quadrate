@@ -1,0 +1,21 @@
+// Test: a file loaded by `use "file.qd"` may name what the files that use it define
+use "sub/a.qd"
+
+struct Main {
+	v: i64
+}
+
+type Count = i64
+
+const Step = 5
+
+fn base( -- n:i64) { 10 }
+
+fn main() {
+	P {
+		x = 3
+	} geta print nl
+	Main {
+		v = 4
+	} getmain print nl
+}

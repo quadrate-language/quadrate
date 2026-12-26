@@ -1,0 +1,15 @@
+struct Pair {
+	p: P
+	n: Count
+}
+
+fn geta(p:P -- n:i64) {
+	-> p
+	Pair {
+		p = p
+		n = 1
+	} -> pair
+	pair <<p <<x pair <<n +
+}
+
+fn getmain(m:Main -- n:Count) { <<v base + Step + }

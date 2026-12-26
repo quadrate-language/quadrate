@@ -267,7 +267,7 @@ static void writeTypedModules(qd_module* mod) {
 
 // Loads what a script uses, through the search quadc runs: the temp directory first,
 // where writeTypedModules put the typed native modules, then the module roots. A module
-// is every one of its files, each validated alongside the others.
+// is every one of its files and those they use, each validated with the others in scope.
 class ModuleLoader {
 public:
 	explicit ModuleLoader(const fs::path& tempDir) : mTempDir(tempDir.string()) {
@@ -276,6 +276,7 @@ public:
 
 	void load(Qd::IAstNode* root) {
 		collect(root, "", mTempDir);
+		validate();
 	}
 
 	// Namespace and root of every file loaded, a file before the files it uses
@@ -308,19 +309,8 @@ private:
 		return root;
 	}
 
-	// The file names a file imports with `use helper.qd`
-	std::unordered_set<std::string> qdImportsOf(const std::string& path) {
-		std::unordered_set<std::string> names;
-		forEachUse(parse(path), [&](const std::string& used) {
-			if (isQdFile(used)) {
-				names.insert(fs::path(used).filename().string());
-			}
-		});
-		return names;
-	}
-
 	// One file of namespace `ns`, once, then whatever it uses in turn
-	void loadFile(const std::string& path, const std::string& ns, const std::vector<std::string>& moduleFiles) {
+	void loadFile(const std::string& path, const std::string& ns) {
 		std::error_code ec;
 		const fs::path canonical = fs::weakly_canonical(path, ec);
 		if (!mLoadedFiles.emplace(ns, ec ? path : canonical.string()).second) {
@@ -332,16 +322,25 @@ private:
 			ok = false;
 			return;
 		}
-		Qd::SemanticValidator validator;
-		validator.setIncludePaths({mTempDir});
-		validator.setSiblingFiles(
-				Qd::moduleSiblings(path, moduleFiles, [this](const std::string& file) { return qdImportsOf(file); }));
-		if (validator.validate(root, path.c_str(), true, false) != 0) {
-			ok = false;
-			return;
-		}
 		modules.push_back({ns, root});
+		mPaths.push_back(path);
 		collect(root, ns, fs::path(path).parent_path().string());
+	}
+
+	// Checks every file once all are loaded: one may name the definitions of a file that uses it
+	void validate() {
+		for (size_t i = 0; ok && i < modules.size(); i++) {
+			std::vector<Qd::ParsedModuleAst> namespaceFiles;
+			for (size_t j = 0; j < modules.size(); j++) {
+				if (modules[j].first == modules[i].first && modules[j].second != modules[i].second) {
+					namespaceFiles.push_back({nullptr, modules[j].second, "", mPaths[j]});
+				}
+			}
+			Qd::SemanticValidator validator;
+			validator.setIncludePaths({mTempDir});
+			validator.setNamespaceFiles(std::move(namespaceFiles));
+			ok = validator.validate(modules[i].second, mPaths[i].c_str(), true, false) == 0;
+		}
 	}
 
 	void collect(Qd::IAstNode* root, const std::string& importerNs, const std::string& importerDir) {
@@ -356,10 +355,7 @@ private:
 					fprintf(stderr, "qd_build: File '%s': No such file or directory\n", name.c_str());
 					ok = false;
 				} else {
-					const bool inModule = !importerNs.empty();
-					loadFile(path, inModule ? importerNs : fs::path(name).stem().string(),
-							inModule ? Qd::moduleFiles(fs::path(path).parent_path().string())
-									 : std::vector<std::string>{});
+					loadFile(path, importerNs.empty() ? fs::path(name).stem().string() : importerNs);
 				}
 				return;
 			}
@@ -378,9 +374,8 @@ private:
 				ok = false;
 				return;
 			}
-			const std::vector<std::string> files = Qd::moduleFiles(location.directory);
-			for (const std::string& file : files) {
-				loadFile(file, location.namespaceName, files);
+			for (const std::string& file : Qd::moduleFiles(location.directory)) {
+				loadFile(file, location.namespaceName);
 			}
 		});
 	}
@@ -388,6 +383,7 @@ private:
 	std::string mTempDir;
 	Qd::ModuleSearch mSearch;
 	std::vector<std::unique_ptr<Qd::Ast>> mOwners;
+	std::vector<std::string> mPaths; // of `modules`, in the same order
 	std::unordered_map<std::string, Qd::IAstNode*> mParsed;
 	std::unordered_set<std::string> mProcessedModules;
 	std::set<std::pair<std::string, std::string>> mLoadedFiles; // namespace, canonical path

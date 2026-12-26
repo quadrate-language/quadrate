@@ -1,0 +1,5 @@
+// Two used files share the program's names, so they cannot both define `h`
+use "sub/a.qd"
+use "sub/b.qd"
+
+fn main() { fa print nl fb print nl }

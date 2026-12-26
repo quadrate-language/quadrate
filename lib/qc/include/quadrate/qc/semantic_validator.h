@@ -285,6 +285,14 @@ namespace Qd {
 			mSiblingFiles = files;
 		}
 
+		// The other files of the validated file's namespace, already parsed: the program and all it
+		// merges, or a module's files, those a `use "file.qd"` brings in included. The file sees
+		// their definitions as it does a sibling's, but they are not checked here, and a `use` of
+		// one loads nothing. Their roots must outlive the validator.
+		void setNamespaceFiles(std::vector<ParsedModuleAst> files) {
+			mNamespaceFiles = std::move(files);
+		}
+
 		void setDisplayFilename(const std::string& name) {
 			mDisplayFilename = name;
 		}
@@ -315,10 +323,13 @@ namespace Qd {
 		// Clears what an earlier run left and derives the source directory and package from `filename`.
 		void resetState(const char* filename, bool isModuleFile, bool werror);
 		// Collects the main file's structs and constants so sibling files can refer to them.
-		// Does nothing without sibling files.
+		// Without files beside it, only its type aliases, which a file it uses may name.
 		void preCollectMainDefinitions(IAstNode* program);
-		// Parses the sibling files and collects their definitions, then analyzes their signatures.
-		void loadSiblingFiles();
+		// Parses the sibling files and collects their definitions. Each one's namespace and AST, for
+		// its signatures to be analyzed once all is collected.
+		std::vector<std::pair<std::string, const ParsedModuleAst*>> loadSiblingFiles();
+		// Registers the definitions of the namespace's other files.
+		void loadNamespaceFiles();
 		// Pass 3a: Repeats analyzeFunctionSignatures until the signatures stop changing.
 		void inferSignatures(IAstNode* program);
 		// Pass 3c: Validates references in, and type checks, the modules merged into the main namespace.
@@ -1098,6 +1109,11 @@ namespace Qd {
 		// Sibling files for directory-based namespace system
 		// These are automatically merged into the main namespace
 		std::vector<std::string> mSiblingFiles;
+
+		// The parsed files of setNamespaceFiles(), and their canonical paths with the validated
+		// file's own, which no `use` loads
+		std::vector<ParsedModuleAst> mNamespaceFiles;
+		std::unordered_set<std::string> mNamespacePaths;
 		std::string mDisplayFilename;
 
 		// While it lives, errors are reported in another file: the one whose AST is being walked.

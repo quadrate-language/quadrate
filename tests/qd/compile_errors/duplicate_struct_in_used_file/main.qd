@@ -1,0 +1,3 @@
+use "sub/a.qd"
+
+fn main() { fa print nl }

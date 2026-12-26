@@ -1,7 +1,12 @@
 #include <quadrate/qd/qd.h>
+#include <filesystem>
+#include <fstream>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <string>
 #include <math.h>
+#include <unistd.h>
 
 static int g_tests_passed = 0;
 static int g_tests_failed = 0;
@@ -401,6 +406,43 @@ void test_missing_module_fails_build() {
 	qd_free_context(ctx);
 }
 
+// A file a module loads by `use "file.qd"` may name what the file that uses it defines
+void test_used_file_names_importer_struct() {
+	printf("--- A used file names a struct of its importer ---\n");
+
+	namespace fs = std::filesystem;
+	const fs::path home = fs::temp_directory_path() / ("qd_embed_home_" + std::to_string(getpid()));
+	const fs::path module = home / "quadrate" / "shapes";
+	fs::create_directories(module / "more");
+	std::ofstream(module / "api.qd") << "use \"more/deep.qd\"\n"
+										"struct P { x:i64 }\n"
+										"pub fn go( -- n:i64) { P { x = 4 } geta }\n";
+	std::ofstream(module / "more" / "deep.qd") << "fn geta(p:P -- n:i64) { <<x }\n";
+	const char* oldHome = getenv("HOME");
+	const std::string savedHome = oldHome ? oldHome : "";
+	setenv("HOME", home.c_str(), 1);
+
+	qd_context* ctx = qd_create_context(1024);
+	qd_module* app = qd_get_module(ctx, "drawer");
+	qd_add_script(app, "use shapes\nfn go( -- n:i64) { shapes::go }\n");
+	qd_build(app);
+	check("module whose used file names its struct compiled", qd_is_compiled(app));
+	if (qd_is_compiled(app)) {
+		qd_execute(ctx, "drawer::go");
+		int64_t n = 0;
+		qd_pop_i(ctx, &n);
+		check("used file reads its importer's struct", n == 4);
+	}
+	qd_free_context(ctx);
+
+	if (oldHome) {
+		setenv("HOME", savedHome.c_str(), 1);
+	} else {
+		unsetenv("HOME");
+	}
+	fs::remove_all(home);
+}
+
 // Building a module again builds what it holds now
 void test_rebuild() {
 	printf("--- Rebuilding a module ---\n");
@@ -443,6 +485,7 @@ int main(void) {
 	test_used_module_function_by_name();
 	test_syntax_error_fails_build();
 	test_missing_module_fails_build();
+	test_used_file_names_importer_struct();
 	test_rebuild();
 
 	printf("\n=== Results: %d passed, %d failed ===\n", g_tests_passed, g_tests_failed);

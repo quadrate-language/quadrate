@@ -267,6 +267,7 @@ static bool parseMainSource(const std::string& name, const std::string& source, 
 		module.sourceDirectory = ".";
 	}
 	module.root = root;
+	module.source = source;
 	module.ast = std::move(ast);
 	module.importedModules = collectImportedModules(root);
 	module.hasFFIImports = !validator.importedLibraries().empty();
@@ -308,62 +309,68 @@ static std::string packageDirectoryOf(const std::string& moduleDirectory) {
 	return "";
 }
 
-// Validates one file of a module, alongside the module's other files, unless the validator
-// has already checked it or it belongs to a main source's directory, which the main pass
-// checked. False when it has errors, which are reported.
-static bool validateModuleFile(const Options& opts, Timer& timer, const std::string& moduleName,
-		const std::string& moduleFilePath, const std::vector<std::string>& moduleFilePaths, Qd::IAstNode* root,
-		const std::string& source, const std::string& programDirectory, bool alreadyValidated, bool ownedByMainPass) {
-	// A cache hit is NOT evidence that anything checked this file: the semantic validator
-	// parses module files to collect their signatures and hands those ASTs to the cache, so by
-	// the time the module loop runs every module is a hit. Guarding on "came from cache" left
-	// every imported module body unchecked, which is how a stdlib function that leaked three
-	// stack slots per call stayed invisible. Guard on the AST actually having been validated.
-	//
-	// Files in a main source's own directory are its directory-namespace siblings, already
-	// checked by the main-file pass, and only that pass can resolve them: a sibling may use a
-	// constant defined in the file holding main(), which is not one of its siblings.
-	if (alreadyValidated || ownedByMainPass) {
-		if (timer.enabled()) {
-			std::cerr << "[TIMING] moduleLoop validate " << moduleName << ": 0ms ("
-					  << (ownedByMainPass ? "main-file sibling" : "already validated") << ")" << std::endl;
+// The other files that share `file`'s names: the program and every file merged into it, or the
+// files of the module, those it brings in by `use "file.qd"` included
+static std::vector<Qd::ParsedModuleAst> namespaceFilesOf(
+		const ParsedModule& file, const std::vector<ParsedModule>& parsedModules) {
+	const auto isProgram = [](const ParsedModule& module) { return module.package == "main" || module.mergeIntoMain; };
+	std::vector<Qd::ParsedModuleAst> files;
+	for (const ParsedModule& other : parsedModules) {
+		if (other.root == file.root) {
+			continue;
 		}
-		return true;
+		if (isProgram(file) ? isProgram(other) : !isProgram(other) && other.package == file.package) {
+			files.push_back({nullptr, other.root, other.source, other.name});
+		}
 	}
-	const auto start = std::chrono::steady_clock::now();
-	// A file linked to this one by a `use "other.qd"`, either way, is not also a sibling:
-	// loading it twice reported every function it defines as a duplicate
-	auto qdFileImportsOf = [](const std::string& path) {
-		std::unordered_set<std::string> names;
-		Qd::IAstNode* fileRoot = AstCache::instance().getOrParse(path);
-		if (!fileRoot) {
-			return names;
+	return files;
+}
+
+// Validates the files the program loaded, each with the rest of its namespace in scope, but for
+// those in a main source's directory, `mainFileDirs`, which the main pass checked. Comes after
+// loading: a file may name the definitions of any file that uses it. False when one has errors,
+// which are reported.
+static bool validateModules(const Options& opts, Timer& timer, const std::vector<ParsedModule>& parsedModules,
+		const std::string& programDirectory, const std::unordered_set<std::string>& mainFileDirs) {
+	for (const ParsedModule& module : parsedModules) {
+		if (module.ast) {
+			continue; // a main source
 		}
-		for (const auto& imported : collectImportedModules(fileRoot)) {
-			if (isQdFile(imported)) {
-				names.insert(std::filesystem::path(imported).filename().string());
+		// A cache hit is NOT evidence that anything checked this file: the semantic validator
+		// parses module files to collect their signatures and hands those ASTs to the cache, so by
+		// the time the module loop runs every module is a hit. Guarding on "came from cache" left
+		// every imported module body unchecked, which is how a stdlib function that leaked three
+		// stack slots per call stayed invisible. Guard on the AST actually having been validated.
+		bool alreadyValidated = false;
+		AstCache::instance().getOrParse(module.name, nullptr, nullptr, &alreadyValidated);
+		const bool ownedByMainPass = isInDirectory(module.name, mainFileDirs);
+		if (alreadyValidated || ownedByMainPass) {
+			if (timer.enabled()) {
+				std::cerr << "[TIMING] moduleLoop validate " << module.name << ": 0ms ("
+						  << (ownedByMainPass ? "main-file sibling" : "already validated") << ")" << std::endl;
 			}
+			continue;
 		}
-		return names;
-	};
-	Qd::SemanticValidator validator;
-	validator.setIncludePaths(opts.includePaths);
-	validator.setModuleVersionPins(opts.moduleVersions);
-	validator.setSource(source.c_str());
-	validator.setProgramDirectory(programDirectory);
-	validator.setReportedWarnings(&reportedWarnings());
-	validator.setSiblingFiles(Qd::moduleSiblings(moduleFilePath, moduleFilePaths, qdFileImportsOf));
-	validator.setFreestandingMode(opts.freestanding);
-	const size_t errorCount = validator.validate(root, moduleFilePath.c_str(), true, opts.werror);
-	if (timer.enabled()) {
-		const auto ms =
-				std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
-		std::cerr << "[TIMING] moduleLoop validate " << moduleName << ": " << ms << "ms" << std::endl;
+		const auto start = std::chrono::steady_clock::now();
+		Qd::SemanticValidator validator;
+		validator.setIncludePaths(opts.includePaths);
+		validator.setModuleVersionPins(opts.moduleVersions);
+		validator.setSource(module.source.c_str());
+		validator.setProgramDirectory(programDirectory);
+		validator.setReportedWarnings(&reportedWarnings());
+		validator.setNamespaceFiles(namespaceFilesOf(module, parsedModules));
+		validator.setFreestandingMode(opts.freestanding);
+		const size_t errorCount = validator.validate(module.root, module.name.c_str(), true, opts.werror);
+		if (timer.enabled()) {
+			const auto elapsed = std::chrono::steady_clock::now() - start;
+			std::cerr << "[TIMING] moduleLoop validate " << module.name << ": "
+					  << std::chrono::duration_cast<std::chrono::milliseconds>(elapsed).count() << "ms" << std::endl;
+		}
+		if (errorCount > 0) {
+			return false;
+		}
+		AstCache::instance().markValidated(module.name);
 	}
-	if (errorCount > 0) {
-		return false;
-	}
-	AstCache::instance().markValidated(moduleFilePath);
 	return true;
 }
 
@@ -380,7 +387,8 @@ static void reportUnresolvedModule(
 	}
 }
 
-// Loads every module the main sources use, and the modules those use, into `parsedModules`.
+// Loads every module the main sources use, and the modules those use, into `parsedModules`, and
+// validates them.
 // False, with the problem reported, when one does not compile.
 static bool loadImportedModules(const Options& opts, Timer& timer, std::vector<ParsedModule>& parsedModules) {
 	// Collect all imported modules from main sources
@@ -494,10 +502,9 @@ static bool loadImportedModules(const Options& opts, Timer& timer, std::vector<P
 			// Parse module file (uses cache if already parsed by semantic validator)
 			Qd::Ast* ast = nullptr;
 			std::string buffer;
-			bool alreadyValidated = false;
 
 			auto parseStart = std::chrono::steady_clock::now();
-			Qd::IAstNode* root = AstCache::instance().getOrParse(moduleFilePath, &ast, &buffer, &alreadyValidated);
+			Qd::IAstNode* root = AstCache::instance().getOrParse(moduleFilePath, &ast, &buffer);
 			auto parseEnd = std::chrono::steady_clock::now();
 			if (timer.enabled()) {
 				auto parseMs = std::chrono::duration_cast<std::chrono::milliseconds>(parseEnd - parseStart).count();
@@ -509,26 +516,6 @@ static bool loadImportedModules(const Options& opts, Timer& timer, std::vector<P
 				if (ast) {
 					printDeduplicatedErrors(moduleFilePath, ast->getErrors());
 				}
-				return false;
-			}
-
-			// A module it uses that does not exist is reported first: validation does not report
-			// it, only the type errors its unknown names lead to
-			const std::vector<std::string> fileImports = collectImportedModules(root);
-			for (const auto& imported : fileImports) {
-				if (isQdFile(imported) || processedModules.count(imported)) {
-					continue;
-				}
-				const ResolvedModule importedFiles = findModuleFiles(imported, sourceDirectory);
-				if (importedFiles.files.empty()) {
-					reportUnresolvedModule(moduleFilePath, imported, importedFiles);
-					return false;
-				}
-			}
-
-			// Checked before code generation sees it
-			if (!validateModuleFile(opts, timer, moduleName, moduleFilePath, moduleFilePaths, root, buffer,
-						sourceDirectory, alreadyValidated, isInDirectory(moduleFilePath, mainFileDirs))) {
 				return false;
 			}
 
@@ -547,8 +534,9 @@ static bool loadImportedModules(const Options& opts, Timer& timer, std::vector<P
 			parsedMod.sourceDirectory = moduleFileSourceDir;
 			parsedMod.packageDirectory = packageDir;
 			parsedMod.root = root;
+			parsedMod.source = std::move(buffer);
 			// Note: parsedMod.ast is nullptr - AST ownership is held by the global cache
-			parsedMod.importedModules = fileImports;
+			parsedMod.importedModules = collectImportedModules(root);
 			parsedMod.hasFFIImports = hasFFIImportsInAST(root);
 			parsedMod.hasNativeStdlibModules = hasNativeStdlibImports(parsedMod.importedModules);
 			// Check if this module should be merged into main namespace (by package name)
@@ -593,7 +581,8 @@ static bool loadImportedModules(const Options& opts, Timer& timer, std::vector<P
 			parsedModules.push_back(std::move(parsedMod));
 		} // end for each file in module
 	}
-	return true;
+	// Checked before code generation sees them
+	return validateModules(opts, timer, parsedModules, sourceDirectory, mainFileDirs);
 }
 
 // Everything that decides what quadc produces, for the build cache to key on

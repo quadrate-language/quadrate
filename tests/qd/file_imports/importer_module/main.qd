@@ -1,0 +1,7 @@
+// Test: a file a module loads by `use "file.qd"` may name what the module's files define
+use shapes
+
+fn main() {
+	shapes::deep print nl
+	shapes::beside print nl
+}
