@@ -1,0 +1,67 @@
+// A global of type `any` keeps the type of what is stored in it, as an `any` parameter does,
+// and owns it.
+type Value = any
+
+struct Point {
+	x: i64
+}
+
+const Greeting = "hi"
+
+var A:any = 5
+var F:any = 1.5
+var D:any = 2.50d
+var S:any = "start\tup"
+var C:any = Greeting
+var N:any = null
+var P:any = Point { x = 7 }
+var L:any = [1 2 3]
+var Q:any = &double
+var V:Value = "alias"
+
+var Held:fn(i64 -- i64) = &triple
+
+fn double(n:i64 -- m:i64) { 2 * }
+fn triple(n:i64 -- m:i64) { 3 * }
+fn half(x:f64 -- y:f64) { 2.0 / }
+fn show(v:any -- ) { print nl }
+fn set_text() { "text" -> A }
+fn point_x(p:Point -- x:i64) { <<x }
+fn total(a:[]i64 -- n:i64) { 0 swap fn { + } each }
+fn run(q:fn(i64 -- i64) -- n:i64) { 21 swap call }
+fn run_held( -- n:i64) { 21 Held call }
+
+fn main() {
+	A show F show D show S show C show V show
+	N null == print nl
+	P point_x print nl
+	L total print nl
+	Q -> Held run_held print nl
+
+	"s" -> A A print nl
+	1.5 -> A A print nl
+	0.1d -> A A print nl
+
+	// What is read is what is there, not what this function stored last
+	5 -> A set_text A print nl
+	2.5 -> F F half print nl
+
+	// Replaced and stored back over itself
+	0 5 1 for i {
+		$"n{i}" -> A
+		A -> A
+		i 2 % 0 == if { i -> A }
+		A print " " print
+	}
+	nl
+	Point {
+		x = 9
+	} -> A
+	A -> A
+	A point_x print nl
+	A point_x print nl
+	fn { 100 + } -> Q
+	Q -> Held run_held print nl
+	[4 5] -> V
+	V total print nl
+}

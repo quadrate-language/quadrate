@@ -332,7 +332,8 @@ namespace Qd {
 		// initializer node held by the var node.
 		struct PendingGlobalInit {
 			llvm::GlobalVariable* gv;
-			IAstNode* init;
+			IAstNode* init;		 ///< Null for the string literal of an `any` global
+			std::string literal; ///< That literal, as written
 		};
 
 		std::vector<PendingGlobalInit> pendingHeapGlobalInits;
@@ -597,6 +598,7 @@ namespace Qd {
 		bool isNativeGlobal(const std::string& name, bool allowFloat);
 		const GlobalVar* findGlobalVar(const std::string& name) const;
 		bool globalHoldsPointer(const std::string& typeName);
+		llvm::Constant* anyGlobalInitializer(const AstNodeGlobalVar* var);
 		bool generateConstantPush(const std::string& name, llvm::Value* ctx);
 		bool generateFunctionAliasPush(const std::string& name, llvm::Value* ctx);
 		// The user function an identifier calls, or "" when it calls none

@@ -817,7 +817,7 @@ namespace Qd {
 		if (type == "str" || type == "d128" || globalHoldsPointer(type)) {
 			return false;
 		}
-		return allowFloat || type != "f64";
+		return type != "any" && (allowFloat || type != "f64");
 	}
 
 	bool LlvmGenerator::Impl::analyzeIsBodyNativeEligible(
@@ -1408,13 +1408,22 @@ namespace Qd {
 		// runtime stack path explicitly (useCompileTimeStack is still false here).
 		for (auto& pending : pendingHeapGlobalInits) {
 			llvm::GlobalVariable* gv = pending.gv;
-			generateNode(pending.init, ctx);
+			if (pending.init) {
+				generateNode(pending.init, ctx);
+			} else {
+				builder->CreateCall(pushStrFn, {ctx, getOrCreateGlobalString(decodeStringLiteral(pending.literal))});
+			}
 
 			// Pop the just-pushed struct pointer and store into the global.
 			llvm::Value* initStackPtrPtr = builder->CreateStructGEP(contextStructTy, ctx, 0, "init_stack_ptr_ptr");
 			llvm::Value* initStackPtr = builder->CreateLoad(ptrTy, initStackPtrPtr, "init_stack_ptr");
 			llvm::AllocaInst* initTmp = createEntryAlloca(stackElementTy, "init_tmp");
 			builder->CreateCall(stackPopFn, {initStackPtr, initTmp});
+			if (gv->getValueType() == stackElementTy) {
+				// An `any` global keeps the type tag as well
+				builder->CreateStore(builder->CreateLoad(stackElementTy, initTmp, "init_slot"), gv)->setVolatile(true);
+				continue;
+			}
 			llvm::Value* initVp = builder->CreateStructGEP(stackElementTy, initTmp, 0, "init_vp");
 			llvm::Value* initV = builder->CreateLoad(ptrTy, initVp, "init_ptr");
 			auto* initStore = builder->CreateStore(initV, gv);
@@ -2746,6 +2755,36 @@ namespace Qd {
 		}
 	}
 
+	// What an `any` global holds when the program starts: a tagged slot, as a local is. A number
+	// is there from the start; anything main has to make is a null `ptr` until it has.
+	llvm::Constant* LlvmGenerator::Impl::anyGlobalInitializer(const AstNodeGlobalVar* var) {
+		const std::string value = var->value();
+		uint64_t low = 0;
+		uint64_t high = 0;
+		uint32_t tag = 2; // QD_STACK_TYPE_PTR
+		if (var->initializerNode() || value.empty() || value.front() == '"' || var->sourceExpr() == "null") {
+			// Null
+		} else if (isD128LiteralText(value)) {
+			tag = 4; // QD_STACK_TYPE_D128
+			if (!d128LiteralWords(value, low, high)) {
+				std::cerr << "quadc: error: Invalid d128 literal '" << value << "'" << std::endl;
+				compilationFailed = true;
+			}
+		} else if (isFloatLiteralText(value)) {
+			tag = 1; // QD_STACK_TYPE_FLOAT
+			low = llvm::APFloat(floatLiteralOr(value, 0.0)).bitcastToAPInt().getZExtValue();
+		} else {
+			tag = 0; // QD_STACK_TYPE_INT
+			int64_t integer = 0;
+			parseIntegerLiteral(value, integer);
+			low = static_cast<uint64_t>(integer);
+		}
+		llvm::Constant* words = llvm::ConstantArray::get(
+				llvm::cast<llvm::ArrayType>(slotValueTy), {builder->getInt64(low), builder->getInt64(high)});
+		return llvm::ConstantStruct::get(llvm::cast<llvm::StructType>(stackElementTy),
+				{words, builder->getInt32(tag), builder->getInt8(0), builder->getInt8(0)});
+	}
+
 	void LlvmGenerator::Impl::collectGlobalVars(IAstNode* root) {
 		// Collect module-level mutable vars (`var name:type = literal`) from
 		// the main file AND every imported module (for `use "file.qd"` style
@@ -2819,6 +2858,17 @@ namespace Qd {
 					continue;
 				}
 
+				if (resolveTypeName(typeName) == "any") {
+					auto* gv = new llvm::GlobalVariable(*module, stackElementTy, /*isConstant=*/false, varLinkage,
+							anyGlobalInitializer(varNode), symbol);
+					gv->setAlignment(llvm::Align(8));
+					moduleGlobalVars[key] = {gv, "any"};
+					if (varNode->initializerNode() || (!value.empty() && value.front() == '"')) {
+						pendingHeapGlobalInits.push_back({gv, varNode->initializerNode(), value});
+					}
+					continue;
+				}
+
 				// Heap-initialized global -- a struct construction or a string literal.
 				// The LLVM global is just a null pointer here; a module-init sequence
 				// inside main runs the initializer and stores the resulting pointer.
@@ -2827,7 +2877,7 @@ namespace Qd {
 					init = llvm::ConstantPointerNull::get(ptrTy);
 					auto* gv = new llvm::GlobalVariable(*module, ty, /*isConstant=*/false, varLinkage, init, symbol);
 					moduleGlobalVars[key] = {gv, typeName};
-					pendingHeapGlobalInits.push_back({gv, varNode->initializerNode()});
+					pendingHeapGlobalInits.push_back({gv, varNode->initializerNode(), ""});
 					continue;
 				}
 

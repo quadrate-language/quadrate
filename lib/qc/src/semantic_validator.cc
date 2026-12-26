@@ -1167,7 +1167,7 @@ namespace Qd {
 										declared->produces != sigIt->second.produces)) {
 					reportError(var, (prefix + ", and '" + fnName + "' takes or leaves something else").c_str());
 				}
-			} else if (givenArray || givenFn) {
+			} else if ((givenArray || givenFn) && resolveTypeAliasChain(type) != "any") {
 				reportError(var, (prefix + ", which cannot hold " + (givenArray ? "an array" : "a function")).c_str());
 			}
 		}

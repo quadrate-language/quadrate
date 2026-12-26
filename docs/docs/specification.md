@@ -614,6 +614,8 @@ fn relay(a:any -- r:i64) { next }
 "two" relay print nl   // fatal: Type mismatch for parameter 1 (expected i64, got str)
 ```
 
+A global `var` of type `any` MUST accept every value, in its initializer and in a store, and MUST keep the value's type with it. It is read back as an `any`, whatever was stored last.
+
 #### 3.5.1 `ptr`
 
 A `ptr` is raw memory: an address the program allocated (`mem::alloc`), took from a string

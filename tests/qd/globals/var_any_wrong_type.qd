@@ -1,0 +1,10 @@
+// What an `any` global holds is checked where a definite type is needed
+var A:any = 5
+
+fn next(x:i64 -- r:i64) { 1 + }
+
+fn main() {
+	A next print nl
+	"two" -> A
+	A next print nl
+}

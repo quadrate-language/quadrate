@@ -3447,6 +3447,17 @@ namespace Qd {
 				}
 				continue;
 			}
+
+			// An `any` global takes every value and is read back as `any`: a call in between may
+			// have stored another type
+			if (auto globalIt = mGlobalVarTypes.find(varName);
+					globalIt != mGlobalVarTypes.end() && resolveTypeAliasChain(globalIt->second) == "any") {
+				if (!structTypeStack.empty()) {
+					structTypeStack.pop_back();
+				}
+				mPendingFnSignature.reset();
+				continue;
+			}
 			localVariables[varName] = varType;
 
 			// `-> name` for a global is a store, and the global keeps its declared type

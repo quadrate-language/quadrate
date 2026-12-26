@@ -133,7 +133,16 @@ namespace Qd {
 				builder->CreateCall(stackPopFn, {stackPtr, tmp});
 				llvm::Value* valuePtr = builder->CreateStructGEP(stackElementTy, tmp, 0, name + "_g_vp");
 
-				if (typeName == "f64") {
+				if (typeName == "any") {
+					// The whole slot, type tag included. What it held is released once the new
+					// value is in place, as below.
+					llvm::AllocaInst* old = createEntryAlloca(stackElementTy, (name + "_g_old").c_str());
+					auto* held = builder->CreateLoad(stackElementTy, gv, name + "_g_held");
+					held->setVolatile(true);
+					builder->CreateStore(held, old);
+					storeVolatile(builder->CreateLoad(stackElementTy, tmp, name + "_g_slot"));
+					emitSlotRelease(old, name + "_g_old");
+				} else if (typeName == "f64") {
 					llvm::Value* v = builder->CreateLoad(builder->getDoubleTy(), valuePtr, name + "_g_f");
 					storeVolatile(v);
 				} else if (typeName == "d128") {

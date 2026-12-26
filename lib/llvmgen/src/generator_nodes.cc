@@ -483,6 +483,18 @@ namespace Qd {
 		llvm::GlobalVariable* gv = global->gv;
 		const std::string& typeName = global->type;
 
+		// An `any` global is a tagged slot, pushed as the type it holds. Never on the
+		// compile-time stack: isNativeGlobal turns it away.
+		if (typeName == "any") {
+			llvm::AllocaInst* slot = createEntryAlloca(stackElementTy, (name + "_g_slot").c_str());
+			auto* held = builder->CreateLoad(stackElementTy, gv, name + "_g");
+			held->setVolatile(true);
+			builder->CreateStore(held, slot);
+			pushStackElement(slot, ctx, name + "_g");
+			lastFieldAccessResultType.clear();
+			return true;
+		}
+
 		// Classify for load/push: any non-scalar name (including struct
 		// types from `var p = Point { ... }`) is treated as a pointer.
 		bool isFloat = (typeName == "f64");

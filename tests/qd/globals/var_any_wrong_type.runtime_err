@@ -1,0 +1,2 @@
+6
+Fatal error in next: Type mismatch for parameter 1 (expected i64, got str)
