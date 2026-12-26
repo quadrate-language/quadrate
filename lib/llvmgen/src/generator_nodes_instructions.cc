@@ -280,6 +280,9 @@ namespace Qd {
 		// after it is about this call. Without it `call!` ran on and the program carried on
 		// past a panic with nothing on the stack -- true for a pointer to a fallible named
 		// function long before a lambda could be marked `!`.
+		if (name == "call") {
+			generateCastInstructions(inst->parameterCasts(), name, false, ctx);
+		}
 		const bool fallibleCall = name == "call" && inst->calleeFallible();
 		if (fallibleCall) {
 			generateClearErrorState(ctx);

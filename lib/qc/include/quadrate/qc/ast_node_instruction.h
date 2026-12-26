@@ -75,9 +75,24 @@ namespace Qd {
 			return !mTypeParam.empty();
 		}
 
-		// For a method call: which arguments need casts or checks (indexed from bottom of stack)
+		// Which arguments need casts or checks (indexed from bottom of stack), for a method call and
+		// for `call`, whose last entry is the function value itself
 		const std::vector<CastDirection>& parameterCasts() const {
 			return mParameterCasts;
+		}
+
+		void setParameterCasts(const std::vector<CastDirection>& casts) {
+			mParameterCasts = casts;
+		}
+
+		// For a combinator: the parameterCasts of each `call` it is lowered to, by function value,
+		// bottom first, and by run, as `both` runs its one twice
+		void setFunctionValueCasts(const std::vector<std::vector<std::vector<CastDirection>>>& casts) {
+			mFunctionValueCasts = casts;
+		}
+
+		const std::vector<std::vector<std::vector<CastDirection>>>& functionValueCasts() const {
+			return mFunctionValueCasts;
 		}
 
 		bool isMethodCall() const {
@@ -190,10 +205,6 @@ namespace Qd {
 			mMethodReceiverPositionFromTop = pos;
 		}
 
-		void setParameterCasts(const std::vector<CastDirection>& casts) {
-			mParameterCasts = casts;
-		}
-
 		void setResolvedType(const std::string& type) {
 			mResolvedType = type;
 		}
@@ -222,6 +233,7 @@ namespace Qd {
 		std::string mResolvedType;
 		StringOperands mStringOperands = StringOperands::Unchecked;
 		std::vector<CastDirection> mParameterCasts;
+		std::vector<std::vector<std::vector<CastDirection>>> mFunctionValueCasts;
 	};
 }
 

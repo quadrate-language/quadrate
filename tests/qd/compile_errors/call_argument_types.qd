@@ -1,0 +1,27 @@
+// `call`, and a combinator that calls its function value, checks the arguments against the
+// function value's parameters as a call by name does
+use mem
+
+struct Node {
+	v: i64
+}
+
+struct Other {
+	v: i64
+}
+
+fn take(n:Node -- ) { drop }
+
+fn first<T>(a:[]T -- x:T) { 0 nth }
+
+fn main() {
+	Other { v = 1 } fn(n:Node -- ) { drop } call
+	8 mem::alloc! fn(n:Node -- ) { drop } call
+	Other { v = 1 } &take call
+	Other { v = 1 } &take -> F F call
+	Other { v = 1 } 2 &take dip drop
+	[Other { v = 1 }] &take each
+	"s" fn(i:i64 -- ) { drop } call
+	[1 2] fn(a:[]str -- ) { drop } call
+	["a"] &first call fn(i:i64 -- ) { drop } call
+}

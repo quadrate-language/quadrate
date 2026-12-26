@@ -727,6 +727,29 @@ namespace Qd {
 		return;
 	}
 
+	// Whether a signature is of the function type `declared` was read from, spelling aside
+	bool SemanticValidator::hasFnType(const FunctionSignature& sig, const FunctionSignature& declared) const {
+		auto same = [this](const std::vector<StackValueType>& types,
+							const std::unordered_map<size_t, std::string>& names,
+							const std::vector<StackValueType>& declaredTypes,
+							const std::unordered_map<size_t, std::string>& declaredNames) {
+			if (types.size() != declaredTypes.size()) {
+				return false;
+			}
+			for (size_t i = 0; i < types.size(); i++) {
+				const auto name = names.find(i);
+				const auto declaredName = declaredNames.find(i);
+				if (name != names.end() && declaredName != declaredNames.end() &&
+						!fieldTypesCompatible(declaredName->second, name->second)) {
+					return false;
+				}
+			}
+			return true;
+		};
+		return same(sig.consumes, sig.parameterTypeNames, declared.consumes, declared.parameterTypeNames) &&
+			   same(sig.produces, sig.producesTypeNames, declared.produces, declared.producesTypeNames);
+	}
+
 	// call - invoke function pointer from stack
 	void SemanticValidator::checkBuiltinCall(IAstNode* node, std::vector<StackValueType>& typeStack,
 			std::vector<std::string>& structTypeStack, bool reportErrors, const char* name) {
@@ -750,8 +773,13 @@ namespace Qd {
 		// A pending signature from `&f` or a lambda is preferred -- it is the real
 		// signature, with struct types the type string cannot carry. Otherwise the declared
 		// `fn(...)` type says what the call does.
-		if (!mPendingFnSignature.has_value() && !fnTypeStr.empty()) {
-			mPendingFnSignature = parseFnTypeString(fnTypeStr);
+		// One left by another function value, as `g`'s is in `&f &g drop call`, has another type.
+		if (!fnTypeStr.empty()) {
+			const std::optional<FunctionSignature> declared = parseFnTypeString(fnTypeStr);
+			if (!mPendingFnSignature.has_value() ||
+					(declared.has_value() && !hasFnType(*mPendingFnSignature, *declared))) {
+				mPendingFnSignature = declared;
+			}
 		}
 
 		if (mPendingFnSignature.has_value()) {
@@ -816,6 +844,21 @@ namespace Qd {
 				return;
 			}
 
+			// The arguments against the parameters, as a call by name checks them
+			std::map<std::string, std::string> bindings;
+			if (reportErrors) {
+				std::vector<CastDirection> casts(sig.consumes.size(), CastDirection::NONE);
+				for (size_t j = 0; j < sig.consumes.size(); j++) {
+					const size_t stackIdx = typeStack.size() - sig.consumes.size() + j;
+					casts[j] = argumentCast(node, "function call", name, j + 1, sig.consumes[j], typeStack[stackIdx]);
+				}
+				if (node && node->type() == IAstNode::Type::INSTRUCTION) {
+					casts.push_back(CastDirection::NONE); // the function value, on top of its arguments
+					static_cast<AstNodeInstruction*>(node)->setParameterCasts(casts);
+				}
+				bindCallTypeParams(sig, typeStack, structTypeStack, node, name, bindings);
+			}
+
 			// Pop consumed types
 			for (size_t j = 0; j < sig.consumes.size(); j++) {
 				typeStack.pop_back();
@@ -831,7 +874,7 @@ namespace Qd {
 									  !static_cast<AstNodeInstruction*>(node)->abortOnError() &&
 									  !static_cast<AstNodeInstruction*>(node)->propagateOnError();
 			mPendingFnSignature.reset();
-			pushCallResults(applied, {}, {}, typeStack, structTypeStack);
+			pushCallResults(applied, bindings, {}, typeStack, structTypeStack);
 			if (bareFallible) {
 				// The status the following `if`/`switch` reads, as a bare fallible call by
 				// name leaves.

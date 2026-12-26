@@ -1763,7 +1763,9 @@ F call              // Call the function value F
 
 `&name` MUST give a static function value of the function's type (§3.4); an anonymous function
 gives one that owns its captures. Both are counted values, and `call` MUST accept only a function
-value: a raw `ptr` is not one, and calling it MUST be a compile-time error. A function type is a
+value: a raw `ptr` is not one, and calling it MUST be a compile-time error. The arguments of `call`
+MUST be checked against the parameters of the function value's type, and converted, as those of a
+call by name are. A function type is a
 valid element type, so `[n]fn(...)` builds a table of null function values (§3.2.2) that `set`
 fills; calling an entry still null MUST stop the program with a fatal "NULL function value".
 

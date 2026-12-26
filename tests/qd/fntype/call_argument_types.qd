@@ -1,0 +1,28 @@
+// An argument converts for `call` and for a combinator as it does for a call by name
+struct Node {
+	v: i64
+}
+
+fn half(x:f64 -- y:f64) { 2.0 / }
+fn risky(x:f64 -- y:f64)! { 2.0 / }
+fn inc(x:i64 -- y:i64) { 1 + }
+fn size(s:str -- n:i64) { len }
+fn first<T>(a:[]T -- x:T) { 0 nth }
+def any_half(x:any -- y:f64) { x &half call }
+
+fn main() {
+	Node { v = 1 } fn(n:Node -- ) { <<v print nl } call
+	null fn(n:Node -- ) { drop } call
+	3 &half call print nl
+	3 fn(x:f64 -- y:f64) { 2.0 / } -> F F call print nl
+	3 &risky call! print nl
+	5.0 any_half print nl
+	3 4 &half dip print nl print nl
+	3 4 fn(x:f64 -- y:f64) { 2.0 / } dip print nl print nl
+	3 5.0 &half both print nl print nl
+	[1 2] &half map 0 nth print nl
+	[1 2] 0.0 fn(a:f64 b:f64 -- c:f64) { + } fold print nl
+	// the signature is that of the function value called, not of the last one written
+	"abc" &size &inc drop call print nl
+	[1 2] &first call 1 + print nl
+}

@@ -406,6 +406,23 @@ namespace Qd {
 				// bound to. The ones written in place are the nodes right before the combinator.
 				// `both` runs its function value twice, so it is never spliced in.
 				const size_t count = combinator.functionValues;
+				// What the validator found each run to convert. A body spliced in has no `call` to
+				// convert at, so one that needs it is called.
+				const auto casts = static_cast<AstNodeInstruction*>(site)->functionValueCasts();
+				auto converts = [&](size_t q) {
+					if (q >= casts.size()) {
+						return false;
+					}
+					for (const std::vector<CastDirection>& ran : casts[q]) {
+						for (CastDirection cast : ran) {
+							if (cast != CastDirection::NONE) {
+								return true;
+							}
+						}
+					}
+					return false;
+				};
+				std::vector<size_t> runs(count, 0);
 				std::vector<std::vector<IAstNode*>> bodies(count);
 				std::vector<bool> spliced(count, false);
 				size_t first = index;
@@ -418,7 +435,7 @@ namespace Qd {
 						break;
 					}
 					auto* literal = static_cast<AstNodeAnonymousFunction*>(before);
-					if (name != "both" && inlinable(literal)) {
+					if (name != "both" && !converts(q) && inlinable(literal)) {
 						bodies[q] = static_cast<AstNodeBlock*>(literal->body())->releaseChildren();
 						spliced[q] = true;
 					}
@@ -443,7 +460,12 @@ namespace Qd {
 						return;
 					}
 					into.push_back(ident(hidden("q") + "_" + std::to_string(q)));
-					into.push_back(instr("call"));
+					auto* call = static_cast<AstNodeInstruction*>(instr("call"));
+					if (q < casts.size() && runs[q] < casts[q].size()) {
+						call->setParameterCasts(casts[q][runs[q]]);
+					}
+					runs[q]++;
+					into.push_back(call);
 				};
 
 				const std::string x = hidden("x");

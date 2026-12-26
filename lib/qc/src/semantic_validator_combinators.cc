@@ -140,6 +140,9 @@ namespace Qd {
 		}
 		mPendingFnSignature.reset();
 
+		// What each run converts, for the `call` it is lowered to
+		std::vector<std::vector<std::vector<CastDirection>>> casts(quotations.size());
+
 		// Run one function value on `stack`
 		auto run = [&](const Quotation& q, std::vector<StackValueType>& stack, std::vector<std::string>& structs) {
 			if (q.literal && !q.literal->hasSignature()) {
@@ -177,8 +180,12 @@ namespace Qd {
 			if (!q.typeName.empty()) {
 				mPendingFnSignature = parseFnTypeString(q.typeName);
 			}
+			instr->setParameterCasts({});
 			checkBuiltinCall(instr, stack, structs, true, name.c_str());
 			mPendingFnSignature.reset();
+			casts[static_cast<size_t>(&q - quotations.data())].push_back(instr->parameterCasts());
+			instr->setParameterCasts({});
+			instr->setFunctionValueCasts(casts);
 		};
 
 		auto pop = [&](StackValueType& type, std::string& structType) {

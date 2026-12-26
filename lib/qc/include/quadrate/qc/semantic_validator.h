@@ -128,6 +128,7 @@ namespace Qd {
 		// effect of a function pointer that arrived as a typed parameter or a struct field, rather
 		// than only one bound straight from `&f` or a lambda.
 		std::optional<FunctionSignature> parseFnTypeString(const std::string& typeStr) const;
+		bool hasFnType(const FunctionSignature& sig, const FunctionSignature& declared) const;
 
 		// The type of `fieldName` on a value of struct type `structType` (possibly an instantiated
 		// generic such as `Box<i64>`). A field declared with one of the struct's type parameters

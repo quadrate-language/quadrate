@@ -1,0 +1,9 @@
+call_argument_types.qd:18:42: error: Type error in function 'call': Parameter 1 expects type 'Node' but got 'Other'
+call_argument_types.qd:19:40: error: Type error in function 'call': Parameter 1 expects type 'Node' but got a raw 'ptr'
+call_argument_types.qd:20:24: error: Type error in function 'call': Parameter 1 expects type 'Node' but got 'Other'
+call_argument_types.qd:21:31: error: Type error in function 'call': Parameter 1 expects type 'Node' but got 'Other'
+call_argument_types.qd:22:26: error: Type error in function 'dip': Parameter 1 expects type 'Node' but got 'Other'
+call_argument_types.qd:23:26: error: Type error in function 'each': Parameter 1 expects type 'Node' but got 'Other'
+call_argument_types.qd:24:29: error: Type error in function call 'call': Parameter 1 expects int, but got string
+call_argument_types.qd:25:33: error: Type error in function 'call': Parameter 1 expects type '[]str' but got '[]i64'
+call_argument_types.qd:26:43: error: Type error in function call 'call': Parameter 1 expects int, but got string
