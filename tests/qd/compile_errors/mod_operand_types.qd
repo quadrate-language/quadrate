@@ -1,0 +1,17 @@
+// `%` is integer-only: an operand known to be of another type is a compile error,
+// whichever side it is on
+struct P {
+	x: i64
+}
+
+fn half(x:f64 -- y:i64) { 2 % }
+
+fn main() {
+	1.5 2 % print nl
+	5 2.5 % print nl
+	"a" 2 % print nl
+	5 "a" % print nl
+	P { x = 1 } 2 % print nl
+	5 null % print nl
+	[1.5] fn { 2 % } map drop
+}

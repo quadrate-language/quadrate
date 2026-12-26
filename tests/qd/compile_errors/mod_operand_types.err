@@ -1,0 +1,9 @@
+mod_operand_types.qd:7:29: error: Type error in '%': Expected integer types, got float and int
+mod_operand_types.qd:10:8: error: Type error in '%': Expected integer types, got float and int
+mod_operand_types.qd:11:8: error: Type error in '%': Expected integer types, got int and float
+mod_operand_types.qd:12:8: error: Type error in '%': Expected integer types, got string and int
+mod_operand_types.qd:13:8: error: Type error in '%': Expected integer types, got int and string
+mod_operand_types.qd:14:16: error: Type error in '%': Expected integer types, got ptr and int
+mod_operand_types.qd:15:9: error: Type error in '%': Expected integer types, got int and ptr
+mod_operand_types.qd:16:15: error: Type error in '%': Expected integer types, got float and int
+math::fmod

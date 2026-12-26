@@ -2602,8 +2602,9 @@ NaN. The integer rule above does not apply to floats, and neither the compiler n
 runtime rejects a zero float divisor. NaN compares unequal to everything including itself,
 so `X X ==` is `0` when `X` is NaN; test for it with `math::is_nan` rather than `==`.
 Infinity and NaN have no literal spelling — `math::inf` and `math::nan` name them, and
-`math::is_inf` and `math::is_finite` classify. `%` is integer-only and reports a type
-error on float operands; `math::fmod` is the float remainder.
+`math::is_inf` and `math::is_finite` classify. `%` is integer-only: an
+operand known to be an `f64`, a `str` or a pointer is a compile-time error, and one whose
+type is known only at run time is a fatal error there. `math::fmod` is the float remainder.
 
 **d128 semantics.** `d128` arithmetic follows IEEE 754-2008 decimal128, with the rules of
 §3.1.2: every result is rounded to 34 digits with roundTiesToEven, the operands of `+ - * /`

@@ -283,11 +283,28 @@ namespace Qd {
 						node, "Type error in '%': Stack underflow (requires 2 integer values)", reportErrors);
 				return;
 			}
-			if (typeStack[typeStack.size() - 1] == StackValueType::D128 ||
-					typeStack[typeStack.size() - 2] == StackValueType::D128) {
+			const StackValueType b = typeStack[typeStack.size() - 1];
+			const StackValueType a = typeStack[typeStack.size() - 2];
+			// A type still open is left to the runtime's own check
+			auto notInteger = [](StackValueType t) {
+				return t == StackValueType::FLOAT || t == StackValueType::STRING || t == StackValueType::PTR;
+			};
+			if (a == StackValueType::D128 || b == StackValueType::D128) {
 				reportErrorConditionalWithHint(node, "Type error in '%': it is integer-only and does not take d128",
 						"use 'decimal::fmod' for the truncating remainder, or 'decimal::remainder' for IEEE's",
 						reportErrors);
+			} else if (notInteger(a) || notInteger(b)) {
+				std::string errorMsg = "Type error in '%': Expected integer types, got ";
+				errorMsg += stackValueTypeToString(a);
+				errorMsg += " and ";
+				errorMsg += stackValueTypeToString(b);
+				const bool numeric = isNumericType(a) && isNumericType(b);
+				if (numeric) {
+					reportErrorConditionalWithHint(
+							node, errorMsg.c_str(), "use 'math::fmod' for the remainder of two f64s", reportErrors);
+				} else {
+					reportErrorConditional(node, errorMsg.c_str(), reportErrors);
+				}
 			}
 			popNPushInt(2, typeStack, structTypeStack);
 			return;

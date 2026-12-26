@@ -202,6 +202,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`%` on an f64, a string or a pointer is a compile error**, as it was on a `d128`. `1.5 2 %` compiled and stopped at run time with a type error. For two f64s the error points to `math::fmod`.
 - **`call` checks its arguments against the function value's parameters**, as a call by name does, and so does a combinator that calls one. `Other { v = 1 } &take_node call` and a raw `ptr` for a struct parameter compiled, and an i64 for a `str` crashed. An argument that converts now does: `3 &half call`, for a `half` that takes an f64, read the integer's bits as a float. `call` on a generic function value also gives its result the type the arguments fix, and `&f &g drop call` is checked as a call of `f`.
 - **`->` in a branch or a loop could change the type of a local from outside it, and the code after read it as the old type.** `"abc" -> A 1 if { 5 -> A } A len` crashed, and the other way round printed an address. Storing a value of another known type in a local from outside an `if` or `switch` arm, a loop body, a `defer` or a closure is a compile error now, and so is changing the type of a local that a closure or a `defer` already uses. An `i64` and an `f64` differ here too. Straight-line code may still change a local's type, and `null` still goes into a struct local.
 - **`const` and `var` accept `true`, `false`, `Ok` and `Err`**, as `i64`: `const Debug = true` had to be written `1`. `const X = null` stays an error and says what to write instead.
