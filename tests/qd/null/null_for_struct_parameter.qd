@@ -1,0 +1,31 @@
+// `null` is the one `ptr` accepted where a struct is declared, and a name for `ptr` is a `ptr`
+use mem
+
+type Handle = ptr
+
+struct Node {
+	v: i64
+}
+
+var Empty = null
+
+def show(n:Node -- ) {
+	n null == if { "null" } else { "node" } print nl
+}
+
+fn none( -- n:Node) { null }
+
+def wrap(p:ptr -- h:Handle) { p }
+def unwrap(h:Handle -- p:ptr) { h }
+
+fn main() {
+	null show
+	null -> p
+	p show
+	Empty show
+	none show
+	Node {
+		v = 1
+	} show
+	8 mem::alloc! wrap unwrap mem::free
+}

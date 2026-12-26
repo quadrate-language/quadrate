@@ -620,8 +620,8 @@ A `ptr` is raw memory: an address the program allocated (`mem::alloc`), took fro
 (`strings::data`), or was handed by a native library. Nothing is counted behind it, and the
 runtime MUST NOT retain or release one. A struct, an array, a string and a function value are
 counted objects and MUST NOT be passed, stored or returned where a `ptr` is declared;
-implementations MUST reject it at compile time, and MUST reject a `ptr` passed where a
-function value, a struct or a `?T` is declared. `null` is a `ptr`, and is the one `ptr` also
+implementations MUST reject it at compile time, and MUST reject a `ptr` passed or returned where
+a function value, a struct, an array or a `?T` is declared. `null` is a `ptr`, and is the one `ptr` also
 accepted for a `?T` field and for a parameter of a struct type (§3.2.1); `var P = null` declares
 a global that holds one.
 

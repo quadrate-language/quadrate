@@ -200,6 +200,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A raw `ptr` was accepted for a struct parameter or output.** `8 mem::alloc! g` with `def g(n:Node -- )` compiled, as did returning a `ptr` where `n:Node` is declared, and the memory was then used as a counted `Node`. Both are compile errors now, as is storing one into a `[]Node`. The same goes for a parameter or output of an array type, and for an output of a function type. `null` is still accepted.
 - **A compiled function that failed was reported with the message of a call that failed in its `defer`.** With `defer { 7 h drop }`, `"own" 9 panic` was reported by `!` as `h`'s message, though the code was its own. The function's own message is now kept with its code.
 - **A nullable field accepted a value of any pointer type.** A `Point`, an array, a function value or a raw `ptr` stored in a `?Node` field (then `*Node`) compiled, and was read back as a `Node`. Only a `Node`, `null` and what another `?Node` field holds are accepted now, in a named or positional construction, by `>>field` and as a field's default.
 - **A `defer` inside another `defer` never ran in a compiled program**, or ran in a later iteration of the loop around it. It now runs when the `defer` it is written in ends.

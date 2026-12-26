@@ -1,0 +1,8 @@
+raw_ptr_is_not_a_struct.qd:20:5: error: Function 'give' output 'n' expects type 'Node' but got 'ptr'
+raw_ptr_is_not_a_struct.qd:21:5: error: Function 'give_array' output 'a' expects type '[]i64' but got 'ptr'
+raw_ptr_is_not_a_struct.qd:22:5: error: Function 'give_fn' output 'f' expects type 'fn(i64 -- i64)' but got 'ptr'
+raw_ptr_is_not_a_struct.qd:25:23: error: Type error in 'set': Array is '[]Node': expects type 'Node' but got a raw 'ptr'
+raw_ptr_is_not_a_struct.qd:29:16: error: Type error in function 'take': Parameter 1 expects type 'Node' but got a raw 'ptr'
+raw_ptr_is_not_a_struct.qd:30:16: error: Type error in function 'take_alias': Parameter 1 expects type 'Node' but got a raw 'ptr'
+raw_ptr_is_not_a_struct.qd:31:16: error: Type error in function 'take_box': Parameter 1 expects type 'Box<i64>' but got a raw 'ptr'
+raw_ptr_is_not_a_struct.qd:32:16: error: Type error in function 'take_array': Parameter 1 expects type '[]i64' but got a raw 'ptr'

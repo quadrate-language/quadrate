@@ -1,0 +1,33 @@
+// A `ptr` is raw memory, with no count behind it to move, so it is refused where a struct or an
+// array is declared: as an argument, as an output, and stored into an array of structs.
+use mem
+
+struct Node {
+	v: i64
+}
+
+type Alias = Node
+
+struct Box<T> {
+	v: T
+}
+
+def take(n:Node -- ) { n drop }
+def take_alias(n:Alias -- ) { n drop }
+def take_box(b:Box<i64> -- ) { b drop }
+def take_array(a:[]i64 -- ) { a drop }
+
+def give(p:ptr -- n:Node) { p }
+def give_array(p:ptr -- a:[]i64) { p }
+def give_fn(p:ptr -- f:fn(i64 -- i64)) { p }
+
+def store(p:ptr -- ) {
+	[Node { v = 1 }] 0 p set
+}
+
+fn main() {
+	8 mem::alloc! take
+	8 mem::alloc! take_alias
+	8 mem::alloc! take_box
+	8 mem::alloc! take_array
+}

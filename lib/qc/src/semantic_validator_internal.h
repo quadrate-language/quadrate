@@ -738,13 +738,21 @@ inline bool unifyTypeName(const std::string& expected, const std::string& actual
 		why = rawPtrWhy(actual);
 		return false;
 	}
-	if (!strict && (actual == "any" || actual == "ptr")) {
-		// The argument's type is not known well enough to check: a bare `ptr`, or an `any`. This
-		// applies only where the check started -- nested, `any` and `ptr` are real element types,
-		// so an empty `[]` literal (`[]any`) does not satisfy a declared `[]i64`. It also does not
-		// apply to a field initializer, which is a definite assignment rather than a value of
-		// unknown provenance: `old_make -> x  Container { data = x }` with `x:ptr` stays an error.
+	if (!strict && actual == "any") {
+		// The argument's type is not known well enough to check. This applies only where the check
+		// started -- nested, `any` is a real element type, so an empty `[]` literal (`[]any`) does
+		// not satisfy a declared `[]i64`. It also does not apply to a field initializer, which is a
+		// definite assignment rather than a value of unknown provenance.
 		return true;
+	}
+	if (!strict && actual == "ptr") {
+		// Raw memory is no struct, array or function value: nothing says that what is behind it has
+		// a count to move. `null` is not tracked as `ptr` but as unknown, and was let through above.
+		if (isTypeParamName(expected, typeParams) || canon(expected) == "ptr") {
+			return true;
+		}
+		why = "expects type '" + expected + "' but got a raw 'ptr'";
+		return false;
 	}
 	if (isTypeParamName(expected, typeParams)) {
 		auto it = bindings.find(expected);
