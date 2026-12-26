@@ -1182,20 +1182,25 @@ TEST(RecoveryRestoresCallDepth) {
 	qd_free_context(ctx);
 }
 
-// Runs print(ctx) with stderr going to a file, and returns what it wrote
+// Runs print(ctx) with stderr going to a file, and returns what it wrote. The redirection is done
+// in a child: valgrind --track-fds reports a stderr that was replaced as leaked, even once restored
 static void capture_stderr(void (*print)(qd_context*), qd_context* ctx, char* out, size_t size) {
 	out[0] = '\0';
 	FILE* file = tmpfile();
 	if (file == NULL) {
 		return;
 	}
-	fflush(stderr);
-	int saved = dup(STDERR_FILENO);
-	dup2(fileno(file), STDERR_FILENO);
-	print(ctx);
-	fflush(stderr);
-	dup2(saved, STDERR_FILENO);
-	close(saved);
+	fflush(NULL); // don't duplicate buffered output into the child
+	pid_t pid = fork();
+	if (pid == 0) {
+		dup2(fileno(file), STDERR_FILENO);
+		print(ctx);
+		fflush(stderr);
+		_exit(0);
+	}
+	if (pid > 0) {
+		waitpid(pid, NULL, 0);
+	}
 	rewind(file);
 	out[fread(out, 1, size - 1, file)] = '\0';
 	fclose(file);
