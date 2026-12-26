@@ -1,0 +1,22 @@
+// A body whose end can be reached must leave the declared outputs there
+fn no_default(x:i64 -- r:i64) {
+	switch { 1 { 1 return } 2 { 2 return } }
+}
+fn one_arm(c:i64 -- r:i64) {
+	if { 1 return }
+}
+fn loop_break(c:i64 -- r:i64) {
+	loop { dup if { drop 1 return } else { drop break } }
+}
+fn loop_until( -- r:i64) {
+	loop { 1 until 5 return }
+}
+fn in_for( -- r:i64) {
+	0 3 1 for i { i return }
+}
+fn nested(c:i64 -- r:i64) {
+	switch { 1 { loop { loop { break } break } } _ { 2 return } }
+}
+fn main() {
+	1 no_default print 1 one_arm print 1 loop_break print loop_until print in_for print 1 nested print
+}

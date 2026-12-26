@@ -1,0 +1,2 @@
+return_inferred_fn.qd:4:22: error: 'return' leaves 2 value(s) on the stack, but another way out of the 'fn { }' leaves 1
+return_inferred_fn.qd:5:22: error: 'return' leaves a value of type string where another way out of the 'fn { }' leaves int

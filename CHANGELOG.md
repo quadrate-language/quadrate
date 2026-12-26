@@ -200,6 +200,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`return` did not check the type or number of values it leaves.** `fn f( -- r:i64) { "a" return }` compiled and crashed its caller, and `1 2 return` with one output was accepted. A `return` is checked now as the end of the body is, in functions, methods and lambdas: surplus values, an unconsumed input included, are an error. The ways out of a `fn { }` must agree, and a `return` in a `defer` must leave the stack as the `defer` found it; that one was checked against the function's outputs.
+- **A function whose every path ends in `return` or `panic` was rejected** with "body leaves 0 value(s)". An `if`/`else` or a `switch` with a `_` whose arms all diverge, and a `loop` with no exit, now count as diverging, so no unreachable value is needed after them.
 - **`for` did not check its start, end and step.** `0 3 for i { }` compiled and crashed, and strings, structs and d128 values were counted through as addresses or truncated. Fewer than three values is a compile error now, as is a bound that is not an `i64` or `f64`; one of unknown type is checked at run time. An `f64` anywhere among the three makes the loop count in `f64`, where the start alone decided and `0 2 0.5 for` never ended.
 - **`for` wrapped around at the limits of `i64` and never ended.** `9223372036854775805 9223372036854775807 5 for` runs once now. The interpreter counts large integers exactly.
 - **A step of 0 in a `for` is an error**, at compile time for a literal and fatal at run time otherwise. It looped for ever.

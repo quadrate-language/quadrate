@@ -1,0 +1,8 @@
+// A `return` in a `defer` ends the block, and leaves the stack as the block found it
+fn f( -- r:i64) {
+	defer { 1 if { 5 return } }
+	4
+}
+fn main() {
+	f print nl
+}

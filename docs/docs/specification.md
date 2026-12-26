@@ -1157,10 +1157,30 @@ whose identity depends on which arm ran.
 
 One case is exempt, because the arm never reaches the merge point:
 
-- **A diverging arm.** An arm containing a top-level `return`, `panic`, `break` or `continue`
-  never reaches the merge point and contributes no stack effect, so the guard idiom
-  `c if { "..." panic }` is unaffected whatever the other arm leaves. Any statement after the
-  diverging one is unreachable and does not count.
+- **A diverging arm.** An arm containing a top-level statement that diverges never reaches the
+  merge point and contributes no stack effect, so the guard idiom `c if { "..." panic }` is
+  unaffected whatever the other arm leaves. Any statement after the diverging one is unreachable
+  and does not count.
+
+These statements diverge:
+
+- `return`, `panic`, `break` and `continue`;
+- an `if`/`else` whose arms both diverge;
+- a `switch` with a `_` arm whose arms all diverge;
+- a `loop` that no reachable `break`, `while` or `until` of its own leaves.
+
+A `for` never does, since it may run no times. When the body of a function diverges, nothing
+reaches its end, and the declared outputs are checked at each `return` only (§6.8):
+
+```quadrate
+fn sign(x:i64 -- r:i64) {
+    0 < if { -1 return } else { 1 return }
+}
+
+fn main() {
+    -5 sign print nl    // -1
+}
+```
 
 An `if` testing a bare fallible call (§10.3) is no exception. Both arms start from the same
 stack, the call's results, which on failure are zero values; the arm that does not use them
@@ -1408,6 +1428,34 @@ fn main() {
     work print nl drop    // still runs, then 7: the status of the failed call
 }
 ```
+
+### 6.8 Return
+
+`return` ends the function it is written in. It is checked as the end of the body is: the stack
+MUST hold exactly the declared outputs, in number and in type. Surplus values are an error, not
+discarded, and an input left on the stack is one. An implementation MUST reject a `return` that
+leaves anything else, in a named function, a method, a `def` or an anonymous function:
+
+```quadrate
+// doccheck: expect-error the return leaves two values, and one is declared
+fn first( -- r:i64) {
+    1 2 return
+}
+
+fn main() {
+    first print nl
+}
+```
+
+- In a function with stack variables (§3.4.1), the stack MUST also stand on the declared output
+  variable.
+- In a `fn { }` (§7.5.1), which declares no outputs, every `return` and the end of the body, where
+  it can be reached, MUST leave the same number of values, of the same types.
+- In a `defer`, `return` ends the deferred block only (§6.7.2) and MUST leave the stack as the
+  block found it.
+- A `test` declares no outputs: what it leaves, at a `return` or at its end, is discarded.
+- As at the end of the body, there is nothing to check where the stack effect cannot be known.
+- A `return` that cannot be reached is not checked.
 
 ---
 
@@ -2913,7 +2961,8 @@ instruction     = "dup" | "dup2" | "swap" | "drop" | "drop2" | "over" | "rot" | 
 
 ## Document History
 
-- **Unreleased**: `ptr` is raw memory only (§3.5.1): a struct, an array and a function value are
+- **Unreleased**: a `return` leaves exactly the declared outputs (§6.8), and a statement whose
+  every path diverges is itself diverging (§6.1.1). `ptr` is raw memory only (§3.5.1): a struct, an array and a function value are
   counted references that are not `ptr`s, a stack slot and an array record which kind of pointer
   they hold (§4.1, §11.5), and the runtime's registries of counted objects are removed. Function
   values are counted, `&name` gives a static one, and `[n]fn(...)` builds a table of them (§3.4,

@@ -114,8 +114,6 @@ namespace Qd {
 		}
 	}
 
-	// Helper: Check if a block ends with a diverging instruction (like `panic`)
-	// Diverging instructions never return, so stack effects don't need to balance
 	// The stdlib entry points that consume more of the stack than their signature says.
 	// `fmt::printf`/`sprintf`/`fprintf` pop one value per `%` in the format string, a count known only at
 	// runtime, so no static model applies inside them. Call sites already special-case exactly
@@ -134,41 +132,80 @@ namespace Qd {
 		return false;
 	}
 
-	// A block diverges when control cannot reach its end: some top-level statement in it
-	// is `panic`, `return`, `break` or `continue` (spec 6.1.1). Everything after such a
-	// statement is unreachable, so it is the statement's presence that matters, not whether
-	// it happens to be last -- `"msg" 1 panic  0` diverges just as `"msg" 1 panic` does.
-	static bool blockEndsDiverging(IAstNode* block);
+	namespace {
+		// Where control can go from a statement
+		struct ControlFlow {
+			bool reachesEnd = true;	 // on to what follows it
+			bool leavesLoop = false; // out of the loop around it, by a `break`, `while` or `until`
+		};
 
-	static bool isDivergingStatement(IAstNode* node) {
-		if (!node) {
-			return false;
-		}
-		switch (node->type()) {
-		case IAstNode::Type::RETURN_STATEMENT:
-		case IAstNode::Type::BREAK_STATEMENT:
-		case IAstNode::Type::CONTINUE_STATEMENT:
-			return true;
-		case IAstNode::Type::INSTRUCTION:
-			return static_cast<AstNodeInstruction*>(node)->name() == "panic";
-		case IAstNode::Type::BLOCK:
-			return blockEndsDiverging(node);
-		default:
-			return false;
-		}
-	}
-
-	static bool blockEndsDiverging(IAstNode* block) {
-		if (!block) {
-			return false;
-		}
-		for (size_t i = 0; i < block->childCount(); i++) {
-			if (isDivergingStatement(block->child(i))) {
-				return true;
+		// Spec 6.1.1. What follows a diverging statement is unreachable and does not count, so
+		// `"msg" 1 panic  0` diverges as `"msg" 1 panic` does, and `loop { 1 return break }` has
+		// no exit.
+		ControlFlow controlFlow(IAstNode* node) {
+			ControlFlow flow;
+			if (!node) {
+				return flow;
 			}
+			switch (node->type()) {
+			case IAstNode::Type::RETURN_STATEMENT:
+			case IAstNode::Type::CONTINUE_STATEMENT:
+				flow.reachesEnd = false;
+				break;
+			case IAstNode::Type::BREAK_STATEMENT:
+				flow.reachesEnd = false;
+				flow.leavesLoop = true;
+				break;
+			case IAstNode::Type::CONDITIONAL_BREAK:
+				flow.leavesLoop = true;
+				break;
+			case IAstNode::Type::INSTRUCTION:
+				flow.reachesEnd = static_cast<AstNodeInstruction*>(node)->name() != "panic";
+				break;
+			case IAstNode::Type::BLOCK:
+				for (size_t i = 0; i < node->childCount() && flow.reachesEnd; i++) {
+					const ControlFlow child = controlFlow(node->child(i));
+					flow.reachesEnd = child.reachesEnd;
+					flow.leavesLoop = flow.leavesLoop || child.leavesLoop;
+				}
+				break;
+			case IAstNode::Type::IF_STATEMENT: {
+				const auto* ifStmt = static_cast<AstNodeIfStatement*>(node);
+				const ControlFlow thenFlow = controlFlow(ifStmt->thenBody());
+				const ControlFlow elseFlow = controlFlow(ifStmt->elseBody()); // no `else` reaches the end
+				flow.reachesEnd = thenFlow.reachesEnd || elseFlow.reachesEnd;
+				flow.leavesLoop = thenFlow.leavesLoop || elseFlow.leavesLoop;
+				break;
+			}
+			case IAstNode::Type::SWITCH_STATEMENT: {
+				// Without a `_` it may match nothing
+				bool hasDefault = false;
+				bool armReachesEnd = false;
+				for (const auto* caseNode : static_cast<AstNodeSwitchStatement*>(node)->cases()) {
+					const ControlFlow arm = controlFlow(caseNode->body());
+					hasDefault = hasDefault || caseNode->isDefault();
+					armReachesEnd = armReachesEnd || arm.reachesEnd;
+					flow.leavesLoop = flow.leavesLoop || arm.leavesLoop;
+				}
+				flow.reachesEnd = !hasDefault || armReachesEnd;
+				break;
+			}
+			case IAstNode::Type::LOOP_STATEMENT:
+				// The way out of a `loop` is the only way past it, and is about no other loop
+				flow.reachesEnd = controlFlow(static_cast<AstNodeLoopStatement*>(node)->body()).leavesLoop;
+				break;
+			default:
+				// A `for` may run no times, and what a `defer` or a lambda does is about itself
+				break;
+			}
+			return flow;
 		}
-		return false;
-	}
+
+		// Whether control cannot reach what follows the statement, or the end of the block
+		bool diverges(IAstNode* node) {
+			return !controlFlow(node).reachesEnd;
+		}
+	} // namespace
 
 	// The struct type a pointer result inherits from a pointer argument in the same position
 	// when the signature declares none: `def f(p:ptr -- q:ptr)` passing a `Point` through. Only
@@ -856,23 +893,116 @@ namespace Qd {
 		}
 	}
 
-	// Skipped when the body diverges (ends with panic or return) or its stack effect cannot be
-	// known (e.g. `read`).
-	void SemanticValidator::checkDeclaredOutputs(const IAstNode* node, IAstNode* body, const std::string& label,
-			bool nameOutputs, const std::vector<std::unique_ptr<IAstNode>>& outputs,
+	// Skipped when the end cannot be reached, each `return` being checked where it stands, or the
+	// stack effect cannot be known (e.g. `read`).
+	void SemanticValidator::checkBodyEnd(const IAstNode* node, IAstNode* body,
 			const std::vector<StackValueType>& typeStack, const std::vector<std::string>& structTypeStack) {
-		if (!body || blockEndsDiverging(body) || mHasUnpredictableStack) {
+		if (!body || diverges(body) || mHasUnpredictableStack) {
 			return;
 		}
-		const size_t expectedOutputs = outputs.size();
-		if (typeStack.size() != expectedOutputs) {
-			const std::string errorMsg = label + " declares " + std::to_string(expectedOutputs) +
+		checkOutputFloor(node);
+		if (typeStack.size() != mBody.outputs->size()) {
+			const std::string errorMsg = mBody.label + " declares " + std::to_string(mBody.outputs->size()) +
 										 " output(s) but body leaves " + std::to_string(typeStack.size()) +
 										 " value(s) on the stack";
 			reportError(node, errorMsg.c_str());
 			return;
 		}
-		for (size_t i = 0; i < expectedOutputs; i++) {
+		checkOutputTypes(node, typeStack, structTypeStack);
+	}
+
+	void SemanticValidator::checkReturn(IAstNode* node, const std::vector<StackValueType>& typeStack,
+			const std::vector<std::string>& structTypeStack) {
+		if (mBody.unreachable || mHasUnpredictableStack) {
+			return;
+		}
+		switch (mBody.kind) {
+		case BodyContext::Kind::Unchecked:
+			break;
+		case BodyContext::Kind::Inferred:
+			mBody.returns.push_back({node, typeStack, structTypeStack});
+			break;
+		case BodyContext::Kind::Defer:
+			if (typeStack.size() != mBody.depth) {
+				const long long effect = static_cast<long long>(typeStack.size()) - static_cast<long long>(mBody.depth);
+				const std::string errorMsg = "'return' in a 'defer' ends the block, which must have zero net stack "
+											 "effect, but changes stack by " +
+											 std::to_string(effect);
+				reportError(node, errorMsg.c_str());
+			}
+			break;
+		case BodyContext::Kind::Declared: {
+			checkOutputFloor(node);
+			const size_t expected = mBody.outputs->size();
+			if (typeStack.size() != expected) {
+				const std::string errorMsg = "'return' in function expecting " + std::to_string(expected) +
+											 " return value" + (expected == 1 ? "" : "s") + ", but stack has " +
+											 std::to_string(typeStack.size());
+				if (typeStack.size() > expected) {
+					reportErrorWithHint(node, errorMsg.c_str(),
+							"a 'return' must leave exactly the declared outputs: consume or drop the other values "
+							"first");
+				} else {
+					reportError(node, errorMsg.c_str());
+				}
+				break;
+			}
+			checkOutputTypes(node, typeStack, structTypeStack);
+			break;
+		}
+		}
+	}
+
+	void SemanticValidator::checkOutputFloor(const IAstNode* node) {
+		if (mFloorStackVariable == mBody.outputStackVariable) {
+			return;
+		}
+		const auto describe = [](const std::string& v) { return v.empty() ? std::string("its inputs") : v; };
+		const std::string msg = mBody.label + " leaves the stack on " + describe(mFloorStackVariable) +
+								", but declares its outputs on " + describe(mBody.outputStackVariable);
+		reportError(node, msg.c_str());
+	}
+
+	void SemanticValidator::settleInferredReturns(
+			IAstNode* body, std::vector<StackValueType>& typeStack, std::vector<std::string>& structTypeStack) {
+		if (mHasUnpredictableStack || mBody.returns.empty()) {
+			return;
+		}
+		if (diverges(body)) {
+			typeStack = mBody.returns.front().typeStack;
+			structTypeStack = mBody.returns.front().structTypeStack;
+		}
+		auto known = [](StackValueType type) {
+			return type != StackValueType::ANY && type != StackValueType::UNKNOWN && type != StackValueType::TYPEVAR;
+		};
+		for (const auto& exit : mBody.returns) {
+			if (exit.typeStack.size() != typeStack.size()) {
+				const std::string msg = "'return' leaves " + std::to_string(exit.typeStack.size()) +
+										" value(s) on the stack, but another way out of the 'fn { }' leaves " +
+										std::to_string(typeStack.size()) + "; every way out has to leave the same";
+				reportError(exit.node, msg.c_str());
+				continue;
+			}
+			for (size_t i = 0; i < typeStack.size(); i++) {
+				if (known(exit.typeStack[i]) && known(typeStack[i]) && exit.typeStack[i] != typeStack[i]) {
+					const std::string msg = "'return' leaves a value of type " +
+											std::string(stackValueTypeToString(exit.typeStack[i])) +
+											" where another way out of the 'fn { }' leaves " +
+											stackValueTypeToString(typeStack[i]) +
+											"; every way out has to leave the same";
+					reportError(exit.node, msg.c_str());
+					break;
+				}
+			}
+		}
+	}
+
+	void SemanticValidator::checkOutputTypes(const IAstNode* node, const std::vector<StackValueType>& typeStack,
+			const std::vector<std::string>& structTypeStack) {
+		const std::string& label = mBody.label;
+		const bool nameOutputs = mBody.nameOutputs;
+		const auto& outputs = *mBody.outputs;
+		for (size_t i = 0; i < outputs.size(); i++) {
 			const AstNodeParameter* outParam = static_cast<const AstNodeParameter*>(outputs[i].get());
 			const StackValueType expectedType = stringToStackValueType(outParam->typeString());
 			const StackValueType actualType = typeStack[i];
@@ -998,7 +1128,12 @@ namespace Qd {
 
 			// Track whether current function is fallible (for panic validation)
 			mCurrentFunctionFallible = func->throws();
-			mCurrentFunctionOutputCount = func->outputParameters().size();
+			mBody = {};
+			mBody.kind = BodyContext::Kind::Declared;
+			mBody.label = "Function '" + func->name() + "'";
+			mBody.nameOutputs = true;
+			mBody.outputs = &func->outputParameters();
+			mBody.outputStackVariable = func->outputStackVariable();
 			// The variadic entry points consume values their signature does not declare -- the
 			// pile `read` leaves below the frame, which nothing in the body names. Call sites
 			// already treat them this way (see the same list in the SCOPED_IDENTIFIER case); the
@@ -1029,23 +1164,11 @@ namespace Qd {
 				warnUnusedParams(func->inputParameters(), func->body());
 			}
 
-			// Validate that the type stack matches declared output parameters
-			// Skip if the function body diverges (e.g., ends with panic or return)
-			// Skip if stack effects are unpredictable (e.g., 'read' instruction or unhandled instructions)
-			if (func->body() && !blockEndsDiverging(func->body()) && !mHasUnpredictableStack &&
-					mFloorStackVariable != func->outputStackVariable()) {
-				const auto describe = [](const std::string& v) { return v.empty() ? std::string("its inputs") : v; };
-				std::string msg = "Function '" + func->name() + "' leaves the stack on " +
-								  describe(mFloorStackVariable) + ", but declares its outputs on " +
-								  describe(func->outputStackVariable());
-				reportError(func, msg.c_str());
-			}
-			checkDeclaredOutputs(func, func->body(), "Function '" + func->name() + "'", true, func->outputParameters(),
-					typeStack, structTypeStack);
+			checkBodyEnd(func, func->body(), typeStack, structTypeStack);
 
 			// Reset function state
 			mCurrentFunctionFallible = false;
-			mCurrentFunctionOutputCount = 0;
+			mBody = {};
 
 			// Clear type parameters after type checking
 			mCurrentTypeParams.clear();
@@ -1061,7 +1184,8 @@ namespace Qd {
 			// Clear local variable struct types for this test
 			mLocalVariableStructTypes.clear();
 
-			// Tests have no parameters - start with empty stack
+			// Tests have no parameters - start with empty stack. They declare no outputs either: what
+			// one leaves, at its end or at a `return`, is discarded.
 
 			// Type check the test body
 			if (test->body()) {
@@ -1237,7 +1361,7 @@ namespace Qd {
 			return s + (delta > 0 ? " deeper" : " shallower");
 		};
 
-		if (!blockEndsDiverging(body) && bodyEndDepth != headDepth) {
+		if (!diverges(body) && bodyEndDepth != headDepth) {
 			std::string msg = std::string(loopKeyword) + " body leaves the stack " + describe(bodyEndDepth, headDepth) +
 							  " than it found it; a loop body must leave the stack as it found it, since the "
 							  "next iteration starts where the last one ended (bind what you are accumulating "
@@ -1323,7 +1447,7 @@ namespace Qd {
 		// and resumes as soon as this one is done.
 		auto savedStructTypes = mLocalVariableStructTypes;
 		const bool savedFallible = mCurrentFunctionFallible;
-		const size_t savedOutputCount = mCurrentFunctionOutputCount;
+		BodyContext savedBody = std::move(mBody);
 		const bool savedUnpredictable = mHasUnpredictableStack;
 		const bool savedInLoopBody = mInLoopBody;
 		auto savedLoopJumps = mLoopJumps;
@@ -1331,7 +1455,10 @@ namespace Qd {
 		const std::string savedFloor = mFloorStackVariable;
 		const IAstNode* savedFunctionBody = mCurrentFunctionBody;
 
-		mCurrentFunctionOutputCount = anonFunc->outputParameters().size();
+		mBody = {};
+		mBody.kind = BodyContext::Kind::Declared;
+		mBody.label = "Anonymous function";
+		mBody.outputs = &anonFunc->outputParameters();
 		// A lambda has no stack variables: its stack starts at its own inputs
 		mFloorStackVariable.clear();
 		mCurrentFunctionBody = anonFunc->body();
@@ -1362,7 +1489,7 @@ namespace Qd {
 		auto restore = [&]() {
 			mLocalVariableStructTypes = savedStructTypes;
 			mCurrentFunctionFallible = savedFallible;
-			mCurrentFunctionOutputCount = savedOutputCount;
+			mBody = std::move(savedBody);
 			mHasUnpredictableStack = savedUnpredictable;
 			mInLoopBody = savedInLoopBody;
 			mLoopJumps = savedLoopJumps;
@@ -1424,8 +1551,7 @@ namespace Qd {
 
 		typeCheckBlock(anonFunc->body(), typeStack, localVariables, structTypeStack);
 
-		checkDeclaredOutputs(anonFunc, anonFunc->body(), "Anonymous function", false, anonFunc->outputParameters(),
-				typeStack, structTypeStack);
+		checkBodyEnd(anonFunc, anonFunc->body(), typeStack, structTypeStack);
 
 		// Unused named parameters, warned about the way a named function's are. In a `fn` the
 		// names are documentation and are never referenced, so there is nothing to warn about.
@@ -1462,10 +1588,13 @@ namespace Qd {
 			mLoopJumps.clear();
 			mPendingFnSignature.reset();
 			mInferenceUnderflow = false;
+			mBody = {};
+			mBody.kind = BodyContext::Kind::Inferred;
 			typeStack.assign(inputs, StackValueType::UNKNOWN);
 			structTypeStack.assign(inputs, "_");
 			auto bodyLocals = locals;
 			typeCheckBlock(anonFunc->body(), typeStack, bodyLocals, structTypeStack);
+			settleInferredReturns(anonFunc->body(), typeStack, structTypeStack);
 		};
 
 		size_t inputs = 0;
@@ -1625,9 +1754,22 @@ namespace Qd {
 			return;
 		}
 
+		// What follows a diverging statement never runs, up to the end of this block
+		struct RestoreFlag {
+			bool& flag;
+			const bool saved;
+
+			~RestoreFlag() {
+				flag = saved;
+			}
+		} restoreUnreachable{mBody.unreachable, mBody.unreachable};
+
 		// Process each child in the block (using index-based loop for peek-ahead access)
 		for (size_t i = 0; i < node->childCount(); i++) {
 			IAstNode* child = node->child(i);
+			if (i > 0 && !mBody.unreachable && diverges(node->child(i - 1))) {
+				mBody.unreachable = true;
+			}
 			if (!child) {
 				continue;
 			}
@@ -1817,18 +1959,7 @@ namespace Qd {
 			}
 
 			case IAstNode::Type::RETURN_STATEMENT: {
-				// Validate that the stack has the expected number of return values
-				if (mCurrentFunctionOutputCount > 0 && typeStack.size() < mCurrentFunctionOutputCount) {
-					std::string errorMsg = "'return' in function expecting ";
-					errorMsg += std::to_string(mCurrentFunctionOutputCount);
-					errorMsg += " return value";
-					if (mCurrentFunctionOutputCount > 1) {
-						errorMsg += "s";
-					}
-					errorMsg += ", but stack has ";
-					errorMsg += std::to_string(typeStack.size());
-					reportError(child, errorMsg.c_str());
-				}
+				checkReturn(child, typeStack, structTypeStack);
 				// Stop processing this block — code after return is unreachable
 				return;
 			}
@@ -2580,8 +2711,8 @@ namespace Qd {
 			typeCheckBlock(elseBody, elseStack, elseVars, elseStructStack);
 
 			// A diverging arm never reaches the merge point and contributes no stack effect.
-			bool thenDiverges = blockEndsDiverging(thenBody);
-			bool elseDiverges = blockEndsDiverging(elseBody);
+			bool thenDiverges = diverges(thenBody);
+			bool elseDiverges = diverges(elseBody);
 
 			if (thenDiverges && elseDiverges) {
 				// Both arms diverge -- nothing reaches the code after the `if`.
@@ -2623,7 +2754,7 @@ namespace Qd {
 			std::vector<std::string> thenStructStack = structTypeStack;
 			typeCheckBlock(thenBody, thenStack, thenVars, thenStructStack);
 
-			if (!blockEndsDiverging(thenBody) && !mHasUnpredictableStack && thenStack.size() != typeStack.size()) {
+			if (!diverges(thenBody) && !mHasUnpredictableStack && thenStack.size() != typeStack.size()) {
 				// An `if` with no `else` is an `if` whose other arm is empty, so the same rule
 				// applies: the arm has to leave the stack as it found it. This used to be
 				// unconstrained, on the reasoning that the enclosing function's declared effect
@@ -2652,30 +2783,36 @@ namespace Qd {
 			std::vector<std::string>& structTypeStack) {
 		// Defer blocks must have zero net stack effect
 		size_t stackSizeBefore = typeStack.size();
+		std::vector<StackValueType> stackBefore = typeStack;
+		std::vector<std::string> structStackBefore = structTypeStack;
 
 		// Type check the defer body, whose locals end with it
 		std::unordered_map<std::string, StackValueType> deferVars = localVariables;
+		BodyContext savedBody = std::move(mBody);
+		mBody = {};
+		mBody.kind = BodyContext::Kind::Defer;
+		mBody.depth = stackSizeBefore;
+		mBody.unreachable = savedBody.unreachable;
+		bool reachesEnd = true;
 		for (auto* deferChild : child->children()) {
 			if (deferChild && deferChild->type() == IAstNode::Type::BLOCK) {
 				typeCheckBlock(deferChild, typeStack, deferVars, structTypeStack);
+				reachesEnd = reachesEnd && !diverges(deferChild);
 			}
 		}
+		mBody = std::move(savedBody);
 
 		int deferEffect = static_cast<int>(typeStack.size()) - static_cast<int>(stackSizeBefore);
-		if (deferEffect != 0 && !mHasUnpredictableStack) {
+		if (deferEffect != 0 && reachesEnd && !mHasUnpredictableStack) {
 			std::string errorMsg = "Stack effect error in 'defer': block must have zero net stack effect, but "
 								   "changes stack by ";
 			errorMsg += std::to_string(deferEffect);
 			reportError(child, errorMsg.c_str());
 		}
 
-		// Restore stack to before defer (defer shouldn't affect the surrounding stack)
-		while (typeStack.size() > stackSizeBefore) {
-			typeStack.pop_back();
-			if (!structTypeStack.empty()) {
-				structTypeStack.pop_back();
-			}
-		}
+		// The code after the `defer` runs before its block does, on the stack as it was
+		typeStack = std::move(stackBefore);
+		structTypeStack = std::move(structStackBefore);
 	}
 
 	// The type of the value a case label stands for, UNKNOWN when it cannot be told
@@ -2768,7 +2905,7 @@ namespace Qd {
 			typeCheckBlock(caseBody, caseStack, caseVars, caseStructStack);
 			int caseEffect = static_cast<int>(caseStack.size()) - static_cast<int>(base);
 
-			if (blockEndsDiverging(caseBody)) {
+			if (diverges(caseBody)) {
 				continue;
 			}
 			allDiverge = false;

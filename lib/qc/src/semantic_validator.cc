@@ -46,8 +46,8 @@ namespace Qd {
 
 	SemanticValidator::SemanticValidator()
 		: mFilename(nullptr), mErrorCount(0), mWarningCount(0), mWerror(false), mIsModuleFile(false),
-		  mStoreErrors(false), mCurrentFunctionFallible(false), mCurrentFunctionOutputCount(0), mInLoopBody(false),
-		  mHasUnpredictableStack(false), mSource(nullptr) {
+		  mStoreErrors(false), mCurrentFunctionFallible(false), mInLoopBody(false), mHasUnpredictableStack(false),
+		  mSource(nullptr) {
 	}
 
 	const std::unordered_map<std::string, StackValueType>* SemanticValidator::lookupStructFieldTypes(

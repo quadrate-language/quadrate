@@ -1,0 +1,9 @@
+// The stack a `return` leaves stands on the declared stack variable
+fn run<..a, ..b>(..a c:i64 q:fn(..a -- ..b) -- ..b) {
+	-> q
+	if { return }
+	q call
+}
+fn main() {
+	1 0 fn { 1 + } run print nl
+}

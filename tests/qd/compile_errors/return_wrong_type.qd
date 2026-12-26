@@ -1,0 +1,33 @@
+// What a `return` leaves has the declared types, as what the end of the body leaves
+struct P { x:i64 }
+struct Q { y:i64 }
+fn f( -- r:i64) {
+	"a" return
+}
+fn g( -- r:P) {
+	5
+	return
+}
+def h(c:i64 -- r:i64) {
+	c if {
+		"s"
+		return
+	}
+	3
+}
+fn (p:P) m( -- r:i64) {
+	p <<x if {
+		"s"
+		return
+	}
+	3
+}
+fn s( -- r:P) {
+	Q { y = 1 }
+	1 if { return } else { return }
+}
+
+fn main() {
+	1 fn (x:i64 -- r:i64) { if { "a" return } 1 } call print nl
+	f print g drop 1 h print P { x = 1 } m print s drop
+}

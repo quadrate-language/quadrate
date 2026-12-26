@@ -1,0 +1,6 @@
+return_wrong_type.qd:5:6: error: Function 'f' output 1 ('r') expects int but got string
+return_wrong_type.qd:9:2: error: Function 'g' output 1 ('r') expects ptr but got int
+return_wrong_type.qd:14:3: error: Function 'h' output 1 ('r') expects int but got string
+return_wrong_type.qd:21:3: error: Function 'm' output 1 ('r') expects int but got string
+return_wrong_type.qd:27:9: error: Function 's' output 'r' expects type 'P' but got 'Q'
+return_wrong_type.qd:31:35: error: Anonymous function output 1 expects int but got string

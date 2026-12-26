@@ -1,0 +1,6 @@
+Function 'no_default' declares 1 output(s) but body leaves 0 value(s) on the stack
+Function 'one_arm' declares 1 output(s) but body leaves 0 value(s) on the stack
+Function 'loop_break' declares 1 output(s) but body leaves 0 value(s) on the stack
+Function 'loop_until' declares 1 output(s) but body leaves 0 value(s) on the stack
+Function 'in_for' declares 1 output(s) but body leaves 0 value(s) on the stack
+Function 'nested' declares 1 output(s) but body leaves 0 value(s) on the stack

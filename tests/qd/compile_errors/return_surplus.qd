@@ -1,0 +1,17 @@
+// A `return` leaves the declared outputs and nothing else
+fn f( -- r:i64) {
+	1 2 return
+}
+fn g(c:i64 -- ) {
+	if { 5 return }
+}
+fn input_left(x:i64 -- r:i64) {
+	1 return
+}
+fn in_loop( -- r:i64) {
+	7 0 3 1 for i { i return }
+}
+fn main() {
+	1 fn (x:i64 -- r:i64) { if { 1 2 return } 1 } call print nl
+	f print 1 g 1 input_left print in_loop print
+}

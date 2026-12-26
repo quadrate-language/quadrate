@@ -562,11 +562,20 @@ namespace Qd {
 		void bindSignatureInputs(const std::vector<std::unique_ptr<IAstNode>>& params, bool bindParams,
 				std::unordered_map<std::string, StackValueType>& localVariables, std::vector<StackValueType>& typeStack,
 				std::vector<std::string>& structTypeStack);
-		// Checks what the body left against the declared outputs. `label` opens each message
-		// ("Function 'f'"); nameOutputs refers to an output by its name rather than its position.
-		void checkDeclaredOutputs(const IAstNode* node, IAstNode* body, const std::string& label, bool nameOutputs,
-				const std::vector<std::unique_ptr<IAstNode>>& outputs, const std::vector<StackValueType>& typeStack,
+		// Checks what the end of the body being checked (mBody) leaves against its declared outputs
+		void checkBodyEnd(const IAstNode* node, IAstNode* body, const std::vector<StackValueType>& typeStack,
 				const std::vector<std::string>& structTypeStack);
+		// The same for what one `return` leaves
+		void checkReturn(IAstNode* node, const std::vector<StackValueType>& typeStack,
+				const std::vector<std::string>& structTypeStack);
+		// The checks the two share: the stack variable the stack stands on, and the types
+		void checkOutputFloor(const IAstNode* node);
+		void checkOutputTypes(const IAstNode* node, const std::vector<StackValueType>& typeStack,
+				const std::vector<std::string>& structTypeStack);
+		// The effect of a `fn { }` is what its body leaves, so every way out has to leave the same.
+		// Where the end cannot be reached, typeStack becomes what a `return` leaves.
+		void settleInferredReturns(
+				IAstNode* body, std::vector<StackValueType>& typeStack, std::vector<std::string>& structTypeStack);
 		// Warns about each named input of a `def` that its body never refers to
 		void warnUnusedParams(const std::vector<std::unique_ptr<IAstNode>>& params, const IAstNode* body);
 		// Checks every anonymous function inside a value that the block walk does not descend
@@ -878,9 +887,38 @@ namespace Qd {
 		// Used to restrict 'panic' to only be called in fallible functions
 		bool mCurrentFunctionFallible;
 
-		// Number of output values the current function's signature expects
-		// Used to validate 'return' statements push the right number of values
-		size_t mCurrentFunctionOutputCount;
+		// A stack as some statement leaves it
+		struct StackAt {
+			IAstNode* node;
+			std::vector<StackValueType> typeStack;
+			std::vector<std::string> structTypeStack;
+		};
+
+		// What a `return` in the body being checked has to leave. A body inside another, a lambda
+		// or a `defer`, has its own; the enclosing one is put back after it.
+		struct BodyContext {
+			enum class Kind {
+				Unchecked, // a test, or code outside any body
+				Declared,  // a signature's outputs
+				Inferred,  // a `fn { }`: what its other ways out leave
+				Defer	   // the stack as the `defer` found it
+			};
+			Kind kind = Kind::Unchecked;
+			// Declared: `label` opens each message ("Function 'f'"); nameOutputs refers to an output
+			// by its name rather than its position
+			std::string label;
+			bool nameOutputs = false;
+			const std::vector<std::unique_ptr<IAstNode>>* outputs = nullptr;
+			std::string outputStackVariable;
+			// Defer: the depth at its start
+			size_t depth = 0;
+			// Inferred: what each `return` leaves
+			std::vector<StackAt> returns;
+			// The code being checked follows a statement that diverges, so it never runs
+			bool unreachable = false;
+		};
+
+		BodyContext mBody;
 
 		// Functions and tests whose body referenced a removed builtin. Their stack
 		// simulation is meaningless from that point on - the removed name pushes

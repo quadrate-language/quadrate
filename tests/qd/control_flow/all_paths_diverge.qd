@@ -1,0 +1,28 @@
+// Functions nothing falls off the end of: every path ends in a return or a panic
+struct P {
+	x: i64
+}
+
+fn (p:P) get( -- r:i64) { p <<x 0 > if { 1 return } else { 2 return } }
+fn f( -- r:i64) { 1 if { 1 return } else { 2 return } }
+fn g( -- r:i64) { loop { 5 return } }
+fn h(x:i64 -- r:i64) { switch { 1 { 1 return } _ { 2 return } } }
+fn k(x:i64 -- r:i64)! { switch { 1 { "a" 1 panic } _ { "b" 2 panic } } }
+def n(x:i64 -- r:i64) { loop { x 1 == if { 10 return } else { x 2 == if { 20 return } else { loop { break } 3 -> x continue } } } }
+fn s(x:i64 -- r:str) { switch { 1 { "one" return } _ { loop { "many" return } } } }
+fn df(x:i64 -- r:i64) { defer { "d" print nl } if { 1 return } else { 2 return } }
+fn dr( -- r:i64) { defer { 1 if { return } "no" print } 4 return }
+fn dl(x:i64 -- r:i64) { loop { defer { "it" print nl } dup if { return } else { return } } }
+def id<T>(x:T c:i64 -- r:T) { c if { x return } else { x return } }
+fn v(x:i64 -- ) { if { return } else { return } }
+
+fn main() {
+	f print nl g print nl 1 h print nl 7 h print nl
+	1 k ok if { print } else { drop "err" print nl }
+	1 n print nl 2 n print nl 1 s print nl 4 s print nl 0 df print nl dr print nl 1 dl print nl
+	"g" 1 id print nl 3 0 id print nl P { x = 3 } get print nl 1 v
+	5 fn { 0 > if { 1 return } else { 2 return } } call print nl
+	[1 5] fn { 3 > if { "big" return } else { "small" return } } map fn { print nl } each
+	3 fn { dup 2 > if { return } 1 + } call print nl
+	-1 def (x:i64 -- r:i64) { x 0 > if { 1 return } else { 2 return } } call print nl
+}

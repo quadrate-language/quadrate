@@ -144,23 +144,25 @@ namespace Qd {
 		auto run = [&](const Quotation& q, std::vector<StackValueType>& stack, std::vector<std::string>& structs) {
 			if (q.literal && !q.literal->hasSignature()) {
 				// Its body, in place: inside the enclosing function's stack, under the rules of
-				// its own body -- not fallible, no loop to break out of, nothing to return.
+				// its own body -- not fallible, no loop to break out of, its own returns.
 				const bool savedFallible = mCurrentFunctionFallible;
-				const size_t savedOutputCount = mCurrentFunctionOutputCount;
+				BodyContext savedBody = std::move(mBody);
 				const bool savedInLoopBody = mInLoopBody;
 				auto savedLoopJumps = mLoopJumps;
 				const IAstNode* savedFunctionBody = mCurrentFunctionBody;
 				auto savedStructTypes = mLocalVariableStructTypes;
 				auto savedFnSignatures = mLocalVariableFnSignatures;
 				mCurrentFunctionFallible = false;
-				mCurrentFunctionOutputCount = 0;
+				mBody = {};
+				mBody.kind = BodyContext::Kind::Inferred;
 				mInLoopBody = false;
 				mLoopJumps.clear();
 				mCurrentFunctionBody = q.literal->body();
 				auto bodyLocals = localVariables;
 				typeCheckBlock(q.literal->body(), stack, bodyLocals, structs);
+				settleInferredReturns(q.literal->body(), stack, structs);
 				mCurrentFunctionFallible = savedFallible;
-				mCurrentFunctionOutputCount = savedOutputCount;
+				mBody = std::move(savedBody);
 				mInLoopBody = savedInLoopBody;
 				mLoopJumps = savedLoopJumps;
 				mCurrentFunctionBody = savedFunctionBody;

@@ -1,0 +1,5 @@
+return_surplus.qd:3:6: error: 'return' in function expecting 1 return value, but stack has 2
+return_surplus.qd:6:9: error: 'return' in function expecting 0 return values, but stack has 1
+return_surplus.qd:9:4: error: 'return' in function expecting 1 return value, but stack has 2
+return_surplus.qd:12:20: error: 'return' in function expecting 1 return value, but stack has 2
+return_surplus.qd:15:35: error: 'return' in function expecting 1 return value, but stack has 2

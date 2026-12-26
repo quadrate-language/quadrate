@@ -315,7 +315,7 @@ Skips to the next iteration of the innermost loop.
 
 ### return
 
-Exits the current function immediately.
+Exits the current function immediately. The stack must hold exactly the declared outputs, as at the end of the body.
 
 **Example:**
 

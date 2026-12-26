@@ -1,0 +1,1 @@
+return_in_defer_effect.qd:3:19: error: 'return' in a 'defer' ends the block, which must have zero net stack effect, but changes stack by 1

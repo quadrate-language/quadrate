@@ -1,0 +1,7 @@
+// A `fn { }` declares no outputs, so its ways out have to agree
+fn main() {
+	0 -> x
+	5 fn { 0 > if { 1 2 return } 3 } call print nl
+	5 fn { 0 > if { "a" return } 3 } call print nl
+	x print nl
+}
