@@ -1,0 +1,31 @@
+// Test: an input of a `fn { }`, whose type is not known in its body, given to a generic function
+// leaves the result as unknown as itself, rather than typed as the callee's own `T`
+struct P { n:i64 }
+struct Box<T> { v:T }
+def id<T>(x:T -- r:T) { x }
+def two<T>(x:T -- a:[]T) { [x x] }
+def snd<T>(_a:T b:T -- r:T) { b }
+def box<T>(x:T -- b:Box<T>) { Box<T> { v = x } }
+def flip2<T, U>(a:T b:U -- c:U d:T) { b a }
+fn (b:Box<T>) unwrap<T>( -- r:T) { b <<v }
+def g(a:[]i64 -- ) { a len print nl }
+def gs(a:[]str -- ) { a 1 nth print nl }
+def gp(p:P -- ) { p <<n print nl }
+def show(n:i64 -- ) { n print nl }
+fn main() {
+	3 fn { -> e  e id 1 + print nl  e two g } call
+	2.5 fn { -> e  e id 1.0 + print nl } call
+	"s" fn { -> e  e id print nl  e two gs } call
+	P { n = 7 } fn { -> e  e id gp  e id id gp } call
+	// The result may be bound, and given on
+	3 fn { -> e  e id -> f  f show  f two -> a  a 0 nth 1 + print nl } call
+	// Another argument of known type says what T is, whichever comes first
+	3 fn { -> e  e 4 snd show  4 e snd show  e 4 snd two g } call
+	3 fn { -> e  e "x" flip2 show print nl } call
+	3 fn { -> e  e box <<v 1 + print nl  e box unwrap 1 + print nl } call
+	P { n = 8 } fn { -> e  e box <<v gp  e box unwrap gp } call
+	3 fn { -> e  e box -> b  b 5 >>v drop  b <<v 1 + print nl } call
+	// The input left on the stack
+	3 fn { id 1 + print nl } call
+	[1 2] fn { -> e  e id g } call
+}

@@ -235,7 +235,8 @@ namespace Qd {
 				actual = structTypeStack[structTypeStack.size() - fromTop];
 			}
 			if (actual.empty()) {
-				actual = qdTypeName(actualType, "", "");
+				// The input of a `fn { }` is `_`, which leaves a type parameter as unknown as itself
+				actual = actualType == StackValueType::UNKNOWN ? "_" : qdTypeName(actualType, "", "");
 			}
 			if (actualType == StackValueType::PTR && (actual.empty() || actual == "ptr") &&
 					expected.compare(0, 3, "fn(") == 0) {
@@ -494,6 +495,9 @@ namespace Qd {
 					} else if (concrete == StackValueType::PTR) {
 						type = StackValueType::PTR;
 						structType = resolved; // keeps `<...>` so the fields resolve to concrete types
+					} else if (concrete == StackValueType::UNKNOWN) {
+						type = StackValueType::UNKNOWN; // bound to an argument of unknown type
+						structType = resolved;
 					}
 					// otherwise the binding itself was unknown: keep the declared coarse type
 				}
@@ -804,9 +808,9 @@ namespace Qd {
 							concrete == StackValueType::D128 || concrete == StackValueType::STRING) {
 						return concrete;
 					}
-					if (concrete == StackValueType::PTR) {
+					if (concrete == StackValueType::PTR || concrete == StackValueType::UNKNOWN) {
 						fieldStructType = arg;
-						return StackValueType::PTR;
+						return concrete;
 					}
 				}
 				if (unboundTypeParam) {

@@ -1,0 +1,12 @@
+// What is known of a generic function's result, given a value of unknown type, is still checked
+def id<T>(x:T -- r:T) { x }
+def two<T>(x:T -- a:[]T) { [x x] }
+def snd<T>(_a:T b:T -- r:T) { b }
+def g(a:[]i64 -- ) { a len print nl }
+def gs(a:[]str -- ) { a len print nl }
+def s(n:i64 -- ) { n print nl }
+fn main() {
+	3 fn { -> e  e two s } call
+	3 fn { -> e  e 1 snd two gs } call
+	3 fn { -> e  e two two g } call
+}

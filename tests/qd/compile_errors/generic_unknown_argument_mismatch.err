@@ -1,0 +1,3 @@
+Parameter 1 expects int, but got ptr
+Parameter 1 expects type '[]str' but got '[]i64'
+Parameter 1 expects type '[]i64' but got '[][]_'
