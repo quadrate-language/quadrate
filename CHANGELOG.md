@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A type alias works wherever its type does.** With `type Q = P`, `Q { x = 1 }`, `1 Q`, a method on `(q:Q)` and `[3]Q` were errors; so was `cast<Alias>`. An alias of a `Box<i64>` constructs one. `pub type` can now be used from another module, as `mod::Name`; one that is not `pub` is reported as private.
 - **`ct::Vec<i64> {}` creates an empty vector, and a vector frees itself.** Its fields have defaults, so the literal no longer has to spell out `data = null len = 0 cap = 0`, which still compiles. The storage and the elements go when the last reference to the vector does; `release` is optional, frees them sooner, and is harmless before the vector is dropped. Creating and dropping 300,000 small vectors peaked at 40 MB and now peaks at 1.5 MB. `ct::Map` and `Set` still need `release`.
 - **`ct::Queue<i64> {}` and `ct::Deque<i64> {}` create an empty queue and deque, and both free themselves**, as `ct::Vec` does. The literal that spells out every field still compiles, and `release` is optional. A `clone` of either is now a container of its own; it used to share the raw buffer, so taking an element from one emptied its slot in the other.
 - **`mem::new_slots` and `mem::slots_shared`**: storage for `set_any` slots in a counted `mem::Slots` struct, cleared and freed with the last reference to it, for a container that needs no `release`. `ct::Vec` is built on it.
@@ -202,6 +203,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A type alias's declaration is checked.** An alias of a type that does not exist, or that led back to itself, stood for any type and so turned off checking where it was used. Both are errors, the second naming the chain, and so are a second alias of one name, an alias with a struct's name, and one that redefines a built-in type such as `bool`.
 - **`both` compiles a `fn { }` written right before it for each of the two values.** The body was checked on both and compiled once, as the second needs it: `3 4.0 fn { half } both`, for a `half` that takes an f64, read the 3's bits as a float, and a method call in the body called the second value's method on the first. A body that can be is compiled inline now, as for `bi_star`.
 - **A module's signature could not name a struct from a file of the module that loads later.** `fn boxed(p:Point)` in `a.qd` with `Point` in `b.qd` was "Invalid type 'Point'", and as an output the type was dropped without a word, so a later `<<v` could pick another struct's field. Files load in name order, and which file declares what no longer matters.
 - **A `var` is held to the type it declares.** `var A:i64 = "s"` stored 0, `var A:i64 = 1.5` stored 1 and `var A:str = 5` an empty string; each is now an error that names both types. An `i64` widens to an `f64` or a `d128`: `var A:d128 = 7` was 0, and so was `var A:f64 = 0x10`. A type alias for `f64`, `str` or `d128` works as the type.

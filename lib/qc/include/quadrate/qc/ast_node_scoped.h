@@ -81,6 +81,23 @@ namespace Qd {
 			return mPropagateOnError;
 		}
 
+		// `1 m::I` for an alias `I` of module `m`: the struct it constructs and the type arguments the
+		// alias gives it, as for AstNodeIdentifier. The struct's module need not be imported here.
+		void setConstructed(const std::string& scope, const std::string& structName, const std::string& typeArgs) {
+			mScope = scope;
+			mName = structName;
+			mConstructedTypeArgs = typeArgs;
+			mFromAlias = true;
+		}
+
+		const std::string& constructedTypeArgs() const {
+			return mConstructedTypeArgs;
+		}
+
+		bool fromAlias() const {
+			return mFromAlias;
+		}
+
 		const std::vector<CastDirection>& parameterCasts() const {
 			return mParameterCasts;
 		}
@@ -129,6 +146,8 @@ namespace Qd {
 
 		std::string mScope;
 		std::string mName;
+		std::string mConstructedTypeArgs;
+		bool mFromAlias = false;
 		IAstNode* mParent;
 		bool mAbortOnError;
 		bool mPropagateOnError;

@@ -1,0 +1,7 @@
+pub type A = B
+pub type B = A
+pub type C = Gone
+
+pub fn one( -- n:A) {
+	1
+}

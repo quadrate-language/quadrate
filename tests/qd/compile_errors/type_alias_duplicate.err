@@ -1,0 +1,5 @@
+qd:7:6: error: Duplicate type alias definition: 'A'
+qd:8:6: error: Type alias 'P' conflicts with struct name
+'bool' is a built-in type, and a type alias cannot take its name
+'u8' is a built-in type
+!expects string

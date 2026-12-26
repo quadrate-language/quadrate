@@ -1,0 +1,32 @@
+// Test: aliases and what they name may come in any order, and a sized alias works in a field
+struct Header {
+	kind: Kind
+	next: Next
+	size: Size
+}
+
+type Kind = Byte
+type Byte = u8
+type Next = Rest
+type Rest = Tail
+type Size = i64
+type Flags = []bool
+
+struct Tail {
+	n: i64
+}
+
+fn main() {
+	Header {
+		kind = 258
+		next = Tail { n = 4 }
+		size = 6
+	} -> h
+	h <<kind print h <<next <<n print h <<size print nl
+	[1 0] -> f
+	f show
+}
+
+fn show(f:Flags -- ) {
+	len print nl
+}

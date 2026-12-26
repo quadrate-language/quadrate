@@ -659,8 +659,8 @@ namespace Qd {
 			if (instr->hasTypeParam()) {
 				const std::string& typeParam = instr->typeParam();
 				// The sized-type rejection is read through `type` aliases -- `type Byte = u8`
-				// used to slip past it. Only that check: the backend picks `qd_cast*` from
-				// the written name, so an alias of `i64` is still not a cast target.
+				// used to slip past it. An alias of any other type has been replaced by the type:
+				// expandAliases.
 				const std::string sizedTarget = sizedIntTypeThroughAliases(typeParam);
 				if (!sizedTarget.empty()) {
 					// `300 cast<u8>` yielded 300: the target named a width and the cast did

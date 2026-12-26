@@ -1,0 +1,10 @@
+// A module's own aliases are checked in the module
+use shapes
+
+fn f(x:shapes::A y:[]shapes::B -- ) {
+	drop drop
+}
+
+fn main() {
+	shapes::one [1] f
+}

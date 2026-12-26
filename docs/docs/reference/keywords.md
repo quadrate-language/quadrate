@@ -420,15 +420,17 @@ type IntArray = []i64
 type Number = i64
 ```
 
-Use `pub type` to export from a module.
+Use `pub type` to export from a module, which other modules then name as `mod::Number`. An alias of
+a struct constructs it too: with `type Q = Point`, `Q { x = 1 y = 2 }` and `1 2 Q` are Points.
+
+The type has to exist, and may be declared further down. A name already taken by another alias, a
+struct or a built-in type is an error, and so is an alias that leads back to itself. An enum is not
+a type, so it has no alias.
 
 <!-- doccheck: skip signature shown with its body elided -->
 ```qd
-fn keep_if(arr:IntArray pred:Predicate -- result:[]i64) { ... }
+fn keep_if(arr:IntArray pred:Predicate -- result:IntArray) { ... }
 ```
-
-An array or function alias does not yet work as a declared output (the body's `[]i64` is
-reported as not matching `IntArray`), so the output is written as `[]i64`.
 
 ### null
 

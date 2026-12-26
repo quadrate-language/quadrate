@@ -1,0 +1,43 @@
+// Test: `[n]T` where T is an alias, and in a field's default
+struct P {
+	x: i64 = 9
+}
+
+struct B<T> {
+	v: T = 3
+}
+
+type S = i64
+type L = []i64
+type Q = P
+type I = B<i64>
+type Op = fn(i64 -- i64)
+type Pair = []Q
+
+struct Holder {
+	xs: []S = [2]S
+	q: []Q = [1]Q
+	ops: []Op = []Op
+}
+
+var cells = [4]S
+
+fn total(xs:L -- r:i64) {
+	0 fn { + } fold
+}
+
+fn main() {
+	[3]S -> s
+	s 1 5 set
+	s total print nl
+	[2]L -> l
+	l len print l 0 nth len print nl
+	[2]Q 1 nth <<x print nl
+	[2]I 0 nth <<v print nl
+	[]Op len print nl
+	[][]S len print nl
+	[2]Pair len print nl
+	Holder {} -> h
+	h <<xs len print h <<q 0 nth <<x print h <<ops len print nl
+	cells len print nl
+}

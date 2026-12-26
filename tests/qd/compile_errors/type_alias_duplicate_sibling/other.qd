@@ -1,0 +1,7 @@
+type A = str
+type S = S2
+type S2 = S
+
+fn g(x:i64 -- ) {
+	print nl
+}

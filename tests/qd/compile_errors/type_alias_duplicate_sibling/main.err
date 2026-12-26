@@ -1,0 +1,2 @@
+other.qd:1:6: error: Duplicate type alias definition: 'A'
+other.qd:2:6: error: Type alias 'S' is circular: S -> S2 -> S

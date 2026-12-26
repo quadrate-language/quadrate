@@ -1,0 +1,24 @@
+use base
+
+pub struct Point {
+	x: i64
+}
+
+pub struct Box<T> {
+	v: T
+}
+
+pub type Num = Count
+type Count = i64
+pub type Pt = Point
+pub type Far = base::Spot
+pub type Cell = Box<Pt>
+pub type IBox = Box<Num>
+pub type Pts = []Pt
+pub type Op = fn(n:Num -- Num)
+pub type Byte = u8
+pub type Maybe = ?Point
+
+pub fn (p:Pt) gx( -- r:Num) {
+	p <<x
+}

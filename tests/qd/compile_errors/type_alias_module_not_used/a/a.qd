@@ -1,0 +1,5 @@
+use b
+
+pub fn one( -- n:b::Num) {
+	1
+}

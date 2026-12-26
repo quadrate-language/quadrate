@@ -1,0 +1,21 @@
+// Test: an array or function alias as a declared output
+type L = []i64
+type Op = fn(i64 -- i64)
+
+fn list( -- r:L) {
+	[1 2]
+}
+
+fn double( -- f:Op) {
+	fn (x:i64 -- r:i64) { 2 * }
+}
+
+fn apply(x:i64 f:Op -- r:i64) {
+	call
+}
+
+fn main() {
+	list len print nl
+	21 double call print nl
+	4 double apply print nl
+}

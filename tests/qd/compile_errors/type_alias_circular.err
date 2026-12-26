@@ -1,0 +1,7 @@
+qd:2:6: error: Type alias 'A' is circular: A -> B -> C -> A
+Type alias 'Self' is circular: Self -> Self
+Type alias 'Arr' is circular: Arr -> Arr
+Type alias 'Fn' is circular: Fn -> Fn
+!Type alias 'B'
+!'User'
+!not a struct

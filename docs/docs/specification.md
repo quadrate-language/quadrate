@@ -1087,7 +1087,19 @@ pub type Callback = fn(str -- bool)
 
 Type aliases are resolved at compile time and carry no runtime overhead. They are especially useful for giving readable names to complex function types.
 
+An alias MUST be accepted wherever a type is written, and an alias of a struct also where the struct is constructed, by field or by position, and as a method's receiver. An alias of a generic struct with its arguments carries them: with `type I = Box<i64>`, `I { v = 1 }` is a `Box<i64>`, and `I` takes no arguments of its own. A type parameter, local, function, constant or `var` with an alias's name hides the alias where that name is read.
+
+The following are errors:
+
+- **Unknown target**: the target, or a type within it (`[]T`, `fn(...)`, `Generic<T>`), names no type. Aliases and the types they name may be declared in any order.
+- **Circular alias**: an alias that is defined by way of itself, `type A = B` with `type B = []A`.
+- **Taken name**: an alias may not have the name of another alias or a struct of its namespace, nor of a built-in type, `bool` included.
+
+An enum is not a type (its variants are `i64` constants), so an alias cannot name one, and `Alias::Variant` does not exist.
+
 An alias belongs to the module that declares it, in all of its files. Where a field or a signature of the module names one, it means the module's alias in every file that uses the module, whatever that file calls by the same name.
+
+Another module names a `pub` alias as `module::Name`, which stands for the type also when that type belongs to a module the file does not use. Naming one that is not `pub` is an error. A `pub` alias does not export the struct it names: constructing a struct that is not `pub` stays an error.
 
 ### 5.6 Struct Declarations
 

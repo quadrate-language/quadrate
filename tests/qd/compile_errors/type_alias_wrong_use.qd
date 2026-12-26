@@ -1,0 +1,19 @@
+// An alias is checked as the type it names is
+struct B<T> {
+	v: T
+}
+
+type Num = i64
+type I = B<i64>
+
+fn (n:Num) twice( -- r:i64) {
+	n 2 *
+}
+
+fn main() {
+	Num { v = 1 } drop
+	I { v = "s" } drop
+	"s" I drop
+	I<str> { v = "s" } drop
+	I { w = 1 } drop
+}

@@ -387,12 +387,14 @@ namespace Qd {
 
 	// A method's names for its receiver's type arguments, as FunctionSignature keeps them. The
 	// parser reads `Box<i64>` and `Box<T>` alike, so a name that is a type already, and that the
-	// method does not declare as a type parameter, is left empty.
+	// method does not declare as a type parameter, is left empty. So is a type that is no plain
+	// name, which an alias may put there: `[]i64`.
 	std::vector<std::string> SemanticValidator::receiverTypeParamNames(const AstNodeFunctionDeclaration* func) const {
 		std::vector<std::string> names = func->receiverTypeParams();
 		for (std::string& name : names) {
 			if (!isTypeParamName(name, func->typeParams()) &&
-					(isBuiltinTypeName(name) || mTypeAliases.count(name) || isStructTypeName(name))) {
+					(isBuiltinTypeName(name) || mTypeAliases.count(name) || isStructTypeName(name) ||
+							name.find_first_of("[(<?") != std::string::npos)) {
 				name.clear();
 			}
 		}
@@ -4206,8 +4208,9 @@ namespace Qd {
 		if (const std::string structKey = positionalStructKey(name); !structKey.empty()) {
 			rejectErrorSuffix(ident, name);
 			const std::optional<std::vector<std::string>> fieldOrder = declaredFieldOrder(structKey);
-			ident->setParameterCasts(typeCheckPositionalConstruction(ident, name, structKey,
-					fieldOrder ? &*fieldOrder : nullptr, structKey, typeStack, structTypeStack));
+			const std::string built = structKey + ident->constructedTypeArgs();
+			ident->setParameterCasts(typeCheckPositionalConstruction(
+					ident, name, built, fieldOrder ? &*fieldOrder : nullptr, built, typeStack, structTypeStack));
 			return;
 		}
 		if (typeCheckMethodCall(ident, node, i, typeStack, structTypeStack)) {
@@ -4248,7 +4251,7 @@ namespace Qd {
 	// The struct `x y Name` builds: one of this file, or an imported module's by its bare
 	// name, under its qualified one. Empty when no struct has the name.
 	std::string SemanticValidator::positionalStructKey(const std::string& name) const {
-		if (mDefinedStructs.count(name)) {
+		if (mDefinedStructs.count(name) || (name.find("::") != std::string::npos && isStructTypeName(name))) {
 			return name;
 		}
 		// Once a `break` that sent the identifier on to the call checks, which found no
@@ -4505,9 +4508,10 @@ namespace Qd {
 				rejectErrorSuffix(scoped, qualifiedName);
 				// Its field order from the tables, since the AST node may be invalid
 				auto structFieldOrderIt = mStructFieldOrder.find(qualifiedName);
-				scoped->setParameterCasts(typeCheckPositionalConstruction(scoped, qualifiedName, qualifiedName,
-						structFieldOrderIt != mStructFieldOrder.end() ? &structFieldOrderIt->second : nullptr,
-						qualifiedName, typeStack, structTypeStack));
+				const std::string built = qualifiedName + scoped->constructedTypeArgs();
+				scoped->setParameterCasts(typeCheckPositionalConstruction(scoped, qualifiedName, built,
+						structFieldOrderIt != mStructFieldOrder.end() ? &structFieldOrderIt->second : nullptr, built,
+						typeStack, structTypeStack));
 				return;
 			}
 		}

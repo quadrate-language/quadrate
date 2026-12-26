@@ -1,0 +1,2 @@
+shapes.qd:1:10: error: Type alias 'A' is circular: A -> B -> A
+shapes.qd:3:10: error: Unknown type 'Gone' in type alias 'C'

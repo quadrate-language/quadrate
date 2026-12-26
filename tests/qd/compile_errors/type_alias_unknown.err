@@ -1,0 +1,12 @@
+qd:4:6: error: Unknown type 'Foo' in type alias 'A'
+qd:5:6: error: Unknown type 'Missing' in type alias 'B'
+Unknown type 'Nope' in type alias 'C'
+Unknown type 'Gone' in type alias 'C'
+Unknown type 'Lost' in type alias 'D'
+'Mode' in type alias 'E1' is an enum, which is not a type
+Unknown type 'Bx' in type alias 'F'
+'Num' in type alias 'G' takes no type arguments
+module 'strings' has no type named 'Rope'
+module 'nowhere' not imported
+!type alias 'Fine'
+!type alias 'Later'

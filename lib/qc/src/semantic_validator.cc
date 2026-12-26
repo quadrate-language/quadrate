@@ -476,6 +476,9 @@ namespace Qd {
 		mModuleFunctions.clear();
 		mModuleOwnFunctions.clear();
 		mModuleTypeAliases.clear();
+		mModuleAliases.clear();
+		mAliasDeclarations.clear();
+		mAliasCycles.clear();
 		mModuleImportedFunctions.clear();
 		mModuleLibraries.clear();
 		mReportedErrors.clear();
@@ -513,7 +516,6 @@ namespace Qd {
 	}
 
 	void SemanticValidator::preCollectMainDefinitions(IAstNode* program) {
-		collectModuleTypeAliases(program, "main", true);
 		if (mSiblingFiles.empty() && mNamespaceFiles.empty()) {
 			return;
 		}
@@ -582,10 +584,17 @@ namespace Qd {
 				const std::string source((std::istreambuf_iterator<char>(ifs)), std::istreambuf_iterator<char>());
 				ParsedModuleAst parsed = parseModuleFile(source, siblingFile);
 				if (parsed.root) {
-					collectModuleTypeAliases(parsed.root, "main", true);
+					collectModuleTypeAliases(parsed.root, "main", true, siblingFile);
 					parsedSiblings.push_back(std::move(parsed));
 				}
 			}
+		}
+
+		for (const ParsedModuleAst& sibling : parsedSiblings) {
+			const std::filesystem::path path(sibling.filePath);
+			loadAliasedModules(sibling.root, path.stem().string(), false, path.parent_path().string());
+			const FileScope scope(*this, sibling.filePath, sibling.source);
+			expandAliasTargets(sibling.root, "main", true, "");
 		}
 
 		std::vector<std::pair<std::string, const ParsedModuleAst*>> siblingAsts;
@@ -623,6 +632,9 @@ namespace Qd {
 			// not used through one. Its own calls of them are checked by checkMergedFile.
 			{
 				const FileScope scope(*this, siblingFile, sibling.source);
+				const std::unordered_set<std::string> imports = fileImports(moduleAstRoot);
+				AliasExpansion expansion{imports, "", false};
+				expandAliases(moduleAstRoot, expansion);
 				registerModuleDefinitions(moduleName, moduleAstRoot, true);
 			}
 
@@ -662,7 +674,13 @@ namespace Qd {
 		// Every alias comes before any definition, which may name one of a later file
 		for (const ParsedModuleAst& file : mNamespaceFiles) {
 			addPath(file.filePath);
-			collectModuleTypeAliases(file.root, "main", true);
+			collectModuleTypeAliases(file.root, "main", true, file.filePath);
+		}
+		for (const ParsedModuleAst& file : mNamespaceFiles) {
+			const std::filesystem::path path(file.filePath);
+			loadAliasedModules(file.root, path.stem().string(), false, path.parent_path().string());
+			const FileScope scope(*this, file.filePath, file.source);
+			expandAliasTargets(file.root, "main", true, "");
 		}
 		for (const ParsedModuleAst& file : mNamespaceFiles) {
 			const std::string moduleName = std::filesystem::path(file.filePath).stem().string();
@@ -674,6 +692,9 @@ namespace Qd {
 				}
 			}
 			const FileScope scope(*this, file.filePath, file.source);
+			const std::unordered_set<std::string> imports = fileImports(file.root);
+			AliasExpansion expansion{imports, "", false};
+			expandAliases(file.root, expansion);
 			registerModuleDefinitions(moduleName, file.root, true);
 			mRegisteredModuleFiles->push_back({moduleName, &file, true});
 		}
@@ -780,6 +801,9 @@ namespace Qd {
 			}
 		}
 
+		AliasExpansion expansion{mImportedModules, "", true};
+		expandAliases(root, expansion);
+		checkTypeAliases(root);
 		validateReferences(root);
 		for (const std::string& n : scopedImports) {
 			mImportedModules.erase(n);
@@ -895,12 +919,34 @@ namespace Qd {
 		// everything is collected: they may name a struct of any file of the namespace.
 		std::vector<RegisteredModuleFile> registered;
 		mRegisteredModuleFiles = &registered;
+		collectModuleTypeAliases(program, "main", true, filename ? filename : "");
+		if (!mSiblingFiles.empty() || !mNamespaceFiles.empty()) {
+			loadAliasedModules(program, mCurrentPackage, !mIsModuleFile);
+			expandAliasTargets(program, "main", true, "");
+		}
 		preCollectMainDefinitions(program);
 		const auto siblings = loadSiblingFiles();
 		loadNamespaceFiles();
 
+		// The modules come first: a type written anywhere in the file may be an alias of one
+		for (auto* child : program->children()) {
+			if (child && child->type() == IAstNode::Type::USE_STATEMENT) {
+				collectUseStatement(static_cast<AstNodeUse*>(child));
+			}
+		}
+		expandAliasTargets(program, "main", true, "");
+		{
+			AliasExpansion expansion{mImportedModules, "", false};
+			expandAliases(program, expansion);
+		}
+
 		// Pass 1: Collect all function definitions
 		collectDefinitions(program);
+		{
+			AliasExpansion expansion{mImportedModules, "", true};
+			expandAliases(program, expansion);
+		}
+		checkTypeAliases(program);
 		mRegisteredModuleFiles = nullptr;
 		for (const auto& [moduleName, parsed] : siblings) {
 			const FileScope scope(*this, parsed->filePath, parsed->source);
@@ -940,19 +986,11 @@ namespace Qd {
 	}
 
 	std::string SemanticValidator::resolveTypeAliasChain(const std::string& typeStr) const {
-		// `type A = B  type B = A` is a program a user can write; walking it needs a bound
-		// rather than a stack overflow. No real chain is anywhere near this long.
-		static const int MaxAliasDepth = 64;
+		// No cycle is left in the table: breakAliasCycles
 		std::string resolved = typeStr;
-		for (int depth = 0; depth < MaxAliasDepth; depth++) {
-			auto aliasIt = mTypeAliases.find(resolved);
-			if (aliasIt == mTypeAliases.end()) {
-				break;
-			}
-			if (aliasIt->second == resolved) {
-				break;
-			}
-			resolved = aliasIt->second;
+		for (auto alias = mTypeAliases.find(resolved); alias != mTypeAliases.end();
+				alias = mTypeAliases.find(resolved)) {
+			resolved = alias->second;
 		}
 		if (const std::string_view builtin = builtinTypeAliasTarget(resolved); !builtin.empty()) {
 			resolved = builtin;

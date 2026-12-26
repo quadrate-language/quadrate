@@ -69,6 +69,17 @@ namespace Qd {
 			mTypeName = typeName;
 		}
 
+		// Whether the type was written as another module's alias, which may name a type of a module
+		// the file does not import
+		bool typeFromAlias() const {
+			return mTypeFromAlias;
+		}
+
+		void setTypeFromAlias(const std::string& typeName) {
+			mTypeName = typeName;
+			mTypeFromAlias = true;
+		}
+
 		bool hasDefaultValue() const {
 			return !mDefaultValue.empty();
 		}
@@ -97,6 +108,7 @@ namespace Qd {
 	private:
 		std::string mName;
 		std::string mTypeName;
+		bool mTypeFromAlias = false;
 		std::vector<std::unique_ptr<IAstNode>> mDefaultValue;
 		CastDirection mDefaultCast = CastDirection::NONE;
 		IAstNode* mParent;

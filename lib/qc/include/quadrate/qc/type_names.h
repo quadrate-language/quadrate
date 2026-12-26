@@ -100,15 +100,11 @@ namespace Qd {
 		return isNullableTypeName(name) ? name.substr(1) : name;
 	}
 
-	/// `type` with every alias in it replaced by the type it names, wherever it stands: `[]Pt`,
-	/// `?Pt`, `Box<Pt>`, `fn(Pt -- Pt)`. A name in `typeParams` is a type parameter, not the alias,
-	/// and a qualified name is another module's. An alias is not expanded within itself, so a
-	/// cycle ends.
-	inline std::string expandTypeAliases(const std::string& type,
-			const std::unordered_map<std::string, std::string>& aliases, std::vector<std::string> typeParams = {}) {
-		if (aliases.empty()) {
-			return type;
-		}
+	/// `type` with each type name in it replaced by what `replace(name, takesArgs)` gives for it,
+	/// wherever it stands: `[]Pt`, `?Pt`, `Box<Pt>`, `fn(p:Pt -- mod::Pt)`. `takesArgs` tells whether
+	/// a `<...>` follows the name. A stack variable (`..a`) and a parameter's name are no type names.
+	template <typename Replace>
+	std::string mapTypeNames(const std::string& type, Replace&& replace) {
 		const auto isNameChar = [](char c) {
 			return std::isalnum(static_cast<unsigned char>(c)) || c == '_' || c == ':' || c == '.';
 		};
@@ -122,20 +118,44 @@ namespace Qd {
 				out += type[i++];
 				continue;
 			}
-			const std::string name = type.substr(i, end - i);
+			std::string name = type.substr(i, end - i);
 			i = end;
-			const auto alias = aliases.find(name);
-			if (alias == aliases.end() || std::find(typeParams.begin(), typeParams.end(), name) != typeParams.end()) {
+			// `x:T` names a parameter of a function type; `mod::T` is one name
+			if (const size_t colon = name.find(':');
+					colon != std::string::npos && (colon + 1 == name.size() || name[colon + 1] != ':')) {
+				out += name.substr(0, colon + 1);
+				name.erase(0, colon + 1);
+			}
+			const char next = i < type.size() ? type[i] : '\0';
+			if (name.empty() || name.front() == '.' || (name == "fn" && next == '(')) {
 				out += name;
 				continue;
 			}
-			typeParams.push_back(name);
-			std::string target = expandTypeAliases(alias->second, aliases, typeParams);
-			typeParams.pop_back();
+			const std::string target = replace(name, next == '<');
 			// `?A` of an alias that is nullable itself is nullable once
 			out += !out.empty() && out.back() == '?' ? withoutNullable(target) : target;
 		}
 		return out;
+	}
+
+	/// `type` with every alias in it replaced by the type it names, wherever it stands. A name in
+	/// `typeParams` is a type parameter, not the alias, and a qualified name is another module's.
+	/// An alias is not expanded within itself, so a cycle ends.
+	inline std::string expandTypeAliases(const std::string& type,
+			const std::unordered_map<std::string, std::string>& aliases, std::vector<std::string> typeParams = {}) {
+		if (aliases.empty()) {
+			return type;
+		}
+		return mapTypeNames(type, [&](const std::string& name, bool) {
+			const auto alias = aliases.find(name);
+			if (alias == aliases.end() || std::find(typeParams.begin(), typeParams.end(), name) != typeParams.end()) {
+				return name;
+			}
+			typeParams.push_back(name);
+			std::string target = expandTypeAliases(alias->second, aliases, typeParams);
+			typeParams.pop_back();
+			return target;
+		});
 	}
 
 } // namespace Qd

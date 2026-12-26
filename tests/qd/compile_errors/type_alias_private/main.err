@@ -1,0 +1,7 @@
+main.qd:4:21: error: Type alias 'Num' in module 'shapes' is private and cannot be accessed from outside the module. Mark it as 'pub type' to export it.
+main.qd:7:15: error: Type alias 'Num' in module 'shapes' is private and cannot be accessed from outside the module. Mark it as 'pub type' to export it.
+main.qd:10:16: error: Type alias 'Num' in module 'shapes' is private and cannot be accessed from outside the module. Mark it as 'pub type' to export it.
+main.qd:15:2: error: Type alias 'Pt' in module 'shapes' is private and cannot be accessed from outside the module. Mark it as 'pub type' to export it.
+main.qd:16:12: error: Type alias 'Pt' in module 'shapes' is private and cannot be accessed from outside the module. Mark it as 'pub type' to export it.
+main.qd:17:2: error: Type alias 'Num' in module 'shapes' is private and cannot be accessed from outside the module. Mark it as 'pub type' to export it.
+Struct 'Hidden' in module 'shapes' is private

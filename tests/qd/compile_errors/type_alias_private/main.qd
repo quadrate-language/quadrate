@@ -1,0 +1,20 @@
+// A module's alias is its own unless it is `pub`, and one does not make a private struct public
+use shapes
+
+type Mine = shapes::Num
+
+struct S {
+	n: []shapes::Num
+}
+
+fn f(x:shapes::Num -- ) {
+	drop
+}
+
+fn main() {
+	shapes::Pt { x = 1 } drop
+	1 shapes::Pt drop
+	[2]shapes::Num drop
+	1 shapes::Shown drop
+	shapes::one f
+}

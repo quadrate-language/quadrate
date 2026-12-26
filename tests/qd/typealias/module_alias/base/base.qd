@@ -1,0 +1,9 @@
+pub type Spot = Raw
+
+pub struct Raw {
+	x: i64
+}
+
+pub fn (r:Spot) name( -- s:str) {
+	"raw"
+}

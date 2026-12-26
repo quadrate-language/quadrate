@@ -1,0 +1,16 @@
+type Num = i64
+type Pt = Point
+
+struct Hidden {
+	x: i64
+}
+
+pub struct Point {
+	x: i64
+}
+
+pub type Shown = Hidden
+
+pub fn one( -- n:Num) {
+	1
+}

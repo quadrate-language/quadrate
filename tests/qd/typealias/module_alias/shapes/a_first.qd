@@ -1,0 +1,16 @@
+use base
+
+// Reads aliases that a later file of the module declares
+pub fn origin( -- p:Far) {
+	Far { x = 3 }
+}
+
+pub fn shift(p:Pt n:Num -- r:Pt) {
+	-> n <<x n + Pt
+}
+
+pub struct Frame {
+	at: Far
+	pt: base::Spot
+	xs: []Num = [2]Num
+}

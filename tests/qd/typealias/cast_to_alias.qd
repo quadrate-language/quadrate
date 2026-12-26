@@ -1,0 +1,24 @@
+// Test: `cast` and `sizeof` take an alias, `bool` included
+struct P {
+	x: i64
+	y: i64
+}
+
+type Id = i64
+type Key = Id
+type Text = str
+type Byte = u8
+type Q = P
+
+fn show<T>(x:T -- ) {
+	print nl
+}
+
+fn main() {
+	2.5 cast<Id> print nl
+	3.5 cast<Key> print nl
+	4 cast<Text> "!" cast<Text> show show
+	1.0 cast<bool> print nl
+	sizeof<Byte> print nl
+	sizeof<Q> sizeof<P> == print nl
+}

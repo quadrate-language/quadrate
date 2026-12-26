@@ -1,0 +1,70 @@
+// Test: an alias of a struct constructs it, by field and by position, and is a method's receiver
+struct P {
+	x: i64
+	y: i64 = 7
+}
+
+struct B<T> {
+	v: T
+}
+
+
+
+type Q = P
+type QQ = Q
+type I = B<i64>
+type F = B<f64>
+type G = B
+type LB = B<[]i64>
+
+
+fn (q:Q) gx( -- r:i64) {
+	q <<x
+}
+
+fn (q:QQ) sum( -- r:i64) {
+	q <<x q <<y +
+}
+
+fn (b:I) twice( -- r:i64) {
+	b <<v 2 *
+}
+
+fn (b:LB) count( -- r:i64) {
+	b <<v len
+}
+
+fn (b:G<T>) get<T>( -- v:T) {
+	b <<v
+}
+
+// A type parameter hides an alias of its name
+fn (b:B<Num>) same<Num>( -- v:Num) {
+	b <<v
+}
+
+type Num = str
+
+fn make( -- q:Q) {
+	Q { x = 5 }
+}
+
+fn main() {
+	Q { x = 1 } -> q
+	q gx print nl
+	q sum print nl
+	2 3 Q sum print nl
+	4 5 QQ gx print nl
+	make sum print nl
+
+	I { v = 21 } twice print nl
+	22 I twice print nl
+	3.5 F <<v print nl
+	LB { v = [1 2 3] } count print nl
+	G<str> { v = "g" } get print nl
+	1.5 F same print nl
+
+	fn { 6 7 Q sum } call print nl
+	[q q] fn { sum print } each
+	nl
+}

@@ -135,9 +135,6 @@ namespace Qd {
 		case IAstNode::Type::ENUM_DECLARATION:
 			walkChildren = collectEnumDefinition(static_cast<AstNodeEnumDeclaration*>(node));
 			break;
-		case IAstNode::Type::TYPE_ALIAS_DECLARATION:
-			walkChildren = collectTypeAliasDefinition(static_cast<AstNodeTypeAlias*>(node));
-			break;
 		case IAstNode::Type::STRUCT_DECLARATION:
 			walkChildren = collectStructDefinition(static_cast<AstNodeStructDeclaration*>(node));
 			break;
@@ -218,6 +215,9 @@ namespace Qd {
 
 			// Check that the receiver struct type exists
 			if (mDefinedStructs.find(structType) == mDefinedStructs.end()) {
+				if (reportNonStructAlias(func, structType)) {
+					return false;
+				}
 				std::string errorMsg = "Method receiver type '" + structType + "' is not a defined struct";
 				reportError(func, errorMsg.c_str());
 				return false;
@@ -333,14 +333,17 @@ namespace Qd {
 		return true;
 	}
 
+	std::string SemanticValidator::canonicalFile(const char* file) {
+		const std::string written = file ? file : "";
+		std::error_code ec;
+		const auto canonical = std::filesystem::weakly_canonical(written, ec);
+		return ec ? written : canonical.string();
+	}
+
 	// Records where a `var` is declared; false, reported, when another one has its name. A file can be
 	// loaded twice, by a `use` and as a sibling, and the second copy of a declaration is no duplicate.
 	bool SemanticValidator::noteGlobalVar(const AstNodeGlobalVar* varNode) {
-		std::string file = mFilename ? mFilename : "";
-		std::error_code ec;
-		if (const auto canonical = std::filesystem::weakly_canonical(file, ec); !ec) {
-			file = canonical.string();
-		}
+		const std::string file = canonicalFile(mFilename);
 		const auto [first, isNew] = mGlobalVarDeclarations.try_emplace(varNode->name(), file, varNode->parent());
 		if (isNew || (first->second.first == file && first->second.second != varNode->parent())) {
 			return true;
@@ -412,14 +415,6 @@ namespace Qd {
 			mConstantValues[scopedName] = std::to_string(variant.value);
 			variantNames.push_back(variant.name);
 		}
-		return true;
-	}
-
-	bool SemanticValidator::collectTypeAliasDefinition(AstNodeTypeAlias* typeAlias) {
-		if (!checkDeclName(typeAlias, typeAlias->name(), "a type alias")) {
-			return false;
-		}
-		mTypeAliases[typeAlias->name()] = typeAlias->targetType();
 		return true;
 	}
 
@@ -802,7 +797,8 @@ namespace Qd {
 				namedType = typeBaseName(namedType);
 				if (hasTypeArgs && isStructTypeName(namedType)) {
 					const size_t scopeEnd = namedType.find("::");
-					if (scopeEnd == std::string::npos || mImportedModules.count(namedType.substr(0, scopeEnd))) {
+					if (scopeEnd == std::string::npos || field->typeFromAlias() ||
+							mImportedModules.count(namedType.substr(0, scopeEnd))) {
 						if (!isValidTypeName(fullType)) {
 							reportError(field,
 									invalidTypeMessage(fullType, " in struct field '" + field->name() + "'").c_str());
@@ -816,7 +812,7 @@ namespace Qd {
 					std::string structTypeName = namedType.substr(colonPos + 2);
 
 					// Check if the module is imported
-					if (mImportedModules.find(moduleName) == mImportedModules.end()) {
+					if (!field->typeFromAlias() && mImportedModules.find(moduleName) == mImportedModules.end()) {
 						std::string errorMsg = "Module '" + moduleName + "' not imported for field type '" + typeName +
 											   "'. Add 'use " + moduleName + "' to use this type";
 						reportError(field, errorMsg.c_str());
@@ -1064,6 +1060,17 @@ namespace Qd {
 			}
 		}
 
+		// `1 Q` for an alias `Q` of another module's struct, whose name the alias has been replaced by
+		if (const size_t scopeEnd = ident->name().rfind("::");
+				scopeEnd != std::string::npos && isStructTypeName(ident->name())) {
+			const std::string module = ident->name().substr(0, scopeEnd);
+			const std::string structName = ident->name().substr(scopeEnd + 2);
+			if (!mModuleStructs[module][structName]) {
+				reportPrivateStruct(ident, module, structName);
+			}
+			return true;
+		}
+
 		// A method name on any struct (type checking will verify the receiver)
 		for (const auto& structEntry : mStructMethods) {
 			if (structEntry.second.count(name)) {
@@ -1188,13 +1195,7 @@ namespace Qd {
 				if (structIt != structs.end()) {
 					if (!structIt->second) {
 						// Struct exists but is private - report visibility error
-						std::string errorMsg = "Struct '";
-						errorMsg += unqualifiedName;
-						errorMsg += "' in module '";
-						errorMsg += moduleName;
-						errorMsg += "' is private and cannot be accessed from outside the module. Mark it as "
-									"'pub struct' to export it.";
-						reportError(construct, errorMsg.c_str());
+						reportPrivateStruct(construct, moduleName, unqualifiedName);
 						return true;
 					}
 					validStruct = true;
@@ -1239,6 +1240,10 @@ namespace Qd {
 				}
 			}
 			return true;
+		}
+
+		if (reportNonStructAlias(construct, structName)) {
+			return false;
 		}
 
 		// Not found - report error with suggestion
@@ -1307,7 +1312,7 @@ namespace Qd {
 		}
 
 		// Check if the module was imported
-		if (mImportedModules.find(scopeName) == mImportedModules.end()) {
+		if (!scoped->fromAlias() && mImportedModules.find(scopeName) == mImportedModules.end()) {
 			std::string errorMsg = "Module '";
 			errorMsg += scopeName;
 			errorMsg += "' not imported. Add 'use ";
@@ -1370,13 +1375,7 @@ namespace Qd {
 			if (structIt != structs.end()) {
 				// Check if the struct is public
 				if (!structIt->second) {
-					std::string errorMsg = "Struct '";
-					errorMsg += functionName;
-					errorMsg += "' in module '";
-					errorMsg += scopeName;
-					errorMsg += "' is private and cannot be accessed from outside the module. Mark it as "
-								"'pub struct' to export it.";
-					reportError(scoped, errorMsg.c_str());
+					reportPrivateStruct(scoped, scopeName, functionName);
 				}
 				return;
 			}

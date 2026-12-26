@@ -52,6 +52,11 @@ namespace Qd {
 			return mTargetType;
 		}
 
+		// The validator replaces another module's aliases in it by the types they name
+		void setTargetType(const std::string& type) {
+			mTargetType = type;
+		}
+
 		bool isPublic() const {
 			return mIsPublic;
 		}

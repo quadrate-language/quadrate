@@ -1,0 +1,9 @@
+type B = Real
+
+struct Real {
+	v: i64
+}
+
+fn (r:A) up( -- r:i64) {
+	A { v = 10 } <<v r <<v +
+}

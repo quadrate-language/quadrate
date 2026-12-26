@@ -80,6 +80,17 @@ namespace Qd {
 			return mPropagateOnError;
 		}
 
+		// `1 I` for a `type I = Box<i64>` constructs a `Box`, with the type arguments the alias gives
+		// it. The validator replaces the name and keeps those here, as `<i64>`.
+		void setConstructed(const std::string& structName, const std::string& typeArgs) {
+			mName = structName;
+			mConstructedTypeArgs = typeArgs;
+		}
+
+		const std::string& constructedTypeArgs() const {
+			return mConstructedTypeArgs;
+		}
+
 		const std::vector<CastDirection>& parameterCasts() const {
 			return mParameterCasts;
 		}
@@ -123,6 +134,7 @@ namespace Qd {
 		}
 
 		std::string mName;
+		std::string mConstructedTypeArgs;
 		IAstNode* mParent;
 		bool mAbortOnError;
 		bool mPropagateOnError;

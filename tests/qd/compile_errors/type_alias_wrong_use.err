@@ -1,0 +1,6 @@
+qd:9:12: error: 'Num' is an alias for 'i64', which is not a struct
+qd:14:2: error: 'Num' is an alias for 'i64', which is not a struct
+qd:15:2: error: Type error in struct construction 'B': Field 'v' expects int, but got string
+qd:16:6: error: Type error in struct construction 'B': Field 'v' expects int, but got string
+Type alias 'I' takes no type arguments: it names 'B<i64>'
+Unknown field 'w' in struct 'B'

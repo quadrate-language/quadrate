@@ -1,0 +1,31 @@
+// An alias of a type that does not exist, wherever in its target the name stands
+use strings
+
+type A = Foo
+type B = []Missing
+type C = fn(i64 x:Nope -- ?Gone)
+type D = Box<Lost>
+type E1 = Mode
+type F = Bx<i64>
+type G = Num<i64>
+type H = strings::Rope
+type I = nowhere::T
+type Num = i64
+type Fine = fn(..a x:[]Num -- ..b Box<Later>)
+type Later = Box<Num>
+
+struct Box<T> {
+	v: T
+}
+
+enum Mode {
+	On
+}
+
+fn f(x:A -- ) {
+	print nl
+}
+
+fn main() {
+	"s" f
+}

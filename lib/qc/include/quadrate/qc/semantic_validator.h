@@ -350,9 +350,9 @@ namespace Qd {
 		bool collectConstantDefinition(class AstNodeConstant* constant);
 		bool collectGlobalVarDefinition(class AstNodeGlobalVar* varNode);
 		bool noteGlobalVar(const class AstNodeGlobalVar* varNode);
+		static std::string canonicalFile(const char* file);
 		bool conflictsWithGlobalVar(const IAstNode* node, const std::string& name, const char* kind);
 		bool collectEnumDefinition(class AstNodeEnumDeclaration* enumDecl);
-		bool collectTypeAliasDefinition(class AstNodeTypeAlias* typeAlias);
 		bool collectStructDefinition(class AstNodeStructDeclaration* structDecl);
 		bool collectTestDefinition(class AstNodeTest* test);
 		void collectUseStatement(class AstNodeUse* use);
@@ -371,7 +371,44 @@ namespace Qd {
 
 		// Records the type aliases one file of a module declares. They have to be known before any
 		// file of the module is registered: a field may name an alias of a file loaded after it.
-		void collectModuleTypeAliases(const IAstNode* root, const std::string& moduleName, bool mergeIntoMain);
+		void collectModuleTypeAliases(
+				const IAstNode* root, const std::string& moduleName, bool mergeIntoMain, const std::string& filePath);
+
+		// Another module's aliases, `m::Num`, are replaced in the AST by the types they name, and so
+		// is any alias where a struct's name is needed: a construction, a receiver, `[n]T`. Both
+		// this validator and code generation then find the type itself there. An alias of the
+		// program's own keeps its name elsewhere, for the messages, and is looked up.
+		struct AliasExpansion {
+			const std::unordered_set<std::string>& imports; // the modules the file may name
+			std::string ownModule;							// a module whose file it is, or ""
+			// Function bodies too, and `1 Q`: once what else the name could be is known
+			bool bodies;
+			std::vector<std::string> typeParams{};
+			std::unordered_set<std::string> locals{};
+		};
+
+		void expandAliases(IAstNode* node, AliasExpansion& in);
+		// The namespaces a file's own `use` lines bring into scope
+		static std::unordered_set<std::string> fileImports(const IAstNode* root);
+		void expandAliasTargets(
+				IAstNode* root, const std::string& moduleName, bool mergeIntoMain, const std::string& ownModule);
+		std::string expandModuleAliases(const IAstNode* site, const std::string& type,
+				const std::unordered_set<std::string>& imports, const std::string& ownModule);
+		std::string moduleAliasTarget(
+				const std::string& moduleName, const std::string& name, std::vector<std::string>& visited) const;
+		// The struct `name` stands for with `typeArgs`, when an alias names one
+		bool expandStructName(
+				const IAstNode* site, const AliasExpansion& in, std::string& name, std::vector<std::string>& typeArgs);
+		// Loads the modules a file uses if one of its aliases names a type of another module: the
+		// other files of its namespace need to know what that is
+		void loadAliasedModules(
+				const IAstNode* root, const std::string& package, bool reportErrors, const std::string& directory = "");
+		void breakAliasCycles(std::unordered_map<std::string, std::string>& aliases, bool report);
+		// Reports a file's aliases of unknown types, circular ones, and ones whose name is taken
+		void checkTypeAliases(IAstNode* root);
+		// Reports a name used as a struct's that is an alias of something else; false if it is none
+		bool reportNonStructAlias(const IAstNode* site, const std::string& name);
+		void reportPrivateStruct(const IAstNode* site, const std::string& moduleName, const std::string& name);
 
 		void parseModuleAndCollectFunctions(const std::string& moduleName, const std::string& source,
 				const std::string& filePath, bool mergeIntoMain = false);
@@ -716,7 +753,7 @@ namespace Qd {
 		// Follow a chain of `type` aliases to the name it finally stands for, so a check on
 		// what a type *is* sees through the alias. `type Byte = u8` used to hide `u8` from the
 		// sized-type rejection (specification 3.1.1) at every position that rejects it.
-		// Bounded, so a cyclic alias returns rather than spins.
+		// A circular alias stands for `any`: see breakAliasCycles.
 		std::string resolveTypeAliasChain(const std::string& typeStr) const;
 
 		// What a declared parameter or result type puts in a signature
@@ -815,6 +852,25 @@ namespace Qd {
 		std::unordered_map<std::string, std::string> mTypeAliases;
 		// The aliases of each imported module, which mean something only in that module
 		std::unordered_map<std::string, std::unordered_map<std::string, std::string>> mModuleTypeAliases;
+
+		// The same aliases by module, for `m::Num`, whichever scope is current
+		struct ModuleAlias {
+			std::string target;
+			bool isPublic;
+		};
+
+		std::unordered_map<std::string, std::unordered_map<std::string, ModuleAlias>> mModuleAliases;
+
+		// Where the program and the files merged into it first declare each alias
+		struct AliasDeclaration {
+			const IAstNode* node;
+			const IAstNode* root;
+			std::string file;
+		};
+
+		std::unordered_map<std::string, AliasDeclaration> mAliasDeclarations;
+		// The aliases defined by way of themselves, and the chain each is part of
+		std::unordered_map<std::string, std::vector<std::string>> mAliasCycles;
 
 		// Track $"..." interpolation nodes already resolved (avoid double-resolution in merged modules)
 		std::unordered_set<IAstNode*> mResolvedInterpolations;

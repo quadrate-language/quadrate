@@ -1,0 +1,21 @@
+// Test: a local, function or constant that shares an alias's name is itself, not a construction
+struct P {
+	x: i64
+}
+
+type Q = P
+type W = P
+type K = P
+
+fn W( -- r:i64) {
+	8
+}
+
+const K = 9
+
+fn main() {
+	7 -> Q
+	Q print nl
+	W print nl
+	K print nl
+}

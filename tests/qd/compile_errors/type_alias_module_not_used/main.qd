@@ -1,0 +1,10 @@
+// A module's aliases need its `use`, though another module has loaded it
+use a
+
+fn f(x:b::Num -- ) {
+	drop
+}
+
+fn main() {
+	a::one f
+}

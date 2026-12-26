@@ -1,0 +1,6 @@
+type Id = i64
+pub type Kind = Sort
+
+pub struct Sort {
+	k: Id
+}

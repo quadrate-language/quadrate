@@ -1,0 +1,67 @@
+// Test: `pub type` of another module, wherever a type is written, also where it names a type of
+// a module that this file does not use
+use shapes
+
+type Mine = shapes::Num
+type Place = shapes::Far
+type Num = str
+
+struct Own {
+	n: shapes::Num
+	b: shapes::Byte
+	p: shapes::Far
+	m: shapes::Maybe
+	c: shapes::Box<shapes::Pt>
+	l: []shapes::Num = [2]shapes::Num
+}
+
+var count:shapes::Num = 4
+
+fn f(x:shapes::Num -- ) {
+	print nl
+}
+
+fn g(x:Mine o:shapes::Op -- r:shapes::Num) {
+	call
+}
+
+fn first(ps:shapes::Pts -- p:shapes::Pt) {
+	0 nth
+}
+
+fn label(n:Num -- ) {
+	print nl
+}
+
+fn main() {
+	1 f
+	2 fn (n:shapes::Num -- r:shapes::Num) { 1 + } g f
+	"s" label
+	count f
+	shapes::Pt { x = 5 } gx f
+	6 shapes::Pt gx f
+	[shapes::Pt { x = 7 }] first <<x f
+	8 shapes::Far -> far
+	far name print far <<x f
+	9 Place <<x f
+	Place { x = 10 } name print nl
+	shapes::origin <<x f
+	11 shapes::Pt 1 shapes::shift <<x f
+	shapes::Cell { v = 13 shapes::Pt } <<v <<x f
+	14 shapes::IBox <<v f
+	[3]shapes::Num len f
+	2.5 cast<shapes::Num> f
+	Own {
+		n = 1
+		b = 257
+		p = far
+		m = null
+		c = shapes::Box<shapes::Pt> { v = shapes::Pt { x = 15 } }
+	} -> o
+	o <<n o <<b + f
+	o <<p <<x f
+	o <<c <<v <<x f
+	o <<l len f
+	shapes::Frame { at = far pt = far } -> fr
+	fr <<at <<x fr <<pt <<x + fr <<xs len + f
+}

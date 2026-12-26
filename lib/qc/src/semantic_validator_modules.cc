@@ -64,10 +64,15 @@ namespace Qd {
 				buffer << file.rdbuf();
 				ParsedModuleAst parsed = parseModuleFile(buffer.str(), qdFile);
 				if (parsed.root) {
-					collectModuleTypeAliases(parsed.root, moduleName, false);
+					collectModuleTypeAliases(parsed.root, moduleName, false, qdFile);
 					files.push_back(std::move(parsed));
 				}
 			}
+		}
+		for (const ParsedModuleAst& parsed : files) {
+			loadAliasedModules(parsed.root, moduleName, false, moduleDir);
+			const FileScope scope(*this, parsed.filePath, parsed.source);
+			expandAliasTargets(parsed.root, moduleName, false, moduleName);
 		}
 		// What a file of the module uses is another module, complete before this one goes on
 		std::vector<RegisteredModuleFile>* const outer = std::exchange(mRegisteredModuleFiles, nullptr);
@@ -92,19 +97,6 @@ namespace Qd {
 		parsed.source = source;
 		parsed.filePath = filePath;
 		return parsed;
-	}
-
-	void SemanticValidator::collectModuleTypeAliases(
-			const IAstNode* root, const std::string& moduleName, bool mergeIntoMain) {
-		auto& aliases = mergeIntoMain ? mTypeAliases : mModuleTypeAliases[moduleName];
-		for (size_t i = 0; i < root->childCount(); i++) {
-			const IAstNode* child = root->child(i);
-			if (child && child->type() == IAstNode::Type::TYPE_ALIAS_DECLARATION) {
-				const auto* alias = static_cast<const AstNodeTypeAlias*>(child);
-				// The program's own alias of the name comes first
-				aliases.try_emplace(alias->name(), alias->targetType());
-			}
-		}
 	}
 
 	void SemanticValidator::loadModuleDefinitions(const std::string& moduleName, const std::string& currentPackage,
@@ -302,7 +294,7 @@ namespace Qd {
 			// Failed to parse - skip silently
 			return;
 		}
-		collectModuleTypeAliases(parsed.root, moduleName, mergeIntoMain);
+		collectModuleTypeAliases(parsed.root, moduleName, mergeIntoMain, filePath);
 		std::vector<ParsedModuleAst> files;
 		files.push_back(std::move(parsed));
 		collectParsedModules(moduleName, std::move(files), mergeIntoMain);
@@ -365,7 +357,12 @@ namespace Qd {
 
 		{
 			const FileScope scope(*this, filePath, source);
+			const std::string ownModule = mergeIntoMain ? "" : moduleName;
+			expandAliasTargets(moduleAstRoot, moduleName, mergeIntoMain, ownModule);
 			const ModuleAliasScope aliases(*this, moduleName, mergeIntoMain);
+			const std::unordered_set<std::string> imports = fileImports(moduleAstRoot);
+			AliasExpansion expansion{imports, ownModule, false};
+			expandAliases(moduleAstRoot, expansion);
 			registerModuleDefinitions(moduleName, moduleAstRoot, mergeIntoMain);
 		}
 		mRegisteredModuleFiles->push_back({moduleName, &cached->second, mergeIntoMain});

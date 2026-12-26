@@ -1,0 +1,18 @@
+// An alias's name may be taken by neither another alias, a struct nor a built-in type
+struct P {
+	x: i64
+}
+
+type A = i64
+type A = str
+type P = i64
+type bool = str
+type u8 = i64
+
+fn f(x:bool -- ) {
+	drop
+}
+
+fn main() {
+	1 f
+}

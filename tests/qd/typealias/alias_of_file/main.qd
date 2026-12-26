@@ -1,0 +1,12 @@
+// Test: the aliases of a directory's files, and of a file loaded by `use`, are the program's
+use "sub/kinds.qd"
+
+type A = B
+
+fn main() {
+	A { v = 1 } -> a
+	a up print nl
+	2 Kind <<k print nl
+	3 kinds::Kind <<k print nl
+	[2]Id len print nl
+}

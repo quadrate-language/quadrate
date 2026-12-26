@@ -1,0 +1,22 @@
+// A circular alias names no type. Each cycle is reported once, with its chain
+type A = B
+type B = C
+type C = A
+type Self = Self
+type Arr = []Arr
+type Fn = fn(Fn -- )
+type User = A
+
+struct S {
+	a: A
+	r: Arr
+}
+
+fn f(x:User y:Arr -- ) {
+	drop drop
+}
+
+fn main() {
+	A { v = 1 } drop
+	"s" [2]Arr f
+}

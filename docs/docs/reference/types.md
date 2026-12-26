@@ -111,10 +111,9 @@ type Transform = fn(i64 -- i64)
 type IntList = []i64
 ```
 
-An alias can be used where its underlying type is expected, and the other way round, for
-inputs and struct fields. Outputs are the exception for now: an array or function alias
-declared as an output is not matched by the value the body leaves (`expects type 'IntArray'
-but got '[]i64'`), so write array and function outputs with the type itself.
+An alias can be used wherever its underlying type is, and the other way round: in signatures,
+fields and globals, as a method's receiver, in `[3]Alias`, and to construct a struct. `pub type`
+exports one from a module, for others to write as `mod::Transform`.
 
 ### Type checking
 
