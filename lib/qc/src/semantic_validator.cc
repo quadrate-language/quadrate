@@ -480,6 +480,7 @@ namespace Qd {
 		// address could come back as a new one's and silently suppress its check.
 		mCheckedAnonFunctions.clear();
 		mCallSiteSignatures.clear();
+		mBareFallibleCalls.clear();
 
 		// Extract source directory and package name from filename
 		if (filename) {

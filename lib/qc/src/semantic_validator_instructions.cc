@@ -784,7 +784,11 @@ namespace Qd {
 					callInst->setCalleeFallible(true);
 					mCallSiteSignatures[node] = sig;
 					if (!abort && !propagate && reportErrors) {
+						mBareFallibleCalls[node] = "call"; // for a `when` or `unless` after it
 						IAstNode* nextNode = nextSiblingOf(node);
+						while (nextNode && nextNode->type() == IAstNode::Type::COMMENT) {
+							nextNode = nextSiblingOf(nextNode);
+						}
 						if (nextNode && nextNode->type() == IAstNode::Type::IF_STATEMENT) {
 							reportStatusTestedByIf(node, "call");
 						}

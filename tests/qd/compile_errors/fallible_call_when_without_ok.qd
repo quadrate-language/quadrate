@@ -1,0 +1,6 @@
+// Test: `when` on the status a bare `call` of a fallible function value leaves
+def h(z:i64 -- r:i64)! { "boom" 7 panic }
+
+fn main() {
+	0 &h call fn { 1 print } when drop
+}

@@ -133,6 +133,10 @@ namespace Qd {
 				std::string& fieldStructType, bool* unboundTypeParam = nullptr) const;
 		// The signature of the bare fallible call immediately before node->child(i), or nullptr.
 		void reportStatusTestedByIf(IAstNode* call, const std::string& name);
+		void checkStatusTestedByCombinator(const std::string& combinator, IAstNode* block, size_t index,
+				const std::unordered_map<std::string, StackValueType>& localVariables);
+		bool onlyPushesOneValue(
+				const IAstNode* node, const std::unordered_map<std::string, StackValueType>& localVariables) const;
 		void checkStackVariableDeclarations(class AstNodeFunctionDeclaration* func);
 		bool applyStackReach(IAstNode* site, IAstNode* block, const std::string& name, const FunctionSignature& sig,
 				const std::map<std::string, std::string>& bindings, std::vector<StackValueType>& typeStack,
@@ -874,6 +878,10 @@ namespace Qd {
 		// `call` has no name to look up, so this is where the `if`/`switch` after a bare one
 		// finds what the callee produces.
 		std::unordered_map<const IAstNode*, FunctionSignature> mCallSiteSignatures;
+
+		// The bare fallible calls seen so far and the name each is reported under: what a `when`
+		// or `unless` looks up to see whether its condition is such a call's status
+		std::unordered_map<const IAstNode*, std::string> mBareFallibleCalls;
 
 		// Anonymous functions whose body has been checked. The same one can be reached twice --
 		// a module's AST is validated once per importer -- and it is only worth one diagnostic.

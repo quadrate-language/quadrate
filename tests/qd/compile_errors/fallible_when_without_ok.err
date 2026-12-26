@@ -1,0 +1,2 @@
+'h' leaves a status that is 0 on success, so 'when' on it would run its function value when the call failed
+test the status first: 'h ok fn { ... } when'

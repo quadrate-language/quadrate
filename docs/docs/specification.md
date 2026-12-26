@@ -1981,7 +1981,9 @@ fn main() {
 An implementation MUST reject an `if` written immediately after a bare fallible call. The status
 is `0` on success, so such an `if` would take its first arm when the call failed — the opposite of
 what a reader expects, and of what the same code meant when the status was a success flag. The
-status is tested with `ok` or `fail` first.
+status is tested with `ok` or `fail` first. The same holds for `when` and `unless`: an
+implementation MUST reject one whose condition is the status of a bare fallible call, written as
+the call, a function value and then the combinator (`0 h fn { … } when`).
 
 **Match with switch:**
 

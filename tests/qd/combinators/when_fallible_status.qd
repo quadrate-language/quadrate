@@ -1,0 +1,18 @@
+// `when` and `unless` after a fallible call: on a status tested with `ok` or `fail`, or bound
+// first, and on the result of a call that leaves no status
+def h(z:i64 -- r:i64)! {
+	z 0 == if { "boom" 7 panic }
+	z
+}
+
+fn main() {
+	0 h ok fn { "ran" print } when print nl          // 0
+	5 h ok fn { "ran " print } when print nl         // ran 5
+	0 h fail fn { "failed " print } when print nl    // failed 0
+	0 h ok fn { "failed " print } unless print nl    // failed 0
+	0 h -> status drop
+	status fn { status print nl } when               // 7
+	1 h! fn { "aborts" print nl } when               // aborts
+	fn { 3 h drop drop "inner" print nl } -> q
+	1 q when                                         // inner
+}

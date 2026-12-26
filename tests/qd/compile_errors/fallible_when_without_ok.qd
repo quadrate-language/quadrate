@@ -1,0 +1,7 @@
+// Test: `when` on the status of a bare fallible call would run its function value on failure,
+// since the status is 0 on success. An error, as `if` in the same place is.
+def h(z:i64 -- r:i64)! { "boom" 7 panic }
+
+fn main() {
+	0 h fn { 1 print } when drop
+}

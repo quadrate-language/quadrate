@@ -1,0 +1,7 @@
+// Test: `unless` on the status of a bare fallible call, with the function value in a local
+def h(z:i64 -- r:i64)! { "boom" 7 panic }
+
+fn main() {
+	fn { 1 print } -> q
+	0 h q unless drop
+}

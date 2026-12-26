@@ -59,7 +59,8 @@ fn main() {
 ```
 
 An `if` straight after the call, without `ok` or `fail`, is a compile error: the status is 0 on
-success, so it would take its first arm when the call failed. You can also handle the error with
+success, so it would take its first arm when the call failed. So is `when` or `unless` with the
+bare status as its condition: write `ok fn { ... } when`. You can also handle the error with
 `switch` (below), use `!` to abort, or `?` to propagate.
 
 ## How it works
@@ -433,7 +434,7 @@ back to the error that actually failed.
    thing as one value you can keep, pass on, or wrap
 5. Use `!` to abort on error (`func!`)
 6. Use `?` to propagate errors to the caller (`func?`) — the enclosing function must be fallible
-7. An `if` straight after a bare call is a compile error, since the status is 0 on success
+7. An `if`, `when` or `unless` on the status of a bare call is a compile error, since the status is 0 on success
 
 ## What's next?
 

@@ -1,0 +1,3 @@
+'h' leaves a status that is 0 on success, so 'if' straight after it
+'call' leaves a status that is 0 on success, so 'if' straight after it
+'h' leaves a status that is 0 on success, so 'when' on it

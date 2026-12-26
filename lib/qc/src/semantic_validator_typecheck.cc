@@ -1865,8 +1865,12 @@ namespace Qd {
 			reportError(call, errorMsg.c_str());
 		}
 		if (sig.throws && !call->abortOnError() && !call->propagateOnError()) {
-			IAstNode* nextNode = (i + 1 < node->childCount()) ? node->child(i + 1) : nullptr;
-			if (nextNode && nextNode->type() == IAstNode::Type::IF_STATEMENT) {
+			mBareFallibleCalls[call] = name; // for a `when` or `unless` after it
+			size_t next = i + 1;
+			while (next < node->childCount() && node->child(next)->type() == IAstNode::Type::COMMENT) {
+				next++;
+			}
+			if (next < node->childCount() && node->child(next)->type() == IAstNode::Type::IF_STATEMENT) {
 				reportStatusTestedByIf(call, name);
 			}
 		}
@@ -1881,6 +1885,74 @@ namespace Qd {
 						  "' leaves a status that is 0 on success, so 'if' straight after it would take its "
 						  "first arm when the call failed";
 		std::string hint = "test the status first: '" + name + " ok if { ... }' or '" + name + " fail if { ... }'";
+		reportErrorWithHint(call, msg.c_str(), hint.c_str());
+	}
+
+	// Whether a node leaves one value and takes none, so that what was on top before it is
+	// right under that value after it
+	bool SemanticValidator::onlyPushesOneValue(
+			const IAstNode* node, const std::unordered_map<std::string, StackValueType>& localVariables) const {
+		std::string name;
+		switch (node->type()) {
+		case IAstNode::Type::ANONYMOUS_FUNCTION:
+		case IAstNode::Type::FUNCTION_POINTER_REFERENCE:
+			return true;
+		case IAstNode::Type::IDENTIFIER:
+			name = static_cast<const AstNodeIdentifier*>(node)->name();
+			if (localVariables.count(name)) {
+				return true;
+			}
+			break;
+		case IAstNode::Type::SCOPED_IDENTIFIER: {
+			const auto* scoped = static_cast<const AstNodeScopedIdentifier*>(node);
+			name = scoped->scope() + "::" + scoped->name();
+			break;
+		}
+		default:
+			return false;
+		}
+		if (mGlobalVarTypes.count(name)) {
+			return true;
+		}
+		auto it = mFunctionSignatures.find(name);
+		if (it == mFunctionSignatures.end()) {
+			return false;
+		}
+		const FunctionSignature& sig = it->second;
+		const bool bareFallible = mBareFallibleCalls.count(node) > 0; // leaves its status as well
+		return sig.consumes.empty() && sig.produces.size() == 1 && !bareFallible && sig.inputStackVariable.empty() &&
+			   sig.outputStackVariable.empty();
+	}
+
+	// `when` and `unless` read their condition as an `if` does, so one whose condition is the
+	// status of a bare fallible call -- the call, then the function value -- is the same mistake
+	void SemanticValidator::checkStatusTestedByCombinator(const std::string& combinator, IAstNode* block, size_t index,
+			const std::unordered_map<std::string, StackValueType>& localVariables) {
+		if ((combinator != "when" && combinator != "unless") || !block) {
+			return;
+		}
+		// The node before the one at `index`, which it moves there, passing over comments
+		auto previous = [&]() -> IAstNode* {
+			while (index > 0) {
+				IAstNode* before = block->child(--index);
+				if (before->type() != IAstNode::Type::COMMENT) {
+					return before;
+				}
+			}
+			return nullptr;
+		};
+		IAstNode* functionValue = previous();
+		IAstNode* call = previous();
+		auto it = mBareFallibleCalls.find(call);
+		if (it == mBareFallibleCalls.end() || !onlyPushesOneValue(functionValue, localVariables)) {
+			return;
+		}
+		const std::string& name = it->second;
+		std::string msg = "'" + name + "' leaves a status that is 0 on success, so '" + combinator +
+						  "' on it would run its function value when the call " +
+						  (combinator == "when" ? "failed" : "succeeded");
+		std::string hint = "test the status first: '" + name + " ok fn { ... } " + combinator + "' or '" + name +
+						   " fail fn { ... } " + combinator + "'";
 		reportErrorWithHint(call, msg.c_str(), hint.c_str());
 	}
 

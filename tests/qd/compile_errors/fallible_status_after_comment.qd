@@ -1,0 +1,12 @@
+// Test: a comment after a bare fallible call does not hide the `if` or `when` on its status
+def h(z:i64 -- r:i64)! { "boom" 7 panic }
+
+fn main() {
+	0 h // may fail
+	if { 1 print } drop
+	0 &h call // may fail
+	if { 1 print } drop
+	0 h // may fail
+	fn { 1 print } // on failure
+	when drop
+}

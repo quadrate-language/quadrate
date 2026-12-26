@@ -105,6 +105,7 @@ namespace Qd {
 		while (structTypeStack.size() < typeStack.size()) {
 			structTypeStack.insert(structTypeStack.begin(), "");
 		}
+		checkStatusTestedByCombinator(name, block, index, localVariables);
 
 		// The function values, bottom first. Those written in place are the nodes right before
 		// this one, the last function value first.

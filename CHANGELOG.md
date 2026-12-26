@@ -199,6 +199,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`when` or `unless` on the status of a bare fallible call is a compile error**, as `if` is: `0 h fn { 1 print } when` compiled, and ran the function value when `h` failed, since the status is 0 on success. Test it first: `0 h ok fn { … } when`.
 - **Recursion deeper than 256 calls emptied the call stack**, so a fatal error after it returned printed a stack trace without `main` and the other callers. Calls past the 256 recorded are now counted, and a trace taken that deep says how many it leaves out.
 - **A compiled fallible function that handled an inner failure and succeeded was reported as failed**: its results were replaced with zeros and its status was the inner call's code. A function now fails only by its own `panic` or `?`. A fallible call in a `defer` no longer hides, or replaces the code of, the failure of the function it runs in.
 - **Sorting a large descending array took quadratic time and could overflow the stack**, `sort::by` included: 20,000 elements took 6 s, and crashed at `-O0`. `sort::by` turns to heapsort when its partitions stop shrinking.
