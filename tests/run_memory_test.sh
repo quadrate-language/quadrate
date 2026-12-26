@@ -574,6 +574,29 @@ fn main(--) {
 	acc print nl
 }' 200000 4096
 
+# Sorting moves references about in the array, and unique copies one over another
+check_flat "sort_references" 'use sort
+struct P { name:str n:i64 }
+def order(a:P b:P -- r:i64) { a <<n b <<n - }
+fn main(--) {
+	0 -> acc
+	0 @N@ 1 for i {
+		i cast<str> -> digits
+		[digits "b" "b" "xyz"] -> names
+		names sort::desc
+		names sort::reverse
+		names sort::unique acc + -> acc
+		names names sort::largest sort::search acc + -> acc
+		P { name = digits n = 3 } -> p
+		[]P p append p append P { name = digits n = 1 } append P { name = "x" n = 2 } append -> people
+		people sort::unique acc + -> acc
+		people &order sort::by
+		people sort::reverse
+		people p &order sort::lower_bound_by acc + -> acc
+	}
+	acc print nl
+}' 100000 4096
+
 echo ""
 echo "Memory tests: $PASSED passed, $FAILED failed"
 [[ $FAILED -eq 0 ]]

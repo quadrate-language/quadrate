@@ -657,6 +657,7 @@ namespace Qd {
 			AstNodeImport* import = static_cast<AstNodeImport*>(node);
 			const std::string& library = import->library();
 			const std::string& importNamespace = import->namespaceName();
+			mModuleLibraries[moduleName].insert(library);
 
 			for (const auto& func : import->functions()) {
 				if (func->isPublic) {

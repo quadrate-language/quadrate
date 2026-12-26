@@ -38,6 +38,7 @@ static bool isStdlibImport(const std::string& library) {
 			"libnet.a",
 			"libos.a",
 			"libsignal.a",
+			"libsort.a",
 			"libstrings.a",
 			"libstrconv.a",
 			"libtime.a",

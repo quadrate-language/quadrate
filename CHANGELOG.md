@@ -81,6 +81,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Breaking: `sort` is generic, and its functions of one element type are gone (R69).** `asc`, `desc`, `is_sorted`, `search`, `smallest` and `largest` take an array of `i64`, `f64`, `d128` or `str`; `by`, `is_sorted_by`, `lower_bound_by`, `reverse` and `unique` take any array, structs included. `quadfmt --migrate` renames the calls:
+
+  | Old | New |
+  |-----|-----|
+  | `sort::ints`, `sort::floats`, `sort::strings` | `sort::asc` |
+  | `sort::ints_desc`, `sort::floats_desc`, `sort::strings_desc` | `sort::desc` |
+  | `sort::is_sorted_floats` | `sort::is_sorted` |
+  | `sort::min`, `sort::max` | `sort::smallest`, `sort::largest` |
+
+  An array whose elements have no natural order, such as structs, is a compile error for the first group: `'P' has no natural order`, naming the function that takes a comparator. A NaN sorts after every number and ties with any other NaN. The natural-order functions are native code now: 1,000,000 random `i64`s sort in 0.13 s where they took 2.9, and `f64`s in 0.14 s where they took 4.0, at `-O2`.
 - **A small generic function no longer costs its callers their native version when it is not declared `inline`.** A generic body runs on tagged stack values, so a function that called one ran on the stack throughout. A generic `fn` that meets the rules for splicing an `inline fn` is now spliced without the keyword too, if its copy is at most 40 AST nodes and only where that leaves the caller native (or `main` integers alone); everywhere else it stays a call. A loop over `bigger<T>` in a function, 10 million rounds, went from 0.40 s to 0.03 s for `i64` and 0.77 s to 0.03 s for `f64` at `-O0`, and from 0.25 s and 0.59 s to at most 0.01 s at `-O2`, as with `inline`. Functions that are not generic are not spliced without the keyword, and what `inline` does is unchanged. As with any native function, a caller that became native is no longer listed in a stack trace.
 - **`ct::Vec`'s `data` field is a `*mem::Slots`, not a `ptr`.** Code that read the buffer through `<<data` reads `<<data <<base`.
 - **Breaking: a method cannot take the name of a builtin that callers rely on.** `fn (a:A) drop( -- )` is a compile error at the declaration, in a program or an imported module, and so is `dup`, `print`, `free`, `clone` and every other builtin but those that mean nothing on a struct: `len`, `neg`, `nth`, `set`, `append`, `all`, `any`, `each`, `filter`, `find`, `fold`, `index`, `map` and `scan`. Even those are refused when the number of inputs would put the receiver where a struct may already be, as in a method `append` with no inputs, which `arr elem append` would have run (R51).
@@ -189,6 +199,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Sorting a large descending array took quadratic time and could overflow the stack**, `sort::by` included: 20,000 elements took 6 s, and crashed at `-O0`. `sort::by` turns to heapsort when its partitions stop shrinking.
 - **`!` and `?` on something that cannot fail are compile errors.** `A 9 nth?`, `10 2 /!`, `[1] len?`, and the same on a local, a constant, a global or a struct being built, compiled and the suffix did nothing: `nth?` read as if it propagated, and aborted. It is now `Cannot use '?' operator on 'nth': it is not fallible`, as for a function. On a `call` of an untyped `ptr` the suffix is an error too, since what is called is not known.
 - **`strings::split` returns `ErrInvalidArg` for an empty delimiter instead of aborting**, so the caller's `switch` or `ok` sees it.
 - **The interpreter ran fallible functions wrongly.** `panic` did not leave the function, `!` and `?` were ignored, a bare call left no status, and `err` was always empty. They now follow the specification; a failed `!` ends the evaluation with the message. `panic` or `?` outside a fallible function, `!` or `?` on something that cannot fail, and an `if` straight after a bare fallible call are refused.

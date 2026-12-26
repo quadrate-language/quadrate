@@ -259,7 +259,40 @@ namespace Qd {
 				ok = false;
 			}
 		}
-		return ok;
+		return ok && checkNaturalOrder(site, displayName, bindings);
+	}
+
+	// `sort::asc` and the others that go by the natural order of an array's elements take a `[]T`,
+	// and a signature cannot say that T must have one. At run time it is a fatal error, so it is
+	// caught here where T is known. A T that is the caller's own type parameter is not.
+	bool SemanticValidator::checkNaturalOrder(
+			const IAstNode* site, const std::string& name, const std::map<std::string, std::string>& bindings) {
+		static const std::unordered_map<std::string, const char*> alternatives = {{"sort::asc", "sort::by"},
+				{"sort::desc", "sort::by"}, {"sort::is_sorted", "sort::is_sorted_by"},
+				{"sort::search", "sort::lower_bound_by"}, {"sort::smallest", "sort::by"},
+				{"sort::largest", "sort::by"}};
+		const auto alternative = alternatives.find(name);
+		const auto bound = bindings.find("T");
+		if (alternative == alternatives.end() || bound == bindings.end()) {
+			return true;
+		}
+		// The standard library's `sort`, not a module of the program's own by that name
+		const auto libraries = mModuleLibraries.find("sort");
+		if (libraries == mModuleLibraries.end() || libraries->second.count("libsort.a") == 0) {
+			return true;
+		}
+		const std::string type = resolveTypeAliasChain(bound->second);
+		const bool unordered = type == "ptr" || type.compare(0, 1, "*") == 0 || type.compare(0, 2, "[]") == 0 ||
+							   type.compare(0, 3, "fn(") == 0 || findStructDeclaration(typeBaseName(type)) != nullptr;
+		if (!unordered) {
+			return true;
+		}
+		const std::string message =
+				"Type error in function '" + name + "': '" + bound->second + "' has no natural order";
+		const std::string hint = std::string("use '") + alternative->second + "' with a comparator, 'fn(" +
+								 bound->second + " " + bound->second + " -- i64)'";
+		reportErrorWithHint(site, message.c_str(), hint.c_str());
+		return false;
 	}
 
 	// The declaration of the struct called `base`, of this file or of a module; null when there

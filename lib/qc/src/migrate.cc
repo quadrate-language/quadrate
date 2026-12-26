@@ -2,7 +2,8 @@
 // `stack fn` left them on the stack, for the language where `fn` leaves them and `def` binds
 // them. A function or lambda that reads its inputs by name becomes `def`; `stack fn` becomes `fn`. Renamed
 // builtins get their new names -- `printv` is `dump` -- and the operators' old word forms
-// their symbols, `add` `+` and `shl` `bits::shl`. `strings::len` is the builtin `len`.
+// their symbols, `add` `+` and `shl` `bits::shl`. `strings::len` is the builtin `len`, and
+// `sort::ints` is `sort::asc`.
 //
 // This cannot use the parser: the old code is exactly what the parser no longer reads. It scans
 // tokens instead, which is enough, because the rewrite only needs to know where a `fn` starts a
@@ -130,6 +131,14 @@ namespace Qd {
 			return words;
 		}
 
+		// The sort module's functions of one element type, and the generic one written instead
+		const std::unordered_map<std::string, std::string>& renamedSorts() {
+			static const std::unordered_map<std::string, std::string> words = {{"ints", "asc"}, {"floats", "asc"},
+					{"strings", "asc"}, {"ints_desc", "desc"}, {"floats_desc", "desc"}, {"strings_desc", "desc"},
+					{"is_sorted_floats", "is_sorted"}, {"min", "smallest"}, {"max", "largest"}};
+			return words;
+		}
+
 		// Names the file binds -- `-> x`, and `x:` in a parameter list or a struct -- which mean
 		// the binding, not the builtin of that name
 		std::set<std::string> boundNames(const std::vector<Token>& t) {
@@ -215,6 +224,14 @@ namespace Qd {
 				edits.push_back({t[k].start, t[k + 3].end, "len"});
 				k += 3;
 				continue;
+			}
+			if (is(t, k, "sort") && is(t, k + 1, ":") && is(t, k + 2, ":") && k + 3 < t.size()) {
+				const auto renamed = renamedSorts().find(t[k + 3].text);
+				if (renamed != renamedSorts().end()) {
+					edits.push_back({t[k + 3].start, t[k + 3].end, renamed->second});
+					k += 3;
+					continue;
+				}
 			}
 			// Renamed builtins, and the operators' old word forms
 			if (t[k].kind == Token::Kind::Identifier) {

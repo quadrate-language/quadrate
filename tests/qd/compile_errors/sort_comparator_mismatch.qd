@@ -1,0 +1,10 @@
+// Test: a comparator of another type than the array's elements.
+use sort
+
+def order(a:str b:str -- r:i64) {
+	a len b len -
+}
+
+fn main() {
+	[2 1] &order sort::by
+}

@@ -1,0 +1,2 @@
+'P' has no natural order
+use 'sort::by' with a comparator

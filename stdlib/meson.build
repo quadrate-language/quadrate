@@ -25,3 +25,7 @@ foreach module : ['decimal', 'fmt', 'io', 'math', 'mem', 'net', 'os', 'signal', 
 		subdir(module)
 	endif
 endforeach
+
+# Not in the option: it depends on nothing but the runtime, and a build directory keeps the option's
+# value from when it was set up, so one from before sort had a library would go on without it.
+subdir('sort')

@@ -8,27 +8,49 @@
 
 <!-- doccheck: page-setup [5 2 8 1] -> Arr -->
 
-<!-- doccheck: page-setup [5.0 2.0 8.0 1.0] -> Farr -->
-
-<!-- doccheck: page-setup ["b" "a" "c" "d"] -> Strs -->
-
 Sorting algorithms for arrays.
-Every entry point takes a `[]T` -- `[]i64`, `[]f64` or `[]str` -- and nothing takes a count
-beside it: the array carries its length, and saying it twice is a chance to say it wrong.
-The sorts reorder in place; `min`, `max`, `search` and the `is_sorted` pair only read.
+Every function takes a `[]T` and no count beside it, since the array carries its length. The
+sorts, `reverse` and `unique` work in place; the rest only read.
+
+`asc`, `desc`, `is_sorted`, `search`, `smallest` and `largest` use the natural order, which
+`i64`, `f64`, `d128` and `str` have: numbers by value, strings by their bytes, as
+`strings::compare` does. A NaN comes after every number, infinity included, and ties with any
+other NaN: `asc` puts it last, `desc` first, and `search` and `unique` find it equal to itself,
+unlike `==`.
+
+Other elements, such as structs, have no natural order, and sorting them that way is an error.
+The functions ending in `by` take a comparator and work for any type.
 
 ## Functions
 
-### `fn` by
+### `fn` asc
 
-Sort an array of i64 by a comparator (quicksort). The comparator returns a negative value if `a` sorts before `b`, zero if they tie, and a positive value if `a` sorts after `b` -- the same convention as C's `qsort`. Sorting by a key, by several fields, or in descending order are all just comparators. Not stable.
+Sort an array in ascending order.
 
-**Signature:** `(arr:[]i64 cmp:fn(i64 i64 -- i64) -- )`
+**Signature:** `(arr:[]T -- )`
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `arr` | `[]i64` | Array of i64 values |
-| `cmp` | `fn(i64 i64 -- i64)` | Comparator (a b -- ordering) |
+| `arr` | `[]T` | Array of i64, f64, d128 or str |
+
+**Example:**
+
+```qd
+Arr sort::asc
+```
+
+---
+
+### `fn` by
+
+Sort an array by a comparator. The comparator returns a negative value if `a` sorts before `b`, zero if they tie, and a positive value if `a` sorts after `b` -- the same convention as C's `qsort`. Sorting structs, or by a key, by several fields, or in descending order are all just comparators. Not stable.
+
+**Signature:** `(arr:[]T cmp:fn(T T -- i64) -- )`
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `arr` | `[]T` | Array of any element type |
+| `cmp` | `fn(T T -- i64)` | Comparator (a b -- ordering) |
 
 **Example:**
 
@@ -38,87 +60,33 @@ Arr &by_length sort::by
 
 ---
 
-### `fn` floats
+### `fn` desc
 
-Sort an array of f64 in ascending order (quicksort).
+Sort an array in descending order.
 
-**Signature:** `(arr:[]f64 -- )`
+**Signature:** `(arr:[]T -- )`
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `arr` | `[]f64` | Array of f64 values |
+| `arr` | `[]T` | Array of i64, f64, d128 or str |
 
 **Example:**
 
 ```qd
-Farr sort::floats
-```
-
----
-
-### `fn` floats_desc
-
-Sort an array of f64 in descending order (quicksort).
-
-**Signature:** `(arr:[]f64 -- )`
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `arr` | `[]f64` | Array of f64 values |
-
-**Example:**
-
-```qd
-Farr sort::floats_desc
-```
-
----
-
-### `fn` ints
-
-Sort an array of i64 in ascending order (quicksort).
-
-**Signature:** `(arr:[]i64 -- )`
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `arr` | `[]i64` | Array of i64 values |
-
-**Example:**
-
-```qd
-Arr sort::ints
-```
-
----
-
-### `fn` ints_desc
-
-Sort an array of i64 in descending order (quicksort).
-
-**Signature:** `(arr:[]i64 -- )`
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `arr` | `[]i64` | Array of i64 values |
-
-**Example:**
-
-```qd
-Arr sort::ints_desc
+Arr sort::desc
 ```
 
 ---
 
 ### `fn` is_sorted
 
-Check if array of i64 is sorted in ascending order.
+Whether an array is sorted in ascending order.
 
-**Signature:** `(arr:[]i64 -- sorted:i64)`
+**Signature:** `(arr:[]T -- sorted:i64)`
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `arr` | `[]i64` | Array of i64 values |
+| `arr` | `[]T` | Array of i64, f64, d128 or str |
 
 | Output | Type | Description |
 |--------|------|-------------|
@@ -134,14 +102,14 @@ Arr sort::is_sorted  // Result
 
 ### `fn` is_sorted_by
 
-Whether an array of i64 is sorted according to a comparator.
+Whether an array is sorted according to a comparator.
 
-**Signature:** `(arr:[]i64 cmp:fn(i64 i64 -- i64) -- sorted:i64)`
+**Signature:** `(arr:[]T cmp:fn(T T -- i64) -- sorted:i64)`
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `arr` | `[]i64` | Array of i64 values |
-| `cmp` | `fn(i64 i64 -- i64)` | Comparator (a b -- ordering) |
+| `arr` | `[]T` | Array of any element type |
+| `cmp` | `fn(T T -- i64)` | Comparator (a b -- ordering) |
 
 | Output | Type | Description |
 |--------|------|-------------|
@@ -155,39 +123,39 @@ Arr &by_length sort::is_sorted_by print nl
 
 ---
 
-### `fn` is_sorted_floats
+### `fn` largest
 
-Check if array of f64 is sorted in ascending order.
+Find the largest element of an array.
 
-**Signature:** `(arr:[]f64 -- sorted:i64)`
+**Signature:** `(arr:[]T -- elem:T)`
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `arr` | `[]f64` | Array of f64 values |
+| `arr` | `[]T` | Array of i64, f64, d128 or str (must not be empty) |
 
 | Output | Type | Description |
 |--------|------|-------------|
-| `sorted` | `i64` | 1 if sorted, 0 otherwise |
+| `elem` | `T` | Largest element |
 
 **Example:**
 
 ```qd
-Farr sort::is_sorted_floats  // Result
+Arr sort::largest  // Val
 ```
 
 ---
 
 ### `fn` lower_bound_by
 
-Find the index of the first element not ordered before `needle` (binary search lower bound). The array must already be sorted by the same comparator. Returns `count` when every element sorts before `needle`.
+Find the index of the first element not ordered before `needle` (binary search lower bound). The array must already be sorted by the same comparator. Returns the array's length when every element sorts before `needle`.
 
-**Signature:** `(arr:[]i64 needle:i64 cmp:fn(i64 i64 -- i64) -- idx:i64)`
+**Signature:** `(arr:[]T needle:T cmp:fn(T T -- i64) -- idx:i64)`
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `arr` | `[]i64` | Array of i64 values, sorted by `cmp` |
-| `needle` | `i64` | Value to locate |
-| `cmp` | `fn(i64 i64 -- i64)` | Comparator (a b -- ordering) |
+| `arr` | `[]T` | Array of any element type, sorted by `cmp` |
+| `needle` | `T` | Value to locate |
+| `cmp` | `fn(T T -- i64)` | Comparator (a b -- ordering) |
 
 | Output | Type | Description |
 |--------|------|-------------|
@@ -201,59 +169,15 @@ Arr 42 &ascending sort::lower_bound_by print nl
 
 ---
 
-### `fn` max
-
-Find maximum value in array.
-
-**Signature:** `(arr:[]i64 -- maxval:i64)`
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `arr` | `[]i64` | Array of i64 values (must not be empty) |
-
-| Output | Type | Description |
-|--------|------|-------------|
-| `maxval` | `i64` | Maximum value |
-
-**Example:**
-
-```qd
-Arr sort::max  // Val
-```
-
----
-
-### `fn` min
-
-Find minimum value in array.
-
-**Signature:** `(arr:[]i64 -- minval:i64)`
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `arr` | `[]i64` | Array of i64 values (must not be empty) |
-
-| Output | Type | Description |
-|--------|------|-------------|
-| `minval` | `i64` | Minimum value |
-
-**Example:**
-
-```qd
-Arr sort::min  // Val
-```
-
----
-
 ### `fn` reverse
 
 Reverse an array in place.
 
-**Signature:** `(arr:[]i64 -- )`
+**Signature:** `(arr:[]T -- )`
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `arr` | `[]i64` | Array of i64 values |
+| `arr` | `[]T` | Array of any element type |
 
 **Example:**
 
@@ -265,14 +189,14 @@ Arr sort::reverse
 
 ### `fn` search
 
-Binary search for value in sorted array.
+Binary search for a value in an array sorted in ascending order.
 
-**Signature:** `(arr:[]i64 needle:i64 -- idx:i64)`
+**Signature:** `(arr:[]T needle:T -- idx:i64)`
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `arr` | `[]i64` | Sorted array of i64 values |
-| `needle` | `i64` | Value to find |
+| `arr` | `[]T` | Sorted array of i64, f64, d128 or str |
+| `needle` | `T` | Value to find |
 
 | Output | Type | Description |
 |--------|------|-------------|
@@ -286,51 +210,37 @@ Arr 42 sort::search  // Idx
 
 ---
 
-### `fn` strings
+### `fn` smallest
 
-Sort an array of strings in ascending alphabetical order.
+Find the smallest element of an array.
 
-**Signature:** `(arr:[]str -- )`
+**Signature:** `(arr:[]T -- elem:T)`
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `arr` | `[]str` | Array of strings |
+| `arr` | `[]T` | Array of i64, f64, d128 or str (must not be empty) |
+
+| Output | Type | Description |
+|--------|------|-------------|
+| `elem` | `T` | Smallest element |
 
 **Example:**
 
 ```qd
-Strs sort::strings
-```
-
----
-
-### `fn` strings_desc
-
-Sort an array of strings in descending alphabetical order.
-
-**Signature:** `(arr:[]str -- )`
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `arr` | `[]str` | Array of strings |
-
-**Example:**
-
-```qd
-Strs sort::strings_desc
+Arr sort::smallest  // Val
 ```
 
 ---
 
 ### `fn` unique
 
-Remove adjacent duplicate i64 values in-place (array must be sorted).
+Move the distinct elements of a sorted array to its front. Of adjacent equal elements the first is kept. The array keeps its length, and what it holds from `new_count` on is of no use. Structs are equal when they are the same struct, as for `==`.
 
-**Signature:** `(arr:[]i64 -- new_count:i64)`
+**Signature:** `(arr:[]T -- new_count:i64)`
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `arr` | `[]i64` | Sorted array of i64 values |
+| `arr` | `[]T` | Sorted array of any element type |
 
 | Output | Type | Description |
 |--------|------|-------------|

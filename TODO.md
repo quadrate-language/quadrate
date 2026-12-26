@@ -109,7 +109,7 @@ through them.
       the escape gap needs closing either way.
 
 - [ ] **R65 -- four mutation conventions, one per container operation.** `>>field` returns the
-      receiver; `append` returns the array; `set` returns nothing; `sort::ints` mutates in place
+      receiver; `append` returns the array; `set` returns nothing; `sort::asc` mutates in place
       and returns nothing; `Vec::push!` writes through the receiver and returns it. Every one
       needs a different call-site shape, and none of the differences carries meaning.
 
@@ -141,13 +141,6 @@ enough to be inlined here.
 - [ ] **R68 -- "length" is spelled two ways.** Builtin `len` for arrays and strings, and a
       `length` method on `Vec`, `Map` and the other `ct` containers. Related to the array item
       above, which is the same seam from the other side.
-
-- [ ] **R69 -- `sort` is monomorphic in a language that has generics.** `ints`, `ints_desc`,
-      `floats`, `floats_desc`, `strings`, `strings_desc`, `is_sorted`, `is_sorted_floats`, and
-      `by`/`is_sorted_by`/`lower_bound_by` all fixed to `[]i64` -- while the builtin
-      combinators (`map`, `filter`, `fold`, `any`, `all`, `find`) take an array of any type.
-      Also `sort::strings` reads as the `strings` module and `sort::min`/`max` shadow the reading
-      of `math::min`/`max`.
 
 - [ ] **R70 -- generic methods use their type parameter before declaring it.**
 

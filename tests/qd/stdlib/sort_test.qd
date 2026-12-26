@@ -1,14 +1,15 @@
 // sort test
+use math
 use strings
 use sort
 use testing
 
-// --- sort::ints ---
+// --- sort::asc ---
 
-test "sort::ints ascending" {
+test "sort::asc ascending" {
 	[5 2 8 1 9] -> arr
 
-	arr sort::ints
+	arr sort::asc
 
 	arr 0 nth 1 testing::assert_eq
 	arr 1 nth 2 testing::assert_eq
@@ -19,10 +20,10 @@ test "sort::ints ascending" {
 	arr free
 }
 
-test "sort::ints already sorted" {
+test "sort::asc already sorted" {
 	[1 2 3] -> arr
 
-	arr sort::ints
+	arr sort::asc
 
 	arr 0 nth 1 testing::assert_eq
 	arr 1 nth 2 testing::assert_eq
@@ -31,10 +32,10 @@ test "sort::ints already sorted" {
 	arr free
 }
 
-test "sort::ints reverse sorted" {
+test "sort::asc reverse sorted" {
 	[4 3 2 1] -> arr
 
-	arr sort::ints
+	arr sort::asc
 
 	arr 0 nth 1 testing::assert_eq
 	arr 1 nth 2 testing::assert_eq
@@ -44,20 +45,20 @@ test "sort::ints reverse sorted" {
 	arr free
 }
 
-test "sort::ints single element" {
+test "sort::asc single element" {
 	[42] -> arr
 
-	arr sort::ints
+	arr sort::asc
 
 	arr 0 nth 42 testing::assert_eq
 
 	arr free
 }
 
-test "sort::ints with duplicates" {
+test "sort::asc with duplicates" {
 	[3 1 3 2 1] -> arr
 
-	arr sort::ints
+	arr sort::asc
 
 	arr 0 nth 1 testing::assert_eq
 	arr 1 nth 1 testing::assert_eq
@@ -68,10 +69,10 @@ test "sort::ints with duplicates" {
 	arr free
 }
 
-test "sort::ints with negatives" {
+test "sort::asc with negatives" {
 	[-5 3 -1 0] -> arr
 
-	arr sort::ints
+	arr sort::asc
 
 	arr 0 nth -5 testing::assert_eq
 	arr 1 nth -1 testing::assert_eq
@@ -81,10 +82,10 @@ test "sort::ints with negatives" {
 	arr free
 }
 
-test "sort::ints all same value" {
+test "sort::asc all same value" {
 	[7 7 7] -> arr
 
-	arr sort::ints
+	arr sort::asc
 
 	arr 0 nth 7 testing::assert_eq
 	arr 1 nth 7 testing::assert_eq
@@ -93,12 +94,12 @@ test "sort::ints all same value" {
 	arr free
 }
 
-// --- sort::ints_desc ---
+// --- sort::desc ---
 
-test "sort::ints_desc descending" {
+test "sort::desc descending" {
 	[5 2 8 1 9] -> arr
 
-	arr sort::ints_desc
+	arr sort::desc
 
 	arr 0 nth 9 testing::assert_eq
 	arr 1 nth 8 testing::assert_eq
@@ -109,10 +110,10 @@ test "sort::ints_desc descending" {
 	arr free
 }
 
-test "sort::ints_desc with negatives" {
+test "sort::desc with negatives" {
 	[-5 3 -1 0] -> arr
 
-	arr sort::ints_desc
+	arr sort::desc
 
 	arr 0 nth 3 testing::assert_eq
 	arr 1 nth 0 testing::assert_eq
@@ -122,62 +123,62 @@ test "sort::ints_desc with negatives" {
 	arr free
 }
 
-// --- sort::min ---
+// --- sort::smallest ---
 
-test "sort::min" {
+test "sort::smallest" {
 	[5 2 8] -> arr
 
-	arr sort::min 2 testing::assert_eq
+	arr sort::smallest 2 testing::assert_eq
 
 	arr free
 }
 
-test "sort::min with negatives" {
+test "sort::smallest with negatives" {
 	[3 -10 5 -2] -> arr
 
-	arr sort::min -10 testing::assert_eq
+	arr sort::smallest -10 testing::assert_eq
 
 	arr free
 }
 
-test "sort::min single element" {
+test "sort::smallest single element" {
 	[42] -> arr
 
-	arr sort::min 42 testing::assert_eq
+	arr sort::smallest 42 testing::assert_eq
 
 	arr free
 }
 
-test "sort::min first element is min" {
+test "sort::smallest first element is min" {
 	[1 5 3] -> arr
 
-	arr sort::min 1 testing::assert_eq
+	arr sort::smallest 1 testing::assert_eq
 
 	arr free
 }
 
-test "sort::min last element is min" {
+test "sort::smallest last element is min" {
 	[5 3 1] -> arr
 
-	arr sort::min 1 testing::assert_eq
+	arr sort::smallest 1 testing::assert_eq
 
 	arr free
 }
 
-// --- sort::max ---
+// --- sort::largest ---
 
-test "sort::max" {
+test "sort::largest" {
 	[5 2 8] -> arr
 
-	arr sort::max 8 testing::assert_eq
+	arr sort::largest 8 testing::assert_eq
 
 	arr free
 }
 
-test "sort::max with negatives" {
+test "sort::largest with negatives" {
 	[-5 -2 -8] -> arr
 
-	arr sort::max -2 testing::assert_eq
+	arr sort::largest -2 testing::assert_eq
 
 	arr free
 }
@@ -258,7 +259,7 @@ test "sort::is_sorted after sort" {
 	[9 1 5 3] -> arr
 
 	arr sort::is_sorted testing::assert_false
-	arr sort::ints
+	arr sort::asc
 	arr sort::is_sorted testing::assert_true
 
 	arr free
@@ -314,14 +315,12 @@ test "sort::reverse twice restores original" {
 	arr free
 }
 
-// --- sort::strings ---
-
 // --- sort + reverse combo ---
 
-test "sort::ints then reverse gives descending" {
+test "sort::asc then reverse gives descending" {
 	[3 1 4 2] -> arr
 
-	arr sort::ints
+	arr sort::asc
 	arr sort::reverse
 
 	arr 0 nth 4 testing::assert_eq
@@ -337,7 +336,7 @@ test "sort::ints then reverse gives descending" {
 test "sort then search" {
 	[50 10 30 40 20] -> arr
 
-	arr sort::ints
+	arr sort::asc
 	arr 30 sort::search 2 testing::assert_eq
 	arr 10 sort::search 0 testing::assert_eq
 	arr 50 sort::search 4 testing::assert_eq
@@ -346,22 +345,22 @@ test "sort then search" {
 	arr free
 }
 
-test "sort::strings sorts a string array" {
+test "sort::asc sorts a string array" {
 	"c,a,b" "," strings::split! -> arr
-	arr sort::strings
+	arr sort::asc
 	arr 0 nth "a" testing::assert_eq
 	arr 1 nth "b" testing::assert_eq
 	arr 2 nth "c" testing::assert_eq
 }
 
-test "sort::strings_desc sorts a string array" {
+test "sort::desc sorts a string array" {
 	"a,c,b" "," strings::split! -> arr
-	arr sort::strings_desc
+	arr sort::desc
 	arr 0 nth "c" testing::assert_eq
 	arr 2 nth "a" testing::assert_eq
 }
 
-test "sort::strings and strings_desc order a large array with duplicates" {
+test "sort::asc and desc order a large array with duplicates" {
 	20000 -> n
 	[n]str -> arr
 	0 n 1 for it {
@@ -369,7 +368,7 @@ test "sort::strings and strings_desc order a large array with duplicates" {
 		arr i i 7919 * 15000 % cast<str> set
 	}
 
-	arr sort::strings
+	arr sort::asc
 	0 -> misplaced
 	1 n 1 for it {
 		it -> i
@@ -377,7 +376,7 @@ test "sort::strings and strings_desc order a large array with duplicates" {
 	}
 	misplaced 0 testing::assert_eq
 
-	arr sort::strings_desc
+	arr sort::desc
 	1 n 1 for it {
 		it -> i
 		arr i 1 - nth arr i nth strings::compare 0 < if { misplaced 1 + -> misplaced }
@@ -385,18 +384,18 @@ test "sort::strings and strings_desc order a large array with duplicates" {
 	misplaced 0 testing::assert_eq
 }
 
-test "sort::strings handles empty and unset elements" {
+test "sort::asc of str handles empty and unset elements" {
 	[]str -> none
-	none sort::strings
-	none sort::strings_desc
+	none sort::asc
+	none sort::desc
 	none len 0 testing::assert_eq
 
 	[3]str -> arr
 	arr 0 "b" set
-	arr sort::strings
+	arr sort::asc
 	arr 0 nth "" testing::assert_eq
 	arr 2 nth "b" testing::assert_eq
-	arr sort::strings_desc
+	arr sort::desc
 	arr 0 nth "b" testing::assert_eq
 }
 
@@ -473,7 +472,7 @@ test "sort::lower_bound_by locates the insertion point" {
 	arr free
 }
 
-test "sort::ints sorts reverse-sorted input of every length" {
+test "sort::asc sorts reverse-sorted input of every length" {
 	// The partition bounded its left scan by j rather than by hi. The scan could then stop on
 	// an element that still sorted before the pivot, and the pivot swap that follows put the
 	// pivot to the left of it. Reverse-sorted input of even length 18 or more came back
@@ -484,7 +483,7 @@ test "sort::ints sorts reverse-sorted input of every length" {
 		0 n 1 for i {
 			arr i n i - set
 		}
-		arr sort::ints
+		arr sort::asc
 		arr sort::is_sorted 0 == if {
 			failures 1 + -> failures
 		}
@@ -493,15 +492,15 @@ test "sort::ints sorts reverse-sorted input of every length" {
 	failures 0 testing::assert_eq
 }
 
-test "sort::floats sorts reverse-sorted input of every length" {
+test "sort::asc of f64 sorts reverse-sorted input of every length" {
 	0 -> failures
 	2 61 1 for n {
 		[n]f64 -> arr
 		0 n 1 for i {
 			arr i n i - cast<f64> set
 		}
-		arr sort::floats
-		arr sort::is_sorted_floats 0 == if {
+		arr sort::asc
+		arr sort::is_sorted 0 == if {
 			failures 1 + -> failures
 		}
 		arr free
@@ -523,4 +522,265 @@ test "sort::by sorts reverse-sorted input of every length" {
 		arr free
 	}
 	failures 0 testing::assert_eq
+}
+
+// --- every element type ----------------------------------------------------------------
+
+test "sort::asc and desc of f64" {
+	[2.5 -1.0 2.5 1e300 0.0] -> arr
+	arr sort::asc
+	arr 0 nth -1.0 testing::assert_eq
+	arr 3 nth 2.5 testing::assert_eq
+	arr 4 nth 1e300 testing::assert_eq
+	arr sort::is_sorted testing::assert_true
+	arr sort::desc
+	arr 0 nth 1e300 testing::assert_eq
+	arr 4 nth -1.0 testing::assert_eq
+	arr sort::is_sorted testing::assert_false
+}
+
+test "sort::asc of d128" {
+	[2.5d 0.1d 0.10d -3d] -> arr
+	arr sort::asc
+	arr 0 nth -3d == testing::assert_true
+	arr 3 nth 2.5d == testing::assert_true
+	arr 2.5d sort::search 3 testing::assert_eq
+	arr sort::unique 3 testing::assert_eq
+	arr sort::reverse
+	arr sort::largest 2.5d == testing::assert_true
+}
+
+test "sort::asc and desc of i64 beyond what an f64 holds" {
+	[9007199254740993 9007199254740992 9223372036854775807 -9223372036854775807] -> arr
+	arr sort::asc
+	arr 0 nth -9223372036854775807 testing::assert_eq
+	arr 1 nth 9007199254740992 testing::assert_eq
+	arr 2 nth 9007199254740993 testing::assert_eq
+	arr sort::desc
+	arr 0 nth 9223372036854775807 testing::assert_eq
+}
+
+test "the natural order functions on empty arrays" {
+	[]i64 -> ints
+	[]f64 -> floats
+	[]str -> strs
+	ints sort::asc ints sort::desc ints sort::reverse
+	floats sort::asc floats sort::desc floats sort::reverse
+	strs sort::asc strs sort::desc strs sort::reverse
+	ints sort::is_sorted floats sort::is_sorted strs sort::is_sorted + + 3 testing::assert_eq
+	ints sort::unique floats sort::unique strs sort::unique + + 0 testing::assert_eq
+	ints 1 sort::search -1 testing::assert_eq
+	floats 1.0 sort::search -1 testing::assert_eq
+	strs "a" sort::search -1 testing::assert_eq
+	ints 1 &cmp_asc sort::lower_bound_by 0 testing::assert_eq
+	ints &cmp_asc sort::by
+	ints &cmp_asc sort::is_sorted_by testing::assert_true
+}
+
+test "the natural order functions on one element" {
+	[1.5] -> floats
+	["a"] -> strs
+	floats sort::asc floats sort::desc floats sort::reverse
+	strs sort::asc strs sort::desc strs sort::reverse
+	floats sort::is_sorted strs sort::is_sorted + 2 testing::assert_eq
+	floats sort::unique strs sort::unique + 2 testing::assert_eq
+	floats 1.5 sort::search 0 testing::assert_eq
+	strs "a" sort::search 0 testing::assert_eq
+	strs "b" sort::search -1 testing::assert_eq
+	floats sort::smallest 1.5 testing::assert_eq
+	floats sort::largest 1.5 testing::assert_eq
+	strs sort::smallest "a" testing::assert_eq
+	strs sort::largest "a" testing::assert_eq
+}
+
+test "sort::search, smallest, largest and reverse of f64" {
+	[-2.5 0.0 1.5 9.0] -> arr
+	arr 1.5 sort::search 2 testing::assert_eq
+	arr 1.0 sort::search -1 testing::assert_eq
+	arr sort::reverse
+	arr 0 nth 9.0 testing::assert_eq
+	arr 3 nth -2.5 testing::assert_eq
+	arr sort::smallest -2.5 testing::assert_eq
+	arr sort::largest 9.0 testing::assert_eq
+}
+
+test "sort::search, smallest, largest and reverse of str" {
+	["apple" "banana" "cherry"] -> arr
+	arr "cherry" sort::search 2 testing::assert_eq
+	arr "ban" sort::search -1 testing::assert_eq
+	arr sort::reverse
+	arr 0 nth "cherry" testing::assert_eq
+	arr 2 nth "apple" testing::assert_eq
+	arr sort::is_sorted testing::assert_false
+	arr sort::smallest "apple" testing::assert_eq
+	arr sort::largest "cherry" testing::assert_eq
+}
+
+test "strings sort by bytes, as strings::compare orders them" {
+	["é" "b" "" "Z" "ab" "a"] -> arr
+	arr sort::asc
+	arr 0 nth "" testing::assert_eq
+	arr 1 nth "Z" testing::assert_eq
+	arr 2 nth "a" testing::assert_eq
+	arr 3 nth "ab" testing::assert_eq
+	arr 5 nth "é" testing::assert_eq
+}
+
+test "strings that differ past a NUL byte are not equal" {
+	0 strings::from_char -> nul
+	"a" nul strings::concat -> longer
+	longer "b" strings::concat -> b
+	longer "c" strings::concat -> c
+	[c "a" b longer] -> arr
+	arr sort::asc
+	arr 0 nth "a" testing::assert_eq
+	arr 1 nth longer == testing::assert_true
+	arr 2 nth b == testing::assert_true
+	arr 3 nth c == testing::assert_true
+	arr sort::unique 4 testing::assert_eq
+	arr c sort::search 3 testing::assert_eq
+}
+
+test "sort::unique of i64, f64 and str" {
+	[1 1 2 3 3 3] -> ints
+	ints sort::unique 3 testing::assert_eq
+	ints 1 nth 2 testing::assert_eq
+	ints 2 nth 3 testing::assert_eq
+	ints len 6 testing::assert_eq
+
+	[0.5 0.5 1.5] -> floats
+	floats sort::unique 2 testing::assert_eq
+	floats 1 nth 1.5 testing::assert_eq
+
+	"a,a,b,c,c" "," strings::split! -> strs
+	strs sort::unique 3 testing::assert_eq
+	strs 0 nth "a" testing::assert_eq
+	strs 1 nth "b" testing::assert_eq
+	strs 2 nth "c" testing::assert_eq
+	strs 4 nth "c" testing::assert_eq
+}
+
+test "reverse-sorted f64 and str of every length" {
+	0 -> failures
+	2 61 1 for n {
+		[n]f64 -> floats
+		[n]str -> strs
+		0 n 1 for i {
+			floats i n i - cast<f64> set
+			strs i 1000 n + i - cast<str> set
+		}
+		floats sort::asc
+		strs sort::asc
+		floats sort::is_sorted strs sort::is_sorted + 2 != if { failures 1 + -> failures }
+		floats sort::reverse
+		strs sort::reverse
+		floats sort::asc
+		strs sort::desc
+		floats 0 nth 1.0 != if { failures 1 + -> failures }
+		strs n 1 - nth 1001 cast<str> != if { failures 1 + -> failures }
+	}
+	failures 0 testing::assert_eq
+}
+
+test "NaN sorts after every number and equals itself" {
+	[40]f64 -> arr
+	0 40 1 for i {
+		arr i i 3 % 0 == if { math::nan } else { 40 i - cast<f64> } set
+	}
+	arr 1 math::inf set
+	arr sort::asc
+	arr sort::is_sorted testing::assert_true
+	arr 24 nth math::is_nan testing::assert_false
+	arr 25 nth math::inf testing::assert_eq
+	arr 26 nth math::is_nan testing::assert_true
+	arr 39 nth math::is_nan testing::assert_true
+	arr math::nan sort::search 25 > testing::assert_true
+	arr sort::smallest 2.0 testing::assert_eq
+	arr sort::largest math::is_nan testing::assert_true
+	arr sort::unique 27 testing::assert_eq
+
+	arr sort::desc
+	arr 0 nth math::is_nan testing::assert_true
+}
+
+// --- structs ---------------------------------------------------------------------------
+
+struct Person {
+	name:str
+	age:i64
+}
+
+def by_age(a:Person b:Person -- r:i64) {
+	a <<age b <<age -
+}
+
+def by_name(a:Person b:Person -- r:i64) {
+	a <<name b <<name strings::compare
+}
+
+test "the comparator functions and reverse on structs" {
+	[Person { name = "Cid" age = 30 } Person { name = "Ann" age = 41 } Person { name = "Bo" age = 7 }] -> people
+	people &by_age sort::is_sorted_by testing::assert_false
+	people &by_age sort::by
+	people 0 nth <<name "Bo" testing::assert_eq
+	people 2 nth <<name "Ann" testing::assert_eq
+	people &by_age sort::is_sorted_by testing::assert_true
+	people Person { name = "" age = 30 } &by_age sort::lower_bound_by 1 testing::assert_eq
+	people Person { name = "" age = 99 } &by_age sort::lower_bound_by 3 testing::assert_eq
+
+	people &by_name sort::by
+	people 0 nth <<name "Ann" testing::assert_eq
+	people sort::reverse
+	people 0 nth <<name "Cid" testing::assert_eq
+	people 2 nth <<name "Ann" testing::assert_eq
+}
+
+test "sort::by on reverse-sorted structs of every length" {
+	0 -> failures
+	2 61 1 for n {
+		[]Person -> people
+		0 n 1 for i {
+			people Person { name = i cast<str> age = n i - } append -> people
+		}
+		people &by_age sort::by
+		people &by_age sort::is_sorted_by not if { failures 1 + -> failures }
+		people 0 nth <<name n 1 - cast<str> != if { failures 1 + -> failures }
+	}
+	failures 0 testing::assert_eq
+}
+
+test "sort::by on f64 and str" {
+	[1.5 3.5 2.5] -> floats
+	floats def (a:f64 b:f64 -- r:i64) { b a > b a < - } sort::by
+	floats 0 nth 3.5 testing::assert_eq
+	["ccc" "a" "bb"] -> strs
+	strs def (a:str b:str -- r:i64) { a len b len - } sort::by
+	strs 0 nth "a" testing::assert_eq
+	strs 2 nth "ccc" testing::assert_eq
+}
+
+// A descending array splits badly every time. It took a recursion per element, which overflowed
+// the stack, and quadratic time.
+test "sort::by on a large descending array" {
+	20000 -> n
+	[n]i64 -> arr
+	0 n 1 for i {
+		arr i n i - set
+	}
+	arr &cmp_asc sort::by
+	arr &cmp_asc sort::is_sorted_by testing::assert_true
+	arr 0 nth 1 testing::assert_eq
+}
+
+// Neither may read outside the array, whatever the answers
+test "sort::by returns when the comparator is no order" {
+	[200]i64 -> arr
+	0 200 1 for i {
+		arr i i set
+	}
+	arr def (a:i64 b:i64 -- r:i64) { a drop b drop 1 } sort::by
+	arr def (a:i64 b:i64 -- r:i64) { a drop b drop -1 } sort::by
+	arr sort::asc
+	arr 0 nth 0 testing::assert_eq
+	arr 199 nth 199 testing::assert_eq
 }

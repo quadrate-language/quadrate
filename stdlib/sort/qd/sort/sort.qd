@@ -1,347 +1,107 @@
 /// Sorting algorithms for arrays.
-/// Every entry point takes a `[]T` -- `[]i64`, `[]f64` or `[]str` -- and nothing takes a count
-/// beside it: the array carries its length, and saying it twice is a chance to say it wrong.
-/// The sorts reorder in place; `min`, `max`, `search` and the `is_sorted` pair only read.
+/// Every function takes a `[]T` and no count beside it, since the array carries its length. The
+/// sorts, `reverse` and `unique` work in place; the rest only read.
+///
+/// `asc`, `desc`, `is_sorted`, `search`, `smallest` and `largest` use the natural order, which
+/// `i64`, `f64`, `d128` and `str` have: numbers by value, strings by their bytes, as
+/// `strings::compare` does. A NaN comes after every number, infinity included, and ties with any
+/// other NaN: `asc` puts it last, `desc` first, and `search` and `unique` find it equal to itself,
+/// unlike `==`.
+///
+/// Other elements, such as structs, have no natural order, and sorting them that way is an error.
+/// The functions ending in `by` take a comparator and work for any type.
 /// doccheck: page-context
 /// doccheck: page-context fn by_length(a:i64 b:i64 -- order:i64) { - }
 /// doccheck: page-context fn ascending(a:i64 b:i64 -- order:i64) { - }
 /// doccheck: page-setup [5 2 8 1] -> Arr
-/// doccheck: page-setup [5.0 2.0 8.0 1.0] -> Farr
-/// doccheck: page-setup ["b" "a" "c" "d"] -> Strs
-use strings
+import "libsort.a" as "sort" {
+	fn natural_sort(arr:any descending:i64 -- )
+	fn natural_sorted(arr:any -- sorted:i64)
+	fn natural_search(arr:any needle:any -- idx:i64)
+	fn natural_extreme(arr:any largest:i64 -- idx:i64)
+	fn dedup(arr:any -- new_count:i64)
+	fn reverse_any(arr:any -- )
+}
 
-// --- Internal quicksort helpers ---
+// --- Natural order ---
 
-// Swap two i64 elements in array
-def swap_i64(arr:[]i64 a:i64 b:i64 -- ) {
+/// Sort an array in ascending order.
+/// @param arr []T Array of i64, f64, d128 or str
+/// @example Arr sort::asc
+pub fn asc<T>(arr:[]T -- ) {
+	0 sort::natural_sort
+}
+
+/// Sort an array in descending order.
+/// @param arr []T Array of i64, f64, d128 or str
+/// @example Arr sort::desc
+pub fn desc<T>(arr:[]T -- ) {
+	1 sort::natural_sort
+}
+
+/// Whether an array is sorted in ascending order.
+/// @param arr []T Array of i64, f64, d128 or str
+/// @return sorted i64 1 if sorted, 0 otherwise
+/// @example Arr sort::is_sorted -> Result
+pub fn is_sorted<T>(arr:[]T -- sorted:i64) {
+	sort::natural_sorted
+}
+
+/// Binary search for a value in an array sorted in ascending order.
+/// @param arr []T Sorted array of i64, f64, d128 or str
+/// @param needle T Value to find
+/// @return idx i64 Index if found, -1 otherwise
+/// @example Arr 42 sort::search -> Idx
+pub fn search<T>(arr:[]T needle:T -- idx:i64) {
+	sort::natural_search
+}
+
+/// Find the smallest element of an array.
+/// @param arr []T Array of i64, f64, d128 or str (must not be empty)
+/// @return elem T Smallest element
+/// @example Arr sort::smallest -> Val
+pub fn smallest<T>(arr:[]T -- elem:T) {
+	dup 0 sort::natural_extreme nth
+}
+
+/// Find the largest element of an array.
+/// @param arr []T Array of i64, f64, d128 or str (must not be empty)
+/// @return elem T Largest element
+/// @example Arr sort::largest -> Val
+pub fn largest<T>(arr:[]T -- elem:T) {
+	dup 1 sort::natural_extreme nth
+}
+
+// --- Any element type ---
+
+/// Reverse an array in place.
+/// @param arr []T Array of any element type
+/// @example Arr sort::reverse
+pub fn reverse<T>(arr:[]T -- ) {
+	sort::reverse_any
+}
+
+/// Move the distinct elements of a sorted array to its front.
+/// Of adjacent equal elements the first is kept. The array keeps its length, and what it holds
+/// from `new_count` on is of no use. Structs are equal when they are the same struct, as for `==`.
+/// @param arr []T Sorted array of any element type
+/// @return new_count i64 Number of unique elements
+/// @example Arr sort::unique -> NewCount
+pub fn unique<T>(arr:[]T -- new_count:i64) {
+	sort::dedup
+}
+
+// --- Comparator order ---
+
+def swap_elems<T>(arr:[]T a:i64 b:i64 -- ) {
 	arr a nth -> Va
 	arr b nth -> Vb
 	arr a Vb set
 	arr b Va set
 }
 
-// Median-of-three pivot selection for i64
-def median3_i64(arr:[]i64 lo:i64 hi:i64 -- pivot:i64) {
-	lo hi + 2 / -> Mid
-	arr lo nth -> A
-	arr Mid nth -> B
-	arr hi nth -> C
-	A B <= if {
-		B C <= if { Mid } else {
-			A C <= if { hi } else { lo }
-		}
-	} else {
-		A C <= if { lo } else {
-			B C <= if { hi } else { Mid }
-		}
-	}
-}
-
-// Insertion sort for small i64 partitions
-def isort_i64(arr:[]i64 lo:i64 hi:i64 -- ) {
-	lo 1 + -> I
-	loop {
-		I hi > if { break }
-		arr I nth -> Key
-		I 1 - -> J
-		loop {
-			J lo < if { break }
-			arr J nth -> JVal
-			JVal Key <= if { break }
-			arr J 1 + JVal set
-			J 1 - -> J
-		}
-		arr J 1 + Key set
-		I 1 + -> I
-	}
-}
-
-// Quicksort for i64 ascending
-def qsort_i64_asc(arr:[]i64 lo:i64 hi:i64 -- ) {
-	hi lo - 1 + -> N
-	N 16 <= if {
-		arr lo hi isort_i64
-	} else {
-		// Median-of-three pivot
-		arr lo hi median3_i64 -> PivotIdx
-		arr PivotIdx hi swap_i64
-		arr hi nth -> Pivot
-
-		lo -> I
-		hi 1 - -> J
-		loop {
-			// Find element >= Pivot from left
-			loop {
-				// Bounded by hi, not J: the pivot sits at hi and stops this scan. Bounding it by J
-				// let the scan stop on an element that still sorts *before* the pivot, and the
-				// final swap below then placed the pivot to the left of it -- leaving the array
-				// unsorted for every reverse-sorted input of even length 18 or more.
-				I hi >= if { break }
-				arr I nth Pivot >= if { break }
-				I 1 + -> I
-			}
-			// Find element <= Pivot from right
-			loop {
-				J I <= if { break }
-				arr J nth Pivot <= if { break }
-				J 1 - -> J
-			}
-			I J >= if { break }
-			arr I J swap_i64
-			I 1 + -> I
-			J 1 - -> J
-		}
-		arr I hi swap_i64
-
-		I 1 - lo >= if {
-			arr lo I 1 - qsort_i64_asc
-		}
-		I 1 + hi <= if {
-			arr I 1 + hi qsort_i64_asc
-		}
-	}
-}
-
-// Insertion sort for small i64 partitions (descending)
-def isort_i64_desc(arr:[]i64 lo:i64 hi:i64 -- ) {
-	lo 1 + -> I
-	loop {
-		I hi > if { break }
-		arr I nth -> Key
-		I 1 - -> J
-		loop {
-			J lo < if { break }
-			arr J nth -> JVal
-			JVal Key >= if { break }
-			arr J 1 + JVal set
-			J 1 - -> J
-		}
-		arr J 1 + Key set
-		I 1 + -> I
-	}
-}
-
-// Quicksort for i64 descending
-def qsort_i64_desc(arr:[]i64 lo:i64 hi:i64 -- ) {
-	hi lo - 1 + -> N
-	N 16 <= if {
-		arr lo hi isort_i64_desc
-	} else {
-		arr lo hi median3_i64 -> PivotIdx
-		arr PivotIdx hi swap_i64
-		arr hi nth -> Pivot
-
-		lo -> I
-		hi 1 - -> J
-		loop {
-			loop {
-				// Bounded by hi, not J: the pivot sits at hi and stops this scan. Bounding it by J
-				// let the scan stop on an element that still sorts *before* the pivot, and the
-				// final swap below then placed the pivot to the left of it -- leaving the array
-				// unsorted for every reverse-sorted input of even length 18 or more.
-				I hi >= if { break }
-				arr I nth Pivot <= if { break }
-				I 1 + -> I
-			}
-			loop {
-				J I <= if { break }
-				arr J nth Pivot >= if { break }
-				J 1 - -> J
-			}
-			I J >= if { break }
-			arr I J swap_i64
-			I 1 + -> I
-			J 1 - -> J
-		}
-		arr I hi swap_i64
-
-		I 1 - lo >= if {
-			arr lo I 1 - qsort_i64_desc
-		}
-		I 1 + hi <= if {
-			arr I 1 + hi qsort_i64_desc
-		}
-	}
-}
-
-// --- Float quicksort helpers ---
-
-def swap_f64(arr:[]f64 a:i64 b:i64 -- ) {
-	arr a nth -> Va
-	arr b nth -> Vb
-	arr a Vb set
-	arr b Va set
-}
-
-def isort_f64_asc(arr:[]f64 lo:i64 hi:i64 -- ) {
-	lo 1 + -> I
-	loop {
-		I hi > if { break }
-		arr I nth -> Key
-		I 1 - -> J
-		loop {
-			J lo < if { break }
-			arr J nth -> JVal
-			JVal Key <= if { break }
-			arr J 1 + JVal set
-			J 1 - -> J
-		}
-		arr J 1 + Key set
-		I 1 + -> I
-	}
-}
-
-def qsort_f64_asc(arr:[]f64 lo:i64 hi:i64 -- ) {
-	hi lo - 1 + -> N
-	N 16 <= if {
-		arr lo hi isort_f64_asc
-	} else {
-		lo hi + 2 / -> Mid
-		// Median-of-three for f64
-		arr lo nth -> A
-		arr Mid nth -> B
-		arr hi nth -> C
-		A B <= if {
-			B C <= if { Mid } else {
-				A C <= if { hi } else { lo }
-			}
-		} else {
-			A C <= if { lo } else {
-				B C <= if { hi } else { Mid }
-			}
-		} -> PivotIdx
-
-		arr PivotIdx hi swap_f64
-		arr hi nth -> Pivot
-
-		lo -> I
-		hi 1 - -> J
-		loop {
-			loop {
-				// Bounded by hi, not J: the pivot sits at hi and stops this scan. Bounding it by J
-				// let the scan stop on an element that still sorts *before* the pivot, and the
-				// final swap below then placed the pivot to the left of it -- leaving the array
-				// unsorted for every reverse-sorted input of even length 18 or more.
-				I hi >= if { break }
-				arr I nth Pivot >= if { break }
-				I 1 + -> I
-			}
-			loop {
-				J I <= if { break }
-				arr J nth Pivot <= if { break }
-				J 1 - -> J
-			}
-			I J >= if { break }
-			arr I J swap_f64
-			I 1 + -> I
-			J 1 - -> J
-		}
-		arr I hi swap_f64
-
-		I 1 - lo >= if {
-			arr lo I 1 - qsort_f64_asc
-		}
-		I 1 + hi <= if {
-			arr I 1 + hi qsort_f64_asc
-		}
-	}
-}
-
-def isort_f64_desc(arr:[]f64 lo:i64 hi:i64 -- ) {
-	lo 1 + -> I
-	loop {
-		I hi > if { break }
-		arr I nth -> Key
-		I 1 - -> J
-		loop {
-			J lo < if { break }
-			arr J nth -> JVal
-			JVal Key >= if { break }
-			arr J 1 + JVal set
-			J 1 - -> J
-		}
-		arr J 1 + Key set
-		I 1 + -> I
-	}
-}
-
-def qsort_f64_desc(arr:[]f64 lo:i64 hi:i64 -- ) {
-	hi lo - 1 + -> N
-	N 16 <= if {
-		arr lo hi isort_f64_desc
-	} else {
-		lo hi + 2 / -> Mid
-		arr lo nth -> A
-		arr Mid nth -> B
-		arr hi nth -> C
-		A B <= if {
-			B C <= if { Mid } else {
-				A C <= if { hi } else { lo }
-			}
-		} else {
-			A C <= if { lo } else {
-				B C <= if { hi } else { Mid }
-			}
-		} -> PivotIdx
-
-		arr PivotIdx hi swap_f64
-		arr hi nth -> Pivot
-
-		lo -> I
-		hi 1 - -> J
-		loop {
-			loop {
-				// Bounded by hi, not J: the pivot sits at hi and stops this scan. Bounding it by J
-				// let the scan stop on an element that still sorts *before* the pivot, and the
-				// final swap below then placed the pivot to the left of it -- leaving the array
-				// unsorted for every reverse-sorted input of even length 18 or more.
-				I hi >= if { break }
-				arr I nth Pivot <= if { break }
-				I 1 + -> I
-			}
-			loop {
-				J I <= if { break }
-				arr J nth Pivot >= if { break }
-				J 1 - -> J
-			}
-			I J >= if { break }
-			arr I J swap_f64
-			I 1 + -> I
-			J 1 - -> J
-		}
-		arr I hi swap_f64
-
-		I 1 - lo >= if {
-			arr lo I 1 - qsort_f64_desc
-		}
-		I 1 + hi <= if {
-			arr I 1 + hi qsort_f64_desc
-		}
-	}
-}
-
-// --- Public API ---
-
-/// Sort an array of i64 in ascending order (quicksort).
-/// @param arr []i64 Array of i64 values
-/// @example Arr sort::ints
-pub def ints(arr:[]i64 -- ) {
-	arr len -> Count
-	Count 2 < if {
-	} else {
-		arr 0 Count 1 - qsort_i64_asc
-	}
-}
-
-// --- Comparator-ordered sort -------------------------------------------------------------
-//
-// The six entry points above each fix both the element type and the direction, because a
-// function could not take a comparator: a `fn(...)` parameter was compared to the argument's
-// type as a string, so no caller could ever satisfy one. These three work for any order the
-// caller can express, including by a key, by several fields, or descending.
-
-// Insertion sort for small partitions, ordered by `cmp`
-def isort_cmp(arr:[]i64 lo:i64 hi:i64 cmp:fn(i64 i64 -- i64) -- ) {
+// Insertion sort for small partitions
+def isort_cmp<T>(arr:[]T lo:i64 hi:i64 cmp:fn(T T -- i64) -- ) {
 	lo 1 + -> I
 	loop {
 		I hi > if { break }
@@ -359,8 +119,8 @@ def isort_cmp(arr:[]i64 lo:i64 hi:i64 cmp:fn(i64 i64 -- i64) -- ) {
 	}
 }
 
-// Median-of-three pivot selection, ordered by `cmp`
-def median3_cmp(arr:[]i64 lo:i64 hi:i64 cmp:fn(i64 i64 -- i64) -- pivot:i64) {
+// Median-of-three pivot selection
+def median3_cmp<T>(arr:[]T lo:i64 hi:i64 cmp:fn(T T -- i64) -- pivot:i64) {
 	lo hi + 2 / -> Mid
 	arr lo nth -> A
 	arr Mid nth -> B
@@ -376,69 +136,115 @@ def median3_cmp(arr:[]i64 lo:i64 hi:i64 cmp:fn(i64 i64 -- i64) -- pivot:i64) {
 	}
 }
 
-def qsort_cmp(arr:[]i64 lo:i64 hi:i64 cmp:fn(i64 i64 -- i64) -- ) {
+// Sink the element at `root` of the heap in arr[lo..lo+count)
+def sift_down_cmp<T>(arr:[]T lo:i64 root:i64 count:i64 cmp:fn(T T -- i64) -- ) {
+	root -> Root
+	loop {
+		Root 2 * 1 + -> Child
+		Child count >= if { break }
+		Child 1 + count < if {
+			arr lo Child + nth arr lo Child + 1 + nth cmp call 0 < if { Child 1 + -> Child }
+		}
+		arr lo Root + nth arr lo Child + nth cmp call 0 >= if { break }
+		arr lo Root + lo Child + swap_elems
+		Child -> Root
+	}
+}
+
+// Heapsort, for a partition quicksort is not getting anywhere with
+def heapsort_cmp<T>(arr:[]T lo:i64 hi:i64 cmp:fn(T T -- i64) -- ) {
+	hi lo - 1 + -> N
+	N 2 / 1 - -> Root
+	loop {
+		Root 0 < if { break }
+		arr lo Root N cmp sift_down_cmp
+		Root 1 - -> Root
+	}
+	N 1 - -> End
+	loop {
+		End 1 < if { break }
+		arr lo lo End + swap_elems
+		arr lo 0 End cmp sift_down_cmp
+		End 1 - -> End
+	}
+}
+
+// Quicksort. `depth` is how many more times a partition may be split before heapsort takes over:
+// median-of-three alone was quadratic on a descending array, and recursed once per element.
+def qsort_cmp<T>(arr:[]T lo:i64 hi:i64 depth:i64 cmp:fn(T T -- i64) -- ) {
 	hi lo - 1 + -> N
 	N 16 <= if {
 		arr lo hi cmp isort_cmp
 	} else {
-		arr lo hi cmp median3_cmp -> PivotIdx
-		arr PivotIdx hi swap_i64
-		arr hi nth -> Pivot
+		depth 0 <= if {
+			arr lo hi cmp heapsort_cmp
+		} else {
+			arr lo hi cmp median3_cmp -> PivotIdx
+			arr PivotIdx hi swap_elems
+			arr hi nth -> Pivot
 
-		lo -> I
-		hi 1 - -> J
-		loop {
+			lo -> I
+			hi 1 - -> J
 			loop {
-				// Bounded by hi, not J: the pivot sits at hi and stops this scan. Bounding it by J
-				// let the scan stop on an element that still sorts *before* the pivot, and the
-				// final swap below then placed the pivot to the left of it -- leaving the array
-				// unsorted for every reverse-sorted input of even length 18 or more.
-				I hi >= if { break }
-				arr I nth Pivot cmp call 0 >= if { break }
+				loop {
+					// Bounded by hi, not J: the pivot sits at hi and stops this scan. Bounding it by J
+					// let the scan stop on an element that still sorts *before* the pivot, and the
+					// final swap below then placed the pivot to the left of it -- leaving the array
+					// unsorted for every reverse-sorted input of even length 18 or more.
+					I hi >= if { break }
+					arr I nth Pivot cmp call 0 >= if { break }
+					I 1 + -> I
+				}
+				loop {
+					J I <= if { break }
+					arr J nth Pivot cmp call 0 <= if { break }
+					J 1 - -> J
+				}
+				I J >= if { break }
+				arr I J swap_elems
 				I 1 + -> I
-			}
-			loop {
-				J I <= if { break }
-				arr J nth Pivot cmp call 0 <= if { break }
 				J 1 - -> J
 			}
-			I J >= if { break }
-			arr I J swap_i64
-			I 1 + -> I
-			J 1 - -> J
-		}
-		arr I hi swap_i64
+			arr I hi swap_elems
 
-		I 1 - lo >= if {
-			arr lo I 1 - cmp qsort_cmp
-		}
-		I 1 + hi <= if {
-			arr I 1 + hi cmp qsort_cmp
+			I 1 - lo >= if {
+				arr lo I 1 - depth 1 - cmp qsort_cmp
+			}
+			I 1 + hi <= if {
+				arr I 1 + hi depth 1 - cmp qsort_cmp
+			}
 		}
 	}
 }
 
-/// Sort an array of i64 by a comparator (quicksort).
+/// Sort an array by a comparator.
 /// The comparator returns a negative value if `a` sorts before `b`, zero if they tie, and a
-/// positive value if `a` sorts after `b` -- the same convention as C's `qsort`. Sorting by a
-/// key, by several fields, or in descending order are all just comparators. Not stable.
-/// @param arr []i64 Array of i64 values
-/// @param cmp fn(i64 i64 -- i64) Comparator (a b -- ordering)
+/// positive value if `a` sorts after `b` -- the same convention as C's `qsort`. Sorting structs, or
+/// by a key, by several fields, or in descending order are all just comparators. Not stable.
+/// @param arr []T Array of any element type
+/// @param cmp fn(T T -- i64) Comparator (a b -- ordering)
 /// @example Arr &by_length sort::by
-pub def by(arr:[]i64 cmp:fn(i64 i64 -- i64) -- ) {
+pub def by<T>(arr:[]T cmp:fn(T T -- i64) -- ) {
 	arr len -> Count
-	Count 2 < if {
-	} else {
-		arr 0 Count 1 - cmp qsort_cmp
+	Count 2 >= if {
+		// Twice the number of halvings: what a run of ordinary pivots stays well within
+		0 -> Depth
+		Count -> Size
+		loop {
+			Size 1 <= if { break }
+			Size 2 / -> Size
+			Depth 2 + -> Depth
+		}
+		arr 0 Count 1 - Depth cmp qsort_cmp
 	}
 }
 
-/// Whether an array of i64 is sorted according to a comparator.
-/// @param arr []i64 Array of i64 values
-/// @param cmp fn(i64 i64 -- i64) Comparator (a b -- ordering)
+/// Whether an array is sorted according to a comparator.
+/// @param arr []T Array of any element type
+/// @param cmp fn(T T -- i64) Comparator (a b -- ordering)
 /// @return sorted i64 1 if sorted, 0 otherwise
 /// @example Arr &by_length sort::is_sorted_by print nl
-pub def is_sorted_by(arr:[]i64 cmp:fn(i64 i64 -- i64) -- sorted:i64) {
+pub def is_sorted_by<T>(arr:[]T cmp:fn(T T -- i64) -- sorted:i64) {
 	arr len -> Count
 	1 -> Result
 	1 -> I
@@ -456,14 +262,14 @@ pub def is_sorted_by(arr:[]i64 cmp:fn(i64 i64 -- i64) -- sorted:i64) {
 }
 
 /// Find the index of the first element not ordered before `needle` (binary search lower bound).
-/// The array must already be sorted by the same comparator. Returns `count` when every element
-/// sorts before `needle`.
-/// @param arr []i64 Array of i64 values, sorted by `cmp`
-/// @param needle i64 Value to locate
-/// @param cmp fn(i64 i64 -- i64) Comparator (a b -- ordering)
+/// The array must already be sorted by the same comparator. Returns the array's length when every
+/// element sorts before `needle`.
+/// @param arr []T Array of any element type, sorted by `cmp`
+/// @param needle T Value to locate
+/// @param cmp fn(T T -- i64) Comparator (a b -- ordering)
 /// @return idx i64 Index of the first element not ordered before `needle`
 /// @example Arr 42 &ascending sort::lower_bound_by print nl
-pub def lower_bound_by(arr:[]i64 needle:i64 cmp:fn(i64 i64 -- i64) -- idx:i64) {
+pub def lower_bound_by<T>(arr:[]T needle:T cmp:fn(T T -- i64) -- idx:i64) {
 	arr len -> Count
 	0 -> Lo
 	Count -> Hi
@@ -477,203 +283,4 @@ pub def lower_bound_by(arr:[]i64 needle:i64 cmp:fn(i64 i64 -- i64) -- idx:i64) {
 		}
 	}
 	Lo
-}
-
-/// Sort an array of i64 in descending order (quicksort).
-/// @param arr []i64 Array of i64 values
-/// @example Arr sort::ints_desc
-pub def ints_desc(arr:[]i64 -- ) {
-	arr len -> Count
-	Count 2 < if {
-	} else {
-		arr 0 Count 1 - qsort_i64_desc
-	}
-}
-
-/// Sort an array of f64 in ascending order (quicksort).
-/// @param arr []f64 Array of f64 values
-/// @example Farr sort::floats
-pub def floats(arr:[]f64 -- ) {
-	arr len -> Count
-	Count 2 < if {
-	} else {
-		arr 0 Count 1 - qsort_f64_asc
-	}
-}
-
-/// Sort an array of f64 in descending order (quicksort).
-/// @param arr []f64 Array of f64 values
-/// @example Farr sort::floats_desc
-pub def floats_desc(arr:[]f64 -- ) {
-	arr len -> Count
-	Count 2 < if {
-	} else {
-		arr 0 Count 1 - qsort_f64_desc
-	}
-}
-
-/// Find minimum value in array.
-/// @param arr []i64 Array of i64 values (must not be empty)
-/// @return minval i64 Minimum value
-/// @example Arr sort::min -> Val
-pub def min(arr:[]i64 -- minval:i64) {
-	arr len -> Count
-	arr 0 nth -> Result
-	1 Count 1 for it {
-		it -> I
-		arr I nth -> Val
-		Val Result < if {
-			Val -> Result
-		}
-	}
-	Result
-}
-
-/// Find maximum value in array.
-/// @param arr []i64 Array of i64 values (must not be empty)
-/// @return maxval i64 Maximum value
-/// @example Arr sort::max -> Val
-pub def max(arr:[]i64 -- maxval:i64) {
-	arr len -> Count
-	arr 0 nth -> Result
-	1 Count 1 for it {
-		it -> I
-		arr I nth -> Val
-		Val Result > if {
-			Val -> Result
-		}
-	}
-	Result
-}
-
-/// Check if array of i64 is sorted in ascending order.
-/// @param arr []i64 Array of i64 values
-/// @return sorted i64 1 if sorted, 0 otherwise
-/// @example Arr sort::is_sorted -> Result
-pub def is_sorted(arr:[]i64 -- sorted:i64) {
-	arr len -> Count
-	1 -> Result
-	Count 2 < if {
-		Result
-	} else {
-		1 Count 1 for it {
-			it -> I
-			arr I 1 - nth -> Prev
-			arr I nth -> Curr
-			Prev Curr > if {
-				0 -> Result
-				break
-			}
-		}
-		Result
-	}
-}
-
-/// Check if array of f64 is sorted in ascending order.
-/// @param arr []f64 Array of f64 values
-/// @return sorted i64 1 if sorted, 0 otherwise
-/// @example Farr sort::is_sorted_floats -> Result
-pub def is_sorted_floats(arr:[]f64 -- sorted:i64) {
-	arr len -> Count
-	1 -> Result
-	Count 2 < if {
-		Result
-	} else {
-		1 Count 1 for it {
-			it -> I
-			arr I 1 - nth -> Prev
-			arr I nth -> Curr
-			Prev Curr > if {
-				0 -> Result
-				break
-			}
-		}
-		Result
-	}
-}
-
-/// Reverse an array in place.
-/// @param arr []i64 Array of i64 values
-/// @example Arr sort::reverse
-pub def reverse(arr:[]i64 -- ) {
-	arr len -> Count
-	0 -> Left
-	Count 1 - -> Right
-	loop {
-		Left Right >= if {
-			break
-		}
-		arr Left nth -> LVal
-		arr Right nth -> RVal
-		arr Left RVal set
-		arr Right LVal set
-		Left 1 + -> Left
-		Right 1 - -> Right
-	}
-}
-
-/// Binary search for value in sorted array.
-/// @param arr []i64 Sorted array of i64 values
-/// @param needle i64 Value to find
-/// @return idx i64 Index if found, -1 otherwise
-/// @example Arr 42 sort::search -> Idx
-pub def search(arr:[]i64 needle:i64 -- idx:i64) {
-	arr len -> Count
-	0 -> Left
-	Count -> Right
-	-1 -> Result
-	loop {
-		Left Right >= if {
-			break
-		}
-		Left Right + 2 / -> Mid
-		arr Mid nth -> MidVal
-		MidVal needle == if {
-			Mid -> Result
-			break
-		}
-		MidVal needle < if {
-			Mid 1 + -> Left
-		} else {
-			Mid -> Right
-		}
-	}
-	Result
-}
-
-/// Remove adjacent duplicate i64 values in-place (array must be sorted).
-/// @param arr []i64 Sorted array of i64 values
-/// @return new_count i64 Number of unique elements
-/// @example Arr sort::unique -> NewCount
-pub def unique(arr:[]i64 -- new_count:i64) {
-	arr len -> Count
-	Count 2 < if {
-		Count
-	} else {
-		1 -> WriteIdx
-		1 Count 1 for it {
-			it -> I
-			arr I nth -> Curr
-			arr WriteIdx 1 - nth -> Prev
-			Curr Prev != if {
-				arr WriteIdx Curr set
-				WriteIdx 1 + -> WriteIdx
-			}
-		}
-		WriteIdx
-	}
-}
-
-/// Sort an array of strings in ascending alphabetical order.
-/// @param arr []str Array of strings
-/// @example Strs sort::strings
-pub def strings(arr:[]str -- ) {
-	arr strings::sort
-}
-
-/// Sort an array of strings in descending alphabetical order.
-/// @param arr []str Array of strings
-/// @example Strs sort::strings_desc
-pub def strings_desc(arr:[]str -- ) {
-	arr strings::sort_desc
 }

@@ -147,6 +147,8 @@ namespace Qd {
 		bool bindCallTypeParams(const FunctionSignature& sig, const std::vector<StackValueType>& typeStack,
 				const std::vector<std::string>& structTypeStack, IAstNode* site, const std::string& displayName,
 				std::map<std::string, std::string>& bindings);
+		bool checkNaturalOrder(
+				const IAstNode* site, const std::string& name, const std::map<std::string, std::string>& bindings);
 		const class AstNodeStructDeclaration* findStructDeclaration(const std::string& base) const;
 		// Pushes a call's results with the type parameters substituted from `bindings`, and with
 		// the struct types of pointer results resolved (declared, substituted, or passed through
@@ -796,6 +798,9 @@ namespace Qd {
 		// Module imported functions: maps module name -> (function name -> ImportedFunctionInfo)
 		// Only contains public imported functions that are exported by the module
 		std::unordered_map<std::string, std::unordered_map<std::string, ImportedFunctionInfo>> mModuleImportedFunctions;
+
+		// The libraries each module imports from, whether or not it exports what it imports
+		std::unordered_map<std::string, std::unordered_set<std::string>> mModuleLibraries;
 
 		// Module directories: maps module name -> directory path where module was found
 		std::unordered_map<std::string, std::string> mModuleDirectories;

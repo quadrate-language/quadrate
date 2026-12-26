@@ -1,0 +1,10 @@
+// Test: a struct has no natural order, so sort::asc refuses an array of them.
+use sort
+
+struct P {
+	x:i64
+}
+
+fn main() {
+	[P { x = 2 } P { x = 1 }] sort::asc
+}
