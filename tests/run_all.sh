@@ -54,6 +54,10 @@ TOTAL_SKIPPED=0
 # Failed tests array
 declare -a FAILED_TESTS_LIST=()
 
+# Tests this run selected and did not skip, by "suite:name". --failed compares .failed_tests
+# with it, so that a listed test nothing ran is not taken for one that passes.
+declare -A TESTS_RUN
+
 # Parse arguments
 RUN_FAILED_ONLY=0
 SPECIFIC_TEST=""
@@ -334,6 +338,7 @@ log_skip() {
         echo -e "  ${YELLOW}SKIP${NC}  ${progress}$test_name"
     fi
 
+    TESTS_RUN["$suite:$test_name"]=0
     SUITE_SKIPPED[$suite]=$((${SUITE_SKIPPED[$suite]:-0} + 1))
     TOTAL_SKIPPED=$((TOTAL_SKIPPED + 1))
 }
@@ -371,7 +376,19 @@ should_run_test() {
         fi
     fi
 
+    TESTS_RUN["$suite:$test_name"]=1
     return 0
+}
+
+# The tests listed in .failed_tests that this run did not run: skipped, in a suite it does not
+# include (fuzz, helgrind), or no longer there.
+failed_tests_not_run() {
+    [[ -f "$FAILED_TESTS_FILE" ]] || return 0
+    local test
+    while IFS= read -r test; do
+        [[ -z "$test" || "$test" == \#* ]] && continue
+        [[ "${TESTS_RUN["$test"]:-0}" -eq 1 ]] || echo "$test"
+    done < "$FAILED_TESTS_FILE"
 }
 
 # The test binaries meson registers outside a suite. `meson test --list` prints them as
@@ -806,11 +823,15 @@ run_formatter_tests() {
         fi
     done
 
-    [[ ${#filtered_tests[@]} -eq 0 ]] && return
+    # How quadfmt fails: missing files, unknown options, source that will not parse
+    local run_errors=0
+    should_run_test "$suite" "errors" && run_errors=1
+
+    [[ ${#filtered_tests[@]} -eq 0 && $run_errors -eq 0 ]] && return
 
     print_header "Formatter Tests"
 
-    CURRENT_TEST_TOTAL=${#filtered_tests[@]}
+    CURRENT_TEST_TOTAL=$((${#filtered_tests[@]} + run_errors))
     CURRENT_TEST_NUM=0
 
     for test_file in "${filtered_tests[@]}"; do
@@ -839,8 +860,8 @@ run_formatter_tests() {
         fi
     done
 
-    # How quadfmt fails: missing files, unknown options, source that will not parse
-    if should_run_test "$suite" "errors"; then
+    if [[ $run_errors -eq 1 ]]; then
+        CURRENT_TEST_NUM=$((CURRENT_TEST_NUM + 1))
         local errors_output
         if errors_output=$(QUADFMT="$QUADFMT" bash "$test_dir/test_errors.sh" 2>&1); then
             log_pass "$suite" "errors"
@@ -852,15 +873,26 @@ run_formatter_tests() {
     CURRENT_TEST_TOTAL=0
 }
 
+linter_test_name() {
+    echo "$(basename "$(dirname "$1")")/$(basename "$1" .qd)"
+}
+
 # Run linter tests directly (compare quadlint output to expected .out files)
 run_linter_tests() {
     local suite="linter"
     local test_dir="$PROJECT_ROOT/tests/linter"
     local quadlint="${QUADLINT:-$PROJECT_ROOT/$BUILD_DIR/cmd/quadlint/quadlint}"
 
-    if ! should_run_test "$suite" "linter_tests"; then
-        return
-    fi
+    # Filter tests: a test is named DIRECTORY/FILE and has an expected .out file
+    local -a filtered_tests=()
+    while IFS= read -r test_file; do
+        [[ -f "${test_file%.qd}.out" ]] || continue
+        if should_run_test "$suite" "$(linter_test_name "$test_file")"; then
+            filtered_tests+=("$test_file")
+        fi
+    done <<< "$(find "$test_dir" -name "*.qd" -type f | sort)"
+
+    [[ ${#filtered_tests[@]} -eq 0 ]] && return
 
     if [[ $USE_VALGRIND -eq 1 ]]; then
         print_header "Linter Tests ${DIM}(valgrind)${NC}"
@@ -869,7 +901,9 @@ run_linter_tests() {
     fi
 
     if [[ ! -x "$quadlint" ]]; then
-        log_skip "$suite" "linter_tests" "quadlint not found"
+        for test_file in "${filtered_tests[@]}"; do
+            log_skip "$suite" "$(linter_test_name "$test_file")" "quadlint not found"
+        done
         return
     fi
 
@@ -878,26 +912,9 @@ run_linter_tests() {
         valgrind_cmd="valgrind $VALGRIND_FLAGS --quiet"
     fi
 
-    local all_passed=true
-    local test_count=0
-    local pass_count=0
-
-    # Find all .qd test files
-    while IFS= read -r test_file; do
-        local test_name=$(basename "$test_file" .qd)
-        local test_subdir=$(basename "$(dirname "$test_file")")
-        local full_test_name="${test_subdir}/${test_name}"
+    for test_file in "${filtered_tests[@]}"; do
+        local full_test_name=$(linter_test_name "$test_file")
         local expected_file="${test_file%.qd}.out"
-
-        if [[ ! -f "$expected_file" ]]; then
-            continue
-        fi
-
-        if ! should_run_test "$suite" "$full_test_name"; then
-            continue
-        fi
-
-        test_count=$((test_count + 1))
 
         # Read extra flags from .flags file if present
         local flags_file="${test_file%.qd}.flags"
@@ -919,16 +936,10 @@ run_linter_tests() {
         local normalized_output=$(echo "$actual_output" | sed "s|$PROJECT_ROOT/||g")
         if [[ "$normalized_output" == "$expected_output" ]]; then
             log_pass "$suite" "$full_test_name"
-            pass_count=$((pass_count + 1))
         else
-            all_passed=false
             log_fail "$suite" "$full_test_name" "output mismatch" "Expected:\n$expected_output\n\nGot:\n$normalized_output"
         fi
-    done <<< "$(find "$test_dir" -name "*.qd" -type f | sort)"
-
-    if [[ $test_count -eq 0 ]]; then
-        log_skip "$suite" "linter_tests" "no tests found"
-    fi
+    done
 }
 
 # Run embed tests
@@ -1199,56 +1210,72 @@ arg0=hello" "hello"
 run_reference_tests() {
     local suite="reference"
 
-    if ! should_run_test "$suite" "builtin_lists"; then
-        return
-    fi
+    local -a filtered_tests=()
+    for test in builtin_lists fallible_propagation test_expectations global_var_linkage clang_format quadfmt; do
+        if should_run_test "$suite" "$test"; then
+            filtered_tests+=("$test")
+        fi
+    done
+
+    [[ ${#filtered_tests[@]} -eq 0 ]] && return
 
     print_header "Reference Consistency Tests"
 
     local output
-    if output=$(cd "$PROJECT_ROOT" && python3 tools/check_builtin_lists.py 2>&1); then
-        log_pass "$suite" "builtin_lists" "(builtin and keyword lists agree)"
-    else
-        log_fail "$suite" "builtin_lists" "$output"
-    fi
-
-    if output=$(cd "$PROJECT_ROOT" && python3 tools/check_fallible_propagation.py 2>&1); then
-        log_pass "$suite" "fallible_propagation" "(fallible functions propagate, not abort)"
-    else
-        log_fail "$suite" "fallible_propagation" "$output"
-    fi
-
-    if output=$(cd "$PROJECT_ROOT" && python3 tools/check_test_expectations.py 2>&1); then
-        log_pass "$suite" "test_expectations" "(every test pins output or is imported by one that does)"
-    else
-        log_fail "$suite" "test_expectations" "$output"
-    fi
-
-    if output=$(cd "$PROJECT_ROOT" && python3 tools/check_global_var_linkage.py "$QUADC" 2>&1); then
-        log_pass "$suite" "global_var_linkage" "(pub var exports, bare var does not)"
-    else
-        log_fail "$suite" "global_var_linkage" "$output"
-    fi
-
-    # The files `make format` rewrites, as they would be after it. CI turns the clang-format
-    # half off on all but one image (see .github/scripts/ci-checks.sh), since each ships a
-    # clang-format that formats a few constructs its own way.
-    if [[ "${QUADRATE_CLANG_FORMAT_CHECK:-1}" == 0 ]]; then
-        log_skip "$suite" "clang_format" "QUADRATE_CLANG_FORMAT_CHECK=0"
-    elif ! command -v clang-format > /dev/null 2>&1; then
-        log_skip "$suite" "clang_format" "clang-format not installed"
-    elif output=$(cd "$PROJECT_ROOT" && find cmd lib stdlib examples -type f \( -name '*.cc' -o -name '*.h' \) \
-            -exec clang-format --dry-run --Werror {} + 2>&1); then
-        log_pass "$suite" "clang_format" "(C++ sources are as make format leaves them)"
-    else
-        log_fail "$suite" "clang_format" "run make format" "$(echo "$output" | grep 'error:' | head -20)"
-    fi
-
-    if output=$(cd "$PROJECT_ROOT" && "$BUILD_DIR/cmd/quadfmt/quadfmt" -c lib stdlib examples 2>&1); then
-        log_pass "$suite" "quadfmt" "(Quadrate sources are as make format leaves them)"
-    else
-        log_fail "$suite" "quadfmt" "run make format" "$(echo "$output" | head -20)"
-    fi
+    for test in "${filtered_tests[@]}"; do
+        case "$test" in
+            builtin_lists)
+                if output=$(cd "$PROJECT_ROOT" && python3 tools/check_builtin_lists.py 2>&1); then
+                    log_pass "$suite" "builtin_lists" "(builtin and keyword lists agree)"
+                else
+                    log_fail "$suite" "builtin_lists" "$output"
+                fi
+                ;;
+            fallible_propagation)
+                if output=$(cd "$PROJECT_ROOT" && python3 tools/check_fallible_propagation.py 2>&1); then
+                    log_pass "$suite" "fallible_propagation" "(fallible functions propagate, not abort)"
+                else
+                    log_fail "$suite" "fallible_propagation" "$output"
+                fi
+                ;;
+            test_expectations)
+                if output=$(cd "$PROJECT_ROOT" && python3 tools/check_test_expectations.py 2>&1); then
+                    log_pass "$suite" "test_expectations" "(every test pins output or is imported by one that does)"
+                else
+                    log_fail "$suite" "test_expectations" "$output"
+                fi
+                ;;
+            global_var_linkage)
+                if output=$(cd "$PROJECT_ROOT" && python3 tools/check_global_var_linkage.py "$QUADC" 2>&1); then
+                    log_pass "$suite" "global_var_linkage" "(pub var exports, bare var does not)"
+                else
+                    log_fail "$suite" "global_var_linkage" "$output"
+                fi
+                ;;
+            clang_format)
+                # The files `make format` rewrites, as they would be after it. CI turns the clang-format
+                # half off on all but one image (see .github/scripts/ci-checks.sh), since each ships a
+                # clang-format that formats a few constructs its own way.
+                if [[ "${QUADRATE_CLANG_FORMAT_CHECK:-1}" == 0 ]]; then
+                    log_skip "$suite" "clang_format" "QUADRATE_CLANG_FORMAT_CHECK=0"
+                elif ! command -v clang-format > /dev/null 2>&1; then
+                    log_skip "$suite" "clang_format" "clang-format not installed"
+                elif output=$(cd "$PROJECT_ROOT" && find cmd lib stdlib examples -type f \( -name '*.cc' -o -name '*.h' \) \
+                        -exec clang-format --dry-run --Werror {} + 2>&1); then
+                    log_pass "$suite" "clang_format" "(C++ sources are as make format leaves them)"
+                else
+                    log_fail "$suite" "clang_format" "run make format" "$(echo "$output" | grep 'error:' | head -20)"
+                fi
+                ;;
+            quadfmt)
+                if output=$(cd "$PROJECT_ROOT" && "$BUILD_DIR/cmd/quadfmt/quadfmt" -c lib stdlib examples 2>&1); then
+                    log_pass "$suite" "quadfmt" "(Quadrate sources are as make format leaves them)"
+                else
+                    log_fail "$suite" "quadfmt" "run make format" "$(echo "$output" | head -20)"
+                fi
+                ;;
+        esac
+    done
 }
 
 # Run cross-compilation tests (--target flag)
@@ -1977,7 +2004,9 @@ list_all_tests() {
     echo ""
 
     echo "Linter Tests (suite: linter):"
-    echo "  linter_tests"
+    find "$PROJECT_ROOT/tests/linter" -name "*.qd" -type f | sort | while read -r file; do
+        [[ -f "${file%.qd}.out" ]] && echo "  $(linter_test_name "$file")"
+    done
     echo ""
 
     echo "Embed Tests (suite: embed):"
@@ -2082,15 +2111,33 @@ print_summary() {
     echo ""
     echo ""
 
+    # What --failed was asked to repeat and did not. These stay in the file.
+    local -a not_run=()
+    if [[ $RUN_FAILED_ONLY -eq 1 ]]; then
+        mapfile -t not_run < <(failed_tests_not_run)
+    fi
+    if [[ ${#not_run[@]} -gt 0 ]]; then
+        echo -e "${YELLOW}${#not_run[@]} previously failing test(s) not run, kept in .failed_tests:${NC}"
+        printf '  %s\n' "${not_run[@]}"
+        echo -e "Run full suite with: ${CYAN}make tests${NC}, or forget them with: ${CYAN}make tests-clear${NC}"
+        echo ""
+    fi
+
     # Write failed tests to file
     if [[ $TOTAL_FAILED -gt 0 ]]; then
         echo "# Failed tests from $(date '+%Y-%m-%d %H:%M:%S')" > "$FAILED_TESTS_FILE"
-        for test in "${FAILED_TESTS_LIST[@]}"; do
+        for test in "${FAILED_TESTS_LIST[@]}" "${not_run[@]}"; do
             echo "$test" >> "$FAILED_TESTS_FILE"
         done
         echo -e "${YELLOW}$TOTAL_FAILED failing test(s) written to .failed_tests${NC}"
         echo -e "Re-run with: ${CYAN}make tests-failed${NC}"
         echo ""
+        echo -e "${RED}FAILED${NC}"
+        exit 1
+    elif [[ ${#not_run[@]} -gt 0 ]]; then
+        # Only what was not run is left to repeat
+        echo "# Failed tests not run again on $(date '+%Y-%m-%d %H:%M:%S')" > "$FAILED_TESTS_FILE"
+        printf '%s\n' "${not_run[@]}" >> "$FAILED_TESTS_FILE"
         echo -e "${RED}FAILED${NC}"
         exit 1
     else
