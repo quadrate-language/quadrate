@@ -1,0 +1,6 @@
+struct Holder {
+	q: Pt
+	r: Name
+}
+
+fn show(p:Pt -- ) { <<x print nl }

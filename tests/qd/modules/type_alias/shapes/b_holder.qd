@@ -1,0 +1,25 @@
+// Fields and signatures written with aliases of a file loaded after this one
+pub struct Holder {
+	q:  Pt
+	n:  ?Pt = null
+	l:  []Pt
+	ps: Pts
+	b:  Box<Pt>
+	f:  fn(Pt -- Num)
+	v:  Num
+}
+
+pub fn make( -- p:Pt) {
+	Point {
+		x = 7.5
+	}
+}
+
+pub fn show(p:Pt -- ) { <<x print nl }
+
+pub fn twice(n:Num -- r:Num) { 2.0 * }
+
+pub fn boxed(p:Pt -- b:Box<Pt>) {
+	-> p
+	Box<Pt> { v = p }
+}

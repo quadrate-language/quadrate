@@ -17,13 +17,17 @@
 #include <quadrate/qc/ast_node_function_pointer.h>
 #include <quadrate/qc/ast_node_global_var.h>
 #include <quadrate/qc/ast_node_identifier.h>
+#include <quadrate/qc/ast_node_import.h>
 #include <quadrate/qc/ast_node_instruction.h>
 #include <quadrate/qc/ast_node_local.h>
 #include <quadrate/qc/ast_node_parameter.h>
 #include <quadrate/qc/ast_node_scoped.h>
 #include <quadrate/qc/ast_node_struct_construction.h>
 #include <quadrate/qc/ast_node_struct_declaration.h>
+#include <quadrate/qc/ast_node_struct_field.h>
+#include <quadrate/qc/ast_node_type_alias.h>
 #include <quadrate/qc/resolve_names.h>
+#include <quadrate/qc/type_names.h>
 
 #include "ast_walk.h"
 
@@ -66,6 +70,11 @@ namespace Qd {
 					case IAstNode::Type::ENUM_DECLARATION:
 						mEnums.insert(static_cast<AstNodeEnumDeclaration*>(child)->name());
 						break;
+					case IAstNode::Type::TYPE_ALIAS_DECLARATION: {
+						auto* alias = static_cast<AstNodeTypeAlias*>(child);
+						mAliases[alias->name()] = alias->targetType();
+						break;
+					}
 					default:
 						break;
 					}
@@ -77,6 +86,15 @@ namespace Qd {
 					IAstNode* child = root->child(i);
 					if (!child) {
 						continue;
+					}
+					mTypeParams.clear();
+					if (child->type() == IAstNode::Type::FUNCTION_DECLARATION) {
+						auto* fn = static_cast<AstNodeFunctionDeclaration*>(child);
+						mTypeParams = fn->typeParams();
+						mTypeParams.insert(
+								mTypeParams.end(), fn->receiverTypeParams().begin(), fn->receiverTypeParams().end());
+					} else if (child->type() == IAstNode::Type::STRUCT_DECLARATION) {
+						mTypeParams = static_cast<AstNodeStructDeclaration*>(child)->typeParams();
 					}
 					Names locals;
 					if (child->type() == IAstNode::Type::FUNCTION_DECLARATION ||
@@ -94,6 +112,8 @@ namespace Qd {
 			Names mGlobals;
 			Names mStructs;
 			Names mEnums;
+			std::unordered_map<std::string, std::string> mAliases;
+			std::vector<std::string> mTypeParams; // of the declaration being resolved
 
 			std::string qualified(const std::string& name) const {
 				return mModule + "::" + name;
@@ -101,7 +121,12 @@ namespace Qd {
 
 			// The module's struct a type names, qualified; anything else as it is
 			std::string structType(const std::string& type) const {
-				return mStructs.count(type) ? qualified(type) : type;
+				const std::string named = expanded(type);
+				return mStructs.count(named) ? qualified(named) : named;
+			}
+
+			std::string expanded(const std::string& type) const {
+				return expandTypeAliases(type, mAliases, mTypeParams);
 			}
 
 			// Every name a function declares: its locals, iterators, a `def`'s parameters. `-> name`
@@ -133,6 +158,8 @@ namespace Qd {
 					if (!inst->receiverType().empty()) {
 						inst->setQualifiedReceiverType(structType(inst->receiverType()));
 					}
+					inst->setTypeParam(expanded(inst->typeParam()));
+					inst->setExpandedResolvedType(expanded(inst->resolvedType()));
 					break;
 				}
 				case IAstNode::Type::SCOPED_IDENTIFIER: {
@@ -163,6 +190,11 @@ namespace Qd {
 				case IAstNode::Type::STRUCT_CONSTRUCTION: {
 					auto* construction = static_cast<AstNodeStructConstruction*>(node);
 					construction->setStructName(structType(construction->structName()));
+					std::vector<std::string> typeArgs = construction->typeArgs();
+					for (std::string& arg : typeArgs) {
+						arg = expanded(arg);
+					}
+					construction->setTypeArgs(std::move(typeArgs));
 					break;
 				}
 				case IAstNode::Type::FIELD_ACCESS: {
@@ -182,6 +214,30 @@ namespace Qd {
 					}
 					break;
 				}
+				case IAstNode::Type::VARIABLE_DECLARATION: {
+					auto* param = static_cast<AstNodeParameter*>(node);
+					param->setTypeString(expanded(param->typeString()));
+					break;
+				}
+				case IAstNode::Type::STRUCT_FIELD: {
+					auto* field = static_cast<AstNodeStructField*>(node);
+					field->setTypeName(expanded(field->typeName()));
+					break;
+				}
+				case IAstNode::Type::GLOBAL_VAR_DECLARATION: {
+					auto* var = static_cast<AstNodeGlobalVar*>(node);
+					var->setTypeName(expanded(var->typeName()));
+					break;
+				}
+				case IAstNode::Type::IMPORT_STATEMENT:
+					for (const auto& func : static_cast<AstNodeImport*>(node)->functions()) {
+						for (const auto* params : {&func->inputParameters, &func->outputParameters}) {
+							for (const auto& param : *params) {
+								param->setTypeString(expanded(param->typeString()));
+							}
+						}
+					}
+					break;
 				default:
 					break;
 				}

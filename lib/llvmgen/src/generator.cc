@@ -2639,8 +2639,9 @@ namespace Qd {
 	}
 
 	void LlvmGenerator::Impl::collectTypeAliases(IAstNode* root) {
+		// A module's own aliases are gone by now (resolveNames); a merged file's are the program's
 		for (const auto& modulePair : moduleASTs) {
-			if (modulePair.second) {
+			if (modulePair.second && mergedModules.count(modulePair.first) > 0) {
 				for (auto* child : modulePair.second->children()) {
 					if (auto typeAlias = dynamic_cast<AstNodeTypeAlias*>(child)) {
 						typeAliases[typeAlias->name()] = typeAlias->targetType();

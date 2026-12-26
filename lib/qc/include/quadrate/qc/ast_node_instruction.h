@@ -67,6 +67,10 @@ namespace Qd {
 			return mTypeParam;
 		}
 
+		void setTypeParam(const std::string& type) {
+			mTypeParam = type;
+		}
+
 		bool hasTypeParam() const {
 			return !mTypeParam.empty();
 		}
@@ -131,6 +135,11 @@ namespace Qd {
 		//              fields to retain. The value is a bare pointer by the time it is popped.
 		const std::string& resolvedType() const {
 			return mResolvedType;
+		}
+
+		// Name resolution replaces a module's own type aliases in it
+		void setExpandedResolvedType(const std::string& type) {
+			mResolvedType = type;
 		}
 
 		// Name resolution qualifies the receiver of a method named like a builtin

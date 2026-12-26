@@ -1,0 +1,7 @@
+pub struct Point {
+	x: Num
+}
+
+pub struct Box<T> {
+	v: T
+}

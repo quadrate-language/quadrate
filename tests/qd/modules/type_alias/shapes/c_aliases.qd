@@ -1,0 +1,4 @@
+type Num = f64
+type Pt = Dot
+type Dot = Point
+type Pts = []Pt

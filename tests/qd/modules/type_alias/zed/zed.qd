@@ -1,0 +1,10 @@
+// The same alias names as `shapes`, for other types
+type Pt = i64
+type Num = str
+
+pub struct Zed {
+	n: Pt
+	s: Num
+}
+
+pub fn inc(n:Pt -- r:Pt) { 1 + }

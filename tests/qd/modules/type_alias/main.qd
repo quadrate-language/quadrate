@@ -1,0 +1,53 @@
+// Test: a module's own type aliases in its struct fields and signatures mean what they do in the
+// module, whatever the program and other modules call by the same names
+use shapes
+use zed
+
+struct Other {
+	s: str
+	x: i64
+}
+
+type Pt = Other
+type Num = i64
+
+struct Mine {
+	q: Pt
+	n: Num
+}
+
+fn main() {
+	shapes::Point {
+		x = 5.5
+	} -> p
+	shapes::Holder {
+		q = p
+		n = p
+		l = [p]
+		ps = [p p]
+		b = shapes::Box<shapes::Point> { v = p }
+		f = fn (p:shapes::Point -- r:f64) { <<x 1.0 + }
+		v = 2.5
+	} -> h
+	h <<q <<x print nl
+	h <<n <<x print nl
+	h <<l 0 nth <<x print nl
+	h <<ps len print nl
+	h <<b <<v <<x print nl
+	p h <<f call print nl
+	h <<v shapes::twice print nl
+	shapes::make shapes::show
+	h <<q shapes::boxed <<v <<x print nl
+
+	zed::Zed {
+		n = 3
+		s = "z"
+	} -> z
+	z <<n zed::inc print z <<s print nl
+
+	Mine {
+		q = Other { s = "o" x = 9 }
+		n = 1
+	} -> m
+	m <<q <<x m <<n + print nl
+}

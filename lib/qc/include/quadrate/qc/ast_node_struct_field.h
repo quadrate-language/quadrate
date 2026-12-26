@@ -65,6 +65,10 @@ namespace Qd {
 			return mTypeName;
 		}
 
+		void setTypeName(const std::string& typeName) {
+			mTypeName = typeName;
+		}
+
 		bool hasDefaultValue() const {
 			return !mDefaultValue.empty();
 		}

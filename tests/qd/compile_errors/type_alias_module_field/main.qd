@@ -1,0 +1,12 @@
+// Test: a value is checked against the type a module's alias names, not let through
+use shapes
+
+struct Other {
+	x: i64
+}
+
+fn main() {
+	shapes::Holder {
+		q = Other { x = 1 }
+	} <<q <<x print nl
+}

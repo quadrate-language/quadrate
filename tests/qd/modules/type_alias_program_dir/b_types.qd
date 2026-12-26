@@ -1,0 +1,5 @@
+type Pt = Point
+
+struct Point {
+	x: i64
+}

@@ -1,0 +1,7 @@
+type Pt = Point
+
+pub struct Point {
+	x: i64
+}
+
+pub struct Holder { q: ?Pt = null }

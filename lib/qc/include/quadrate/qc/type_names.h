@@ -9,8 +9,12 @@
 
 #pragma once
 
+#include <algorithm>
+#include <cctype>
 #include <string>
 #include <string_view>
+#include <unordered_map>
+#include <vector>
 
 namespace Qd {
 
@@ -94,6 +98,44 @@ namespace Qd {
 	/// The `T` of a `?T`, and any other type as it is
 	inline std::string withoutNullable(const std::string& name) {
 		return isNullableTypeName(name) ? name.substr(1) : name;
+	}
+
+	/// `type` with every alias in it replaced by the type it names, wherever it stands: `[]Pt`,
+	/// `?Pt`, `Box<Pt>`, `fn(Pt -- Pt)`. A name in `typeParams` is a type parameter, not the alias,
+	/// and a qualified name is another module's. An alias is not expanded within itself, so a
+	/// cycle ends.
+	inline std::string expandTypeAliases(const std::string& type,
+			const std::unordered_map<std::string, std::string>& aliases, std::vector<std::string> typeParams = {}) {
+		if (aliases.empty()) {
+			return type;
+		}
+		const auto isNameChar = [](char c) {
+			return std::isalnum(static_cast<unsigned char>(c)) || c == '_' || c == ':' || c == '.';
+		};
+		std::string out;
+		for (size_t i = 0; i < type.size();) {
+			size_t end = i;
+			while (end < type.size() && isNameChar(type[end])) {
+				end++;
+			}
+			if (end == i) {
+				out += type[i++];
+				continue;
+			}
+			const std::string name = type.substr(i, end - i);
+			i = end;
+			const auto alias = aliases.find(name);
+			if (alias == aliases.end() || std::find(typeParams.begin(), typeParams.end(), name) != typeParams.end()) {
+				out += name;
+				continue;
+			}
+			typeParams.push_back(name);
+			std::string target = expandTypeAliases(alias->second, aliases, typeParams);
+			typeParams.pop_back();
+			// `?A` of an alias that is nullable itself is nullable once
+			out += !out.empty() && out.back() == '?' ? withoutNullable(target) : target;
+		}
+		return out;
 	}
 
 } // namespace Qd

@@ -1037,6 +1037,8 @@ pub type Callback = fn(str -- bool)
 
 Type aliases are resolved at compile time and carry no runtime overhead. They are especially useful for giving readable names to complex function types.
 
+An alias belongs to the module that declares it, in all of its files. Where a field or a signature of the module names one, it means the module's alias in every file that uses the module, whatever that file calls by the same name.
+
 ### 5.6 Struct Declarations
 
 ```quadrate

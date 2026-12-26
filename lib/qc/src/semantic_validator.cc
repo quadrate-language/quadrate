@@ -473,6 +473,7 @@ namespace Qd {
 		mLoadedModuleFiles.clear();
 		mModuleFunctions.clear();
 		mModuleOwnFunctions.clear();
+		mModuleTypeAliases.clear();
 		mModuleImportedFunctions.clear();
 		mModuleLibraries.clear();
 		mReportedErrors.clear();
@@ -529,6 +530,7 @@ namespace Qd {
 		}
 
 		// Collect struct field types and declarations
+		collectModuleTypeAliases(program, "main", true);
 		collectModuleStructFieldTypes(program, "main", true);
 
 		// Collect constants from main file
@@ -570,8 +572,24 @@ namespace Qd {
 			return pa.stem().string() < pb.stem().string();
 		});
 
-		std::vector<std::pair<std::string, const ParsedModuleAst*>> siblingAsts;
+		// The aliases of every sibling come before any definition, which may name one of a later file
+		std::vector<ParsedModuleAst> parsedSiblings;
 		for (const auto& siblingFile : sortedSiblings) {
+			std::ifstream ifs(siblingFile);
+			if (ifs) {
+				const std::string source((std::istreambuf_iterator<char>(ifs)), std::istreambuf_iterator<char>());
+				ParsedModuleAst parsed = parseModuleFile(source, siblingFile);
+				if (parsed.root) {
+					collectModuleTypeAliases(parsed.root, "main", true);
+					parsedSiblings.push_back(std::move(parsed));
+				}
+			}
+		}
+
+		std::vector<std::pair<std::string, const ParsedModuleAst*>> siblingAsts;
+		for (ParsedModuleAst& sibling : parsedSiblings) {
+			const std::string siblingFile = sibling.filePath;
+			IAstNode* moduleAstRoot = sibling.root;
 			std::filesystem::path p(siblingFile);
 			std::string moduleName = p.stem().string();
 
@@ -579,58 +597,40 @@ namespace Qd {
 				std::cerr << "[DEBUG SIBLING]   Pass 1: " << siblingFile << " as " << moduleName << std::endl;
 			}
 
-			std::ifstream ifs(siblingFile);
-			if (ifs) {
-				std::string source((std::istreambuf_iterator<char>(ifs)), std::istreambuf_iterator<char>());
+			// Track this module as merged
+			mMergedModules.insert(moduleName);
 
-				// Parse and collect definitions only (no signature analysis yet)
-				auto moduleAst = std::make_unique<Ast>();
-				moduleAst->setAllowUnsetEnv(mAllowUnsetEnv);
-				IAstNode* moduleAstRoot = moduleAst->generate(source.c_str(), false, siblingFile.c_str());
-				if (!moduleAstRoot) {
-					continue;
-				}
-
-				// Track this module as merged
-				mMergedModules.insert(moduleName);
-
-				// Process USE statements from sibling files to load imported modules
-				// This ensures modules like 'math' are available when analyzing sibling code
-				for (auto* child : moduleAstRoot->children()) {
-					if (child && child->type() == IAstNode::Type::USE_STATEMENT) {
-						AstNodeUse* use = static_cast<AstNodeUse*>(child);
-						if (debugSibling) {
-							std::cerr << "[DEBUG SIBLING]     Processing use: " << use->module() << std::endl;
-						}
-						// Load the module if not already loaded
-						if (mImportedModules.find(use->module()) == mImportedModules.end()) {
-							loadModuleDefinitions(use->module(), moduleName, false,
-									std::filesystem::path(siblingFile).parent_path().string());
-						}
+			// Process USE statements from sibling files to load imported modules
+			// This ensures modules like 'math' are available when analyzing sibling code
+			for (auto* child : moduleAstRoot->children()) {
+				if (child && child->type() == IAstNode::Type::USE_STATEMENT) {
+					AstNodeUse* use = static_cast<AstNodeUse*>(child);
+					if (debugSibling) {
+						std::cerr << "[DEBUG SIBLING]     Processing use: " << use->module() << std::endl;
+					}
+					// Load the module if not already loaded
+					if (mImportedModules.find(use->module()) == mImportedModules.end()) {
+						loadModuleDefinitions(use->module(), moduleName, false,
+								std::filesystem::path(siblingFile).parent_path().string());
 					}
 				}
-
-				// What an imported module gets besides this is for its `import` blocks, and is left
-				// out on purpose: those functions are looked up by module name, and a sibling is
-				// not used through one. Its own calls of them are checked by checkMergedFile.
-				{
-					const FileScope scope(*this, siblingFile, source);
-					registerModuleDefinitions(moduleName, moduleAstRoot, true);
-				}
-
-				// Cache the AST and source for pass 2 and type checking in pass 3c
-				ParsedModuleAst cached;
-				cached.ast = std::move(moduleAst);
-				cached.root = moduleAstRoot;
-				cached.source = source;
-				cached.filePath = siblingFile;
-				ParsedModuleAst& parsed = mParsedModuleAsts[siblingFile];
-				parsed = std::move(cached);
-				// Add to parse order so type checking happens in Pass 3c
-				mParsedModuleOrder.push_back(siblingFile);
-
-				siblingAsts.push_back({moduleName, &parsed});
 			}
+
+			// What an imported module gets besides this is for its `import` blocks, and is left
+			// out on purpose: those functions are looked up by module name, and a sibling is
+			// not used through one. Its own calls of them are checked by checkMergedFile.
+			{
+				const FileScope scope(*this, siblingFile, sibling.source);
+				registerModuleDefinitions(moduleName, moduleAstRoot, true);
+			}
+
+			// Cache the AST and source for pass 2 and type checking in pass 3c
+			ParsedModuleAst& parsed = mParsedModuleAsts[siblingFile];
+			parsed = std::move(sibling);
+			// Add to parse order so type checking happens in Pass 3c
+			mParsedModuleOrder.push_back(siblingFile);
+
+			siblingAsts.push_back({moduleName, &parsed});
 		}
 
 		if (debugSibling && !mSiblingFiles.empty()) {
@@ -916,7 +916,7 @@ namespace Qd {
 	SemanticValidator::SignatureType SemanticValidator::signatureType(
 			const std::string& written, const std::string& qualifyIn) const {
 		SignatureType out;
-		out.name = resolveTypeAliasChain(written);
+		out.name = resolveTypeAliasChain(expandTypeAliases(written, mTypeAliases, mCurrentTypeParams));
 		out.stack = stringToStackValueType(out.name);
 		const bool isStruct = isStructTypeName(out.name);
 		if (out.stack == StackValueType::PTR &&

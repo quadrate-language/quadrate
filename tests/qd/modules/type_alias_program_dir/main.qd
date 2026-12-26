@@ -1,0 +1,21 @@
+// Test: files of a program's directory share their type aliases, whichever file declares one
+type Name = str
+
+struct Mine {
+	p: Pt
+}
+
+fn main() {
+	Point {
+		x = 5
+	} -> p
+	Holder {
+		q = p
+		r = "r"
+	} -> h
+	h <<q show
+	h <<r print nl
+	Mine {
+		p = p
+	} <<p show
+}

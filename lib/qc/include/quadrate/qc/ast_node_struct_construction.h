@@ -129,6 +129,10 @@ namespace Qd {
 			return mTypeArgs;
 		}
 
+		void setTypeArgs(std::vector<std::string> typeArgs) {
+			mTypeArgs = std::move(typeArgs);
+		}
+
 	private:
 		std::string mStructName;
 		std::vector<std::string> mTypeArgs;

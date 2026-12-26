@@ -11,7 +11,9 @@ namespace Qd {
 	// Names a module's own declarations by their qualified names everywhere in the module:
 	// `bump` becomes `m::bump`, `Scale` `m::Scale`, `-> count` `-> m::count`, `Point { }`
 	// `m::Point { }`, `Mode::Fast` `m::Mode::Fast`, and the struct the validator found under a
-	// field read or a method call `m::Point`. A local of the function keeps its name.
+	// field read or a method call `m::Point`. A local of the function keeps its name. The module's
+	// own type aliases are replaced by the types they name, since the program or another module may
+	// give the same name to another type.
 	//
 	// After this a name means the same wherever its node goes, so nothing downstream asks which
 	// module it is in: a struct default built in another module, a global's initializer run in

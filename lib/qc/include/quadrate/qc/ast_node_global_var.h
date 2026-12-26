@@ -38,6 +38,10 @@ namespace Qd {
 			return mTypeName;
 		}
 
+		void setTypeName(const std::string& typeName) {
+			mTypeName = typeName;
+		}
+
 		// Resolved literal — what codegen consumes. If the source was a const
 		// reference, this is the const's value; otherwise it's the literal as
 		// written.

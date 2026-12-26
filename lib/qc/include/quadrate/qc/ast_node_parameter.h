@@ -52,6 +52,10 @@ namespace Qd {
 			return mType;
 		}
 
+		void setTypeString(const std::string& type) {
+			mType = type;
+		}
+
 		bool isOutput() const {
 			return mIsOutput;
 		}

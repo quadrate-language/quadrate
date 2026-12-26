@@ -350,8 +350,16 @@ namespace Qd {
 		// Helper: Try to load a module from a directory (module.qd or glob *.qd)
 		void loadModuleDirectory(const std::string& moduleDir, const std::string& moduleName);
 
+		// Records the type aliases one file of a module declares. They have to be known before any
+		// file of the module is registered: a field may name an alias of a file loaded after it.
+		void collectModuleTypeAliases(const IAstNode* root, const std::string& moduleName, bool mergeIntoMain);
+
 		void parseModuleAndCollectFunctions(const std::string& moduleName, const std::string& source,
 				const std::string& filePath, bool mergeIntoMain = false);
+		// Its root is null when the file does not parse
+		ParsedModuleAst parseModuleFile(const std::string& source, const std::string& filePath) const;
+		// Takes in a parsed file of a module: what it uses, then what it defines
+		void collectParsedModule(const std::string& moduleName, ParsedModuleAst&& parsed, bool mergeIntoMain);
 
 		// Registers everything one file of a module defines: functions, constants, structs, enums,
 		// globals and methods. With mergeIntoMain (a `use "file.qd"` or a directory sibling) the
@@ -706,6 +714,8 @@ namespace Qd {
 
 		// Symbol table: type aliases (name → target type string)
 		std::unordered_map<std::string, std::string> mTypeAliases;
+		// The aliases of each imported module, which mean something only in that module
+		std::unordered_map<std::string, std::unordered_map<std::string, std::string>> mModuleTypeAliases;
 
 		// Track $"..." interpolation nodes already resolved (avoid double-resolution in merged modules)
 		std::unordered_set<IAstNode*> mResolvedInterpolations;
@@ -978,6 +988,31 @@ namespace Qd {
 			SemanticValidator& mValidator;
 			const char* mSavedFilename;
 			const char* mSavedSource;
+		};
+
+		// While it lives, type names mean what they do in `moduleName`: its aliases replace the
+		// program's. A merged file shares the program's names, so nothing changes for one.
+		class ModuleAliasScope {
+		public:
+			ModuleAliasScope(SemanticValidator& validator, const std::string& moduleName, bool merged)
+				: mValidator(validator), mModuleAliases(merged ? nullptr : &validator.mModuleTypeAliases[moduleName]) {
+				if (mModuleAliases) {
+					std::swap(mValidator.mTypeAliases, *mModuleAliases);
+				}
+			}
+
+			~ModuleAliasScope() {
+				if (mModuleAliases) {
+					std::swap(mValidator.mTypeAliases, *mModuleAliases);
+				}
+			}
+
+			ModuleAliasScope(const ModuleAliasScope&) = delete;
+			ModuleAliasScope& operator=(const ModuleAliasScope&) = delete;
+
+		private:
+			SemanticValidator& mValidator;
+			std::unordered_map<std::string, std::string>* mModuleAliases;
 		};
 
 		const char* displayFilename() const {

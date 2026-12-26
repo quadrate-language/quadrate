@@ -32,6 +32,7 @@
 #include <quadrate/qc/ast_node_struct.h>
 #include <quadrate/qc/ast_node_switch.h>
 #include <quadrate/qc/ast_node_test.h>
+#include <quadrate/qc/ast_node_type_alias.h>
 #include <quadrate/qc/ast_node_use.h>
 #include <quadrate/qc/instructions.h>
 #include <quadrate/qc/module_resolver.h>
@@ -53,12 +54,53 @@ namespace Qd {
 	// Every source file of a module directory, under one namespace: the files quadc compiles
 	void SemanticValidator::loadModuleDirectory(const std::string& moduleDir, const std::string& moduleName) {
 		mModuleDirectories[moduleName] = moduleDir;
+		// The files are equal: one may name an alias that a later one declares
+		std::vector<ParsedModuleAst> files;
 		for (const auto& qdFile : moduleFiles(moduleDir)) {
 			std::ifstream file(qdFile);
-			if (file.good()) {
+			if (file.good() && !mParsedModuleAsts.count(qdFile)) {
 				std::stringstream buffer;
 				buffer << file.rdbuf();
-				parseModuleAndCollectFunctions(moduleName, buffer.str(), qdFile);
+				ParsedModuleAst parsed = parseModuleFile(buffer.str(), qdFile);
+				if (parsed.root) {
+					collectModuleTypeAliases(parsed.root, moduleName, false);
+					files.push_back(std::move(parsed));
+				}
+			}
+		}
+		for (ParsedModuleAst& parsed : files) {
+			collectParsedModule(moduleName, std::move(parsed), false);
+		}
+	}
+
+	ParsedModuleAst SemanticValidator::parseModuleFile(const std::string& source, const std::string& filePath) const {
+		// Timing helper - only active when QUADC_TIMING is set
+		static const bool timing = std::getenv("QUADC_TIMING") != nullptr;
+		const auto start = std::chrono::steady_clock::now();
+		ParsedModuleAst parsed;
+		parsed.ast = std::make_unique<Ast>();
+		parsed.ast->setAllowUnsetEnv(mAllowUnsetEnv);
+		parsed.root = parsed.ast->generate(source.c_str(), false, filePath.c_str());
+		if (timing) {
+			const auto elapsed = std::chrono::steady_clock::now() - start;
+			std::cerr << "[TIMING]     parseModule/astGenerate: "
+					  << std::chrono::duration_cast<std::chrono::milliseconds>(elapsed).count() << "ms (" << filePath
+					  << ")" << std::endl;
+		}
+		parsed.source = source;
+		parsed.filePath = filePath;
+		return parsed;
+	}
+
+	void SemanticValidator::collectModuleTypeAliases(
+			const IAstNode* root, const std::string& moduleName, bool mergeIntoMain) {
+		auto& aliases = mergeIntoMain ? mTypeAliases : mModuleTypeAliases[moduleName];
+		for (size_t i = 0; i < root->childCount(); i++) {
+			const IAstNode* child = root->child(i);
+			if (child && child->type() == IAstNode::Type::TYPE_ALIAS_DECLARATION) {
+				const auto* alias = static_cast<const AstNodeTypeAlias*>(child);
+				// The program's own alias of the name comes first
+				aliases.try_emplace(alias->name(), alias->targetType());
 			}
 		}
 	}
@@ -253,42 +295,29 @@ namespace Qd {
 			return;
 		}
 
-		// Timing helper - only active when QUADC_TIMING is set
-		static bool timing = std::getenv("QUADC_TIMING") != nullptr;
-		auto timeLast = std::chrono::steady_clock::now();
-		auto printTiming = [&](const char* label) {
-			if (timing) {
-				auto now = std::chrono::steady_clock::now();
-				auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(now - timeLast).count();
-				std::cerr << "[TIMING]     parseModule/" << label << ": " << ms << "ms (" << moduleName << ")"
-						  << std::endl;
-				timeLast = now;
-			}
-		};
-
-		// Parse the module file to AST - use unique_ptr so we can cache it
-		auto moduleAst = std::make_unique<Ast>();
-		moduleAst->setAllowUnsetEnv(mAllowUnsetEnv);
-		IAstNode* moduleAstRoot = moduleAst->generate(source.c_str(), false, filePath.c_str());
-		printTiming("astGenerate");
-		if (!moduleAstRoot) {
+		ParsedModuleAst parsed = parseModuleFile(source, filePath);
+		if (!parsed.root) {
 			// Failed to parse - skip silently
 			return;
 		}
+		collectModuleTypeAliases(parsed.root, moduleName, mergeIntoMain);
+		collectParsedModule(moduleName, std::move(parsed), mergeIntoMain);
+	}
 
-		// Cache the parsed AST for reuse by the module loop
-		if (!filePath.empty()) {
-			ParsedModuleAst cached;
-			cached.ast = std::move(moduleAst);
-			cached.root = moduleAstRoot;
-			cached.source = source;
-			cached.filePath = filePath;
-			mParsedModuleAsts[filePath] = std::move(cached);
-			// Track parsing order for dependency-aware type checking
-			mParsedModuleOrder.push_back(filePath);
-			// Update moduleAst to point to the cached version (we moved from it)
-			moduleAst.reset();
+	void SemanticValidator::collectParsedModule(
+			const std::string& moduleName, ParsedModuleAst&& parsed, bool mergeIntoMain) {
+		// The cache keeps the AST for the module loop, and is what says the file is loaded: another
+		// file of the module may have brought it in with a `use`
+		const std::string filePath = parsed.filePath;
+		const auto [cached, added] = mParsedModuleAsts.try_emplace(filePath, std::move(parsed));
+		if (!added) {
+			return;
 		}
+		// Track parsing order for dependency-aware type checking
+		mParsedModuleOrder.push_back(filePath);
+		// A nested load may rehash the map, which leaves its elements where they are
+		const std::string& source = cached->second.source;
+		IAstNode* moduleAstRoot = cached->second.root;
 
 		// Track this module as merged BEFORE processing nested imports
 		// This allows nested .qd file imports to check if their importer was merged
@@ -313,6 +342,7 @@ namespace Qd {
 
 		{
 			const FileScope scope(*this, filePath, source);
+			const ModuleAliasScope aliases(*this, moduleName, mergeIntoMain);
 			registerModuleDefinitions(moduleName, moduleAstRoot, mergeIntoMain);
 		}
 
@@ -342,6 +372,7 @@ namespace Qd {
 		// Analyze function signatures for module functions
 		// We use a simplified analysis since we don't need iterative convergence for modules
 		const FileScope scope(*this, filePath, source);
+		const ModuleAliasScope aliases(*this, moduleName, mergeIntoMain);
 		analyzeModuleFunctionSignatures(moduleAstRoot, moduleName, mergeIntoMain);
 	}
 
@@ -565,6 +596,14 @@ namespace Qd {
 		std::unordered_set<std::string> seenFieldNames;
 		const auto& structTypeParams = structDecl->typeParams();
 
+		// The program's structs are recorded before its sibling files' aliases are known, and again
+		// after: nothing of what a field was first taken for may stay
+		for (const auto& key : keys) {
+			mStructFieldStructTypes.erase(key);
+			mStructNullableFields.erase(key);
+			mStructFieldsWithDefaults.erase(key);
+		}
+
 		for (const auto& field : structDecl->fields()) {
 			if (isReservedKeyword(field->name())) {
 				std::string errorMsg = "'" + field->name() +
@@ -581,7 +620,8 @@ namespace Qd {
 			}
 			fieldOrder.push_back(field->name());
 
-			const std::string typeName = resolveTypeAliasChain(field->typeName());
+			const std::string typeName =
+					resolveTypeAliasChain(expandTypeAliases(field->typeName(), mTypeAliases, structTypeParams));
 			const auto qualify = [&](const std::string& name) {
 				return qualifyIn.empty() || name.find("::") != std::string::npos ? name : qualifyIn + "::" + name;
 			};
