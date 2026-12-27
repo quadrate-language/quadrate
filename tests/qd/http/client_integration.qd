@@ -1,15 +1,19 @@
 // Test: the HTTP client, against the servers tests/run_http_test.sh starts
-/// Usage: client_integration <url> [body]. Sends a GET, or a POST of `body`, with an
-/// X-Test header, and prints the status and then the body, or "error <code>".
+/// Usage: client_integration <url> [body | cert key]. Sends a GET, or a POST of `body`, with
+/// an X-Test header, and prints the status and then the body, or "error <code>". Given the
+/// paths of a client certificate and its key, the GET is sent with those.
 use http
 use os
 
 fn main() {
 	os::args -> args
 	args 0 nth http::new -> req
-	args len 1 > if {
+	args len 2 == if {
 		req "POST" http::method
 		req args 1 nth http::body
+	}
+	args len 3 == if {
+		req args 1 nth args 2 nth http::cert
 	}
 	req "X-Test" "from-client" http::header
 	req http::send switch {

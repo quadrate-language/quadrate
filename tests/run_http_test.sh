@@ -74,15 +74,24 @@ free_port() {
     return 1
 }
 
-# start_server <readiness-url> <command...>
+# server_ready <readiness>: whether the server answers at that url or, given "log:<text>",
+# has logged a line that starts with the text
+server_ready() {
+    case "$1" in
+        log:*) grep -q "^${1#log:}" "$WORK_DIR/server.log" ;;
+        *) curl -sk -o /dev/null --max-time 2 "$1" 2>/dev/null ;;
+    esac
+}
+
+# start_server <readiness> <command...>
 start_server() {
-    local ready_url="$1" i
+    local ready="$1" i
     shift
     "$@" > "$WORK_DIR/server.log" 2>&1 &
     SERVER_PID=$!
 
     for i in $(seq 1 100); do
-        if curl -sk -o /dev/null --max-time 2 "$ready_url" 2>/dev/null && kill -0 "$SERVER_PID" 2>/dev/null; then
+        if server_ready "$ready" && kill -0 "$SERVER_PID" 2>/dev/null; then
             return 0
         fi
         if ! kill -0 "$SERVER_PID" 2>/dev/null; then
@@ -464,11 +473,13 @@ fi
 
 # https, against a certificate from a throwaway CA the client is told to trust
 if command -v openssl > /dev/null 2>&1; then
-    # trusted_check <name> <expected-first-line> <url>: the client, trusting the throwaway CA
+    # trusted_check <name> <expected-first-line> <client-args...>: the client, trusting the
+    # throwaway CA
     trusted_check() {
-        local name="$1" expected="$2" url="$3" actual
+        local name="$1" expected="$2" actual
+        shift 2
         TESTS_RUN=$((TESTS_RUN + 1))
-        actual=$(SSL_CERT_FILE="$WORK_DIR/ca.crt" timeout 10 "$WORK_DIR/client" "$url" 2>&1 | head -n 1 || true)
+        actual=$(SSL_CERT_FILE="$WORK_DIR/ca.crt" timeout 10 "$WORK_DIR/client" "$@" 2>&1 | head -n 1 || true)
         if [ "$actual" = "$expected" ]; then
             echo -e "  ${GREEN}✓${NC} $name"
         else
@@ -503,6 +514,57 @@ if command -v openssl > /dev/null 2>&1; then
     start_server "https://localhost:$PORT/" \
         openssl s_server -accept "$PORT" -cert "$WORK_DIR/other.crt" -key "$WORK_DIR/srv.key" -www -quiet
     trusted_check "https, wrong name" "error 3" "https://localhost:$PORT/"
+    stop_server
+
+    # A server that requires a client certificate from the CA: http::cert must hand it over.
+    # -Verify alone lets a certificate that does not verify through; -verify_return_error
+    # refuses it.
+    openssl req -newkey rsa:2048 -nodes -keyout "$WORK_DIR/client.key" -out "$WORK_DIR/client.csr" \
+        -subj "/CN=test-client" > /dev/null 2>&1
+    openssl x509 -req -in "$WORK_DIR/client.csr" -CA "$WORK_DIR/ca.crt" -CAkey "$WORK_DIR/ca.key" \
+        -CAcreateserial -out "$WORK_DIR/client.crt" -days 1 > /dev/null 2>&1
+    # Self-signed, so from another CA
+    openssl req -x509 -newkey rsa:2048 -nodes -keyout "$WORK_DIR/rogue.key" -out "$WORK_DIR/rogue.crt" \
+        -days 1 -subj "/CN=rogue-client" > /dev/null 2>&1
+
+    # refused_check <name> <reason> <client-args...>: the request fails, and the server logs
+    # <reason> for it, so that a connection that broke for another reason does not pass. In
+    # TLS 1.3 the client's handshake ends before the server has looked at the certificate, so
+    # the refusal can show in the handshake (error 3), the send (9) or the receive (10).
+    refused_check() {
+        local name="$1" reason="$2" actual
+        shift 2
+        actual=$(SSL_CERT_FILE="$WORK_DIR/ca.crt" timeout 10 "$WORK_DIR/client" "$@" 2>&1 || true)
+        case "$actual" in
+            "error 3" | "error 9" | "error 10") actual="refused" ;;
+        esac
+        report "$name" "refused" "$actual"
+        # The client can see the refusal before the server has logged it
+        actual="not logged"
+        for _ in $(seq 1 20); do
+            if grep -q "$reason" "$WORK_DIR/server.log"; then
+                actual="logged"
+                break
+            fi
+            sleep 0.1
+        done
+        report "$name, server's reason" "logged" "$actual"
+    }
+
+    PORT=$(free_port)
+    # Not polled with curl: macOS's, built on LibreSSL, fails on OpenSSL 4's certificate
+    # request even when it has a certificate. Without -quiet the server logs ACCEPT once it
+    # listens.
+    start_server "log:ACCEPT" \
+        openssl s_server -accept "$PORT" -cert "$WORK_DIR/srv.crt" -key "$WORK_DIR/srv.key" \
+        -CAfile "$WORK_DIR/ca.crt" -Verify 1 -verify_return_error -www
+    refused_check "https, no client certificate" "peer did not return a certificate" \
+        "https://localhost:$PORT/"
+    refused_check "https, another CA's client certificate" "certificate verify failed" \
+        "https://localhost:$PORT/" "$WORK_DIR/rogue.crt" "$WORK_DIR/rogue.key"
+    # Last, so it also shows that the server was still serving when it refused the others
+    trusted_check "https, client certificate" "200" \
+        "https://localhost:$PORT/" "$WORK_DIR/client.crt" "$WORK_DIR/client.key"
     stop_server
 fi
 
