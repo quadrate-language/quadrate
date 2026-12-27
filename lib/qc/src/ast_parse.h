@@ -1126,31 +1126,6 @@ namespace Qd {
 			   next[1] != '<';
 	}
 
-	// Peeks the next whitespace-separated word from the source, without consuming anything.
-	// `peekNextNonWhitespace` answers with one character, which is not enough to tell `stack fn (`
-	// from an identifier that merely starts with an 'f'.
-	inline std::string peekNextWord(u8t_scanner* scanner, const char* src) {
-		size_t tokenStart = u8t_scanner_token_start(scanner);
-		size_t tokenLen = u8t_scanner_token_len(scanner);
-		size_t bytePos = fastCharToByteOffset(src, tokenStart + tokenLen);
-
-		while (src[bytePos] == ' ' || src[bytePos] == '\t' || src[bytePos] == '\n' || src[bytePos] == '\r') {
-			bytePos++;
-		}
-		std::string word;
-		while (src[bytePos] != '\0') {
-			const char c = src[bytePos];
-			const bool isWordChar =
-					(c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_';
-			if (!isWordChar) {
-				break;
-			}
-			word += c;
-			bytePos++;
-		}
-		return word;
-	}
-
 	// Helper to create boolean/result constant literals (true, false, Ok, Err)
 	// Returns nullptr if text is not a boolean/result constant
 	inline IAstNode* tryCreateBooleanLiteral(const char* text, u8t_scanner* scanner, const char* src) {
