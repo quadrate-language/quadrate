@@ -49,16 +49,15 @@ wraps; `strings::char_at`, which gives `NotAChar`.
 
 The standard library raises the same way for some bad values: `math::sqrt`, `ln`, `log2`, `log10`,
 `asin`, `acos`, `acosh`, `atanh` and `fac` outside their domain, `time::sleep` with a negative
-duration, `strings::split` with an empty delimiter, `signal` and `log` with an unknown constant,
-and the `mem` words on a null pointer. The other raises are type errors, stack underflow and
-overflow, and out of memory. None of those is in R50.
+duration, `signal` and `log` with an unknown constant, and the `mem` words on a null pointer. The
+other raises are type errors, stack underflow and overflow, and out of memory. None of those is in
+R50.
 
 Two things found on the way matter to the choice:
 
-- **`nth!` and `nth?` already compile, and the suffix does nothing.** The parser puts it on any
-  instruction, and only `call` and the combinators check it. `A 9 nth?` in a fallible function
-  reads as if it propagates, and aborts. On a function that is not fallible the same suffix is an
-  error.
+- **`nth!` and `nth?` compiled, and the suffix did nothing.** `A 9 nth?` in a fallible function read
+  as if it propagated, and aborted. Since fixed: `!` or `?` on a builtin that is not fallible is a
+  compile error.
 - **The interpreter had no error channel.** `"boom" 7 panic 99` went on and pushed `99`, `!` and `?`
   were ignored, and a call to a fallible function left no status. Since fixed: it follows §10.
 
@@ -258,9 +257,8 @@ And where the index cannot be wrong, nothing changes:
    generated reference page.
 2. Specification: §12.1 and §12.5 say the abort is deliberate, cannot be caught in the program, and
    point to `checked`. The learn pages on arrays and on error handling show it.
-3. A compile error for `!` or `?` on a builtin that is not fallible, with a hint naming `checked` for
-   these four. Without it, `nth?` is the first thing a reader tries, and it silently does nothing.
-   This is a bug whichever option is chosen.
+3. A hint naming `checked` for these four in the compile error that `!` or `?` on a builtin that is
+   not fallible already gives.
 4. Close R50, and take the uncatchable abort out of R67.
 
 ## Open questions
