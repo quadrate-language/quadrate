@@ -17,18 +17,9 @@
 /// H release
 
 use bits
+use bytes
 use mem
 use strings
-
-// SHA-512 initial hash values (signed equivalents for values > 2^63-1)
-const Sha512H0 = 7640891576956012808
-const Sha512H1 = -4942790177534073029
-const Sha512H2 = 4354685564936845355
-const Sha512H3 = -6534734903238641935
-const Sha512H4 = 5840696475078001361
-const Sha512H5 = -7276294671716946913
-const Sha512H6 = 2270897969802886507
-const Sha512H7 = 6620516959819538809
 
 /// SHA-512 hasher state for streaming computation.
 pub struct Sha512 {
@@ -159,37 +150,13 @@ fn sha512_gamma1(x:i64 -- result:i64) {
 	fn { 19 sha512_rotr64 } fn { 61 sha512_rotr64 } fn { 6 bits::shr } tri bits::xor bits::xor
 }
 
-// Read 64-bit big-endian from buffer
-def sha512_read_u64_be(buf:ptr offset:i64 -- val:i64) {
-	buf offset mem::get_byte 56 bits::shl
-	buf offset 1 + mem::get_byte 48 bits::shl bits::or
-	buf offset 2 + mem::get_byte 40 bits::shl bits::or
-	buf offset 3 + mem::get_byte 32 bits::shl bits::or
-	buf offset 4 + mem::get_byte 24 bits::shl bits::or
-	buf offset 5 + mem::get_byte 16 bits::shl bits::or
-	buf offset 6 + mem::get_byte 8 bits::shl bits::or
-	buf offset 7 + mem::get_byte bits::or
-}
-
-// Write 64-bit big-endian to buffer
-def sha512_write_u64_be(buf:ptr offset:i64 val:i64 -- ) {
-	val 56 bits::shr 255 bits::and buf offset mem::set_byte
-	val 48 bits::shr 255 bits::and buf offset 1 + mem::set_byte
-	val 40 bits::shr 255 bits::and buf offset 2 + mem::set_byte
-	val 32 bits::shr 255 bits::and buf offset 3 + mem::set_byte
-	val 24 bits::shr 255 bits::and buf offset 4 + mem::set_byte
-	val 16 bits::shr 255 bits::and buf offset 5 + mem::set_byte
-	val 8 bits::shr 255 bits::and buf offset 6 + mem::set_byte
-	val 255 bits::and buf offset 7 + mem::set_byte
-}
-
 // Process a single 128-byte block. k holds the round constants and w is 640 bytes to expand
 // the message into: both made once for every block a call hashes, rather than again for each.
 def sha512_process_block(hh0:i64 hh1:i64 hh2:i64 hh3:i64 hh4:i64 hh5:i64 hh6:i64 hh7:i64 block:ptr k:ptr w:ptr -- r0:i64 r1:i64 r2:i64 r3:i64 r4:i64 r5:i64 r6:i64 r7:i64) {
 
 	// Load message block into w[0..15]
 	0 16 1 for i {
-		block i 8 * sha512_read_u64_be w i 8 * mem::set_i64
+		block i 8 * bytes::read_u64_be w i 8 * mem::set_i64
 	}
 
 	// Expand to w[16..79]
@@ -238,6 +205,12 @@ def sha512_process_block(hh0:i64 hh1:i64 hh2:i64 hh3:i64 hh4:i64 hh5:i64 hh6:i64
 
 /// Update SHA-512 state with additional data.
 pub def (h:Sha512) update(data:str -- h2:Sha512)! {
+	// Bytes, not characters: a string is hashed as the UTF-8 it holds
+	h data strings::data data strings::byte_len update_bytes?
+}
+
+// Update SHA-512 state with length bytes of raw memory.
+def (h:Sha512) update_bytes(bytes:ptr length:i64 -- h2:Sha512)! {
 	h <<h0 -> Hh0
 	h <<h1 -> Hh1
 	h <<h2 -> Hh2
@@ -259,18 +232,15 @@ pub def (h:Sha512) update(data:str -- h2:Sha512)! {
 		128 mem::alloc? -> Buf
 	}
 
-	// Bytes, not characters: a string is hashed as the UTF-8 it holds
-	data strings::byte_len -> DLen
-	data strings::data -> Bytes
-	Total DLen + -> Total
+	Total length + -> Total
 
 	0 -> I
 	loop {
-		I DLen >= if { break }
+		I length >= if { break }
 
 		// A whole block of input with nothing buffered is hashed where it lies
-		BufLen 0 == DLen I - 128 >= and if {
-			Hh0 Hh1 Hh2 Hh3 Hh4 Hh5 Hh6 Hh7 Bytes I mem::ptr_add K W sha512_process_block
+		BufLen 0 == length I - 128 >= and if {
+			Hh0 Hh1 Hh2 Hh3 Hh4 Hh5 Hh6 Hh7 bytes I mem::ptr_add K W sha512_process_block
 			-> Hh7 -> Hh6 -> Hh5 -> Hh4 -> Hh3 -> Hh2 -> Hh1 -> Hh0
 			I 128 + -> I
 			continue
@@ -278,8 +248,8 @@ pub def (h:Sha512) update(data:str -- h2:Sha512)! {
 
 		// Otherwise as much as the buffer takes, or the input has, in one copy
 		128 BufLen - -> N
-		DLen I - N < if { DLen I - -> N }
-		Buf BufLen mem::ptr_add Bytes I mem::ptr_add N mem::copy
+		length I - N < if { length I - -> N }
+		Buf BufLen mem::ptr_add bytes I mem::ptr_add N mem::copy
 		BufLen N + -> BufLen
 		I N + -> I
 
@@ -345,65 +315,22 @@ pub fn (h:Sha512) finish( -- hash:str)! {
 
 	// Append length in bits (big-endian, 128-bit - we use low 64 bits)
 	Total 8 * -> BitLen
-	Buf 112 0 sha512_write_u64_be
-	Buf 120 BitLen sha512_write_u64_be
+	Buf 112 0 bytes::write_u64_be
+	Buf 120 BitLen bytes::write_u64_be
 
 	Hh0 Hh1 Hh2 Hh3 Hh4 Hh5 Hh6 Hh7 Buf K W sha512_process_block
 	-> Hh7 -> Hh6 -> Hh5 -> Hh4 -> Hh3 -> Hh2 -> Hh1 -> Hh0
 
 	// Convert to hex (128 chars for 512 bits)
 	128 mem::alloc? -> Out
-	0 -> Pos
-
-	// Helper to write 16 hex chars for each 64-bit word
-	0 16 1 for j {
-		Hh0 60 j 4 * - bits::shr 15 bits::and -> Nibble
-		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
-		Out Pos mem::set_byte
-		Pos 1 + -> Pos
-	}
-	0 16 1 for j {
-		Hh1 60 j 4 * - bits::shr 15 bits::and -> Nibble
-		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
-		Out Pos mem::set_byte
-		Pos 1 + -> Pos
-	}
-	0 16 1 for j {
-		Hh2 60 j 4 * - bits::shr 15 bits::and -> Nibble
-		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
-		Out Pos mem::set_byte
-		Pos 1 + -> Pos
-	}
-	0 16 1 for j {
-		Hh3 60 j 4 * - bits::shr 15 bits::and -> Nibble
-		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
-		Out Pos mem::set_byte
-		Pos 1 + -> Pos
-	}
-	0 16 1 for j {
-		Hh4 60 j 4 * - bits::shr 15 bits::and -> Nibble
-		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
-		Out Pos mem::set_byte
-		Pos 1 + -> Pos
-	}
-	0 16 1 for j {
-		Hh5 60 j 4 * - bits::shr 15 bits::and -> Nibble
-		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
-		Out Pos mem::set_byte
-		Pos 1 + -> Pos
-	}
-	0 16 1 for j {
-		Hh6 60 j 4 * - bits::shr 15 bits::and -> Nibble
-		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
-		Out Pos mem::set_byte
-		Pos 1 + -> Pos
-	}
-	0 16 1 for j {
-		Hh7 60 j 4 * - bits::shr 15 bits::and -> Nibble
-		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
-		Out Pos mem::set_byte
-		Pos 1 + -> Pos
-	}
+	Out 0 Hh0 16 write_hex_word
+	Out 16 Hh1 16 write_hex_word
+	Out 32 Hh2 16 write_hex_word
+	Out 48 Hh3 16 write_hex_word
+	Out 64 Hh4 16 write_hex_word
+	Out 80 Hh5 16 write_hex_word
+	Out 96 Hh6 16 write_hex_word
+	Out 112 Hh7 16 write_hex_word
 
 	Out 128 mem::to_string -> Result
 	Out mem::free
@@ -433,122 +360,8 @@ pub fn sha512(s:str -- hash:str)! {
 /// @param length i64 Length of buffer in bytes
 /// @return hash str 128-character hex string
 pub def sha512_bytes(buf:ptr length:i64 -- hash:str)! {
-	Sha512H0 -> Hh0
-	Sha512H1 -> Hh1
-	Sha512H2 -> Hh2
-	Sha512H3 -> Hh3
-	Sha512H4 -> Hh4
-	Sha512H5 -> Hh5
-	Sha512H6 -> Hh6
-	Sha512H7 -> Hh7
-
-	128 mem::alloc? -> Block
-	defer { Block mem::free }
-	sha512_make_k -> K
-	defer { K mem::free }
-	640 mem::alloc? -> W
-	defer { W mem::free }
-	0 -> BufLen
-	0 -> Total
-
-	0 -> I
-	loop {
-		I length >= if { break }
-
-		buf I mem::get_byte Block BufLen mem::set_byte
-		BufLen 1 + -> BufLen
-		Total 1 + -> Total
-
-		BufLen 128 == if {
-			Hh0 Hh1 Hh2 Hh3 Hh4 Hh5 Hh6 Hh7 Block K W sha512_process_block
-			-> Hh7 -> Hh6 -> Hh5 -> Hh4 -> Hh3 -> Hh2 -> Hh1 -> Hh0
-			0 -> BufLen
-		}
-
-		I 1 + -> I
-	}
-
-	// Pad
-	128 Block BufLen mem::set_byte
-	BufLen 1 + -> BufLen
-
-	BufLen 112 > if {
-		loop {
-			BufLen 128 >= if { break }
-			0 Block BufLen mem::set_byte
-			BufLen 1 + -> BufLen
-		}
-		Hh0 Hh1 Hh2 Hh3 Hh4 Hh5 Hh6 Hh7 Block K W sha512_process_block
-		-> Hh7 -> Hh6 -> Hh5 -> Hh4 -> Hh3 -> Hh2 -> Hh1 -> Hh0
-		0 -> BufLen
-	}
-
-	loop {
-		BufLen 112 >= if { break }
-		0 Block BufLen mem::set_byte
-		BufLen 1 + -> BufLen
-	}
-
-	Total 8 * -> BitLen
-	Block 112 0 sha512_write_u64_be
-	Block 120 BitLen sha512_write_u64_be
-
-	Hh0 Hh1 Hh2 Hh3 Hh4 Hh5 Hh6 Hh7 Block K W sha512_process_block
-	-> Hh7 -> Hh6 -> Hh5 -> Hh4 -> Hh3 -> Hh2 -> Hh1 -> Hh0
-
-	128 mem::alloc? -> Out
-	0 -> Pos
-
-	0 16 1 for j {
-		Hh0 60 j 4 * - bits::shr 15 bits::and -> Nibble
-		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
-		Out Pos mem::set_byte
-		Pos 1 + -> Pos
-	}
-	0 16 1 for j {
-		Hh1 60 j 4 * - bits::shr 15 bits::and -> Nibble
-		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
-		Out Pos mem::set_byte
-		Pos 1 + -> Pos
-	}
-	0 16 1 for j {
-		Hh2 60 j 4 * - bits::shr 15 bits::and -> Nibble
-		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
-		Out Pos mem::set_byte
-		Pos 1 + -> Pos
-	}
-	0 16 1 for j {
-		Hh3 60 j 4 * - bits::shr 15 bits::and -> Nibble
-		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
-		Out Pos mem::set_byte
-		Pos 1 + -> Pos
-	}
-	0 16 1 for j {
-		Hh4 60 j 4 * - bits::shr 15 bits::and -> Nibble
-		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
-		Out Pos mem::set_byte
-		Pos 1 + -> Pos
-	}
-	0 16 1 for j {
-		Hh5 60 j 4 * - bits::shr 15 bits::and -> Nibble
-		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
-		Out Pos mem::set_byte
-		Pos 1 + -> Pos
-	}
-	0 16 1 for j {
-		Hh6 60 j 4 * - bits::shr 15 bits::and -> Nibble
-		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
-		Out Pos mem::set_byte
-		Pos 1 + -> Pos
-	}
-	0 16 1 for j {
-		Hh7 60 j 4 * - bits::shr 15 bits::and -> Nibble
-		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
-		Out Pos mem::set_byte
-		Pos 1 + -> Pos
-	}
-
-	Out 128 mem::to_string -> Result
-	Out mem::free
+	Sha512 {} buf length update_bytes? -> H
+	H finish? -> Result
+	H release
 	Result
 }

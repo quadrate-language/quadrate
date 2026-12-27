@@ -17,18 +17,9 @@
 /// H release
 
 use bits
+use bytes
 use mem
 use strings
-
-// SHA-256 initial hash values
-const Sha256H0 = 1779033703
-const Sha256H1 = 3144134277
-const Sha256H2 = 1013904242
-const Sha256H3 = 2773480762
-const Sha256H4 = 1359893119
-const Sha256H5 = 2600822924
-const Sha256H6 = 528734635
-const Sha256H7 = 1541459225
 
 /// SHA-256 hasher state for streaming computation.
 /// @field h0-h7 Hash state (initialized to standard IV)
@@ -152,22 +143,6 @@ fn sha256_add32(a:i64 b:i64 -- i64) {
 	+ 32 bits::mask
 }
 
-// Read 32-bit big-endian from buffer
-def sha256_read_u32_be(buf:ptr offset:i64 -- val:i64) {
-	buf offset mem::get_byte 24 bits::shl
-	buf offset 1 + mem::get_byte 16 bits::shl bits::or
-	buf offset 2 + mem::get_byte 8 bits::shl bits::or
-	buf offset 3 + mem::get_byte bits::or
-}
-
-// Write 32-bit big-endian to buffer
-def sha256_write_u32_be(buf:ptr offset:i64 val:i64 -- ) {
-	val 24 bits::shr 255 bits::and buf offset mem::set_byte
-	val 16 bits::shr 255 bits::and buf offset 1 + mem::set_byte
-	val 8 bits::shr 255 bits::and buf offset 2 + mem::set_byte
-	val 255 bits::and buf offset 3 + mem::set_byte
-}
-
 // Process a single 64-byte block (returns updated h values). k holds the round constants and
 // w is 512 bytes to expand the message into: both made once for every block a call hashes,
 // rather than again for each of them.
@@ -175,7 +150,7 @@ def sha256_process_block(hh0:i64 hh1:i64 hh2:i64 hh3:i64 hh4:i64 hh5:i64 hh6:i64
 
 	// Load message block into w[0..15]
 	0 16 1 for i {
-		block i 4 * sha256_read_u32_be w i 8 * mem::set_i64
+		block i 4 * bytes::read_u32_be w i 8 * mem::set_i64
 	}
 
 	// Expand to w[16..63]
@@ -229,6 +204,12 @@ def sha256_process_block(hh0:i64 hh1:i64 hh2:i64 hh3:i64 hh4:i64 hh5:i64 hh6:i64
 /// @param data str Data to hash
 /// @return h2 Sha256 Updated hasher state
 pub def (h:Sha256) update(data:str -- h2:Sha256)! {
+	// Bytes, not characters: a string is hashed as the UTF-8 it holds
+	h data strings::data data strings::byte_len update_bytes?
+}
+
+// Update SHA-256 state with length bytes of raw memory.
+def (h:Sha256) update_bytes(bytes:ptr length:i64 -- h2:Sha256)! {
 	h <<h0 -> Hh0
 	h <<h1 -> Hh1
 	h <<h2 -> Hh2
@@ -250,18 +231,15 @@ pub def (h:Sha256) update(data:str -- h2:Sha256)! {
 		64 mem::alloc? -> Buf
 	}
 
-	// Bytes, not characters: a string is hashed as the UTF-8 it holds
-	data strings::byte_len -> DLen
-	data strings::data -> Bytes
-	Total DLen + -> Total
+	Total length + -> Total
 
 	0 -> I
 	loop {
-		I DLen >= if { break }
+		I length >= if { break }
 
 		// A whole block of input with nothing buffered is hashed where it lies
-		BufLen 0 == DLen I - 64 >= and if {
-			Hh0 Hh1 Hh2 Hh3 Hh4 Hh5 Hh6 Hh7 Bytes I mem::ptr_add K W sha256_process_block
+		BufLen 0 == length I - 64 >= and if {
+			Hh0 Hh1 Hh2 Hh3 Hh4 Hh5 Hh6 Hh7 bytes I mem::ptr_add K W sha256_process_block
 			-> Hh7 -> Hh6 -> Hh5 -> Hh4 -> Hh3 -> Hh2 -> Hh1 -> Hh0
 			I 64 + -> I
 			continue
@@ -269,8 +247,8 @@ pub def (h:Sha256) update(data:str -- h2:Sha256)! {
 
 		// Otherwise as much as the buffer takes, or the input has, in one copy
 		64 BufLen - -> N
-		DLen I - N < if { DLen I - -> N }
-		Buf BufLen mem::ptr_add Bytes I mem::ptr_add N mem::copy
+		length I - N < if { length I - -> N }
+		Buf BufLen mem::ptr_add bytes I mem::ptr_add N mem::copy
 		BufLen N + -> BufLen
 		I N + -> I
 
@@ -347,65 +325,22 @@ pub fn (h:Sha256) finish( -- hash:str)! {
 
 	// Append length in bits (big-endian, 64-bit)
 	Total 8 * -> BitLen
-	Buf 56 0 sha256_write_u32_be
-	Buf 60 BitLen sha256_write_u32_be
+	Buf 56 0 bytes::write_u32_be
+	Buf 60 BitLen bytes::write_u32_be
 
 	Hh0 Hh1 Hh2 Hh3 Hh4 Hh5 Hh6 Hh7 Buf K W sha256_process_block
 	-> Hh7 -> Hh6 -> Hh5 -> Hh4 -> Hh3 -> Hh2 -> Hh1 -> Hh0
 
 	// Convert to hex
 	64 mem::alloc? -> Out
-	0 -> Pos
-
-	// Write 8 hex chars for each word
-	0 8 1 for j {
-		Hh0 28 j 4 * - bits::shr 15 bits::and -> Nibble
-		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
-		Out Pos mem::set_byte
-		Pos 1 + -> Pos
-	}
-	0 8 1 for j {
-		Hh1 28 j 4 * - bits::shr 15 bits::and -> Nibble
-		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
-		Out Pos mem::set_byte
-		Pos 1 + -> Pos
-	}
-	0 8 1 for j {
-		Hh2 28 j 4 * - bits::shr 15 bits::and -> Nibble
-		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
-		Out Pos mem::set_byte
-		Pos 1 + -> Pos
-	}
-	0 8 1 for j {
-		Hh3 28 j 4 * - bits::shr 15 bits::and -> Nibble
-		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
-		Out Pos mem::set_byte
-		Pos 1 + -> Pos
-	}
-	0 8 1 for j {
-		Hh4 28 j 4 * - bits::shr 15 bits::and -> Nibble
-		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
-		Out Pos mem::set_byte
-		Pos 1 + -> Pos
-	}
-	0 8 1 for j {
-		Hh5 28 j 4 * - bits::shr 15 bits::and -> Nibble
-		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
-		Out Pos mem::set_byte
-		Pos 1 + -> Pos
-	}
-	0 8 1 for j {
-		Hh6 28 j 4 * - bits::shr 15 bits::and -> Nibble
-		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
-		Out Pos mem::set_byte
-		Pos 1 + -> Pos
-	}
-	0 8 1 for j {
-		Hh7 28 j 4 * - bits::shr 15 bits::and -> Nibble
-		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
-		Out Pos mem::set_byte
-		Pos 1 + -> Pos
-	}
+	Out 0 Hh0 8 write_hex_word
+	Out 8 Hh1 8 write_hex_word
+	Out 16 Hh2 8 write_hex_word
+	Out 24 Hh3 8 write_hex_word
+	Out 32 Hh4 8 write_hex_word
+	Out 40 Hh5 8 write_hex_word
+	Out 48 Hh6 8 write_hex_word
+	Out 56 Hh7 8 write_hex_word
 
 	Out 64 mem::to_string -> Result
 	Out mem::free
@@ -438,128 +373,8 @@ pub fn sha256(s:str -- hash:str)! {
 /// @param length i64 Length of buffer in bytes
 /// @return hash str 64-character hex string (lowercase)
 pub def sha256_bytes(buf:ptr length:i64 -- hash:str)! {
-	// Initialize hash state
-	Sha256H0 -> Hh0
-	Sha256H1 -> Hh1
-	Sha256H2 -> Hh2
-	Sha256H3 -> Hh3
-	Sha256H4 -> Hh4
-	Sha256H5 -> Hh5
-	Sha256H6 -> Hh6
-	Sha256H7 -> Hh7
-
-	64 mem::alloc? -> Block
-	defer { Block mem::free }
-	sha256_make_k -> K
-	defer { K mem::free }
-	512 mem::alloc? -> W
-	defer { W mem::free }
-	0 -> BufLen
-	0 -> Total
-
-	// Process full blocks
-	0 -> I
-	loop {
-		I length >= if { break }
-
-		buf I mem::get_byte Block BufLen mem::set_byte
-		BufLen 1 + -> BufLen
-		Total 1 + -> Total
-
-		BufLen 64 == if {
-			Hh0 Hh1 Hh2 Hh3 Hh4 Hh5 Hh6 Hh7 Block K W sha256_process_block
-			-> Hh7 -> Hh6 -> Hh5 -> Hh4 -> Hh3 -> Hh2 -> Hh1 -> Hh0
-			0 -> BufLen
-		}
-
-		I 1 + -> I
-	}
-
-	// Pad message
-	128 Block BufLen mem::set_byte
-	BufLen 1 + -> BufLen
-
-	// If not enough room for length, pad and process
-	BufLen 56 > if {
-		loop {
-			BufLen 64 >= if { break }
-			0 Block BufLen mem::set_byte
-			BufLen 1 + -> BufLen
-		}
-		Hh0 Hh1 Hh2 Hh3 Hh4 Hh5 Hh6 Hh7 Block K W sha256_process_block
-		-> Hh7 -> Hh6 -> Hh5 -> Hh4 -> Hh3 -> Hh2 -> Hh1 -> Hh0
-		0 -> BufLen
-	}
-
-	// Pad to 56 bytes
-	loop {
-		BufLen 56 >= if { break }
-		0 Block BufLen mem::set_byte
-		BufLen 1 + -> BufLen
-	}
-
-	// Append length in bits (big-endian, 64-bit)
-	Total 8 * -> BitLen
-	Block 56 0 sha256_write_u32_be
-	Block 60 BitLen sha256_write_u32_be
-
-	Hh0 Hh1 Hh2 Hh3 Hh4 Hh5 Hh6 Hh7 Block K W sha256_process_block
-	-> Hh7 -> Hh6 -> Hh5 -> Hh4 -> Hh3 -> Hh2 -> Hh1 -> Hh0
-
-	// Convert to hex
-	64 mem::alloc? -> Out
-	0 -> Pos
-
-	0 8 1 for j {
-		Hh0 28 j 4 * - bits::shr 15 bits::and -> Nibble
-		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
-		Out Pos mem::set_byte
-		Pos 1 + -> Pos
-	}
-	0 8 1 for j {
-		Hh1 28 j 4 * - bits::shr 15 bits::and -> Nibble
-		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
-		Out Pos mem::set_byte
-		Pos 1 + -> Pos
-	}
-	0 8 1 for j {
-		Hh2 28 j 4 * - bits::shr 15 bits::and -> Nibble
-		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
-		Out Pos mem::set_byte
-		Pos 1 + -> Pos
-	}
-	0 8 1 for j {
-		Hh3 28 j 4 * - bits::shr 15 bits::and -> Nibble
-		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
-		Out Pos mem::set_byte
-		Pos 1 + -> Pos
-	}
-	0 8 1 for j {
-		Hh4 28 j 4 * - bits::shr 15 bits::and -> Nibble
-		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
-		Out Pos mem::set_byte
-		Pos 1 + -> Pos
-	}
-	0 8 1 for j {
-		Hh5 28 j 4 * - bits::shr 15 bits::and -> Nibble
-		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
-		Out Pos mem::set_byte
-		Pos 1 + -> Pos
-	}
-	0 8 1 for j {
-		Hh6 28 j 4 * - bits::shr 15 bits::and -> Nibble
-		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
-		Out Pos mem::set_byte
-		Pos 1 + -> Pos
-	}
-	0 8 1 for j {
-		Hh7 28 j 4 * - bits::shr 15 bits::and -> Nibble
-		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
-		Out Pos mem::set_byte
-		Pos 1 + -> Pos
-	}
-
-	Out 64 mem::to_string -> Result
-	Out mem::free
+	Sha256 {} buf length update_bytes? -> H
+	H finish? -> Result
+	H release
 	Result
 }

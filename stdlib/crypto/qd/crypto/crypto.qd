@@ -5,8 +5,19 @@
 /// HMAC provides message authentication using SHA-256 or SHA-512.
 /// doccheck: page-context
 
+use bits
 use crc32.qd
 use hmac.qd
 use md5.qd
+use mem
 use sha256.qd
 use sha512.qd
+
+// Write the low `digits` hex digits of word to out at pos, lowercase, most significant first.
+def write_hex_word(out:ptr pos:i64 word:i64 digits:i64 -- ) {
+	0 digits 1 for i {
+		word digits 1 - i - 4 * bits::shr 15 bits::and -> Nibble
+		Nibble 10 < if { 48 Nibble + } else { 87 Nibble + }
+		out pos i + mem::set_byte
+	}
+}

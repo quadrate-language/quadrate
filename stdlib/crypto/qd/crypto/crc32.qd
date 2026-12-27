@@ -102,16 +102,7 @@ pub fn (c:Crc32) hex( -- hex:str) {
 	c value -> Crc
 
 	8 mem::alloc! -> Buf
-	0 8 1 for i {
-		Crc 28 i 4 * - bits::shr 15 bits::and -> Nibble
-		Nibble 10 < if {
-			48 Nibble +
-		} else {
-			87 Nibble +
-		}
-		-> Char
-		Char Buf i mem::set_byte
-	}
+	Buf 0 Crc 8 write_hex_word
 
 	Buf 8 mem::to_string -> Result
 	Buf mem::free

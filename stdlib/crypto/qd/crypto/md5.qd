@@ -18,14 +18,9 @@
 /// H release
 
 use bits
+use bytes
 use mem
 use strings
-
-// MD5 initial hash values (little-endian)
-const Md5A = 1732584193
-const Md5B = 4023233417
-const Md5C = 2562383102
-const Md5D = 271733878
 
 /// MD5 hasher state for streaming computation.
 pub struct Md5 {
@@ -139,29 +134,13 @@ def md5_rotl32(x:i64 n:i64 -- result:i64) {
 	x n bits::shl x 32 n - bits::shr bits::or 32 bits::mask
 }
 
-// Read 32-bit little-endian from buffer
-def md5_read_u32_le(buf:ptr offset:i64 -- val:i64) {
-	buf offset mem::get_byte
-	buf offset 1 + mem::get_byte 8 bits::shl bits::or
-	buf offset 2 + mem::get_byte 16 bits::shl bits::or
-	buf offset 3 + mem::get_byte 24 bits::shl bits::or
-}
-
-// Write 32-bit little-endian to buffer
-def md5_write_u32_le(buf:ptr offset:i64 val:i64 -- ) {
-	val 255 bits::and buf offset mem::set_byte
-	val 8 bits::shr 255 bits::and buf offset 1 + mem::set_byte
-	val 16 bits::shr 255 bits::and buf offset 2 + mem::set_byte
-	val 24 bits::shr 255 bits::and buf offset 3 + mem::set_byte
-}
-
 // Process a single 64-byte block
 // k and s hold the round constants and shifts, and m is 128 bytes for the message words: made
 // once for every block a call hashes, rather than again for each
 def md5_process_block(aa:i64 bb:i64 cc:i64 dd:i64 block:ptr k:ptr s:ptr m:ptr -- ra:i64 rb:i64 rc:i64 rd:i64) {
 	// Load message into M[0..15]
 	0 16 1 for i {
-		block i 4 * md5_read_u32_le m i 8 * mem::set_i64
+		block i 4 * bytes::read_u32_le m i 8 * mem::set_i64
 	}
 
 	aa -> A
@@ -316,59 +295,18 @@ pub fn (h:Md5) finish( -- hash:str)! {
 	// Append length in bits (little-endian, 64-bit)
 	Total 8 * -> BitLen
 	BitLen 32 bits::shr -> BitLenHi
-	Buf 56 BitLen md5_write_u32_le
-	Buf 60 BitLenHi md5_write_u32_le
+	Buf 56 BitLen bytes::write_u32_le
+	Buf 60 BitLenHi bytes::write_u32_le
 
 	Aa Bb Cc Dd Buf K S M md5_process_block -> Dd -> Cc -> Bb -> Aa
 
 	// Convert to hex (32 chars for 128 bits)
 	// Output is A, B, C, D in little-endian byte order
 	32 mem::alloc? -> Out
-	0 -> Pos
-
-	// Write A (little-endian bytes)
-	0 4 1 for j {
-		Aa j 8 * bits::shr 255 bits::and -> Byte
-		Byte 4 bits::shr -> Hi
-		Byte 15 bits::and -> Lo
-		Hi 10 < if { 48 Hi + } else { 87 Hi + } Out Pos mem::set_byte
-		Pos 1 + -> Pos
-		Lo 10 < if { 48 Lo + } else { 87 Lo + } Out Pos mem::set_byte
-		Pos 1 + -> Pos
-	}
-
-	// Write B
-	0 4 1 for j {
-		Bb j 8 * bits::shr 255 bits::and -> Byte
-		Byte 4 bits::shr -> Hi
-		Byte 15 bits::and -> Lo
-		Hi 10 < if { 48 Hi + } else { 87 Hi + } Out Pos mem::set_byte
-		Pos 1 + -> Pos
-		Lo 10 < if { 48 Lo + } else { 87 Lo + } Out Pos mem::set_byte
-		Pos 1 + -> Pos
-	}
-
-	// Write C
-	0 4 1 for j {
-		Cc j 8 * bits::shr 255 bits::and -> Byte
-		Byte 4 bits::shr -> Hi
-		Byte 15 bits::and -> Lo
-		Hi 10 < if { 48 Hi + } else { 87 Hi + } Out Pos mem::set_byte
-		Pos 1 + -> Pos
-		Lo 10 < if { 48 Lo + } else { 87 Lo + } Out Pos mem::set_byte
-		Pos 1 + -> Pos
-	}
-
-	// Write D
-	0 4 1 for j {
-		Dd j 8 * bits::shr 255 bits::and -> Byte
-		Byte 4 bits::shr -> Hi
-		Byte 15 bits::and -> Lo
-		Hi 10 < if { 48 Hi + } else { 87 Hi + } Out Pos mem::set_byte
-		Pos 1 + -> Pos
-		Lo 10 < if { 48 Lo + } else { 87 Lo + } Out Pos mem::set_byte
-		Pos 1 + -> Pos
-	}
+	Out 0 Aa bytes::swap32 8 write_hex_word
+	Out 8 Bb bytes::swap32 8 write_hex_word
+	Out 16 Cc bytes::swap32 8 write_hex_word
+	Out 24 Dd bytes::swap32 8 write_hex_word
 
 	Out 32 mem::to_string -> Result
 	Out mem::free
