@@ -1082,6 +1082,7 @@ Implementations MUST reject:
 - **Values out of range**: An explicit value an `i64` cannot hold, or a variant without one after a variant whose value is the largest `i64`
 - **A struct's name**: An enum and a struct with the same name in the same scope
 - **An imported module's name**: An enum named like a module or an `import` namespace in scope in the same file, since `Name::x` could mean either
+- **A builtin's name**: An enum in a program named like a builtin, as for a struct (§7.7)
 - **Unexpected tokens**: Anything in the body other than variants and comments, a comma between variants included
 - **Unknown variants**: Accessing a variant that does not exist in the enum (e.g., `Color::Yellow` when `Yellow` is not defined)
 
@@ -1911,7 +1912,8 @@ MAY, since it is used qualified. For methods, see §7.4.
 A global `var` MUST NOT take a builtin's name even in a module, where it is read by its bare name.
 A struct or type alias is held to the rule for functions, since its name is the word that constructs
 it: a program's MUST NOT take a builtin's name, and a module's MAY, though the bare name is the
-builtin inside the module too. An alias is refused whatever type it names.
+builtin inside the module too. An alias is refused whatever type it names. So is an enum held to it,
+since `dup::Variant` would run `dup`.
 
 ---
 
@@ -2133,6 +2135,9 @@ struct PrivateStruct { }
 pub const PublicConst = 1
 const PrivateConst = 2
 ```
+
+A method is private unless it is `pub`, also when its struct is public: outside the module both
+`Value method` and `Value module::method` MUST be rejected.
 
 ### 9.4 Scoped Access
 

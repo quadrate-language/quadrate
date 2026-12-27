@@ -1,0 +1,14 @@
+// Test: a module's method that is not `pub` cannot be called by its bare name from outside
+use shapes
+use helper.qd
+
+fn main() {
+	shapes::P { x = 1 } -> p
+	p shown
+	p hidden
+	p len print nl
+	shapes::Box<i64> { v = 1 } unseen
+	shapes::Outer { p = p } <<p hidden
+	Own { x = 1 } mine
+	help
+}

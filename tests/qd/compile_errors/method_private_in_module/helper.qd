@@ -1,0 +1,13 @@
+use shapes
+
+struct Own {
+	x: i64
+}
+
+fn (o:Own) mine( -- ) {
+	"mine" print nl
+}
+
+fn help( -- ) {
+	shapes::mk hidden
+}

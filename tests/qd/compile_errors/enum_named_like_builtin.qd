@@ -1,0 +1,8 @@
+// Test: an enum cannot take a builtin's name, since reading a variant would run the builtin
+enum dup {
+	A
+	B
+}
+
+fn main() {
+}

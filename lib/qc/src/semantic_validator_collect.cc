@@ -93,15 +93,11 @@ namespace Qd {
 		return false;
 	}
 
-	// The bare name of such a function, constant, struct or var would always run the builtin. A
-	// module's function, constant or struct is used qualified, `mem::free`, so it may share a
+	// The bare name of such a function, constant, struct, enum or var would always run the builtin. A
+	// module's function, constant, struct or enum is used qualified, `mem::free`, so it may share a
 	// builtin's name. A module's var is read by its bare name, and a method is called by its own
 	// wherever it is. A type alias is checkTypeAliases's.
 	bool SemanticValidator::checkUsableName(const IAstNode* node) {
-		if (node->type() == IAstNode::Type::ENUM_DECLARATION) {
-			return checkNotPlaceholderName(
-					node, static_cast<const AstNodeEnumDeclaration*>(node)->name(), "an enum name");
-		}
 		if (node->type() == IAstNode::Type::FUNCTION_DECLARATION) {
 			const auto* func = static_cast<const AstNodeFunctionDeclaration*>(node);
 			if (func->hasReceiver()) {
@@ -127,6 +123,10 @@ namespace Qd {
 			name = static_cast<const AstNodeStructDeclaration*>(node)->name();
 			usedAs = "a struct name";
 			why = "a struct cannot take its name: constructing one would run the builtin";
+		} else if (node->type() == IAstNode::Type::ENUM_DECLARATION) {
+			name = static_cast<const AstNodeEnumDeclaration*>(node)->name();
+			usedAs = "an enum name";
+			why = "an enum cannot take its name: a read of a variant would run the builtin";
 		} else {
 			return true;
 		}

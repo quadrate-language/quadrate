@@ -1,0 +1,32 @@
+pub struct P {
+	x: i64
+}
+
+pub struct Box<T> {
+	v: T
+}
+
+pub struct Outer {
+	p: P
+}
+
+fn (p:P) hidden( -- ) {
+	"hidden" print nl
+}
+
+fn (p:P) len( -- n:i64) {
+	9
+}
+
+fn (b:Box<T>) unseen<T>( -- ) {
+	"unseen" print nl
+}
+
+pub fn (p:P) shown( -- ) {
+	p hidden
+	p len print nl
+}
+
+pub fn mk( -- p:P) {
+	P { x = 1 }
+}

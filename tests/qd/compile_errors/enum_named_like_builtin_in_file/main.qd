@@ -1,0 +1,5 @@
+// Test: the enum of a merged file is held to the same rule
+use state.qd
+
+fn main() {
+}

@@ -1,0 +1,8 @@
+main.qd:8:4: error: Function 'hidden' in module 'shapes' is private and cannot be accessed from outside the module
+main.qd:9:4: error: Function 'len' in module 'shapes' is private and cannot be accessed from outside the module
+main.qd:10:29: error: Function 'unseen' in module 'shapes' is private and cannot be accessed from outside the module
+main.qd:11:30: error: Function 'hidden' in module 'shapes' is private and cannot be accessed from outside the module
+helper.qd:12:13: error: Function 'hidden' in module 'shapes' is private and cannot be accessed from outside the module
+!'mine'
+!'shown'
+!module.qd

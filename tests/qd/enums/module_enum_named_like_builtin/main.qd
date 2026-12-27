@@ -1,0 +1,6 @@
+// Test: a module's enum may take a builtin's name, since it is read qualified
+use kinds
+
+fn main() {
+	kinds::dup::B print nl
+}

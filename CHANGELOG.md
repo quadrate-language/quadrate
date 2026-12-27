@@ -203,6 +203,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A module's private method cannot be called from outside the module as `p method`.** Only `p m::method` was refused; the bare call compiled and ran. A method that callers use needs `pub fn`.
+- **An enum in a program cannot take a builtin's name.** `enum dup { A B }` compiled, and `dup::B` was "Undefined identifier 'B'", since `dup` ran the builtin. The declaration is the error now. A module's enum may, since it is used qualified.
 - **A parse error in another file of the program is reported.** `quadc` ignored those in a file beside the main one, a used module or a `use "file.qd"`, and compiled what it could read of it: `enum E { A = 1_0 }`, a second `else` or an unmatched `}` there went unnoticed. They are errors now, under that file's name, as they are when it is compiled itself.
 - **A value of unknown type stored in a global is checked against the global's type.** With `var N:i64 = 1`, `fn f(x:any -- ) { -> N }` called with `"s"` stored the string's address in `N`. It is now fatal, as passing one to an `i64` parameter is, and an i64 widens to an `f64` or `d128` global. `-5 -> D` stored garbage in a `d128` global. After any store, the global is read as its declared type.
 - **A global can be declared through an alias of an array or function type.** With `type L = []i64`, `var l:L = [2]i64` was refused with "Global 'l' is L, which cannot hold an array".

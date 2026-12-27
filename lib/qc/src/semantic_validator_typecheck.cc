@@ -2719,6 +2719,22 @@ namespace Qd {
 		}
 	}
 
+	// A method that is not `pub` is its module's own. A program's struct, or one of a file merged
+	// into it, has no module.
+	void SemanticValidator::checkMethodVisible(
+			const IAstNode* call, const std::string& structType, const std::string& method) {
+		const size_t scopeEnd = structType.find("::");
+		if (scopeEnd == std::string::npos) {
+			return;
+		}
+		const std::string module = structType.substr(0, scopeEnd);
+		// A program's directory may have the module's name without being the module
+		const bool isOwn = (mIsModuleFile && module == mCurrentPackage) || mMergedModules.count(module) > 0;
+		if (!isOwn && !mStructMethods[structType][method]) {
+			reportPrivateFunction(call, module, method);
+		}
+	}
+
 	template <typename Call>
 	bool SemanticValidator::typeCheckMethodCall(Call* call, IAstNode* node, size_t i,
 			std::vector<StackValueType>& typeStack, std::vector<std::string>& structTypeStack) {
@@ -2787,6 +2803,8 @@ namespace Qd {
 			reportError(call, errorMsg.c_str());
 			return true;
 		}
+
+		checkMethodVisible(call, registeredStructType, name);
 
 		// Arguments, the receiver at index 0 skipped
 		std::vector<CastDirection> paramCasts(sig.consumes.size(), CastDirection::NONE);

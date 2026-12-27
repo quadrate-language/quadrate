@@ -666,6 +666,7 @@ namespace Qd {
 				std::vector<StackValueType>& typeStack, std::vector<std::string>& structTypeStack);
 		std::string moduleMethodOwner(const std::string& module, const std::string& name) const;
 		void reportPrivateFunction(const IAstNode* node, const std::string& module, const std::string& name);
+		void checkMethodVisible(const IAstNode* call, const std::string& structType, const std::string& method);
 		std::optional<StackValueType> scopedConstantType(const std::string& scope, const std::string& name) const;
 		bool typeCheckScopedConstant(const std::string& scope, const std::string& name,
 				std::vector<StackValueType>& typeStack, std::vector<std::string>& structTypeStack);
