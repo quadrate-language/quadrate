@@ -915,7 +915,7 @@ namespace Qd {
 				std::vector<CastDirection> casts(sig.consumes.size(), CastDirection::NONE);
 				for (size_t j = 0; j < sig.consumes.size(); j++) {
 					const size_t stackIdx = typeStack.size() - sig.consumes.size() + j;
-					casts[j] = argumentCast(node, "function call", name, j + 1, sig.consumes[j], typeStack[stackIdx]);
+					casts[j] = argumentCast(node, "function call", name, j + 1, sig, j, typeStack[stackIdx]);
 				}
 				if (node && node->type() == IAstNode::Type::INSTRUCTION) {
 					casts.push_back(CastDirection::NONE); // the function value, on top of its arguments

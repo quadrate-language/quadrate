@@ -9,6 +9,7 @@
 
 #include "runtime_internal.h"
 #include <quadrate/rt/runtime.h>
+#include <string.h>
 
 // An operand as a d128: one already, or an i64 widened to one
 static bool as_d128(const qd_stack_element_t* e, qd_d128_t* out) {
@@ -116,12 +117,50 @@ static bool widen_int(qd_stack_element_t* e, int64_t type) {
 	return true;
 }
 
-int qd_check_param(qd_context* ctx, int64_t depth, int64_t type, int64_t param, const char* func_name) {
+// The name of the struct type a counted struct was made as, or `wanted` where it is not known: a
+// native library need not say
+static const char* struct_type_or(void* fields, const char* wanted) {
+	const char* type = qd_struct_get_header(fields)->type;
+	return type != NULL ? type : wanted;
+}
+
+// What a pointer is instead of the `expected` type, or NULL when it is that. A null is of every
+// pointer type.
+static const char* other_pointee(const qd_stack_element_t* e, const char* expected) {
+	if (expected == NULL || e->value.p == NULL) {
+		return NULL;
+	}
+	const bool wants_array = strncmp(expected, "[]", 2) == 0;
+	const bool wants_function = strncmp(expected, "fn(", 3) == 0;
+	const bool wants_raw = strcmp(expected, "ptr") == 0;
+	if (e->ptr_kind == QD_PTR_ARRAY) {
+		return wants_array ? NULL : "an array";
+	}
+	if (e->ptr_kind != QD_PTR_STRUCT) {
+		return wants_raw ? NULL : "ptr";
+	}
+	if (qdrt_is_function_value(e->value.p)) {
+		return wants_function ? NULL : "a function value";
+	}
+	if (wants_array || wants_function || wants_raw) {
+		return struct_type_or(e->value.p, "a struct");
+	}
+	const char* type = struct_type_or(e->value.p, expected);
+	return strcmp(type, expected) == 0 ? NULL : type;
+}
+
+int qd_check_param(
+		qd_context* ctx, int64_t depth, int64_t type, const char* expected, int64_t param, const char* func_name) {
 	QDRT_CHECK_STACK(ctx, func_name, (size_t)depth + 1);
 	qd_stack_element_t* e = &ctx->st->data[ctx->st->size - 1 - (size_t)depth];
 	if (e->type != (qd_stack_type)type && !widen_int(e, type)) {
 		QDRT_FATAL(ctx, func_name, "Type mismatch for parameter %lld (expected %s, got %s)", (long long)param,
 				qd_type_name((qd_stack_type)type), qd_type_name(e->type));
+	}
+	const char* other = e->type == QD_STACK_TYPE_PTR ? other_pointee(e, expected) : NULL;
+	if (other != NULL) {
+		QDRT_FATAL(ctx, func_name, "Type mismatch for parameter %lld (expected %s, got %s)", (long long)param, expected,
+				other);
 	}
 	return (int){0};
 }
@@ -135,7 +174,7 @@ void qd_check_global(qd_context* ctx, qd_stack_element_t* slot, int64_t type, co
 	}
 }
 
-int qd_check_struct(qd_context* ctx, int64_t depth, const char* op) {
+int qd_check_struct(qd_context* ctx, int64_t depth, const char* type, const char* op) {
 	QDRT_CHECK_STACK(ctx, op, (size_t)depth + 1);
 	const qd_stack_element_t* e = &ctx->st->data[ctx->st->size - 1 - (size_t)depth];
 	if (e->type != QD_STACK_TYPE_PTR) {
@@ -149,6 +188,12 @@ int qd_check_struct(qd_context* ctx, int64_t depth, const char* op) {
 	}
 	if (e->ptr_kind == QD_PTR_STRUCT && qdrt_is_function_value(e->value.p)) {
 		QDRT_FATAL(ctx, op, "Expected a struct, got a function value");
+	}
+	if (e->ptr_kind == QD_PTR_STRUCT) {
+		const char* other = other_pointee(e, type);
+		if (other != NULL) {
+			QDRT_FATAL(ctx, op, "Expected the struct %s, got %s", type, other);
+		}
 	}
 	return (int){0};
 }

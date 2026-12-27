@@ -335,7 +335,7 @@ namespace Qd {
 			}
 
 			if (!needsDestructor) {
-				// No destructor needed - will pass nullptr to qd_struct_alloc
+				// No destructor needed - allocateStruct passes nullptr
 				structDestructors[structName] = nullptr;
 				continue;
 			}
@@ -443,6 +443,15 @@ namespace Qd {
 		return nullptr;
 	}
 
+	llvm::Value* LlvmGenerator::Impl::allocateStruct(const StructLayout& layout, const char* name) {
+		llvm::Value* destructor = llvm::ConstantPointerNull::get(ptrTy);
+		if (auto it = structDestructors.find(layout.name); it != structDestructors.end() && it->second != nullptr) {
+			destructor = it->second;
+		}
+		return builder->CreateCall(qdStructAllocFn,
+				{builder->getInt64(layout.totalSize), destructor, getOrCreateGlobalString(layout.name)}, name);
+	}
+
 	// The shallow copy `clone` calls: a fresh heap struct of the same type, the bytes copied, and
 	// one reference taken for every field that holds one. It is the destructor read backwards --
 	// the same field walk, retain where that releases -- which is what keeps the two in step when
@@ -472,13 +481,7 @@ namespace Qd {
 			// Always heap, never the stack allocation generateStructConstruction can use: the copy
 			// is a value the caller binds and may return, and it carries the same destructor as
 			// the original so the references taken below are handed back.
-			llvm::Value* destructorPtr = llvm::ConstantPointerNull::get(ptrTy);
-			auto destructorIt = structDestructors.find(structName);
-			if (destructorIt != structDestructors.end() && destructorIt->second != nullptr) {
-				destructorPtr = destructorIt->second;
-			}
-			llvm::Value* dst = builder->CreateCall(
-					qdStructAllocFn, {builder->getInt64(layout.totalSize), destructorPtr}, "clone_ptr");
+			llvm::Value* dst = allocateStruct(layout, "clone_ptr");
 
 			builder->CreateMemCpy(
 					dst, llvm::MaybeAlign(8), src, llvm::MaybeAlign(8), builder->getInt64(layout.totalSize));
@@ -578,15 +581,7 @@ namespace Qd {
 
 		// Always on the heap and refcounted: a struct on the stack is not registered, so
 		// qd_struct_release cannot release its string fields, and it leaked them
-		llvm::Value* destructorPtr = nullptr;
-		auto destructorIt = structDestructors.find(structName);
-		if (destructorIt != structDestructors.end() && destructorIt->second != nullptr) {
-			destructorPtr = destructorIt->second;
-		} else {
-			destructorPtr = llvm::ConstantPointerNull::get(ptrTy);
-		}
-		llvm::Value* structPtr = builder->CreateCall(
-				qdStructAllocFn, {builder->getInt64(layout.totalSize), destructorPtr}, "struct_ptr");
+		llvm::Value* structPtr = allocateStruct(layout, "struct_ptr");
 
 		// Pop values from stack in reverse order and write to struct fields
 		for (auto fieldIt = layout.fields.rbegin(); fieldIt != layout.fields.rend(); ++fieldIt) {
@@ -627,13 +622,14 @@ namespace Qd {
 	// type is not known. `op` is the operator being compiled, `<<` or `>>`, for the message. A
 	// field that is unknown or ambiguous is reported, fails the compilation and gives nullptr.
 	const LlvmGenerator::Impl::FieldInfo* LlvmGenerator::Impl::resolveField(
-			const std::string& structTypeName, const std::string& fieldName, const char* op) {
+			const std::string& structTypeName, const std::string& fieldName, const char* op, std::string& owner) {
 		// Look up field in the specific struct type (use findStructDefinition for proper module handling)
 		if (!structTypeName.empty()) {
 			const StructLayout* layoutPtr = findStructDefinition(structTypeName);
 			if (layoutPtr != nullptr) {
 				for (const auto& field : layoutPtr->fields) {
 					if (field.name == fieldName) {
+						owner = layoutPtr->name;
 						return &field;
 					}
 				}
@@ -684,15 +680,18 @@ namespace Qd {
 			return nullptr;
 		}
 
+		owner = selectedStruct;
 		return matchingField;
 	}
 
 	// The field is read or written through the slot's pointer, which a value of unknown type need
-	// not hold. `op` is the access as the message names it, `<<x`.
-	void LlvmGenerator::Impl::checkStructOperand(uint64_t depth, const std::string& op, llvm::Value* ctx) {
+	// not hold, nor need it be a `structName`. `op` is the access as the message names it, `<<x`.
+	void LlvmGenerator::Impl::checkStructOperand(
+			uint64_t depth, const std::string& structName, const std::string& op, llvm::Value* ctx) {
 		llvm::Function* checkFn = declareRuntimeFunction(
-				"qd_check_struct", llvm::FunctionType::get(execResultTy, {contextPtrTy, int64Ty, ptrTy}, false));
-		builder->CreateCall(checkFn, {ctx, builder->getInt64(depth), getOrCreateGlobalString(op)});
+				"qd_check_struct", llvm::FunctionType::get(execResultTy, {contextPtrTy, int64Ty, ptrTy, ptrTy}, false));
+		builder->CreateCall(checkFn,
+				{ctx, builder->getInt64(depth), getOrCreateGlobalString(structName), getOrCreateGlobalString(op)});
 	}
 
 	void LlvmGenerator::Impl::generateFieldAccess(AstNodeFieldAccess* fieldAccess, llvm::Value* ctx) {
@@ -713,8 +712,13 @@ namespace Qd {
 			structTypeName = fieldAccess->structType();
 		}
 
+		std::string owner;
+		const FieldInfo* matchingField = resolveField(structTypeName, fieldName, "<<", owner);
+		if (matchingField == nullptr) {
+			return;
+		}
 		if (fieldAccess->checksOperand()) {
-			checkStructOperand(0, "<<" + fieldName, ctx);
+			checkStructOperand(0, owner, "<<" + fieldName, ctx);
 		}
 
 		// Pop the struct pointer from the stack
@@ -727,11 +731,6 @@ namespace Qd {
 
 		// The struct pointer was retained when pushed to stack, needs release after access
 		bool needsReleaseAfterAccess = true;
-
-		const FieldInfo* matchingField = resolveField(structTypeName, fieldName, "<<");
-		if (matchingField == nullptr) {
-			return;
-		}
 
 		// Calculate field offset
 		auto fieldOffset = builder->getInt64(matchingField->offset);
@@ -863,8 +862,13 @@ namespace Qd {
 			structTypeName = fieldSet->structType();
 		}
 
+		std::string owner;
+		const FieldInfo* matchingField = resolveField(structTypeName, fieldName, ">>", owner);
+		if (matchingField == nullptr) {
+			return;
+		}
 		if (fieldSet->checksOperand()) {
-			checkStructOperand(1, ">>" + fieldName, ctx);
+			checkStructOperand(1, owner, ">>" + fieldName, ctx);
 		}
 
 		// Into the field's own representation before it is stored
@@ -886,11 +890,6 @@ namespace Qd {
 		// Load the struct pointer
 		llvm::Value* structValuePtr = builder->CreateStructGEP(stackElementTy, structTempElem, 0, "struct_value_ptr");
 		structPtr = builder->CreateLoad(ptrTy, structValuePtr, "struct_ptr");
-
-		const FieldInfo* matchingField = resolveField(structTypeName, fieldName, ">>");
-		if (matchingField == nullptr) {
-			return;
-		}
 
 		// Calculate field offset and store value
 		auto fieldOffset = builder->getInt64(matchingField->offset);

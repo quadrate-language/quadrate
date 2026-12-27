@@ -24,6 +24,10 @@ qd_struct_header_t* qd_struct_get_header(void* struct_ptr) {
 }
 
 void* qd_struct_alloc(size_t size, qd_struct_destructor_fn destructor) {
+	return qd_struct_alloc_typed(size, destructor, NULL);
+}
+
+void* qd_struct_alloc_typed(size_t size, qd_struct_destructor_fn destructor, const char* type) {
 	// Allocate header + struct data
 	void* mem = malloc(sizeof(qd_struct_header_t) + size);
 	if (mem == NULL) {
@@ -36,6 +40,7 @@ void* qd_struct_alloc(size_t size, qd_struct_destructor_fn destructor) {
 	header->magic = (size_t)QD_STRUCT_MAGIC;
 	atomic_init(&header->refcount, 1);
 	header->destructor = destructor;
+	header->type = type;
 
 	// Return pointer to struct data (after header)
 	void* struct_ptr = (char*)mem + sizeof(qd_struct_header_t);

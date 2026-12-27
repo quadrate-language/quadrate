@@ -969,7 +969,7 @@ TEST(StructWithArrayFieldReleasesIt) {
 	std::string ir = generateIR(src);
 	ASSERT(!ir.empty(), "should generate IR for struct with array field");
 	ASSERT(irContains(ir, "define internal void @__qd_dtor_Row"), "array field should earn a destructor");
-	ASSERT(irContains(ir, "@qd_struct_alloc(i64 8, ptr @__qd_dtor_Row)"), "the struct should be built with it");
+	ASSERT(irContains(ir, "@qd_struct_alloc_typed(i64 8, ptr @__qd_dtor_Row, "), "the struct should be built with it");
 	const size_t dtor = ir.find("define internal void @__qd_dtor_Row");
 	const size_t endOfDtor = ir.find("ret void", dtor);
 	ASSERT(endOfDtor != std::string::npos, "destructor should have a body");
@@ -978,7 +978,7 @@ TEST(StructWithArrayFieldReleasesIt) {
 
 TEST(StructOfPlainFieldsHasNoDestructor) {
 	// The other half of the rule: nothing to hand back means no destructor at all,
-	// and qd_struct_alloc is handed a null one.
+	// and qd_struct_alloc_typed is handed a null one.
 	const char* src = R"(
 		struct Point {
 			x:i64
@@ -992,7 +992,7 @@ TEST(StructOfPlainFieldsHasNoDestructor) {
 	std::string ir = generateIR(src);
 	ASSERT(!ir.empty(), "should generate IR for struct of plain fields");
 	ASSERT(!irContains(ir, "__qd_dtor_Point"), "plain fields should earn no destructor");
-	ASSERT(irContains(ir, "@qd_struct_alloc(i64 16, ptr null)"), "the struct should be built without one");
+	ASSERT(irContains(ir, "@qd_struct_alloc_typed(i64 16, ptr null, "), "the struct should be built without one");
 }
 
 // Main - required for test executable

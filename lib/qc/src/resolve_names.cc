@@ -132,6 +132,27 @@ namespace Qd {
 				return mStructs.count(named) ? qualified(named) : named;
 			}
 
+			// The type a run-time check names, meaning the same in whatever module it ends up
+			CastDirection cast(CastDirection direction) const {
+				direction.pointee = structType(direction.pointee);
+				return direction;
+			}
+
+			std::vector<CastDirection> casts(std::vector<CastDirection> directions) const {
+				for (CastDirection& direction : directions) {
+					direction = cast(direction);
+				}
+				return directions;
+			}
+
+			std::unordered_map<std::string, CastDirection> casts(
+					std::unordered_map<std::string, CastDirection> directions) const {
+				for (auto& [field, direction] : directions) {
+					direction = cast(direction);
+				}
+				return directions;
+			}
+
 			std::string expanded(const std::string& type) const {
 				return expandTypeAliases(type, mAliases, mTypeParams);
 			}
@@ -150,6 +171,7 @@ namespace Qd {
 				switch (node->type()) {
 				case IAstNode::Type::IDENTIFIER: {
 					auto* ident = static_cast<AstNodeIdentifier*>(node);
+					ident->setParameterCasts(casts(ident->parameterCasts()));
 					if (ident->isMethodCall()) {
 						ident->setQualifiedReceiverType(structType(ident->receiverType()));
 					} else if (!locals.count(ident->name()) &&
@@ -162,6 +184,7 @@ namespace Qd {
 				case IAstNode::Type::INSTRUCTION: {
 					// A method named like a builtin, `p len`, is an instruction with a receiver
 					auto* inst = static_cast<AstNodeInstruction*>(node);
+					inst->setParameterCasts(casts(inst->parameterCasts()));
 					if (!inst->receiverType().empty()) {
 						inst->setQualifiedReceiverType(structType(inst->receiverType()));
 					}
@@ -171,6 +194,7 @@ namespace Qd {
 				}
 				case IAstNode::Type::SCOPED_IDENTIFIER: {
 					auto* scoped = static_cast<AstNodeScopedIdentifier*>(node);
+					scoped->setParameterCasts(casts(scoped->parameterCasts()));
 					if (mEnums.count(scoped->scope())) {
 						scoped->setScope(qualified(scoped->scope()));
 					}
@@ -202,6 +226,10 @@ namespace Qd {
 						arg = expanded(arg);
 					}
 					construction->setTypeArgs(std::move(typeArgs));
+					for (size_t i = 0; i < construction->fieldInits().size(); i++) {
+						construction->setFieldCast(i, cast(construction->fieldInits()[i].cast));
+					}
+					construction->setDefaultCasts(casts(construction->defaultCasts()));
 					break;
 				}
 				case IAstNode::Type::FIELD_ACCESS: {
@@ -212,6 +240,7 @@ namespace Qd {
 				case IAstNode::Type::FIELD_SET: {
 					auto* set = static_cast<AstNodeFieldSet*>(node);
 					set->setStructType(structType(set->structType()));
+					set->setCast(cast(set->cast()));
 					break;
 				}
 				case IAstNode::Type::ARRAY_LITERAL: {
@@ -219,6 +248,7 @@ namespace Qd {
 					if (!array->elementType().empty()) {
 						array->setElementType(structType(array->elementType()));
 					}
+					array->setDefaultCasts(casts(array->defaultCasts()));
 					break;
 				}
 				case IAstNode::Type::VARIABLE_DECLARATION: {
@@ -229,6 +259,7 @@ namespace Qd {
 				case IAstNode::Type::STRUCT_FIELD: {
 					auto* field = static_cast<AstNodeStructField*>(node);
 					field->setTypeName(expanded(field->typeName()));
+					field->setDefaultCast(cast(field->defaultCast()));
 					break;
 				}
 				case IAstNode::Type::GLOBAL_VAR_DECLARATION: {

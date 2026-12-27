@@ -462,8 +462,8 @@ namespace Qd {
 		}
 	}
 
-	// The run-time check that a value of unknown type is an `expected`
-	static CastDirection anyCheck(StackValueType expected) {
+	CastDirection SemanticValidator::anyCheck(StackValueType expected, const std::string& type) const {
+		const std::string resolved = canonicalStructName(withoutNullable(resolveTypeAliasChain(type)));
 		switch (expected) {
 		case StackValueType::INT:
 			return CastDirection::ANY_TO_INT;
@@ -474,14 +474,17 @@ namespace Qd {
 		case StackValueType::STRING:
 			return CastDirection::ANY_TO_STR;
 		case StackValueType::PTR:
-			return CastDirection::ANY_TO_PTR;
+			// An alias is the type it names, and a struct the same one whatever its type arguments are
+			return {CastDirection::ANY_TO_PTR,
+					resolved.starts_with("[]") || resolved.starts_with("fn(") ? resolved : typeBaseName(resolved)};
 		default:
 			return CastDirection::NONE;
 		}
 	}
 
 	CastDirection SemanticValidator::argumentCast(const IAstNode* site, const char* callKind, const std::string& callee,
-			size_t paramNumber, StackValueType expected, StackValueType& actual) {
+			size_t paramNumber, const FunctionSignature& sig, size_t index, StackValueType& actual) {
+		const StackValueType expected = sig.consumes[index];
 		// A parameter of type any, or a generic one, takes whatever it is given
 		if (expected == StackValueType::ANY || expected == StackValueType::UNKNOWN ||
 				expected == StackValueType::TYPEVAR) {
@@ -490,7 +493,8 @@ namespace Qd {
 		// An `any` is whatever it holds, which only the running program knows
 		if (actual == StackValueType::ANY) {
 			actual = expected;
-			return anyCheck(expected);
+			const auto declared = sig.parameterTypeNames.find(index);
+			return anyCheck(expected, declared != sig.parameterTypeNames.end() ? declared->second : "");
 		}
 		if (actual == StackValueType::UNKNOWN || actual == StackValueType::TYPEVAR || actual == expected) {
 			return CastDirection::NONE;
@@ -2678,7 +2682,7 @@ namespace Qd {
 		std::vector<CastDirection> paramCasts(sig.consumes.size(), CastDirection::NONE);
 		for (size_t j = 0; j < sig.consumes.size(); j++) {
 			const size_t stackIdx = typeStack.size() - sig.consumes.size() + j;
-			paramCasts[j] = argumentCast(call, "function call", name, j + 1, sig.consumes[j], typeStack[stackIdx]);
+			paramCasts[j] = argumentCast(call, "function call", name, j + 1, sig, j, typeStack[stackIdx]);
 		}
 		call->setParameterCasts(paramCasts);
 
@@ -2820,8 +2824,7 @@ namespace Qd {
 		// Arguments, the receiver at index 0 skipped
 		std::vector<CastDirection> paramCasts(sig.consumes.size(), CastDirection::NONE);
 		for (size_t j = 1; j < sig.consumes.size() && receiverStackIdx + j < typeStack.size(); j++) {
-			paramCasts[j] =
-					argumentCast(call, "method call", name, j, sig.consumes[j], typeStack[receiverStackIdx + j]);
+			paramCasts[j] = argumentCast(call, "method call", name, j, sig, j, typeStack[receiverStackIdx + j]);
 		}
 		call->setParameterCasts(paramCasts);
 
@@ -3535,7 +3538,7 @@ namespace Qd {
 			// for each value it runs on, and one walk that needs the check is enough.
 			if (checkedAs != StackValueType::UNKNOWN) {
 				if (mInferringEffect == 0) {
-					local->setStoreCheck(nameIndex, anyCheck(checkedAs));
+					local->setStoreCheck(nameIndex, anyCheck(checkedAs, ""));
 				}
 				localVariables[varName] = checkedAs;
 				if (!structTypeStack.empty()) {
@@ -3612,9 +3615,10 @@ namespace Qd {
 
 	// What storing a value of type `actual` in a field declared `expected` converts: a
 	// field holds its declared type's representation, whatever was pushed
-	static CastDirection fieldCast(StackValueType actual, StackValueType expected) {
+	CastDirection SemanticValidator::fieldCast(
+			StackValueType actual, StackValueType expected, const std::string& type) const {
 		if (actual == StackValueType::ANY) {
-			return anyCheck(expected);
+			return anyCheck(expected, type);
 		}
 		if (actual == StackValueType::INT && expected == StackValueType::FLOAT) {
 			return CastDirection::INT_TO_FLOAT;
@@ -4044,7 +4048,7 @@ namespace Qd {
 				expectedStructType.clear();
 			}
 		}
-		const CastDirection cast = fieldCast(actualType, expectedType);
+		const CastDirection cast = fieldCast(actualType, expectedType, expectedStructType);
 		// An i64 widens to a d128 exactly, and an `any` is checked when it is stored, as
 		// for an argument
 		if ((actualType == StackValueType::INT && expectedType == StackValueType::D128) ||
@@ -4496,7 +4500,7 @@ namespace Qd {
 					genericField = isCurrentTypeParam(fieldOwnType);
 				}
 				if (!genericField) {
-					fieldSet->setCast(fieldCast(valueType, expected));
+					fieldSet->setCast(fieldCast(valueType, expected, fieldOwnType));
 				}
 				bool checkable = !genericField && expected != StackValueType::ANY &&
 								 expected != StackValueType::UNKNOWN && expected != StackValueType::TYPEVAR &&
@@ -4749,8 +4753,7 @@ namespace Qd {
 		std::vector<CastDirection> paramCasts(sig.consumes.size(), CastDirection::NONE);
 		for (size_t j = 1; j < sig.consumes.size(); j++) {
 			const size_t stackIdx = typeStack.size() - sig.consumes.size() + (j - 1);
-			paramCasts[j - 1] =
-					argumentCast(scoped, "method call", methodName, j, sig.consumes[j], typeStack[stackIdx]);
+			paramCasts[j - 1] = argumentCast(scoped, "method call", methodName, j, sig, j, typeStack[stackIdx]);
 		}
 		scoped->setParameterCasts(paramCasts);
 
@@ -4819,8 +4822,7 @@ namespace Qd {
 
 			std::vector<CastDirection> paramCasts(sig.consumes.size(), CastDirection::NONE);
 			for (size_t j = 1; j < sig.consumes.size(); j++) {
-				paramCasts[j] =
-						argumentCast(scoped, "method call", methodName, j, sig.consumes[j], typeStack[stackIdx + j]);
+				paramCasts[j] = argumentCast(scoped, "method call", methodName, j, sig, j, typeStack[stackIdx + j]);
 			}
 			scoped->setParameterCasts(paramCasts);
 

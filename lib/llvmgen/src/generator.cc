@@ -419,8 +419,8 @@ namespace Qd {
 		freeFn = declareFn(ptrToVoidTy, "free");
 
 		// Struct/pointer management
-		auto allocFnTy = llvm::FunctionType::get(ptrTy, {int64Ty, ptrTy}, false);
-		qdStructAllocFn = declareFn(allocFnTy, "qd_struct_alloc");
+		auto allocFnTy = llvm::FunctionType::get(ptrTy, {int64Ty, ptrTy, ptrTy}, false);
+		qdStructAllocFn = declareFn(allocFnTy, "qd_struct_alloc_typed");
 
 		// Error handling functions
 		auto ptrPtrToVoidTy = llvm::FunctionType::get(builder->getVoidTy(), {ptrTy, ptrTy}, false);
@@ -3624,7 +3624,7 @@ namespace Qd {
 			npm.addPass(llvm::AlwaysInlinerPass());
 			// In freestanding mode too: a pub function, which assembly or C may call, has external
 			// linkage there and is kept, while an unused struct's cloner would leave
-			// qd_struct_alloc, which the freestanding runtime does not have, undefined.
+			// qd_struct_alloc_typed, which the freestanding runtime does not have, undefined.
 			npm.addPass(llvm::GlobalDCEPass());
 			npm.run(*mImpl->module, mam);
 		}

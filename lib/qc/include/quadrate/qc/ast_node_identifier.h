@@ -95,6 +95,10 @@ namespace Qd {
 			return mParameterCasts;
 		}
 
+		void setParameterCasts(const std::vector<CastDirection>& casts) {
+			mParameterCasts = casts;
+		}
+
 		bool isMethodCall() const {
 			return mIsMethodCall;
 		}
@@ -113,10 +117,6 @@ namespace Qd {
 
 	private:
 		// Semantic validation setters (only accessible by SemanticValidator)
-		void setParameterCasts(const std::vector<CastDirection>& casts) {
-			mParameterCasts = casts;
-		}
-
 		void setIsMethodCall(bool isMethod) {
 			mIsMethodCall = isMethod;
 		}

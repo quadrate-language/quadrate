@@ -609,7 +609,7 @@ from its parameters (§10.3), and a stack variable has no depth until the call.
 |------|-------------|
 | `any` | Wildcard type for operations accepting any type |
 
-A value of type `any` carries its type with it, so a parameter of type `any` accepts every value. Passing an `any` on to a parameter of a definite type is checked when the call runs: the value MUST hold that type, or an `i64` where the parameter takes `f64` or `d128`, which widens as a plain `i64` argument does. Anything else MUST stop the program with a type mismatch naming the function and the parameter.
+A value of type `any` carries its type with it, so a parameter of type `any` accepts every value. Passing an `any` on to a parameter of a definite type is checked when the call runs: the value MUST hold that type, or an `i64` where the parameter takes `f64` or `d128`, which widens as a plain `i64` argument does. For a pointer that is the kind declared -- a raw `ptr`, an array, a function value or a struct -- and for a struct its struct type as well, type arguments aside; `null` passes for each. Element types and function signatures are not compared. A struct allocated by a native library that does not name its type (§11.4) passes for any struct. Anything else MUST stop the program with a type mismatch naming the function and the parameter.
 
 <!-- doccheck: skip the second call stops the program on purpose -->
 ```quadrate
@@ -2011,7 +2011,7 @@ P <<x <<y         // Chained access (if x is a struct)
 
 When the struct type cannot be determined and the field name exists in multiple struct definitions, implementations MUST produce an error; declaring the value with its struct type resolves it.
 
-Where the type of the operand is not known until run time, as for an `any` or a type parameter's value, an implementation MUST check it when the access runs, for `<<` and `>>` (§8.4) alike: a number, a string, an array, a function value or a null MUST stop the program with a fatal error. An operand known not to be a struct, such as an `i64`, MUST be rejected at compile time.
+Where the type of the operand is not known until run time, as for an `any` or a type parameter's value, an implementation MUST check it when the access runs, for `<<` and `>>` (§8.4) alike: a number, a string, an array, a function value, a null or a struct of another type than the one the field is read from MUST stop the program with a fatal error. An operand known not to be a struct, such as an `i64`, MUST be rejected at compile time.
 
 ### 8.4 Field Set (Write)
 
@@ -2583,6 +2583,7 @@ struct qd_struct_header {
     size_t magic;           // Validation marker
     atomic_size_t refcount;
     void (*destructor)(void*);
+    const char* type;       // Struct type's name, `P` or `mod::P`; NULL when not known
 };
 ```
 
@@ -3033,7 +3034,8 @@ Implementations MUST provide the following runtime functions:
   `bits::and`, `bits::or`, `bits::xor`, `bits::not`, `bits::shl` and `bits::shr` name
 
 **Memory:**
-- `qd_struct_alloc(size, destructor)` - Allocate struct
+- `qd_struct_alloc(size, destructor)` - Allocate struct of unknown type
+- `qd_struct_alloc_typed(size, destructor, type)` - Allocate struct of the type named, `mod::P`
 - `qd_struct_retain(ptr)` - Increment refcount
 - `qd_struct_release(ptr)` - Decrement refcount
 - `qd_string_retain(str)` - Retain string

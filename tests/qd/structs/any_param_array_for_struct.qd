@@ -1,0 +1,19 @@
+// An `any` holding an array where the parameter is a struct
+struct P {
+	x: i64
+}
+
+struct Q {
+	y: str
+}
+
+fn id(v:any -- r:any) {
+}
+
+fn px(p:P -- r:i64) {
+	<<x
+}
+
+fn main() {
+	[1 2] id px print nl
+}

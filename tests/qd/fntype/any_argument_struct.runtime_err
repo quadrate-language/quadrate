@@ -1,1 +1,1 @@
-Fatal error in call: Expected a function value, got a struct
+Fatal error in run: Type mismatch for parameter 1 (expected fn(i64 -- i64), got P)

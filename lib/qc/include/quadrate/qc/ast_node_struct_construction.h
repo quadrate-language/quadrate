@@ -118,7 +118,7 @@ namespace Qd {
 		// validator: `v:T = 9` is an f64 in a `Box<f64> {}`
 		CastDirection defaultCast(const std::string& fieldName) const {
 			auto it = mDefaultCasts.find(fieldName);
-			return it != mDefaultCasts.end() ? it->second : CastDirection::NONE;
+			return it != mDefaultCasts.end() ? it->second : CastDirection();
 		}
 
 		const std::unordered_map<std::string, CastDirection>& defaultCasts() const {

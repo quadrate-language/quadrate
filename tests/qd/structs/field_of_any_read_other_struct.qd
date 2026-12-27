@@ -1,0 +1,17 @@
+// A field of an `any` that holds a struct of another type
+struct P {
+	x: i64
+}
+
+struct Q {
+	y: str
+}
+
+fn id(v:any -- r:any) {
+}
+
+fn main() {
+	Q {
+		y = "s"
+	} id <<x print nl
+}

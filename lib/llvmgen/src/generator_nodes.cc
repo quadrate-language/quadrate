@@ -1146,7 +1146,7 @@ namespace Qd {
 	}
 
 	// A function's value without an environment, `&name`: a struct the runtime counts like any
-	// other, laid out as qd_struct_alloc lays one out -- header { magic, refcount, destructor },
+	// other, laid out as qd_struct_alloc lays one out -- header { magic, refcount, destructor, type },
 	// then { function, environment, capture count } -- but static, one per function, with a
 	// count that no program releases to zero. `call` needs no registry to tell it from a
 	// closure: its environment is null.
@@ -1155,15 +1155,15 @@ namespace Qd {
 		if (found != staticClosures.end()) {
 			return found->second;
 		}
-		auto* layout = llvm::StructType::get(*context, {int64Ty, int64Ty, ptrTy, ptrTy, ptrTy, int64Ty});
+		auto* layout = llvm::StructType::get(*context, {int64Ty, int64Ty, ptrTy, ptrTy, ptrTy, ptrTy, int64Ty});
 		auto* nullPtr = llvm::ConstantPointerNull::get(ptrTy);
 		auto* init = llvm::ConstantStruct::get(
-				layout, {builder->getInt64(0x5144535452554354ULL), builder->getInt64(uint64_t{1} << 62), nullPtr, fn,
-								nullPtr, builder->getInt64(0)});
+				layout, {builder->getInt64(0x5144535452554354ULL), builder->getInt64(uint64_t{1} << 62), nullPtr,
+								nullPtr, fn, nullPtr, builder->getInt64(0)});
 		auto* global = new llvm::GlobalVariable(
 				*module, layout, false, llvm::GlobalValue::InternalLinkage, init, fn->getName() + ".value");
 		llvm::Constant* fields = llvm::ConstantExpr::getInBoundsGetElementPtr(
-				layout, global, llvm::ArrayRef<llvm::Constant*>{builder->getInt32(0), builder->getInt32(3)});
+				layout, global, llvm::ArrayRef<llvm::Constant*>{builder->getInt32(0), builder->getInt32(4)});
 		staticClosures[fn] = fields;
 		return fields;
 	}
@@ -1558,6 +1558,17 @@ namespace Qd {
 
 	// generateLocal, generateLocalOne, generateLocalCleanup, collectAllCapturesFromAST are in generator_nodes_locals.cc
 
+	llvm::Value* LlvmGenerator::Impl::checkedPointee(const std::string& type) {
+		if (type == "ptr" || isArrayType(type) || isFnType(type)) {
+			return getOrCreateGlobalString(type);
+		}
+		const StructLayout* layout = type.empty() ? nullptr : findStructDefinition(type);
+		if (layout == nullptr) {
+			return llvm::ConstantPointerNull::get(ptrTy);
+		}
+		return getOrCreateGlobalString(layout->name);
+	}
+
 	// The casts a call implies on its arguments, each converted where it lies: casts[i] is
 	// for the argument i deep from the bottom of the call's arguments. In place, because
 	// swapping an argument to the top and back only works for the one under it -- two swaps
@@ -1603,11 +1614,13 @@ namespace Qd {
 			}
 			const uint64_t depth = casts.size() - 1 - i;
 			if (check) {
-				llvm::Function* checkFn = declareRuntimeFunction("qd_check_param",
-						llvm::FunctionType::get(execResultTy, {contextPtrTy, int64Ty, int64Ty, int64Ty, ptrTy}, false));
+				llvm::Function* checkFn = declareRuntimeFunction(
+						"qd_check_param", llvm::FunctionType::get(execResultTy,
+												  {contextPtrTy, int64Ty, int64Ty, ptrTy, int64Ty, ptrTy}, false));
 				const uint64_t param = receiverFirst ? i : i + 1;
-				builder->CreateCall(checkFn, {ctx, builder->getInt64(depth), builder->getInt64(type),
-													 builder->getInt64(param), getOrCreateGlobalString(callee)});
+				builder->CreateCall(checkFn,
+						{ctx, builder->getInt64(depth), builder->getInt64(type), checkedPointee(casts[i].pointee),
+								builder->getInt64(param), getOrCreateGlobalString(callee)});
 				continue;
 			}
 			llvm::Function* castFn = declareRuntimeFunction(

@@ -313,7 +313,7 @@ int usr_mem_new_slots(qd_context* ctx) {
 	if (count < 0 || count > INT64_MAX / MEM_ANY_SIZE) {
 		return qd_fail(ctx, MEM_ERR_INVALID_ARG, "mem::new_slots: slot count out of range");
 	}
-	mem_slots_t* slots = qd_struct_alloc(sizeof(mem_slots_t), slots_destroy);
+	mem_slots_t* slots = qd_struct_alloc_typed(sizeof(mem_slots_t), slots_destroy, "mem::Slots");
 	if (slots == NULL) {
 		return qd_fail(ctx, MEM_ERR_ALLOC, "mem::new_slots: out of memory");
 	}

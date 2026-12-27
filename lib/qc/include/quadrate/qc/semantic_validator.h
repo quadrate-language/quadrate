@@ -175,11 +175,14 @@ namespace Qd {
 				const std::vector<std::string>& consumedStructTypes, std::vector<StackValueType>& typeStack,
 				std::vector<std::string>& structTypeStack);
 		// What a call does to its argument for parameter `paramNumber`, which has type `actual`
-		// where the parameter takes `expected`: an i64 widened to f64 or d128, an f64 narrowed
+		// where parameter `index` of `sig` takes another: an i64 widened to f64 or d128, an f64 narrowed
 		// to i64 (with a warning), or an `any` checked when the call runs. A type that cannot
 		// reach the parameter is reported at `site`. `actual` becomes what the parameter receives.
 		CastDirection argumentCast(const IAstNode* site, const char* callKind, const std::string& callee,
-				size_t paramNumber, StackValueType expected, StackValueType& actual);
+				size_t paramNumber, const FunctionSignature& sig, size_t index, StackValueType& actual);
+		// The run-time check that an `any` is an `expected`: `type` is the type as declared, for a pointer
+		CastDirection anyCheck(StackValueType expected, const std::string& type) const;
+		CastDirection fieldCast(StackValueType actual, StackValueType expected, const std::string& type) const;
 
 		// Validate an AST and return error count
 		// Returns 0 if valid, > 0 if errors were found

@@ -1,0 +1,44 @@
+pub type Alias = P
+
+pub struct P {
+	pad: i64
+	x: i64
+}
+
+pub struct Holder {
+	p: P
+}
+
+pub fn mk(x:i64 -- p:P) {
+	-> x
+	P {
+		pad = 0
+		x = x
+	}
+}
+
+pub fn px(p:P -- r:i64) {
+	<<x
+}
+
+pub fn alias(p:Alias -- r:i64) {
+	<<x
+}
+
+fn hide(v:any -- r:any) {
+}
+
+pub inline fn relay(v:any -- r:i64) {
+	px
+}
+
+pub fn hold(v:any -- h:Holder) {
+	-> v
+	Holder {
+		p = v
+	}
+}
+
+pub fn keep(h:Holder v:any -- h2:Holder) {
+	>>p
+}

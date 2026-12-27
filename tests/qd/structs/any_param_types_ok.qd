@@ -1,0 +1,77 @@
+// An `any` that holds what the parameter or the field takes passes the run-time check
+use ct
+
+type Alias = P
+
+struct P {
+	x: i64
+}
+
+struct Box<T> {
+	v: T
+}
+
+struct H {
+	p: P
+	q: ?P = null
+}
+
+fn id(v:any -- r:any) {
+}
+
+fn px(p:P -- r:i64) {
+	<<x
+}
+
+fn alias(p:Alias -- r:i64) {
+	<<x
+}
+
+fn boxed(b:Box<i64> -- r:i64) {
+	<<v
+}
+
+fn count(a:[]i64 -- r:i64) {
+	len
+}
+
+fn run(f:fn(i64 -- i64) -- r:i64) {
+	-> f
+	1 f call
+}
+
+fn inc(x:i64 -- r:i64) {
+	1 +
+}
+
+fn is_null(p:P -- r:i64) {
+	null ==
+}
+
+fn size(v:ct::Vec<i64> -- r:i64) {
+	<<len
+}
+
+fn main() {
+	P {
+		x = 1
+	} id px print nl
+	P {
+		x = 2
+	} id alias print nl
+	P {
+		x = 3
+	} clone id <<x print nl
+	Box<i64> { v = 4 } id boxed print nl
+	[1 2 3 4 5] id count print nl
+	fn (x:i64 -- r:i64) { 5 + } id run print nl
+	&inc id run print nl
+	null id is_null print nl
+	H {
+		p = P { x = 8 } id
+	} -> h
+	h <<p <<x print nl
+	h P { x = 9 } id >>q drop
+	h <<q <<x print nl
+	ct::Vec<i64> {} id size print nl
+}

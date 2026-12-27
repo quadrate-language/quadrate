@@ -678,17 +678,21 @@ int qd_cast_param(qd_context* ctx, int64_t depth, int64_t type);
  * @brief Check an `any` argument against the parameter it is passed to
  *
  * The element `depth` places below the top must hold `type`, or an i64 where `type` is
- * f64 or d128, which it becomes. Anything else is a fatal type mismatch naming the
- * parameter and the function.
+ * f64 or d128, which it becomes. A pointer must be of the kind `expected` names, and a
+ * struct of that struct type; a null passes, and so does a struct whose type is not known.
+ * Anything else is a fatal type mismatch naming the parameter and the function.
  *
  * @param ctx Execution context
  * @param depth How far below the top the argument lies
  * @param type The qd_stack_type the parameter takes
+ * @param expected For QD_STACK_TYPE_PTR, the type declared: `ptr`, `[]T`, `fn(...)` or a struct's
+ * name; NULL for any pointer
  * @param param The parameter's number, from 1
  * @param func_name The function being called
  * @return Execution result (0 on success)
  */
-int qd_check_param(qd_context* ctx, int64_t depth, int64_t type, int64_t param, const char* func_name);
+int qd_check_param(
+		qd_context* ctx, int64_t depth, int64_t type, const char* expected, int64_t param, const char* func_name);
 
 /**
  * @brief Check a value popped for a store to a global against the global's type
@@ -706,14 +710,16 @@ void qd_check_global(qd_context* ctx, qd_stack_element_t* slot, int64_t type, co
 /**
  * @brief Check that a value of unknown type can have a field read or written
  *
- * A number, a string, an array, a function value or a null is fatal, and is left on the stack. Raw memory is
- * taken as the struct the program says it is.
+ * A number, a string, an array, a function value, a null or a struct of another type is fatal, and is
+ * left on the stack. Raw memory, and a struct whose type is not known, is taken as the struct the
+ * program says it is.
  *
  * @param ctx Execution context
  * @param depth How far below the top of the stack the value is
+ * @param type Name of the struct type whose field it is
  * @param op The access as the message names it, `<<field` or `>>field`
  */
-int qd_check_struct(qd_context* ctx, int64_t depth, const char* op);
+int qd_check_struct(qd_context* ctx, int64_t depth, const char* type, const char* op);
 
 /**
  * @brief Check a value of unknown type before it is stored in a local that keeps its type

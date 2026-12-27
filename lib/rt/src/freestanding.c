@@ -578,7 +578,8 @@ void qd_check_global(qd_context* ctx, qd_stack_element_t* slot, int64_t type, co
 }
 
 // A field of a value of unknown type
-int qd_check_struct(qd_context* ctx, int64_t depth, const char* op) {
+int qd_check_struct(qd_context* ctx, int64_t depth, const char* type, const char* op) {
+	(void)type; // no struct is allocated here, so there is no header to compare it with
 	(void)op;
 	const qd_stack* st = ctx->st;
 	if (st->size <= (uint64_t)depth) {

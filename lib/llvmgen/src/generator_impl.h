@@ -767,9 +767,16 @@ namespace Qd {
 		llvm::Function* findStructCloner(const std::string& structName) const;
 		void generateStructConstruction(const std::string& structName, llvm::Value* ctx);
 		const StructLayout* findStructDefinition(const std::string& typeName) const;
-		const FieldInfo* resolveField(const std::string& structTypeName, const std::string& fieldName, const char* op);
+		// A new struct laid out as `layout`, its fields zero: its destructor and its type's name go
+		// in the header
+		llvm::Value* allocateStruct(const StructLayout& layout, const char* name);
+		// The type a run-time check compares a pointer with, as the runtime knows it, or null
+		llvm::Value* checkedPointee(const std::string& type);
+		// `owner` is set to the name of the struct whose field it is
+		const FieldInfo* resolveField(
+				const std::string& structTypeName, const std::string& fieldName, const char* op, std::string& owner);
 		void generateFieldAccess(AstNodeFieldAccess* fieldAccess, llvm::Value* ctx);
-		void checkStructOperand(uint64_t depth, const std::string& op, llvm::Value* ctx);
+		void checkStructOperand(uint64_t depth, const std::string& structName, const std::string& op, llvm::Value* ctx);
 		void generateFieldSet(AstNodeFieldSet* fieldSet, llvm::Value* ctx);
 		void storeFieldValue(const FieldInfo& field, llvm::Value* slot, llvm::Value* fieldPtr, bool releaseOld);
 		void generateArrayLiteral(AstNodeArrayLiteral* arrayLiteral, llvm::Value* ctx);

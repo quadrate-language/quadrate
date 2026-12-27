@@ -1,0 +1,21 @@
+// An `any` holding a struct of another type than the parameter
+struct P {
+	x: i64
+}
+
+struct Q {
+	y: str
+}
+
+fn id(v:any -- r:any) {
+}
+
+fn px(p:P -- r:i64) {
+	<<x
+}
+
+fn main() {
+	Q {
+		y = "s"
+	} id px print nl
+}

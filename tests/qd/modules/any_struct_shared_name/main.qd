@@ -1,0 +1,28 @@
+// The program's `P` and a module's are two types to the run-time check of an `any`
+use geo
+
+struct P {
+	x: i64
+}
+
+fn id(v:any -- r:any) {
+}
+
+fn own(p:P -- r:i64) {
+	<<x
+}
+
+fn main() {
+	P {
+		x = 1
+	} id own print nl
+	2 geo::mk id geo::px print nl
+	3 geo::mk id geo::alias print nl
+	4 geo::mk geo::relay print nl
+	5 geo::mk geo::hold <<p <<x print nl
+	0 geo::mk geo::hold 6 geo::mk geo::keep <<p <<x print nl
+	geo::Holder {
+		p = 7 geo::mk id
+	} <<p <<x print nl
+	[8] fn { geo::mk id geo::px } map 0 nth print nl
+}

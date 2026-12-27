@@ -4,7 +4,7 @@
  *
  * Provides automatic memory management for user-defined structs through
  * reference counting. Structs are allocated with a hidden header containing
- * the refcount and destructor pointer.
+ * the refcount, the destructor pointer and the struct type's name.
  */
 
 #ifndef QD_QUADRATE_RUNTIME_STRUCT_H
@@ -46,6 +46,7 @@ typedef struct qd_struct_header {
 	size_t magic;						///< Magic number for validation
 	qd_struct_atomic_size_t refcount;	///< Atomic reference count
 	qd_struct_destructor_fn destructor; ///< Destructor function (can be NULL)
+	const char* type;					///< Name of the struct type, `P` or `mod::P`; NULL when not known
 } qd_struct_header_t;
 
 /**
@@ -62,6 +63,19 @@ typedef struct qd_struct_header {
  * @note The caller owns the initial reference and must call qd_struct_release()
  */
 void* qd_struct_alloc(size_t size, qd_struct_destructor_fn destructor);
+
+/**
+ * @brief Allocate a new reference-counted struct of a named type
+ *
+ * As qd_struct_alloc, which leaves the type unknown. An `any` holding the struct is checked
+ * against the type wanted of it by this name; a struct of unknown type passes for any.
+ *
+ * @param size Size of the struct data (not including header)
+ * @param destructor Destructor function to call when refcount reaches 0 (can be NULL)
+ * @param type The type's name, qualified by its module: `mem::Slots`. Kept, not copied
+ * @return Pointer to struct data, or NULL on allocation failure
+ */
+void* qd_struct_alloc_typed(size_t size, qd_struct_destructor_fn destructor, const char* type);
 
 /**
  * @brief Increment the reference count of a struct
