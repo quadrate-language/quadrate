@@ -616,6 +616,23 @@ fn main(--) {
 	acc print nl
 }' 100000 4096
 
+# A store in a closure to a local it captured gives back what the local held. The closure
+# reads each one first: a name it stores in before reading is a local of its own.
+check_flat "captured_store" 'struct P { x:i64 }
+fn main(--) {
+	P { x = 0 } -> kept
+	"" -> text
+	fn (n:i64 -- ) {
+		kept <<x + text len + -> n
+		P { x = n } -> kept
+		n cast<str> -> text
+		kept -> kept
+	} -> store
+	0 @N@ 1 for i { i store call }
+	kept <<x print nl
+	text print nl
+}' 200000 4096
+
 echo ""
 echo "Memory tests: $PASSED passed, $FAILED failed"
 [[ $FAILED -eq 0 ]]

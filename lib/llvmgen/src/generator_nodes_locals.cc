@@ -169,6 +169,38 @@ namespace Qd {
 		builder->SetInsertPoint(storeBB);
 	}
 
+	// Moves the top of the stack into a local's slot, its own or one a closure captured
+	void LlvmGenerator::Impl::popIntoSlot(llvm::Value* slot, const std::string& name, llvm::Value* ctx) {
+		// ALWAYS release the old value before storing the new one: this handles both explicit
+		// reassignment and loop iterations. On the first assignment the slot is unset (type -1)
+		// and there is nothing to release.
+		emitSlotRelease(slot, name + "_old");
+
+		// Get the stack pointer from context
+		llvm::Value* stackPtrPtr = builder->CreateStructGEP(contextStructTy, ctx, 0, "stack_ptr");
+		llvm::Value* stackPtr = builder->CreateLoad(ptrTy, stackPtrPtr, "stack");
+
+		// Call qd_stack_pop to pop the value from the runtime stack
+		// Note: We can't optimize this for "integer-only" functions because even if the
+		// function parameters are integers, the function body may create/use non-integer
+		// values like structs and pointers.
+		llvm::Value* popResult = builder->CreateCall(stackPopFn, {stackPtr, slot});
+
+		// Check result for errors (0 = success, non-zero = error)
+		llvm::Value* popFailed = builder->CreateICmpNE(popResult, builder->getInt32(0), name + "_pop_failed");
+		llvm::Function* currentFn = builder->GetInsertBlock()->getParent();
+		llvm::BasicBlock* popErrorBB = llvm::BasicBlock::Create(*context, name + "_pop_error", currentFn);
+		llvm::BasicBlock* popOkBB = llvm::BasicBlock::Create(*context, name + "_pop_ok", currentFn);
+		builder->CreateCondBr(popFailed, popErrorBB, popOkBB);
+
+		// Error block: print error and abort
+		builder->SetInsertPoint(popErrorBB);
+		emitFatalError(ctx, "Fatal error: Stack underflow when assigning to local variable\n");
+
+		// Continue in success block
+		builder->SetInsertPoint(popOkBB);
+	}
+
 	void LlvmGenerator::Impl::generateLocalOne(const std::string& name, size_t lineNum, llvm::Value* ctx) {
 		// `-> global` always stores to the LLVM global, regardless of which
 		// stack is active. Checked before the native / runtime paths so
@@ -284,12 +316,7 @@ namespace Qd {
 			llvm::AllocaInst* ptrAlloca = capIt->second;
 			llvm::Value* outerVarPtr = builder->CreateLoad(ptrTy, ptrAlloca, name + "_cap_store_ptr");
 
-			// Get the stack pointer from context
-			llvm::Value* stackPtrPtr = builder->CreateStructGEP(contextStructTy, ctx, 0, "stack_ptr");
-			llvm::Value* stackPtr = builder->CreateLoad(ptrTy, stackPtrPtr, "stack");
-
-			// Pop directly into the captured variable's storage
-			builder->CreateCall(stackPopFn, {stackPtr, outerVarPtr});
+			popIntoSlot(outerVarPtr, name, ctx);
 			return;
 		}
 
@@ -419,34 +446,7 @@ namespace Qd {
 			return;
 		}
 
-		// ALWAYS release the old value before storing the new one: this handles both explicit
-		// reassignment and loop iterations. On the first assignment the slot is unset (type -1)
-		// and there is nothing to release.
-		emitSlotRelease(storagePtr, name + "_old");
-
-		// Get the stack pointer from context
-		llvm::Value* stackPtrPtr = builder->CreateStructGEP(contextStructTy, ctx, 0, "stack_ptr");
-		llvm::Value* stackPtr = builder->CreateLoad(ptrTy, stackPtrPtr, "stack");
-
-		// Call qd_stack_pop to pop the value from the runtime stack
-		// Note: We can't optimize this for "integer-only" functions because even if the
-		// function parameters are integers, the function body may create/use non-integer
-		// values like structs and pointers.
-		llvm::Value* popResult = builder->CreateCall(stackPopFn, {stackPtr, storagePtr});
-
-		// Check result for errors (0 = success, non-zero = error)
-		llvm::Value* popFailed = builder->CreateICmpNE(popResult, builder->getInt32(0), name + "_pop_failed");
-		llvm::Function* currentFn = builder->GetInsertBlock()->getParent();
-		llvm::BasicBlock* popErrorBB = llvm::BasicBlock::Create(*context, name + "_pop_error", currentFn);
-		llvm::BasicBlock* popOkBB = llvm::BasicBlock::Create(*context, name + "_pop_ok", currentFn);
-		builder->CreateCondBr(popFailed, popErrorBB, popOkBB);
-
-		// Error block: print error and abort
-		builder->SetInsertPoint(popErrorBB);
-		emitFatalError(ctx, "Fatal error: Stack underflow when assigning to local variable\n");
-
-		// Continue in success block
-		builder->SetInsertPoint(popOkBB);
+		popIntoSlot(storagePtr, name, ctx);
 
 		// If we just constructed a struct, record its type for this local variable
 		if (!lastStructConstructed.empty()) {
