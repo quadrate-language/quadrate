@@ -1,0 +1,13 @@
+9:6: error: Struct 'B' takes 1 type argument, but 3 are given
+12:15: error: Struct 'B' takes 1 type argument, but 2 are given
+13:13: error: Struct 'Two' takes 2 type arguments, but 1 is given
+14:17: error: Struct 'P' takes 0 type arguments, but 1 is given
+17:31: error: Struct 'B' takes 1 type argument, but 2 are given
+19:22: error: Struct 'B' takes 1 type argument, but 2 are given
+21:22: error: Struct 'P' takes 0 type arguments, but 1 is given
+23:23: error: Struct 'Two' takes 2 type arguments, but 1 is given
+25:36: error: Struct 'B' takes 1 type argument, but 2 are given
+27:7: error: Struct 'C' takes 1 type argument, but 2 are given
+30:2: error: Struct 'P' takes 0 type arguments, but 1 is given
+31:18: error: Struct 'B' takes 1 type argument, but 2 are given
+32:2: error: Struct 'B' takes 1 type argument, but 2 are given

@@ -1,0 +1,4 @@
+use shapes
+struct Own<T> { v:T }
+fn f(o:Own<i64> p:shapes::Bad<i64> -- ) { drop drop }
+fn main() { }

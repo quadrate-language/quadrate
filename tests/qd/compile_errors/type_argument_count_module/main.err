@@ -1,0 +1,4 @@
+shapes.qd:2:28: error: Struct 'Own' takes 2 type arguments, but 1 is given
+shapes.qd:4:21: error: Struct 'Own' takes 2 type arguments, but 1 is given
+main.qd:3:34: error: Struct 'shapes::Bad' takes 0 type arguments, but 1 is given
+!main.qd:3:8

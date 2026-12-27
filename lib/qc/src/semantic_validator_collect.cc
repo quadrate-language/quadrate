@@ -1264,15 +1264,6 @@ namespace Qd {
 												   .c_str());
 				}
 			}
-			const AstNodeStructDeclaration* decl = findStructDeclaration(structName);
-			const size_t typeArgs = construct->typeArgs().size();
-			if (decl != nullptr && typeArgs > 0 && typeArgs != decl->typeParams().size()) {
-				const size_t takes = decl->typeParams().size();
-				reportError(construct, ("Struct '" + structName + "' takes " + std::to_string(takes) +
-											   " type argument" + (takes == 1 ? "" : "s") + ", but " +
-											   std::to_string(typeArgs) + (typeArgs == 1 ? " is" : " are") + " given")
-											   .c_str());
-			}
 			// Validate field initializer expressions
 			for (const auto& fieldInit : construct->fieldInits()) {
 				for (const auto& valueNode : fieldInit.valueNodes) {

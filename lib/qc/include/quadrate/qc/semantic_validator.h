@@ -409,6 +409,10 @@ namespace Qd {
 		void breakAliasCycles(std::unordered_map<std::string, std::string>& aliases, bool report);
 		// Reports a file's aliases of unknown types, circular ones, and ones whose name is taken
 		void checkTypeAliases(IAstNode* root);
+		// Reports each generic type a file writes with more or fewer arguments than its struct takes.
+		// `ownModule` is the module whose file it is, or "" for one of the program's
+		void checkTypeArgumentCounts(const IAstNode* node, const std::string& ownModule);
+		void checkTypeArgumentCount(const IAstNode* site, const std::string& type, const std::string& ownModule);
 		// Reports a name used as a struct's that is an alias of something else; false if it is none
 		bool reportNonStructAlias(const IAstNode* site, const std::string& name);
 		void reportPrivateStruct(const IAstNode* site, const std::string& moduleName, const std::string& name);

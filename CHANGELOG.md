@@ -203,6 +203,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A type with the wrong number of type arguments is an error wherever it is written.** For `struct B<T>`, a parameter, result, receiver, field, `var`, alias, function type or `[n]T` of type `B<i64, i64>` compiled, as did `P<i64>` for a struct without type parameters; only a struct construction was checked.
 - **A module's private method cannot be called from outside the module as `p method`.** Only `p m::method` was refused; the bare call compiled and ran. A method that callers use needs `pub fn`.
 - **An enum in a program cannot take a builtin's name.** `enum dup { A B }` compiled, and `dup::B` was "Undefined identifier 'B'", since `dup` ran the builtin. The declaration is the error now. A module's enum may, since it is used qualified.
 - **A parse error in another file of the program is reported.** `quadc` ignored those in a file beside the main one, a used module or a `use "file.qd"`, and compiled what it could read of it: `enum E { A = 1_0 }`, a second `else` or an unmatched `}` there went unnoticed. They are errors now, under that file's name, as they are when it is compiled itself.

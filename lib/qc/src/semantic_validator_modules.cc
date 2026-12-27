@@ -413,6 +413,7 @@ namespace Qd {
 			qualifyStructFieldTypes(moduleAstRoot, moduleName);
 		}
 		analyzeModuleFunctionSignatures(moduleAstRoot, moduleName, file.mergeIntoMain);
+		checkTypeArgumentCounts(moduleAstRoot, file.mergeIntoMain ? "" : moduleName);
 	}
 
 	void SemanticValidator::qualifyStructFieldTypes(const IAstNode* root, const std::string& moduleName) {

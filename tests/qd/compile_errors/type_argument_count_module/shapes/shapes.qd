@@ -1,0 +1,4 @@
+struct Own<A, B> { a:A b:B }
+pub struct Bad { x:?Own<i64> }
+pub fn good(o:Own<i64, str> -- ) { drop }
+pub fn bad(o:Own<i64> -- ) { drop }

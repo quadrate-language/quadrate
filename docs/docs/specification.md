@@ -519,6 +519,9 @@ struct Pair<A, B> {
 
 Type parameters SHOULD be single uppercase letters or short uppercase names.
 
+Wherever a type names a struct with type arguments, they MUST be as many as the struct declares:
+`Box<i64, i64>` is an error, and so are type arguments of a struct that declares no type parameters.
+
 A field whose type is a type parameter MUST hold a whole stack slot, the value with its type and,
 for a reference, its kind, and MUST own a reference to it as any field holding a reference does
 (§11.2.2): `Box<Point>` keeps its point alive, and `Box<i64>` holds a plain number.

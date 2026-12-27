@@ -1,0 +1,33 @@
+struct C<T> { v:T }
+
+struct B<T> { v:T }
+
+struct Two<T, U> { v:T u:U }
+
+struct P { v:i64 = 0 }
+
+type Wrong = B<i64, f64, str>
+
+struct Holder {
+	a:?B<i64, i64>
+	b:[]Two<str>
+	c:fn(P<str> -- )
+}
+
+var A:B<i64, str> = B { v = 1 }
+
+fn input(b:B<str, i64> -- ) { drop }
+
+fn output( -- p:P<i64>) { P { v = 1 } }
+
+fn nested(b:B<Two<i64>> -- ) { drop }
+
+fn callback(f:fn(B<f64, f64> -- i64) -- ) { drop }
+
+fn (c:C<T, X>) method( -- ) { }
+
+fn main() {
+	[2]P<f64> drop
+	fn (b:B<str, str> -- ) { drop } drop
+	B<B<f64, i64>> { v = 1 } drop
+}

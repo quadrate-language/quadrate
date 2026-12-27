@@ -965,11 +965,14 @@ namespace Qd {
 		for (const auto& [moduleName, parsed] : siblings) {
 			const FileScope scope(*this, parsed->filePath, parsed->source);
 			analyzeModuleFunctionSignatures(parsed->root, moduleName, true);
+			checkTypeArgumentCounts(parsed->root, "");
 		}
 		for (const RegisteredModuleFile& file : registered) {
 			analyzeRegisteredModule(file);
 		}
 		printTiming("collectDefinitions");
+
+		checkTypeArgumentCounts(program, "");
 
 		// Pass 2: Validate all references
 		validateReferences(program);

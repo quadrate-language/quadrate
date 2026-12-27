@@ -15,6 +15,7 @@ qc_sources = files(
 		'src/source_formatter.cc',
 		'src/semantic_validator.cc',
 		'src/semantic_validator_aliases.cc',
+		'src/semantic_validator_type_args.cc',
 		'src/semantic_validator_modules.cc',
 		'src/semantic_validator_collect.cc',
 		'src/semantic_validator_typecheck.cc',
