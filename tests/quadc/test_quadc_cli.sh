@@ -265,8 +265,8 @@ fi
 # jmp_buf, and stack code needed words it never had, unnoticed until the kernel example was
 # built. Stack words, a local, a store to a global, a field of an untyped pointer, and a loop, linked with what the runtime defines, leave nothing
 # undefined.
-# The objects are ELF, which Apple's ld cannot link: on macOS only the compiling is checked
-# unless lld is installed.
+# The objects are ELF, which Apple's ld cannot link: on macOS, unless lld is installed, the
+# symbols the program needs are compared with those the runtime defines instead.
 elf_ld=""
 if command -v ld.lld > /dev/null 2>&1; then
     elf_ld=ld.lld
@@ -282,7 +282,16 @@ if command -v clang > /dev/null 2>&1; then
             -c "$REPO_ROOT/lib/rt/src/freestanding.c" -o rt.o 2>&1); then
         fail "the freestanding runtime did not compile" "$output"
     elif [[ -z "$elf_ld" ]]; then
-        echo "  - linking a freestanding program skipped: no linker for ELF"
+        nm -u bare.o | awk '{ print $NF }' | sort -u > needed.txt
+        nm rt.o | awk 'NF == 3 { print $3 }' | sort -u > defined.txt
+        missing=$(comm -23 needed.txt defined.txt | tr '\n' ' ')
+        if [[ ! -s needed.txt || ! -s defined.txt ]]; then
+            fail "the symbols of a freestanding program could not be read"
+        elif [[ -n "$missing" ]]; then
+            fail "a freestanding program needs symbols its runtime does not define" "$missing"
+        else
+            pass "the freestanding runtime defines what a freestanding program needs"
+        fi
     elif ! output=$("$elf_ld" -r -o linked.o bare.o rt.o 2>&1); then
         fail "a freestanding program did not link" "$output"
     elif [[ -n "$(nm -u linked.o)" ]]; then

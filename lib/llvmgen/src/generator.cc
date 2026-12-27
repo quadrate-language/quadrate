@@ -3622,11 +3622,10 @@ namespace Qd {
 
 			llvm::ModulePassManager npm;
 			npm.addPass(llvm::AlwaysInlinerPass());
-			// Only run DCE if not freestanding — freestanding pub functions may be
-			// called from assembly/C and must not be removed.
-			if (!mImpl->freestandingMode) {
-				npm.addPass(llvm::GlobalDCEPass());
-			}
+			// In freestanding mode too: a pub function, which assembly or C may call, has external
+			// linkage there and is kept, while an unused struct's cloner would leave
+			// qd_struct_alloc, which the freestanding runtime does not have, undefined.
+			npm.addPass(llvm::GlobalDCEPass());
 			npm.run(*mImpl->module, mam);
 		}
 		timer.lap("alwaysInlineAndDCE");

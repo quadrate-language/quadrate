@@ -203,6 +203,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A `--freestanding` program that declares a struct links at `-O0`.** The unused code to clone the struct was kept in the object and left `qd_struct_alloc` undefined.
 - **Assigning to a captured local inside a closure leaked the value it held.** With a struct in `Q`, `fn ( -- ) { Q <<x print P { x = 3 } -> Q }` stored over it without releasing it; a string or an array leaked the same way.
 - **`and`, `or`, `not`, `ok`, `fail`, `within` and `neg` check the types of their operands.** `1.5 2 and` and `"a" neg` compiled and died when they ran; an operand known to be of a type the word does not take is a compile error now, as it is for `%`.
 - **`<<field` and `>>field` on a value of unknown type that is not a struct stop the program with an error.** `5 id <<x`, for an `id` that returns `any`, was a segmentation fault, and an array or a string there gave garbage. It is `Fatal error in <<x: Expected a struct, got i64` now, and `5 7 >>x` is a compile error.
