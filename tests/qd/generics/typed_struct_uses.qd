@@ -1,0 +1,25 @@
+// A generic struct with its type arguments goes wherever they are declared, and one built
+// without them wherever none are
+struct Box<T> { v:T }
+struct H { b:Box<i64> }
+type I = Box<i64>
+
+var A = Box<i64> { v = 1 }
+
+fn wrap<T>(x:T -- b:Box<T>) { -> x Box<T> { v = x } }
+
+fn unnamed(p:Box<i64> -- n:i64) { <<v }
+
+fn any_box(p:Box -- ) { <<v print nl }
+
+fn main() {
+	Box<i64> { v = 2 } -> A
+	A unnamed print nl
+	3 I -> A
+	A unnamed print nl
+	4 wrap -> A
+	A unnamed print nl
+	H { b = 5 wrap } <<b unnamed print nl
+	Box { v = "s" } any_box
+	Box<i64> { v = 6 } any_box
+}

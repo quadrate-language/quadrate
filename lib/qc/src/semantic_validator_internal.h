@@ -870,6 +870,12 @@ inline bool unifyTypeName(const std::string& expected, const std::string& actual
 		return false;
 	}
 	std::vector<std::string> ea = typeArgsOf(expected), aa = typeArgsOf(actual);
+	if (aa.empty() && !ea.empty()) {
+		// Built without type arguments, a generic struct's fields take any value, so it is no
+		// `Box<i64>` whatever they hold now
+		why = "expects type '" + expected + "' but got '" + actual + "'";
+		return false;
+	}
 	for (size_t i = 0; i < ea.size() && i < aa.size(); i++) {
 		if (!unifyTypeName(ea[i], aa[i], typeParams, bindings, mergedModules, canon, why, true)) {
 			if (why.compare(0, 14, "type parameter") != 0) {

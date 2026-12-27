@@ -1975,7 +1975,8 @@ A field MUST NOT be given twice, and type arguments, where written, MUST be as m
 declares.
 
 Without type arguments, as in `Box { value = 42 }`, a field declared as a type parameter may later be
-set to a value of any type. Such a struct is a `Box`, and is refused by a parameter declared `Box<i64>`.
+set to a value of any type. Such a struct is a `Box`, and MUST be refused where a `Box<i64>` is declared:
+by a parameter, a result, a struct field, an array element and a global, whatever its fields hold.
 
 Each `expr` is an ordinary expression, and an implementation MUST accept in that position anything
 it accepts as a value elsewhere — including a nested struct literal, an array literal and an

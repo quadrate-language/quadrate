@@ -13,21 +13,21 @@ struct Pair<A, B> {
 type IntPair = Pair<i64,i64>
 
 fn ints( -- p:Pair<i64,i64>) {
-	Pair {
+	Pair<i64,i64> {
 		first = 1
 		second = 2
 	}
 }
 
 fn mixed( -- p:Pair<i64,str>) {
-	Pair {
+	Pair<i64,str> {
 		first = 3
 		second = "three"
 	}
 }
 
 fn module_pair( -- p:ct::Pair<i64,str>) {
-	ct::Pair {
+	ct::Pair<i64,str> {
 		first = 4
 		second = "four"
 	}

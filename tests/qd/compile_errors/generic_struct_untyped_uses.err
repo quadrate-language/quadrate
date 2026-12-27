@@ -1,0 +1,15 @@
+8:30: error: Global 'B' is Box<i64>, but its initializer is Box
+11:4: error: Function 'result' output 'b' expects type 'Box<i64>' but got 'Box'
+13:4: error: Function 'wrap' output 'b' expects type 'Box<T>' but got 'Box'
+23:18: error: Type error in '-> A': the global is Box<i64>, but the value is Box
+24:8: error: Type error in '-> A': the global is Box<i64>, but the value is Box
+25:18: error: Type error in '-> C': the global is I, but the value is Box
+26:2: error: Type error in struct construction 'H': Field 'b' expects Box<i64>, but got Box
+27:10: error: Type error in struct construction 'H': Field 'b' expects Box<i64>, but got Box
+28:2: error: Type error in struct construction 'N': Field 'b' expects ?Box<i64>, but got Box
+29:49: error: Type error in field set '>>b': field 'b' of struct 'H' expects Box<i64>, but got Box
+30:18: error: Type error in function 'unnamed': Parameter 1 expects type 'Box<i64>' but got 'Box'
+31:27: error: Type error in function 'call': Parameter 1 expects type 'Box<i64>' but got 'Box'
+32:18: error: Type error in function 'open': Parameter 1 expects type 'Box<T>' but got 'Box'
+33:20: error: Type error in function 'list': Parameter 1 expects type '[]Box<i64>' but got '[]Box'
+hint: write the type arguments where it is constructed or declared: 'Box<i64>'

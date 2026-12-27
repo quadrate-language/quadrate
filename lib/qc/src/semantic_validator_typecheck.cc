@@ -300,7 +300,7 @@ namespace Qd {
 			if (!unifyTypeName(expected, actual, sig.typeParams, bindings, mMergedModules, canon, why)) {
 				std::string msg = "Type error in function '" + displayName + "': Parameter " + std::to_string(idx + 1) +
 								  (why.compare(0, 7, "expects") == 0 ? " " : ": ") + why;
-				reportError(site, msg.c_str());
+				reportTypeMismatch(site, msg, expected, actual);
 				ok = false;
 			}
 		}
@@ -598,6 +598,20 @@ namespace Qd {
 		// Strict from the start: a field initializer is a definite assignment, so a bare `ptr`
 		// does not satisfy a typed field.
 		return unifyTypeName(expected, actual, typeParams, bindings, mMergedModules, canon, why, true);
+	}
+
+	bool SemanticValidator::lacksTypeArgs(const std::string& expected, const std::string& actual) const {
+		std::string wanted = resolveTypeAliasChain(expected), given = resolveTypeAliasChain(actual);
+		while (isArrayTypeName(wanted) && isArrayTypeName(given)) {
+			wanted = resolveTypeAliasChain(wanted.substr(2));
+			given = resolveTypeAliasChain(given.substr(2));
+		}
+		if (typeArgsOf(wanted).empty() || !typeArgsOf(given).empty()) {
+			return false;
+		}
+		const std::string base = canonicalStructName(typeBaseName(wanted));
+		const std::string made = canonicalStructName(given);
+		return made == base || structTypesMatch(made, base, mMergedModules);
 	}
 
 	// Writing a field happens in five places -- a named initializer, a positional construction of
@@ -1086,7 +1100,7 @@ namespace Qd {
 					const std::string which = nameOutputs ? "'" + outParam->name() + "'" : std::to_string(i + 1);
 					const std::string errorMsg = label + " output " + which + " expects type '" + expectedStructType +
 												 "' but got '" + actualStructType + "'";
-					reportError(node, errorMsg.c_str());
+					reportTypeMismatch(node, errorMsg, expectedStructType, actualStructType);
 				}
 			}
 		}
@@ -2422,10 +2436,10 @@ namespace Qd {
 
 				// Validate struct type matches expectation. The declared type may hold type parameters,
 				// `Box<T>`, which any argument fits here: whether the arguments agree on what T is
-				// belongs to bindCallTypeParams. Unifying lets a missing argument list pass, so that
-				// is compared on its own.
+				// belongs to bindCallTypeParams, and so does a `Box` with none. Unifying lets a
+				// `Box<i64>` pass as a `Box`, so the count is compared on its own.
 				auto matches = [&]() {
-					if (actualStructType == expectedStructType) {
+					if (actualStructType == expectedStructType || lacksTypeArgs(expectedStructType, actualStructType)) {
 						return true;
 					}
 					if (typeArgsOf(actualStructType).size() != typeArgsOf(expectedStructType).size()) {
@@ -2447,15 +2461,7 @@ namespace Qd {
 					errorMsg += "', but got '";
 					errorMsg += actualStructType;
 					errorMsg += "'";
-					if (typeBaseName(expectedStructType) == actualStructType && isValidTypeName(expectedStructType)) {
-						// Built without type arguments, a generic struct's fields take any value,
-						// so it is no `Box<i64>` whatever they hold now
-						const std::string hint = "write the type arguments where it is constructed or declared: '" +
-												 expectedStructType + "'";
-						reportErrorWithHint(site, errorMsg.c_str(), hint.c_str());
-					} else {
-						reportError(site, errorMsg.c_str());
-					}
+					reportError(site, errorMsg.c_str());
 				}
 
 				// Validate field requirements for this specific struct type
@@ -3596,9 +3602,10 @@ namespace Qd {
 										  !fieldTypesCompatible(declared, actualType, {});
 				if ((definite && varType != expected && !widens) || otherPointee) {
 					const std::string got = !actualType.empty() ? actualType : stackValueTypeToString(varType);
-					reportError(local, ("Type error in '-> " + varName + "': the global is " + globalIt->second +
-											   ", but the value is " + got)
-											   .c_str());
+					reportTypeMismatch(local,
+							"Type error in '-> " + varName + "': the global is " + globalIt->second +
+									", but the value is " + got,
+							declared, actualType);
 				}
 				if (!structTypeStack.empty()) {
 					structTypeStack.pop_back();
@@ -4098,8 +4105,7 @@ namespace Qd {
 			// pointer's real type. Structural rather than by string: `fn( -- f64)` and the
 			// `fn(-- f64)` buildFnTypeString emits are the same type, and so are `Point` and
 			// `mod::Point`.
-			std::string errorMsg = "Type error in " + prefix + why;
-			reportError(site, errorMsg.c_str());
+			reportTypeMismatch(site, "Type error in " + prefix + why, expectedStructType, actualStructType);
 		}
 		return cast;
 	}
@@ -4576,7 +4582,7 @@ namespace Qd {
 					if (fieldValueRejected(structType, fieldName, fieldOwnType, valueStructType, why)) {
 						std::string msg = "Type error in field set '>>" + fieldName + "': field '" + fieldName +
 										  "' of struct '" + structType + "' " + why;
-						reportError(fieldSet, msg.c_str());
+						reportTypeMismatch(fieldSet, msg, fieldOwnType, valueStructType);
 					}
 				}
 			}

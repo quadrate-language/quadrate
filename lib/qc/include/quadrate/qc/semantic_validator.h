@@ -99,6 +99,9 @@ namespace Qd {
 		// `typeParams` stand for any type.
 		bool fieldTypesCompatible(const std::string& expected, const std::string& actual,
 				const std::vector<std::string>& typeParams = {}) const;
+		// Whether `actual` is the generic struct `expected` names, built without its type arguments:
+		// a `Box` where a `Box<i64>` is wanted, or a `[]Box` where a `[]Box<i64>` is.
+		bool lacksTypeArgs(const std::string& expected, const std::string& actual) const;
 		bool isKnownNonArray(const std::string& type) const;
 		void checkArrayOperand(
 				IAstNode* node, const char* op, const char* expected, const std::string& type, bool reportErrors);
@@ -836,6 +839,10 @@ namespace Qd {
 		void reportError(const char* message);
 		void reportError(const IAstNode* node, const char* message);
 		void reportErrorWithHint(const IAstNode* node, const char* message, const char* hint);
+		// A value of type `actual` where `expected` is wanted, with a hint where only the type
+		// arguments are missing
+		void reportTypeMismatch(const IAstNode* node, const std::string& message, const std::string& expected,
+				const std::string& actual);
 
 		// Report an error conditionally (for signature analysis)
 		void reportErrorConditional(const char* message, bool shouldReport);

@@ -300,6 +300,20 @@ namespace Qd {
 		reportErrorConditionalWithHint(node, message, hint, !suppressingLoopBodyErrors());
 	}
 
+	void SemanticValidator::reportTypeMismatch(
+			const IAstNode* node, const std::string& message, const std::string& expected, const std::string& actual) {
+		if (!lacksTypeArgs(expected, actual)) {
+			reportError(node, message.c_str());
+			return;
+		}
+		std::string hint = "write the type arguments where it is constructed or declared";
+		// `Box<T>` of the called function means nothing to the caller
+		if (isValidTypeName(expected)) {
+			hint += ": '" + expected + "'";
+		}
+		reportErrorWithHint(node, message.c_str(), hint.c_str());
+	}
+
 	void SemanticValidator::reportErrorConditional(const char* message, bool shouldReport) {
 		reportErrorConditional(nullptr, message, shouldReport);
 	}
@@ -1357,9 +1371,9 @@ namespace Qd {
 			}
 		}
 		if (!fits) {
-			reportError(
-					var, ("Global '" + var->name() + "' is " + var->typeName() + ", but its initializer is " + given)
-								 .c_str());
+			reportTypeMismatch(var,
+					"Global '" + var->name() + "' is " + var->typeName() + ", but its initializer is " + given, type,
+					given);
 		}
 	}
 

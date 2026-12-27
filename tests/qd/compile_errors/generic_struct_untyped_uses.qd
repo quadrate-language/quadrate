@@ -1,0 +1,34 @@
+// A `Box` built without type arguments is no `Box<i64>`, wherever one is declared
+struct Box<T> { v:T }
+struct H { b:Box<i64> }
+struct N { b:?Box<i64> }
+type I = Box<i64>
+
+var A = Box<i64> { v = 1 }
+var B:Box<i64> = Box { v = 1 }
+var C = I { v = 1 }
+
+fn result( -- b:Box<i64>) { Box { v = "s" } }
+
+fn wrap<T>(x:T -- b:Box<T>) { Box }
+
+// The body does not name the parameter
+fn unnamed(p:Box<i64> -- n:i64) { <<v }
+
+fn open<T>(p:Box<T> -- x:T) { <<v }
+
+fn list(p:[]Box<i64> -- ) { drop }
+
+fn main() {
+	Box { v = "s" } -> A
+	7 Box -> A
+	Box { v = "s" } -> C
+	H { b = Box { v = "s" } } drop
+	"s" Box H drop
+	N { b = Box { v = "s" } } drop
+	H { b = Box<i64> { v = 2 } } Box { v = "s" } >>b drop
+	Box { v = "s" } unnamed drop
+	Box { v = "s" } &unnamed call drop
+	Box { v = "s" } open drop
+	[Box { v = "s" }] list
+}
