@@ -1076,14 +1076,15 @@ namespace Qd {
 		// or a `defer`, has its own; the enclosing one is put back after it.
 		struct BodyContext {
 			enum class Kind {
-				Unchecked, // a test, or code outside any body
+				Unchecked, // code outside any body
 				Declared,  // a signature's outputs
+				Test,	   // nothing
 				Inferred,  // a `fn { }`: what its other ways out leave
 				Defer	   // the stack as the `defer` found it
 			};
 			Kind kind = Kind::Unchecked;
-			// Declared: `label` opens each message ("Function 'f'"); nameOutputs refers to an output
-			// by its name rather than its position
+			// Declared and Test: `label` opens each message ("Function 'f'").
+			// Declared: nameOutputs refers to an output by its name rather than its position
 			std::string label;
 			bool nameOutputs = false;
 			const std::vector<std::unique_ptr<IAstNode>>* outputs = nullptr;

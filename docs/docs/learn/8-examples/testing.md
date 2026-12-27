@@ -20,6 +20,9 @@ test "string comparison" {
 
 Tests don't need a `main` function. Each `test` block runs independently.
 
+A test must leave nothing on the stack. `test "sum" { 1 2 + 4 == }` is a compile error: the result
+of the comparison is never checked. Pass it to an assertion, or `drop` it.
+
 ## Assertion functions
 
 The `testing` module provides these assertions:

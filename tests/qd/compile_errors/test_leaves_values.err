@@ -1,0 +1,5 @@
+test_leaves_values.qd:5:6: error: Test 'two values' has no outputs, but its body leaves 2 value(s) on the stack
+test_leaves_values.qd:9:6: error: Test 'forgotten assertion' has no outputs, but its body leaves 1 value(s) on the stack
+test_leaves_values.qd:15:5: error: Test 'at a return' has no outputs, but 'return' leaves 1 value(s) on the stack
+hint: a test must consume every value: check it with 'testing::assert_true'
+!consumes everything

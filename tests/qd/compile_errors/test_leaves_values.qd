@@ -1,0 +1,29 @@
+// A test has no inputs and no outputs: a value left at its end, or at a `return`, is an error,
+// so that a forgotten assertion does not look like a passing test.
+use testing
+
+test "two values" {
+	1 "x"
+}
+
+test "forgotten assertion" {
+	1 2 + 4 ==
+}
+
+test "at a return" {
+	1 if {
+		5 return
+	}
+}
+
+test "consumes everything" {
+	1 2 + 3 testing::assert_eq
+	1 if {
+		return
+	}
+	2 drop
+}
+
+// Without a main, this file would be compiled into every other program in the directory
+fn main() {
+}

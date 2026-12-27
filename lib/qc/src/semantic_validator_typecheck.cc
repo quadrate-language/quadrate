@@ -895,11 +895,25 @@ namespace Qd {
 		}
 	}
 
+	namespace {
+		constexpr const char* LEFT_IN_TEST_HINT =
+				"a test must consume every value: check it with 'testing::assert_true', 'testing::assert_eq' or "
+				"another assertion, or 'drop' it";
+	} // namespace
+
 	// Skipped when the end cannot be reached, each `return` being checked where it stands, or the
 	// stack effect cannot be known (e.g. `read`).
 	void SemanticValidator::checkBodyEnd(const IAstNode* node, IAstNode* body,
 			const std::vector<StackValueType>& typeStack, const std::vector<std::string>& structTypeStack) {
 		if (!body || diverges(body) || mHasUnpredictableStack) {
+			return;
+		}
+		if (mBody.kind == BodyContext::Kind::Test) {
+			if (!typeStack.empty()) {
+				const std::string errorMsg = mBody.label + " has no outputs, but its body leaves " +
+											 std::to_string(typeStack.size()) + " value(s) on the stack";
+				reportErrorWithHint(node, errorMsg.c_str(), LEFT_IN_TEST_HINT);
+			}
 			return;
 		}
 		checkOutputFloor(node);
@@ -931,6 +945,13 @@ namespace Qd {
 											 "effect, but changes stack by " +
 											 std::to_string(effect);
 				reportError(node, errorMsg.c_str());
+			}
+			break;
+		case BodyContext::Kind::Test:
+			if (!typeStack.empty()) {
+				const std::string errorMsg = mBody.label + " has no outputs, but 'return' leaves " +
+											 std::to_string(typeStack.size()) + " value(s) on the stack";
+				reportErrorWithHint(node, errorMsg.c_str(), LEFT_IN_TEST_HINT);
 			}
 			break;
 		case BodyContext::Kind::Declared: {
@@ -1189,13 +1210,22 @@ namespace Qd {
 			mLocalVariableStructTypes.clear();
 			mSharedLocals.clear();
 
-			// Tests have no parameters - start with empty stack. They declare no outputs either: what
-			// one leaves, at its end or at a `return`, is discarded.
+			// Checked as a function with no inputs and no outputs, and nothing carried over from the
+			// function checked before it
+			mCurrentStackVariables.clear();
+			mFloorStackVariable.clear();
+			mCurrentFunctionBody = test->body();
+			mHasUnpredictableStack = false;
+			mBody = {};
+			mBody.kind = BodyContext::Kind::Test;
+			mBody.label = "Test '" + test->name() + "'";
 
-			// Type check the test body
 			if (test->body()) {
 				typeCheckBlock(test->body(), typeStack, localVariables, structTypeStack);
 			}
+			checkBodyEnd(test, test->body(), typeStack, structTypeStack);
+
+			mBody = {};
 		}
 
 		// Recursively process children

@@ -203,6 +203,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A `test` that leaves values on the stack is an error.** `test "sum" { 1 2 + 4 == }`, its assertion forgotten, compiled and was reported as passed. A test is checked as a function with no inputs and no outputs, at its end and at each `return`.
 - **A module's function takes the module's own struct when the program declares one of the same name.** `shapes::mk shapes::show` was refused with "expects type 'Point' but got 'shapes::Point'" as soon as the program had a `Point`. The names in a module's signatures and struct fields are the module's own now wherever they stand, as in `[]Point`, `Box<Point>` and `fn(Point -- f64)`, and messages show them as `shapes::Point`.
 - **A reserved word cannot be a `for` iterator.** `for if { }` compiled, and in `for true { true print }` and `for return { return }` the body ran the keyword and never saw the iterator. It is an error now, as `-> if` is. `for _`, and an iterator named like a builtin or a constant, work as before.
 - **A struct or type alias in a program cannot take a builtin's name, and nothing declared can be named `_`.** `struct dup { x:i64 }` compiled, and `3 dup` ran the builtin. A module's struct or alias may, since it is used qualified. `fn _()` and `const _ = 4` declared a name no word could read; `-> _` and `for _` stay.

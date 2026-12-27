@@ -1176,6 +1176,20 @@ test "test name" {
 }
 ```
 
+A test has no inputs and no outputs, and its body is checked as that of a function declared `( -- )`:
+it starts on an empty stack and MUST leave it empty. An implementation MUST reject a test that
+leaves values, at the end of its body or at a `return` (§6.8), so a forgotten assertion is an error
+and not a test that passes:
+
+```quadrate
+// doccheck: expect-error the comparison's result is left on the stack
+test "sum" {
+    1 2 + 4 ==
+}
+```
+
+An assertion such as `testing::assert_true` consumes the value; `drop` discards it.
+
 ---
 
 ## 6. Control Flow
@@ -1590,7 +1604,7 @@ fn main() {
   it can be reached, MUST leave the same number of values, of the same types.
 - In a `defer`, `return` ends the deferred block only (§6.7.2) and MUST leave the stack as the
   block found it.
-- A `test` declares no outputs: what it leaves, at a `return` or at its end, is discarded.
+- A `test` has no outputs (§5.9): a `return` in one MUST leave the stack empty.
 - As at the end of the body, there is nothing to check where the stack effect cannot be known.
 - A `return` that cannot be reached is not checked.
 
