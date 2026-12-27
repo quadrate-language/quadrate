@@ -1588,6 +1588,33 @@ else
 fi
 
 echo ""
+echo "Test 49e: an unsafe static library in a dependency's lib/ is not linked"
+mkdir -p "$REG/tlib_outside"
+touch "$REG/tlib_outside/outside.a"
+for unsafe in symlink newline extension; do
+    # A directory per case, so that no .deps file is left over from the previous one
+    root="$REG/tlib_$unsafe"
+    mkdir -p "$root/helper/lib" "$root/user/src"
+    printf '{"name": "helper"}\n' > "$root/helper/qd.json"
+    case $unsafe in
+        symlink) ln -s "$REG/tlib_outside/outside.a" "$root/helper/lib/libhelper_static.a" ;;
+        newline) touch "$root/helper/lib/libhelper_static.a"$'\n'"-levil.a" ;;
+        extension) touch "$root/helper/lib/libhelper_static.a.txt" ;;
+    esac
+    echo 'int f(void) { return 1; }' > "$root/user/src/a.c"
+    printf '{"name": "user", "dependencies": {"helper": "../helper"}}\n' > "$root/user/qd.json"
+    output=$(cd "$root/user" && QUADRATE_PATH="$root/modules" "$QUADPM" build 2>&1)
+    status=$?
+    # The module has no other native dependency, so its .deps must be missing or empty
+    if [ $status -eq 0 ] && [ -f "$root/user/lib/libuser_static.a" ] && [ ! -s "$root/user/lib/libuser_static.deps" ] &&
+        echo "$output" | grep -q "ignoring the static library of 'helper'"; then
+        pass "a dependency's unsafe static library is ignored ($unsafe)"
+    else
+        fail "a dependency's unsafe static library was accepted ($unsafe): $(cat "$root/user/lib/libuser_static.deps" 2>/dev/null)" "$output"
+    fi
+done
+
+echo ""
 echo "Test 50: C files with the same name in different directories"
 mkdir -p "$REG/stem/src/a" "$REG/stem/src/b"
 echo 'int from_a(void) { return 1; }' > "$REG/stem/src/a/util.c"
