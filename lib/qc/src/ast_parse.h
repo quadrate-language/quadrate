@@ -660,6 +660,15 @@ namespace Qd {
 		}
 	}
 
+	// Type arguments as a type spells them: `<T,[]U>`
+	inline std::string typeArgumentList(const std::vector<std::string>& typeArgs) {
+		std::string list;
+		for (size_t i = 0; i < typeArgs.size(); i++) {
+			list += (i == 0 ? "<" : ",") + typeArgs[i];
+		}
+		return list + ">";
+	}
+
 	// The same, appended to the name in `typeStr` as the type is spelled: `Pair<T,[]U>`
 	inline bool parseTypeArgumentList(
 			u8t_scanner* scanner, ErrorReporter* errorReporter, std::string& typeStr, size_t fnDepth = 0) {
@@ -667,10 +676,7 @@ namespace Qd {
 		if (!parseTypeArguments(scanner, errorReporter, typeArgs, fnDepth)) {
 			return false;
 		}
-		for (size_t i = 0; i < typeArgs.size(); i++) {
-			typeStr += (i == 0 ? "<" : ",") + typeArgs[i];
-		}
-		typeStr += ">";
+		typeStr += typeArgumentList(typeArgs);
 		return true;
 	}
 

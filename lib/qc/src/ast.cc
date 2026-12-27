@@ -292,9 +292,27 @@ namespace Qd {
 				}
 				refName += "::" + std::string(u8t_scanner_token_text(scanner, &n));
 			}
+			const size_t namePos = u8t_scanner_token_start(scanner);
+			// The type arguments of a generic struct, `Box<i64> { ... }`
+			std::vector<std::string> typeArgs;
+			std::string structType = refName;	// the type, with its arguments
+			std::string structSource = refName; // the same, as the source spells it
+			if (typeArgumentsFollow(scanner, u8t_scanner_token_text(scanner, &n))) {
+				const char* argsStart = scanner->_str;
+				u8t_scanner_scan(scanner); // Consume '<'
+				if (!parseTypeArguments(scanner, errorReporter, typeArgs)) {
+					return;
+				}
+				structType += typeArgumentList(typeArgs);
+				structSource.append(argsStart, scanner->_str);
+			}
 			// Distinguish struct construction (`StructName { ... }`) from
 			// a const reference by peeking the next non-whitespace char.
 			char32_t peekCh = peekNextNonWhitespace(scanner);
+			if (!typeArgs.empty() && peekCh != U'{') {
+				errorReporter->reportError(scanner, "Expected '{' after generic type arguments");
+				return;
+			}
 			if (peekCh == U'{') {
 				// Record start-of-struct offset in the source so the
 				// formatter can emit the original text verbatim.
@@ -304,9 +322,8 @@ namespace Qd {
 						src[structStartOffset] == '\n' || src[structStartOffset] == '\r') {
 					++structStartOffset;
 				}
-				size_t braceTokenStart = u8t_scanner_token_start(scanner);
 				u8t_scanner_scan(scanner); // Consume '{'
-				structInit = parseStructConstruction(refName, {}, scanner, errorReporter, src, braceTokenStart);
+				structInit = parseStructConstruction(refName, typeArgs, scanner, errorReporter, src, namePos);
 				if (!structInit) {
 					return;
 				}
@@ -314,10 +331,10 @@ namespace Qd {
 				// just past the closing '}'. The end offset is the byte
 				// offset of the character following it.
 				size_t structEndOffset = static_cast<size_t>(scanner->_str - src);
-				sourceExpr = std::string(refName) + " " +
-							 std::string(src + structStartOffset, structEndOffset - structStartOffset);
+				sourceExpr =
+						structSource + " " + std::string(src + structStartOffset, structEndOffset - structStartOffset);
 				if (!hasExplicitType) {
-					typeName = refName;
+					typeName = structType;
 				}
 			} else if (refName == "null") {
 				// A `ptr` global that starts empty: there is no other way to write one

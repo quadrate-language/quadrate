@@ -1,0 +1,11 @@
+// A generic struct literal that initializes a global is held to its type arguments
+struct Box<T> { v:T }
+
+type IntBox = Box<i64>
+
+var A = Box<i64> { v = "x" }
+var B:Box<str> = Box<i64> { v = 3 }
+var C:Box<str> = IntBox { v = 3 }
+var D:IntBox = Box<i64> { v = 3 }
+
+fn main() { }

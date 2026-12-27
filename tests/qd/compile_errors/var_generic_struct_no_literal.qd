@@ -1,0 +1,5 @@
+struct Box<T> { v:T }
+
+var A = Box<i64>
+
+fn main() { }

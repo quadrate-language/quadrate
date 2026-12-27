@@ -1,0 +1,33 @@
+// A global initialized with a generic struct: `Box<i64> { ... }` was read as a constant named
+// `Box` followed by garbage, though a struct literal elsewhere may have type arguments.
+use ct
+
+struct Box<T> {
+	v:T
+}
+
+struct Pair<A, B> {
+	a:A
+	b:B
+}
+
+var number = Box<i64> { v = 3 }
+var typed:Box<str> = Box<str> { v = "typed" }
+var nested = Box<Box<i64>> { v = Box<i64> { v = 5 } }
+var pair = Pair<str, []i64> { a = "pair" b = [7 8 9] }
+var numbers = ct::Vec<i64> {}
+
+fn main() {
+	number <<v print nl
+	number 4 >>v drop
+	number <<v 1 + print nl
+	typed <<v print nl
+	nested <<v <<v print nl
+	pair <<a print nl
+	pair <<b 1 nth print nl
+	numbers 10 push! drop
+	numbers 20 push! drop
+	numbers length print nl
+	Box<i64> { v = 6 } -> number
+	number <<v print nl
+}

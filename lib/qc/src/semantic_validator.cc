@@ -1327,6 +1327,11 @@ namespace Qd {
 			const std::string wanted = canonicalStructName(typeBaseName(type));
 			const std::string made = canonicalStructName(given);
 			fits = made == wanted || structTypesMatch(made, wanted, mMergedModules);
+			if (fits) {
+				// `Box<i64>` is no `Box<str>`
+				given += typeArgListOf(static_cast<const AstNodeStructConstruction*>(init)->typeArgs());
+				fits = fieldTypesCompatible(type, given, {});
+			}
 		} else if (var->sourceExpr() == "null") {
 			given = "null";
 			fits = expected == StackValueType::PTR;

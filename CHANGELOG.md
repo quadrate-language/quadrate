@@ -203,6 +203,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A generic struct literal can initialize a global.** `var A = Box<i64> { v = 3 }` was a parse error, "Unknown constant 'Box' in var initializer", though it worked in a function. A `Box<i64>` for a global declared `Box<str>` is a compile error; through an alias it was accepted.
 - **A `--freestanding` program that declares a struct links at `-O0`.** The unused code to clone the struct was kept in the object and left `qd_struct_alloc` undefined.
 - **Assigning to a captured local inside a closure leaked the value it held.** With a struct in `Q`, `fn ( -- ) { Q <<x print P { x = 3 } -> Q }` stored over it without releasing it; a string or an array leaked the same way.
 - **`and`, `or`, `not`, `ok`, `fail`, `within` and `neg` check the types of their operands.** `1.5 2 and` and `"a" neg` compiled and died when they ran; an operand known to be of a type the word does not take is a compile error now, as it is for `%`.
