@@ -1,0 +1,3 @@
+const K = 1
+
+fn fa( -- n:i64) { K }

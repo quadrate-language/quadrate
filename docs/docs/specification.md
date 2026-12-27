@@ -2202,7 +2202,7 @@ A program's own directory is a namespace too: the `.qd` files beside the file be
   comment or a string, a method named `main`, or one in an `import` block does not count;
 - a file the program brings in with `use "file.qd"`, or that brings the program in, which the `use` already loads.
 
-A file brought in with `use "file.qd"`, from whatever directory, shares the names of the file that uses it, in both directions: each may name the functions, structs, constants and other declarations of the other, and of every other file merged with them. In a program that is the program's own namespace, in a module the module's (§9.6). Declaring a function twice among such files is therefore an error.
+A file brought in with `use "file.qd"`, from whatever directory, shares the names of the file that uses it, in both directions: each may name the functions, structs, constants and other declarations of the other, and of every other file merged with them. In a program that is the program's own namespace, in a module the module's (§9.6). Declaring a function, method, struct, enum, constant or `var` twice among such files is therefore an error. One exception: the program's main file may declare a constant that a file it uses, or one beside it, declares too, and its own value then holds in all of them.
 
 Where a directory sits does not matter: one named `lib` or `tests` is a namespace like any other. A directory of independent programs therefore gives each one a `main`, and keeps a helper that only one of them uses in a directory with that program.
 

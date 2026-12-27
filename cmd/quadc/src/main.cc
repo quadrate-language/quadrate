@@ -418,25 +418,12 @@ static bool loadImportedModules(const Options& opts, Timer& timer, std::vector<P
 
 			// Check if this is a .qd file import (direct file import)
 			if (isQdFile(importedModule)) {
-				// Direct file imports: determine if this is an intra-module import or a top-level import
-				// Intra-module: parent is a module directory, file inherits parent's namespace
-				// Top-level: parent is standalone .qd, file gets its own namespace from filename
-
-				// Check if parent is a module directory (doesn't end in .qd)
-				bool parentIsModuleDirectory = !isQdFile(module.name);
-
-				if (parentIsModuleDirectory) {
-					// Intra-module import: use parent's package
-					// e.g., split_module module imports helper.qd → helper functions are split_module::*
-					moduleToPackage[importedModule] = module.package;
-				} else {
-					// Top-level import: derive package from imported filename
-					// e.g., main.qd imports calculator.qd → calculator functions are calculator::*
-					std::string derivedPackage = Qd::getPackageFromModuleName(importedModule);
-					moduleToPackage[importedModule] = derivedPackage;
-					// Mark this module to be merged into main namespace (by package name)
-					modulesToMergeIntoMain.insert(derivedPackage);
-				}
+				// Only main sources are loaded yet, whatever their name: a program read from stdin is
+				// `<stdin>`. The file's package comes from its name (main.qd uses calculator.qd →
+				// calculator::*), and it is merged into the program.
+				std::string derivedPackage = Qd::getPackageFromModuleName(importedModule);
+				moduleToPackage[importedModule] = derivedPackage;
+				modulesToMergeIntoMain.insert(derivedPackage);
 				moduleToSourceDir[importedModule] = module.sourceDirectory;
 			} else {
 				// Regular module imports get their own package

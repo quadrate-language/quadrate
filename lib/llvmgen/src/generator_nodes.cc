@@ -863,10 +863,14 @@ namespace Qd {
 		}
 		bool resolvedAsMethod = false;
 		const std::string callee = resolveCallee(ident, resolvedAsMethod);
-		if (!callee.empty()) {
-			generateUserCall(ident, callee, resolvedAsMethod, ctx);
+		if (callee.empty()) {
+			// The validator lets no such name through, so a file it knew of was not generated.
+			// Never silently: the program would run without the call.
+			std::cerr << "quadc: error: internal: nothing defines '" << name << "'" << std::endl;
+			compilationFailed = true;
+			return;
 		}
-		// Anything else names nothing the validator let through
+		generateUserCall(ident, callee, resolvedAsMethod, ctx);
 	}
 
 	void LlvmGenerator::Impl::generateFunctionPointer(AstNodeFunctionPointerReference* funcPtr, llvm::Value* ctx) {

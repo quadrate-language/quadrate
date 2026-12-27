@@ -1,0 +1,4 @@
+use "sub/a.qd"
+use "sub/b.qd"
+
+fn main() { fa print nl fb print nl }

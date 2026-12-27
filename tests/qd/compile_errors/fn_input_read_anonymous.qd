@@ -1,0 +1,4 @@
+fn main() {
+	5 3 fn (a:i64 b:i64 -- n:i64) { b a - } call print nl
+	5 3 fn (a:i64 b:i64 -- n:i64) { -> b -> a b a - } call print nl
+}

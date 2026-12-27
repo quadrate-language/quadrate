@@ -1,0 +1,3 @@
+const K = 2
+
+fn fb( -- n:i64) { K }

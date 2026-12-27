@@ -1,0 +1,7 @@
+b.qd:1:4: error: Duplicate function definition: 'h'
+Duplicate constant definition: 'K'
+Duplicate struct definition: 'P'
+Duplicate enum definition: 'E'
+Duplicate method definition: 'm' for struct 'P'
+Constant 'mixed' conflicts with function name
+Duplicate function definition: 'twice'

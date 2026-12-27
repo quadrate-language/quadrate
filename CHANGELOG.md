@@ -203,6 +203,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`quadc -` calls the functions of a file its program uses.** A program read from stdin compiled without the files it brought in with `use "file.qd"`, and ran with the calls of their functions left out. A call that code generation finds no definition for is an error now, never dropped.
+- **An anonymous `fn` cannot read an input by its name.** `fn (a:i64 b:i64 -- n:i64) { b a - }` compiled as `-` alone: the names are documentation there, and the reads were dropped. It is the error it is in a named `fn`; `def` binds the inputs.
+- **A name declared in two files of a program is an error.** Two files beside the main file could define the same function, constant, struct, enum or method, and every use got one of them; so could two used files in any directory with a constant. The main file may still declare a constant that another file declares, and its own value then holds.
+- **A struct in a file beside the program can use a type alias from a file loaded after it**, as one brought in with `use "file.qd"` is. Its field was refused every value: `Field 'v' expects Id, but got int`.
+- **A reserved word is refused as a name in every file of a program.** `const if = 3` compiled in a file beside the main one.
 - **The fields of a struct literal in a `var` initializer are type-checked.** `var A = P { x = "s" }` with an `i64` field compiled and printed an address, and `var A = P { y = 1 }` ended in an internal error with no position. They are the errors they are inside a function now.
 - **A type with the wrong number of type arguments is an error wherever it is written.** For `struct B<T>`, a parameter, result, receiver, field, `var`, alias, function type or `[n]T` of type `B<i64, i64>` compiled, as did `P<i64>` for a struct without type parameters; only a struct construction was checked.
 - **A module's private method cannot be called from outside the module as `p method`.** Only `p m::method` was refused; the bare call compiled and ran. A method that callers use needs `pub fn`.

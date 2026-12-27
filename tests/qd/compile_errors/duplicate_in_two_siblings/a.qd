@@ -1,0 +1,17 @@
+fn h( -- n:i64) { 1 }
+
+const K = 1
+
+struct P {
+	x:i64
+}
+
+enum E {
+	A
+}
+
+fn (p:P) m( -- n:i64) { 1 }
+
+fn mixed( -- n:i64) { 1 }
+
+fn fa( -- n:i64) { h }

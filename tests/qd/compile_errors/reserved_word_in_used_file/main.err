@@ -1,0 +1,6 @@
+'if' is a reserved keyword and cannot be used as a constant name
+'while' is a reserved keyword and cannot be used as a function name
+'for' is a reserved keyword and cannot be used as a struct name
+'loop' is a reserved keyword and cannot be used as an enum name
+'switch' is a reserved keyword and cannot be used as a var name
+'if' is a reserved keyword and cannot be used as a parameter name

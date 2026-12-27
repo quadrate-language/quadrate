@@ -23,7 +23,7 @@ fn main() {
 	shapes::many shapes::count print nl
 	shapes::many shapes::aliased print nl
 	8 shapes::mk shapes::box shapes::unbox shapes::show
-	9 shapes::mk fn (p:shapes::Point -- n:i64) { p <<x 1 + } shapes::apply print nl
+	9 shapes::mk fn (p:shapes::Point -- n:i64) { <<x 1 + } shapes::apply print nl
 	shapes::holder -> h
 	h <<ps shapes::count print nl
 	h <<ps 1 nth shapes::show

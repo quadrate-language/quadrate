@@ -1,0 +1,9 @@
+// Both structs name an alias of a file that is loaded after theirs
+use "sub/early.qd"
+use "sub/kinds.qd"
+
+fn main() {
+	Real { v = 1 } <<v print nl
+	Early { v = 2 } <<v print nl
+	3 made <<v print nl
+}

@@ -1,0 +1,5 @@
+struct P {
+	y:i64
+}
+
+fn fa( -- n:i64) { 3 }

@@ -1,0 +1,5 @@
+struct P {
+	x:i64
+}
+
+fn main() { P { x = 1 } <<x print nl fa print nl }

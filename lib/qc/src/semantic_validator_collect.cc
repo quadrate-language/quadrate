@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cctype>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -45,7 +46,7 @@ namespace Qd {
 	// Check if a type string is a known struct name (local or imported)
 	// Supports both unqualified names (Response) and qualified names (http::Response)
 
-	bool SemanticValidator::checkDeclName(IAstNode* node, const std::string& name, const std::string& usedAs) {
+	bool SemanticValidator::checkDeclName(const IAstNode* node, const std::string& name, const std::string& usedAs) {
 		if (!isReservedKeyword(name)) {
 			return true;
 		}
@@ -93,15 +94,27 @@ namespace Qd {
 		return false;
 	}
 
-	// The bare name of such a function, constant, struct, enum or var would always run the builtin. A
-	// module's function, constant, struct or enum is used qualified, `mem::free`, so it may share a
-	// builtin's name. A module's var is read by its bare name, and a method is called by its own
-	// wherever it is. A type alias is checkTypeAliases's.
+	void SemanticValidator::checkParameterNames(const AstNodeFunctionDeclaration* func) {
+		for (const auto* params : {&func->inputParameters(), &func->outputParameters()}) {
+			for (const auto& paramNode : *params) {
+				const auto* param = static_cast<const AstNodeParameter*>(paramNode.get());
+				if (param->hasName()) {
+					checkDeclName(param, param->name(), "a parameter name");
+				}
+			}
+		}
+	}
+
+	// A reserved word names nothing. The bare name of such a function, constant, struct, enum or var
+	// would always run the builtin. A module's function, constant, struct or enum is used qualified,
+	// `mem::free`, so it may share a builtin's name. A module's var is read by its bare name, and a
+	// method is called by its own wherever it is. A type alias is checkTypeAliases's.
 	bool SemanticValidator::checkUsableName(const IAstNode* node) {
 		if (node->type() == IAstNode::Type::FUNCTION_DECLARATION) {
 			const auto* func = static_cast<const AstNodeFunctionDeclaration*>(node);
 			if (func->hasReceiver()) {
-				return checkNotPlaceholderName(func, func->name(), "a method name") && checkMethodNotBuiltinName(func);
+				return checkDeclName(func, func->name(), "a function name") &&
+					   checkNotPlaceholderName(func, func->name(), "a method name") && checkMethodNotBuiltinName(func);
 			}
 		}
 		std::string name;
@@ -130,7 +143,7 @@ namespace Qd {
 		} else {
 			return true;
 		}
-		if (!checkNotPlaceholderName(node, name, usedAs)) {
+		if (!checkDeclName(node, name, usedAs) || !checkNotPlaceholderName(node, name, usedAs)) {
 			return false;
 		}
 		if (mIsModuleFile && node->type() != IAstNode::Type::GLOBAL_VAR_DECLARATION) {
@@ -189,26 +202,11 @@ namespace Qd {
 
 	// A function declaration goes into the symbol table
 	bool SemanticValidator::collectFunctionDefinition(AstNodeFunctionDeclaration* func) {
-		if (!checkDeclName(func, func->name(), "a function name")) {
-			return false;
-		}
 		if (!checkUsableName(func)) {
 			return false;
 		}
 
-		// Check parameter names for reserved keywords
-		for (const auto& paramNode : func->inputParameters()) {
-			AstNodeParameter* param = static_cast<AstNodeParameter*>(paramNode.get());
-			if (param->hasName()) {
-				checkDeclName(param, param->name(), "a parameter name");
-			}
-		}
-		for (const auto& paramNode : func->outputParameters()) {
-			AstNodeParameter* param = static_cast<AstNodeParameter*>(paramNode.get());
-			if (param->hasName()) {
-				checkDeclName(param, param->name(), "a parameter name");
-			}
-		}
+		checkParameterNames(func);
 
 		// Whether an input is bound to a local is carried by `def`, rather than `fn`, not by
 		// whether someone wrote a name. With it every input must be named, since each is
@@ -299,9 +297,6 @@ namespace Qd {
 
 	// A constant declaration goes into the symbol table
 	bool SemanticValidator::collectConstantDefinition(AstNodeConstant* constant) {
-		if (!checkDeclName(constant, constant->name(), "a constant name")) {
-			return false;
-		}
 		if (!checkUsableName(constant)) {
 			return false;
 		}
@@ -379,13 +374,76 @@ namespace Qd {
 		return false;
 	}
 
+	bool SemanticValidator::isMergedStruct(const std::string& name) const {
+		const auto merged = mMergedDeclarations.find(name);
+		return merged != mMergedDeclarations.end() && merged->second.kind == IAstNode::Type::STRUCT_DECLARATION &&
+			   merged->second.file != canonicalFile(mFilename);
+	}
+
+	// The collect functions compare the program's own declarations with every other. This compares
+	// those of the merged files with each other, by the same rules.
+	void SemanticValidator::noteMergedDeclarations(const IAstNode* root) {
+		const std::string file = canonicalFile(mFilename);
+		for (size_t i = 0; i < root->childCount(); i++) {
+			const IAstNode* child = root->child(i);
+			if (!child) {
+				continue;
+			}
+			const IAstNode::Type kind = child->type();
+			std::string name;
+			std::string key;
+			std::string label;
+			if (kind == IAstNode::Type::FUNCTION_DECLARATION) {
+				const auto* func = static_cast<const AstNodeFunctionDeclaration*>(child);
+				name = func->name();
+				key = func->hasReceiver() ? func->receiverType() + "::" + name : name;
+				label = "function";
+			} else if (kind == IAstNode::Type::CONSTANT_DECLARATION) {
+				key = name = static_cast<const AstNodeConstant*>(child)->name();
+				label = "constant";
+			} else if (kind == IAstNode::Type::STRUCT_DECLARATION) {
+				key = name = static_cast<const AstNodeStructDeclaration*>(child)->name();
+				label = "struct";
+			} else if (kind == IAstNode::Type::GLOBAL_VAR_DECLARATION) {
+				key = name = static_cast<const AstNodeGlobalVar*>(child)->name();
+				label = "var";
+			} else if (kind == IAstNode::Type::ENUM_DECLARATION) {
+				name = static_cast<const AstNodeEnumDeclaration*>(child)->name();
+				key = "enum " + name; // read as `E::A`, so it shares its name with none but enums
+				label = "enum";
+			} else {
+				continue;
+			}
+
+			const auto [first, isNew] =
+					mMergedDeclarations.try_emplace(key, MergedDeclaration{kind, label, file, root});
+			// A file can be loaded twice, by a `use` and as a sibling: its copy declares nothing new
+			if (isNew || (first->second.file == file && first->second.root != root)) {
+				continue;
+			}
+			const std::string quoted = "'" + name + "'";
+			if (first->second.kind != kind) {
+				label[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(label[0])));
+				reportError(child, (label + " " + quoted + " conflicts with " + first->second.label + " name").c_str());
+			} else if (kind == IAstNode::Type::GLOBAL_VAR_DECLARATION) {
+				continue; // noteGlobalVar, which knows the program's own too
+			} else if (kind == IAstNode::Type::CONSTANT_DECLARATION && mIsModuleFile && first->second.root != root) {
+				continue; // one may be the program's, which may shadow another file's
+			} else if (key.find("::") != std::string::npos) {
+				const auto* func = static_cast<const AstNodeFunctionDeclaration*>(child);
+				reportError(
+						child, ("Duplicate method definition: " + quoted + " for struct '" + func->receiverType() + "'")
+									   .c_str());
+			} else {
+				reportError(child, ("Duplicate " + label + " definition: " + quoted).c_str());
+			}
+		}
+	}
+
 	// Module-level mutable `var`. Collected here so identifier resolution
 	// can accept both reads (`counter`) and writes (`-> counter`) without
 	// reporting "Undefined identifier".
 	bool SemanticValidator::collectGlobalVarDefinition(AstNodeGlobalVar* varNode) {
-		if (!checkDeclName(varNode, varNode->name(), "a var name")) {
-			return false;
-		}
 		if (!checkUsableName(varNode)) {
 			return false;
 		}
@@ -424,9 +482,6 @@ namespace Qd {
 
 	// An enum declaration registers its variants as scoped constants
 	bool SemanticValidator::collectEnumDefinition(AstNodeEnumDeclaration* enumDecl) {
-		if (!checkDeclName(enumDecl, enumDecl->name(), "an enum name")) {
-			return false;
-		}
 		if (!checkUsableName(enumDecl)) {
 			return false;
 		}
@@ -450,17 +505,15 @@ namespace Qd {
 
 	// A struct declaration goes into the symbol table along with its field types
 	bool SemanticValidator::collectStructDefinition(AstNodeStructDeclaration* structDecl) {
-		if (!checkDeclName(structDecl, structDecl->name(), "a struct name")) {
-			return false;
-		}
 		if (!checkUsableName(structDecl)) {
 			return false;
 		}
 
 		// Check for duplicate struct name
 		// Skip this check if the struct was pre-collected from main file (for sibling namespace support),
-		// once: a second declaration in this file still reports
-		if (mPreCollectedStructs.erase(structDecl->name()) == 0 &&
+		// once: a second declaration in this file still reports, and so does one of a merged file
+		const bool isPreCollected = mPreCollectedStructs.erase(structDecl->name()) > 0;
+		if ((!isPreCollected || isMergedStruct(structDecl->name())) &&
 				mDefinedStructs.find(structDecl->name()) != mDefinedStructs.end()) {
 			std::string errorMsg = "Duplicate struct definition: '" + structDecl->name() + "'";
 			reportError(structDecl, errorMsg.c_str());
@@ -1529,6 +1582,7 @@ namespace Qd {
 			}
 			if (anonFunc->isStack()) {
 				mUnboundParameters[param->name()] = "this anonymous function";
+				anonLocals.erase(param->name()); // until the body binds the name itself
 			} else {
 				validatedLocals.insert(param->name());
 			}

@@ -1,0 +1,6 @@
+const if = 3
+fn while() { }
+struct for { x:i64 }
+enum loop { A B }
+var switch = 1
+fn g(if:i64 -- ) { drop }

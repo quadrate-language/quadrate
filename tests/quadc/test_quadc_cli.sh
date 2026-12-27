@@ -663,6 +663,18 @@ for triple in aarch64-linux-gnu x86_64-linux-gnu aarch64-apple-darwin; do
 done
 
 # ===================================================================
+# A program from stdin merges the files it uses
+# ===================================================================
+mkdir -p stdin_use/sub
+echo 'fn w(n:i64 -- n:i64) { 1 + }' > stdin_use/sub/c.qd
+output=$(cd stdin_use && printf 'use "sub/c.qd"\nfn main() { 3 w print nl }\n' | "$QUADC" -r - 2>&1)
+if [[ "$output" == "4" ]]; then
+    pass "a program from stdin calls a function of a file it uses"
+else
+    fail "a program from stdin does not call a function of a file it uses" "$output"
+fi
+
+# ===================================================================
 # Summary
 # ===================================================================
 echo ""

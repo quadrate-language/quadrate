@@ -1,0 +1,2 @@
+// The files beside the program share its names: each may be declared once among them
+fn main() { fa print nl fb print nl }

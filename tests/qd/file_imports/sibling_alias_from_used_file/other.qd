@@ -1,0 +1,5 @@
+struct Real {
+	v:Id
+}
+
+def made(v:Id -- r:Real) { Real { v = v } }

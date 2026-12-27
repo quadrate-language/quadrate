@@ -477,6 +477,7 @@ namespace Qd {
 		mModuleFunctions.clear();
 		mModuleMethods.clear();
 		mModuleOwnFunctions.clear();
+		mMergedDeclarations.clear();
 		mModuleTypeAliases.clear();
 		mModuleAliases.clear();
 		mAliasDeclarations.clear();
@@ -762,8 +763,11 @@ namespace Qd {
 	void SemanticValidator::checkMergedFile(IAstNode* root) {
 		// Merged declarations are used by their bare names, but never pass through collectDefinitions
 		for (const auto* child : root->children()) {
-			if (child) {
-				checkUsableName(child);
+			if (!child) {
+				continue;
+			}
+			if (checkUsableName(child) && child->type() == IAstNode::Type::FUNCTION_DECLARATION) {
+				checkParameterNames(static_cast<const AstNodeFunctionDeclaration*>(child));
 			}
 		}
 
@@ -949,6 +953,18 @@ namespace Qd {
 			return mErrorCount;
 		}
 		expandAliasTargets(program, "main", true, "");
+		// A merged file's struct may name an alias of a file loaded after it, whose fields were then
+		// recorded as of an unknown struct: record them again, now that every alias is known
+		for (const auto& [moduleName, parsed] : siblings) {
+			const FileScope scope(*this, parsed->filePath, parsed->source);
+			collectModuleStructFieldTypes(parsed->root, moduleName, true);
+		}
+		for (const RegisteredModuleFile& file : registered) {
+			if (file.mergeIntoMain) {
+				const FileScope scope(*this, file.parsed->filePath, file.parsed->source);
+				collectModuleStructFieldTypes(file.parsed->root, file.moduleName, true);
+			}
+		}
 		{
 			AliasExpansion expansion{mImportedModules, "", false};
 			expandAliases(program, expansion);

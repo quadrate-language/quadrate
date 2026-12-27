@@ -1,0 +1,3 @@
+'b' is an input of this anonymous function, which leaves its inputs on the stack rather than binding them
+'a' is an input of this anonymous function, which leaves its inputs on the stack rather than binding them
+!fn_input_read_anonymous.qd:3

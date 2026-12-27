@@ -338,11 +338,12 @@ namespace Qd {
 		void checkMergedFile(IAstNode* root);
 		// Warns about the locals of a file's functions and tests that nothing reads
 		void warnUnusedLocals(const IAstNode* root);
-		// Reports a declaration named `_`, and a function, constant, struct or var whose bare name
-		// would run a builtin instead
+		// Reports a declaration named by a reserved word or `_`, and a function, constant, struct or var whose bare
+		// name would run a builtin instead
 		bool checkUsableName(const IAstNode* node);
 		// `usedAs` is as for checkDeclName
 		bool checkNotPlaceholderName(const IAstNode* node, const std::string& name, const std::string& usedAs);
+		void checkParameterNames(const AstNodeFunctionDeclaration* func);
 		bool checkMethodNotBuiltinName(const AstNodeFunctionDeclaration* func);
 
 		// Pass 1: Collect all function definitions
@@ -353,6 +354,11 @@ namespace Qd {
 		bool collectConstantDefinition(class AstNodeConstant* constant);
 		bool collectGlobalVarDefinition(class AstNodeGlobalVar* varNode);
 		bool noteGlobalVar(const class AstNodeGlobalVar* varNode);
+		// Records what a file merged into the program declares, and reports what another merged file,
+		// or the same one, has declared already
+		void noteMergedDeclarations(const IAstNode* root);
+		// Whether a merged file other than the current one declares the struct
+		bool isMergedStruct(const std::string& name) const;
 		static std::string canonicalFile(const char* file);
 		bool conflictsWithGlobalVar(const IAstNode* node, const std::string& name, const char* kind);
 		bool collectEnumDefinition(class AstNodeEnumDeclaration* enumDecl);
@@ -362,7 +368,7 @@ namespace Qd {
 		void collectImportStatement(class AstNodeImport* import);
 		// Reports `name` if it is a reserved keyword; `usedAs` completes "cannot be used as ...",
 		// e.g. "a function name". Returns true when the name may be declared.
-		bool checkDeclName(IAstNode* node, const std::string& name, const std::string& usedAs);
+		bool checkDeclName(const IAstNode* node, const std::string& name, const std::string& usedAs);
 
 		// importerDirectory is the directory of the file containing the `use`, so a relative
 		// path resolves against its own file rather than against the main source file.
@@ -858,6 +864,17 @@ namespace Qd {
 		std::unordered_set<std::string> mDefinedGlobalVars;
 		// Where each is declared: the file, and the program node of the parse it came from
 		std::unordered_map<std::string, std::pair<std::string, const IAstNode*>> mGlobalVarDeclarations;
+
+		// The first declaration of each name in a file merged into the program. A method goes by
+		// `Struct::name`, an enum by `enum Name`.
+		struct MergedDeclaration {
+			IAstNode::Type kind;
+			std::string label;
+			std::string file;
+			const IAstNode* root;
+		};
+
+		std::unordered_map<std::string, MergedDeclaration> mMergedDeclarations;
 		// Parallel map from global var name to declared type string ("i64",
 		// "f64", "ptr", "str", or a sized-int like "i32"). Used by the
 		// type-check pass to push the correct StackValueType when a global
@@ -910,8 +927,8 @@ namespace Qd {
 
 		// Constants brought into scope unqualified by a merged file import. A file may declare
 		// a constant that one of its imports also declares - r_plane.qd and r_draw.qd in the
-		// doom port both define SBARHEIGHT - and that is not a redefinition, it is two modules
-		// each owning a name. Only a second declaration in the same file is.
+		// doom port both define SBARHEIGHT - and that is a shadow, not a redefinition. A second
+		// declaration in the same file is one, and so are two merged files' (noteMergedDeclarations).
 		std::unordered_set<std::string> mMergedImportedConstants;
 
 		// Symbol table: all defined tests

@@ -435,6 +435,9 @@ namespace Qd {
 
 	void SemanticValidator::registerModuleDefinitions(
 			const std::string& moduleName, IAstNode* root, bool mergeIntoMain) {
+		if (mergeIntoMain) {
+			noteMergedDeclarations(root);
+		}
 		// A module can be several files, each adding to the same entries. The entry is created even
 		// when the file defines nothing: its absence means the module failed to load.
 		auto& ownFunctions = mModuleOwnFunctions[moduleName];

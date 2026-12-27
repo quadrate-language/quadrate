@@ -1,0 +1,21 @@
+fn h( -- n:i64) { 2 }
+
+const K = 2
+
+struct P {
+	x:i64
+}
+
+enum E {
+	B
+}
+
+fn (p:P) m( -- n:i64) { 2 }
+
+const mixed = 2
+
+fn twice( -- n:i64) { 1 }
+
+fn twice( -- n:i64) { 2 }
+
+fn fb( -- n:i64) { h }
