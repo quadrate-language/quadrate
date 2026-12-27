@@ -331,11 +331,12 @@ Settled, recorded so it is not re-litigated:
 
 ## Not in scope
 
-Two things found while reviewing this, both real, both independent of it, both filed
-separately in TODO.md:
+Two things found while reviewing this, both independent of it:
 
-- `[]T` satisfies a declared `ptr` parameter silently, so an array can be passed to the 41
-  stdlib functions that take a raw `arr:ptr count:i64` buffer. `[3 1 2] -> A  A A len
-  sort::ints` compiles clean and corrupts memory.
-- The two array worlds: `[]T` (`qd_array_t`, refcounted, bounds-checked, 7 stdlib functions)
-  and raw `ptr` buffers (`mem::alloc` plus byte offsets, 41 stdlib functions).
+- **Fixed since.** `[]T` used to satisfy a declared `ptr` parameter silently, so passing an
+  array to a stdlib function that took a raw `arr:ptr count:i64` buffer compiled clean and
+  corrupted memory. The compiler now refuses it ("expects a raw 'ptr' buffer but got ..."),
+  and `sort`, the example at the time, takes arrays rather than raw buffers.
+- **Still open, as R67 in TODO.md.** There are two array types with incompatible APIs. When
+  this was written the second was the raw `ptr` buffer (`mem::alloc` plus byte offsets); R67
+  is now about built-in `[]T` against `ct::Vec<T>`.
