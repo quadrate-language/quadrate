@@ -753,9 +753,9 @@ pub const MaxDepth = 200
 /// @field isint i64 1 when the number was written without fraction or exponent
 /// @field text str String payload
 /// @field key str Member name, when this value is a member of an object
-/// @field head ptr First child, or null
-/// @field tail ptr Last child, or null
-/// @field next ptr Next sibling, or null
+/// @field head ?Value First child, or null
+/// @field tail ?Value Last child, or null
+/// @field next ?Value Next sibling, or null
 /// @field count i64 Number of children
 /// @field held i64 1 when the value was stored in an array or object
 pub struct Value {

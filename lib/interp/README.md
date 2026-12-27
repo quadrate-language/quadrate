@@ -181,8 +181,9 @@ method in with functions leaves none of itself behind. Imports in particular
 cannot mean anything on a device with no package resolution, so they should keep
 refusing clearly.
 
-A `for` whose start is a float steps by a float, and the other two bounds are
-converted into that domain — the same rule the compiled tier follows.
+A `for` counts in floats if any of its three bounds is a float, and the other
+bounds are converted into that domain — the same rule the compiled tier follows.
+A step of 0 is an error.
 
 ## Constraints
 

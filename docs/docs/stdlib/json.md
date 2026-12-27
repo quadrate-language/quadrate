@@ -655,9 +655,9 @@ A parsed JSON value.  Children are a singly linked list rather than an array: `h
 | `isint` | `i64` | 1 when the number was written without fraction or exponent |
 | `text` | `str` | String payload |
 | `key` | `str` | Member name, when this value is a member of an object |
-| `head` | `ptr` | First child, or null |
-| `tail` | `ptr` | Last child, or null |
-| `next` | `ptr` | Next sibling, or null |
+| `head` | `?Value` | First child, or null |
+| `tail` | `?Value` | Last child, or null |
+| `next` | `?Value` | Next sibling, or null |
 | `count` | `i64` | Number of children |
 | `held` | `i64` | 1 when the value was stored in an array or object |
 

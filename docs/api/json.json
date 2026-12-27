@@ -74,9 +74,9 @@
         {"name": "isint", "type": "i64", "description": "1 when the number was written without fraction or exponent"},
         {"name": "text", "type": "str", "description": "String payload"},
         {"name": "key", "type": "str", "description": "Member name, when this value is a member of an object"},
-        {"name": "head", "type": "ptr", "description": "First child, or null"},
-        {"name": "tail", "type": "ptr", "description": "Last child, or null"},
-        {"name": "next", "type": "ptr", "description": "Next sibling, or null"},
+        {"name": "head", "type": "?Value", "description": "First child, or null"},
+        {"name": "tail", "type": "?Value", "description": "Last child, or null"},
+        {"name": "next", "type": "?Value", "description": "Next sibling, or null"},
         {"name": "count", "type": "i64", "description": "Number of children"},
         {"name": "held", "type": "i64", "description": "1 when the value was stored in an array or object"}
       ]
