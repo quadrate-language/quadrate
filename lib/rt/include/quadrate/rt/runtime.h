@@ -698,14 +698,33 @@ int qd_check_param(
  * @brief Check a value popped for a store to a global against the global's type
  *
  * As qd_check_param, for a slot already off the stack: an i64 becomes an f64 or a d128, and
- * any other type than `type` is a fatal type mismatch, which releases the value.
+ * any other type than `type`, or another pointer than `expected`, is a fatal type mismatch,
+ * which releases the value.
  *
  * @param ctx Execution context
  * @param slot The value to store
  * @param type The qd_stack_type the global holds
+ * @param expected For QD_STACK_TYPE_PTR, the type declared, as for qd_check_param
  * @param store The store as the message names it, `-> name`
  */
-void qd_check_global(qd_context* ctx, qd_stack_element_t* slot, int64_t type, const char* store);
+void qd_check_global(qd_context* ctx, qd_stack_element_t* slot, int64_t type, const char* expected, const char* store);
+
+/**
+ * @brief Check a value of unknown type a function leaves against the result it declares
+ *
+ * As qd_check_param, when the function returns: an i64 becomes an f64 or a d128, and anything
+ * else is a fatal type mismatch naming the result and the function.
+ *
+ * @param ctx Execution context
+ * @param depth How far below the top the result lies
+ * @param type The qd_stack_type declared
+ * @param expected For QD_STACK_TYPE_PTR, the type declared, as for qd_check_param
+ * @param result The result's number, from 1
+ * @param func_name The function returning
+ * @return Execution result (0 on success)
+ */
+int qd_check_result(
+		qd_context* ctx, int64_t depth, int64_t type, const char* expected, int64_t result, const char* func_name);
 
 /**
  * @brief Check that a value of unknown type can have a field read or written
@@ -724,15 +743,16 @@ int qd_check_struct(qd_context* ctx, int64_t depth, const char* type, const char
 /**
  * @brief Check a value of unknown type before it is stored in a local that keeps its type
  *
- * The top of the stack must hold exactly `type`. Anything else is a fatal type mismatch
- * naming the local.
+ * The top of the stack must hold exactly `type`, and a pointer be what `expected` names.
+ * Anything else is a fatal type mismatch naming the local.
  *
  * @param ctx Execution context
  * @param type The qd_stack_type the local has
+ * @param expected For QD_STACK_TYPE_PTR, the type the local has, as for qd_check_param
  * @param name The local's name
  * @return Execution result (0 on success)
  */
-int qd_check_local(qd_context* ctx, int64_t type, const char* name);
+int qd_check_local(qd_context* ctx, int64_t type, const char* expected, const char* name);
 
 /** @} */ // end of TypeCast group
 

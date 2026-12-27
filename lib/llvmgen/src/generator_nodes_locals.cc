@@ -14,10 +14,12 @@ namespace Qd {
 		const std::vector<std::string>& names = local->names();
 		const auto& checks = local->storeChecks();
 		for (size_t i = 0; i < names.size(); i++) {
-			if (i < checks.size()) {
+			// A global checks the value as it stores it
+			const bool checked = i < checks.size();
+			if (checked && !findGlobalVar(names[i])) {
 				generateStoreCheck(checks[i], ctx);
 			}
-			generateLocalOne(names[i], local->line(), ctx);
+			generateLocalOne(names[i], local->line(), checked ? checks[i].type.pointee : "", ctx);
 		}
 	}
 
@@ -48,8 +50,9 @@ namespace Qd {
 			return;
 		}
 		llvm::Function* checkFn = declareRuntimeFunction(
-				"qd_check_local", llvm::FunctionType::get(execResultTy, {contextPtrTy, int64Ty, ptrTy}, false));
-		builder->CreateCall(checkFn, {ctx, builder->getInt64(type), getOrCreateGlobalString(check.name)});
+				"qd_check_local", llvm::FunctionType::get(execResultTy, {contextPtrTy, int64Ty, ptrTy, ptrTy}, false));
+		builder->CreateCall(checkFn, {ctx, builder->getInt64(type), checkedPointee(check.type.pointee),
+											 getOrCreateGlobalString(check.name)});
 	}
 
 	// A spliced word's locals are released where a call would have returned, rather than held
@@ -140,9 +143,10 @@ namespace Qd {
 
 	// The store reads the slot by the global's declared type, which an `any` or a type
 	// parameter's value need not hold: another type stops the program, as it does for a call's
-	// argument, and an i64 widens to an f64 or a d128.
-	void LlvmGenerator::Impl::checkGlobalStore(
-			llvm::Value* slot, const std::string& name, const std::string& typeName, llvm::Value* ctx) {
+	// argument, and an i64 widens to an f64 or a d128. `pointee` is the pointer type a value of
+	// unknown type must have; empty when the type is known.
+	void LlvmGenerator::Impl::checkGlobalStore(llvm::Value* slot, const std::string& name, const std::string& typeName,
+			const std::string& pointee, llvm::Value* ctx) {
 		uint32_t type = 0; // QD_STACK_TYPE_INT
 		if (typeName == "f64") {
 			type = 1; // QD_STACK_TYPE_FLOAT
@@ -153,6 +157,16 @@ namespace Qd {
 		} else if (globalHoldsPointer(typeName)) {
 			type = 2; // QD_STACK_TYPE_PTR
 		}
+		llvm::Function* checkFn = declareRuntimeFunction("qd_check_global",
+				llvm::FunctionType::get(builder->getVoidTy(), {contextPtrTy, ptrTy, int64Ty, ptrTy, ptrTy}, false));
+		auto check = [&]() {
+			builder->CreateCall(checkFn, {ctx, slot, builder->getInt64(type), checkedPointee(pointee),
+												 getOrCreateGlobalString("-> " + name)});
+		};
+		if (!pointee.empty()) {
+			check(); // the tag alone does not say which pointer it is
+			return;
+		}
 		llvm::Value* tag = builder->CreateLoad(
 				int32Ty, builder->CreateStructGEP(stackElementTy, slot, 1, name + "_g_tp"), name + "_g_tag");
 		llvm::Function* fn = builder->GetInsertBlock()->getParent();
@@ -161,9 +175,7 @@ namespace Qd {
 		builder->CreateCondBr(builder->CreateICmpEQ(tag, builder->getInt32(type)), storeBB, otherBB);
 
 		builder->SetInsertPoint(otherBB);
-		llvm::Function* checkFn = declareRuntimeFunction("qd_check_global",
-				llvm::FunctionType::get(builder->getVoidTy(), {contextPtrTy, ptrTy, int64Ty, ptrTy}, false));
-		builder->CreateCall(checkFn, {ctx, slot, builder->getInt64(type), getOrCreateGlobalString("-> " + name)});
+		check();
 		builder->CreateBr(storeBB);
 
 		builder->SetInsertPoint(storeBB);
@@ -201,7 +213,8 @@ namespace Qd {
 		builder->SetInsertPoint(popOkBB);
 	}
 
-	void LlvmGenerator::Impl::generateLocalOne(const std::string& name, size_t lineNum, llvm::Value* ctx) {
+	void LlvmGenerator::Impl::generateLocalOne(
+			const std::string& name, size_t lineNum, const std::string& pointee, llvm::Value* ctx) {
 		// `-> global` always stores to the LLVM global, regardless of which
 		// stack is active. Checked before the native / runtime paths so
 		// native functions also hit the global instead of a shadowing alloca.
@@ -231,7 +244,7 @@ namespace Qd {
 				builder->CreateCall(stackPopFn, {stackPtr, tmp});
 				llvm::Value* valuePtr = builder->CreateStructGEP(stackElementTy, tmp, 0, name + "_g_vp");
 				if (typeName != "any") {
-					checkGlobalStore(tmp, name, typeName, ctx);
+					checkGlobalStore(tmp, name, typeName, pointee, ctx);
 				}
 
 				if (typeName == "any") {

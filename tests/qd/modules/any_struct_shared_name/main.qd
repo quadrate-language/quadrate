@@ -24,5 +24,9 @@ fn main() {
 	geo::Holder {
 		p = 7 geo::mk id
 	} <<p <<x print nl
+	8 geo::mk id geo::result geo::px print nl
+	9 geo::mk id geo::early geo::px print nl
+	10 geo::mk id geo::store geo::stored <<x print nl
+	11 geo::mk id fn (v:any -- p:geo::P) { } call geo::px print nl
 	[8] fn { geo::mk id geo::px } map 0 nth print nl
 }

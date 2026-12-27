@@ -3,6 +3,7 @@
 
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace Qd {
 	// What a value needs to become the type wanted of it: an implicit cast between numeric types,
@@ -35,6 +36,22 @@ namespace Qd {
 		operator Kind() const {
 			return kind;
 		}
+	};
+
+	// A node where a function returns: a declaration, whose body ends there, or a `return`.
+	class ReturnSite {
+	public:
+		// The run-time checks of results of unknown type, by output; empty when none needs one
+		const std::vector<CastDirection>& resultCasts() const {
+			return mResultCasts;
+		}
+
+		void setResultCasts(const std::vector<CastDirection>& casts) {
+			mResultCasts = casts;
+		}
+
+	private:
+		std::vector<CastDirection> mResultCasts;
 	};
 }
 

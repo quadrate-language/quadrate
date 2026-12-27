@@ -168,6 +168,7 @@ namespace Qd {
 			out->setThrows(src->throws());
 			out->setHasSignature(src->hasSignature());
 			out->setInferredType(src->inferredType());
+			out->setResultCasts(src->resultCasts());
 			if (src->body()) {
 				out->setBody(copyInto(out, src->body()));
 			}

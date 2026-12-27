@@ -2002,8 +2002,11 @@ namespace Qd {
 		}
 
 		// Generate function body
+		currentFunctionLabel = (namePrefix == mainModuleName ? "" : namePrefix + "::") +
+							   (funcNode->hasReceiver() ? funcNode->receiverType() + "::" : "") + funcNode->name();
 		if (body) {
 			generateNode(body, ctx);
+			generateResultChecks(*funcNode, ctx);
 		}
 
 		// Clear return target (but save integer-only flag for return block)

@@ -1,0 +1,20 @@
+// An `any` holding a struct of another type than the global
+struct P {
+	x: i64
+}
+
+struct Q {
+	y: str
+}
+
+fn id(v:any -- r:any) {
+}
+
+var g:P = P { x = 1 }
+
+fn main() {
+	Q {
+		y = "s"
+	} id -> g
+	g <<x print nl
+}

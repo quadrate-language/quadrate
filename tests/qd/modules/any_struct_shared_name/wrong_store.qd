@@ -1,0 +1,19 @@
+// A module's struct is not the program's of the same name
+use geo
+
+struct P {
+	x: i64
+}
+
+fn id(v:any -- r:any) {
+}
+
+fn own(p:P -- r:i64) {
+	<<x
+}
+
+fn main() {
+	P {
+		x = 1
+	} id geo::store
+}

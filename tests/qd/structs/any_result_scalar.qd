@@ -1,0 +1,18 @@
+// An `any` holding a string, left where an i64 is declared
+struct P {
+	x: i64
+}
+
+struct Q {
+	y: str
+}
+
+fn id(v:any -- r:any) {
+}
+
+fn n(v:any -- r:i64) {
+}
+
+fn main() {
+	"s" n print nl
+}

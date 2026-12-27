@@ -94,8 +94,7 @@ int qd_cast_param(qd_context* ctx, int64_t depth, int64_t type) {
 	} else if (e->type == QD_STACK_TYPE_FLOAT && type == QD_STACK_TYPE_INT) {
 		e->value.i = (int64_t)e->value.f;
 	} else {
-		QDRT_FATAL(
-				ctx, "cast", "Cannot convert %s to %s", qd_type_name(e->type), qd_type_name((qd_stack_type)type));
+		QDRT_FATAL(ctx, "cast", "Cannot convert %s to %s", qd_type_name(e->type), qd_type_name((qd_stack_type)type));
 	}
 	e->type = (qd_stack_type)type;
 	return (int){0};
@@ -149,28 +148,45 @@ static const char* other_pointee(const qd_stack_element_t* e, const char* expect
 	return strcmp(type, expected) == 0 ? NULL : type;
 }
 
-int qd_check_param(
-		qd_context* ctx, int64_t depth, int64_t type, const char* expected, int64_t param, const char* func_name) {
+// Checks a value on its way into or out of a function; `role` and `number` say which it is
+static int check_passed(qd_context* ctx, int64_t depth, int64_t type, const char* expected, const char* role,
+		int64_t number, const char* func_name) {
 	QDRT_CHECK_STACK(ctx, func_name, (size_t)depth + 1);
 	qd_stack_element_t* e = &ctx->st->data[ctx->st->size - 1 - (size_t)depth];
 	if (e->type != (qd_stack_type)type && !widen_int(e, type)) {
-		QDRT_FATAL(ctx, func_name, "Type mismatch for parameter %lld (expected %s, got %s)", (long long)param,
+		QDRT_FATAL(ctx, func_name, "Type mismatch for %s %lld (expected %s, got %s)", role, (long long)number,
 				qd_type_name((qd_stack_type)type), qd_type_name(e->type));
 	}
 	const char* other = e->type == QD_STACK_TYPE_PTR ? other_pointee(e, expected) : NULL;
 	if (other != NULL) {
-		QDRT_FATAL(ctx, func_name, "Type mismatch for parameter %lld (expected %s, got %s)", (long long)param, expected,
+		QDRT_FATAL(ctx, func_name, "Type mismatch for %s %lld (expected %s, got %s)", role, (long long)number, expected,
 				other);
 	}
 	return (int){0};
 }
 
-void qd_check_global(qd_context* ctx, qd_stack_element_t* slot, int64_t type, const char* store) {
+int qd_check_param(
+		qd_context* ctx, int64_t depth, int64_t type, const char* expected, int64_t param, const char* func_name) {
+	return check_passed(ctx, depth, type, expected, "parameter", param, func_name);
+}
+
+int qd_check_result(
+		qd_context* ctx, int64_t depth, int64_t type, const char* expected, int64_t result, const char* func_name) {
+	return check_passed(ctx, depth, type, expected, "result", result, func_name);
+}
+
+void qd_check_global(qd_context* ctx, qd_stack_element_t* slot, int64_t type, const char* expected, const char* store) {
 	if (slot->type != (qd_stack_type)type && !widen_int(slot, type)) {
 		const qd_stack_type got = slot->type;
 		qdrt_release_element(slot);
 		QDRT_FATAL(ctx, store, "Type mismatch for global (expected %s, got %s)", qd_type_name((qd_stack_type)type),
 				qd_type_name(got));
+	}
+	// A struct type's name outlives the struct
+	const char* other = slot->type == QD_STACK_TYPE_PTR ? other_pointee(slot, expected) : NULL;
+	if (other != NULL) {
+		qdrt_release_element(slot);
+		QDRT_FATAL(ctx, store, "Type mismatch for global (expected %s, got %s)", expected, other);
 	}
 }
 
@@ -198,12 +214,16 @@ int qd_check_struct(qd_context* ctx, int64_t depth, const char* type, const char
 	return (int){0};
 }
 
-int qd_check_local(qd_context* ctx, int64_t type, const char* name) {
+int qd_check_local(qd_context* ctx, int64_t type, const char* expected, const char* name) {
 	QDRT_CHECK_STACK(ctx, "->", 1);
 	const qd_stack_element_t* e = &ctx->st->data[ctx->st->size - 1];
 	if (e->type != (qd_stack_type)type) {
 		QDRT_FATAL(ctx, "->", "Type mismatch for local '%s' (expected %s, got %s)", name,
 				qd_type_name((qd_stack_type)type), qd_type_name(e->type));
+	}
+	const char* other = e->type == QD_STACK_TYPE_PTR ? other_pointee(e, expected) : NULL;
+	if (other != NULL) {
+		QDRT_FATAL(ctx, "->", "Type mismatch for local '%s' (expected %s, got %s)", name, expected, other);
 	}
 	return (int){0};
 }

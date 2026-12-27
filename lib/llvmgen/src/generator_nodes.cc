@@ -930,6 +930,7 @@ namespace Qd {
 		scope.testErrorAlloca = std::exchange(testErrorAlloca, nullptr);
 		scope.returnBlock = currentFunctionReturnBlock;
 		scope.isFallible = currentFunctionIsFallible;
+		scope.functionLabel = std::exchange(currentFunctionLabel, "anonymous function");
 		scope.failure = std::exchange(currentFunctionFailure, nullptr);
 		scope.failureMsg = std::exchange(currentFunctionFailureMsg, nullptr);
 		scope.insertBlock = builder->GetInsertBlock();
@@ -952,6 +953,7 @@ namespace Qd {
 		testErrorAlloca = scope.testErrorAlloca;
 		currentFunctionReturnBlock = scope.returnBlock;
 		currentFunctionIsFallible = scope.isFallible;
+		currentFunctionLabel = std::move(scope.functionLabel);
 		currentFunctionFailure = scope.failure;
 		currentFunctionFailureMsg = scope.failureMsg;
 		builder->SetInsertPoint(scope.insertBlock, scope.insertPoint);
@@ -1013,6 +1015,7 @@ namespace Qd {
 		pushDeferScope();
 		if (anonFunc->body()) {
 			generateNode(anonFunc->body(), anonCtx);
+			generateResultChecks(*anonFunc, anonCtx);
 		}
 
 		// The defers run outside the body, as a named function's do
@@ -1574,8 +1577,8 @@ namespace Qd {
 	// swapping an argument to the top and back only works for the one under it -- two swaps
 	// put the stack back as it was. An `any` argument is checked against its parameter, which
 	// the message numbers as `callee` does, after the receiver when `receiverFirst`.
-	void LlvmGenerator::Impl::generateCastInstructions(
-			const std::vector<CastDirection>& casts, const std::string& callee, bool receiverFirst, llvm::Value* ctx) {
+	void LlvmGenerator::Impl::generateCastInstructions(const std::vector<CastDirection>& casts,
+			const std::string& callee, bool receiverFirst, llvm::Value* ctx, const char* checkName) {
 		for (size_t i = 0; i < casts.size(); i++) {
 			uint64_t type = 0;
 			bool check = false;
@@ -1615,8 +1618,8 @@ namespace Qd {
 			const uint64_t depth = casts.size() - 1 - i;
 			if (check) {
 				llvm::Function* checkFn = declareRuntimeFunction(
-						"qd_check_param", llvm::FunctionType::get(execResultTy,
-												  {contextPtrTy, int64Ty, int64Ty, ptrTy, int64Ty, ptrTy}, false));
+						checkName, llvm::FunctionType::get(execResultTy,
+										   {contextPtrTy, int64Ty, int64Ty, ptrTy, int64Ty, ptrTy}, false));
 				const uint64_t param = receiverFirst ? i : i + 1;
 				builder->CreateCall(checkFn,
 						{ctx, builder->getInt64(depth), builder->getInt64(type), checkedPointee(casts[i].pointee),
@@ -1627,6 +1630,16 @@ namespace Qd {
 					"qd_cast_param", llvm::FunctionType::get(execResultTy, {contextPtrTy, int64Ty, int64Ty}, false));
 			builder->CreateCall(castFn, {ctx, builder->getInt64(depth), builder->getInt64(type)});
 		}
+	}
+
+	// The results of unknown type a body leaves here. Native code has no such value, and a body
+	// that has returned already leaves none.
+	void LlvmGenerator::Impl::generateResultChecks(const ReturnSite& site, llvm::Value* ctx) {
+		llvm::BasicBlock* block = builder->GetInsertBlock();
+		if (useCompileTimeStack || block == nullptr || isTerminated(block)) {
+			return;
+		}
+		generateCastInstructions(site.resultCasts(), currentFunctionLabel, false, ctx, "qd_check_result");
 	}
 
 } // namespace Qd

@@ -713,14 +713,14 @@ namespace Qd {
 				std::unordered_map<std::string, StackValueType>& localVariables, std::vector<StackValueType>& typeStack,
 				std::vector<std::string>& structTypeStack);
 		// Checks what the end of the body being checked (mBody) leaves against its declared outputs
-		void checkBodyEnd(const IAstNode* node, IAstNode* body, const std::vector<StackValueType>& typeStack,
+		void checkBodyEnd(IAstNode* node, IAstNode* body, const std::vector<StackValueType>& typeStack,
 				const std::vector<std::string>& structTypeStack);
 		// The same for what one `return` leaves
 		void checkReturn(IAstNode* node, const std::vector<StackValueType>& typeStack,
 				const std::vector<std::string>& structTypeStack);
 		// The checks the two share: the stack variable the stack stands on, and the types
 		void checkOutputFloor(const IAstNode* node);
-		void checkOutputTypes(const IAstNode* node, const std::vector<StackValueType>& typeStack,
+		void checkOutputTypes(IAstNode* node, const std::vector<StackValueType>& typeStack,
 				const std::vector<std::string>& structTypeStack);
 		// The effect of a `fn { }` is what its body leaves, so every way out has to leave the same.
 		// Where the end cannot be reached, typeStack becomes what a `return` leaves.

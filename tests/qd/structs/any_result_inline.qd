@@ -1,0 +1,20 @@
+// An `inline fn` checks its results too
+struct P {
+	x: i64
+}
+
+struct Q {
+	y: str
+}
+
+fn id(v:any -- r:any) {
+}
+
+inline fn rx(v:any -- p:P) {
+}
+
+fn main() {
+	Q {
+		y = "s"
+	} rx <<x print nl
+}

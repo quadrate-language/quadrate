@@ -564,17 +564,35 @@ void qd_check_stack(qd_context* ctx, size_t count, const qd_stack_type* types, c
 	}
 }
 
-// A store to a global of another type than the value's: an i64 widens to an f64, and anything
-// else halts. There is no d128 here.
-void qd_check_global(qd_context* ctx, qd_stack_element_t* slot, int64_t type, const char* store) {
+// Makes a value of unknown type the `type` wanted: an i64 widens to an f64, and anything else
+// halts. There is no d128 here, and no struct is allocated, so there is no header to compare.
+static void check_value(qd_context* ctx, qd_stack_element_t* slot, int64_t type, const char* where) {
 	if (slot->type == (qd_stack_type)type) {
 		return;
 	}
 	if (slot->type != QD_STACK_TYPE_INT || type != QD_STACK_TYPE_FLOAT) {
-		qd_fatal_raise(ctx, store, "Type mismatch");
+		qd_fatal_raise(ctx, where, "Type mismatch");
 	}
 	slot->value.f = (double)slot->value.i;
 	slot->type = QD_STACK_TYPE_FLOAT;
+}
+
+void qd_check_global(qd_context* ctx, qd_stack_element_t* slot, int64_t type, const char* expected, const char* store) {
+	(void)expected;
+	check_value(ctx, slot, type, store);
+}
+
+// A result of unknown type, where a definite one is declared
+int qd_check_result(
+		qd_context* ctx, int64_t depth, int64_t type, const char* expected, int64_t result, const char* func_name) {
+	(void)expected;
+	(void)result;
+	qd_stack* st = ctx->st;
+	if (st->size <= (uint64_t)depth) {
+		qd_freestanding_halt();
+	}
+	check_value(ctx, &st->data[st->size - 1 - (uint64_t)depth], type, func_name);
+	return 0;
 }
 
 // A field of a value of unknown type
@@ -593,7 +611,8 @@ int qd_check_struct(qd_context* ctx, int64_t depth, const char* type, const char
 }
 
 // A value of unknown type stored in a local that keeps its type
-int qd_check_local(qd_context* ctx, int64_t type, const char* name) {
+int qd_check_local(qd_context* ctx, int64_t type, const char* expected, const char* name) {
+	(void)expected;
 	(void)name;
 	const qd_stack* st = ctx->st;
 	if (st->size == 0 || st->data[st->size - 1].type != (qd_stack_type)type) {

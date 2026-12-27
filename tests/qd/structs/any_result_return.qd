@@ -1,0 +1,21 @@
+// The same at a `return`, for the second of two results
+struct P {
+	x: i64
+}
+
+struct Q {
+	y: str
+}
+
+fn id(v:any -- r:any) {
+}
+
+fn rx(v:any -- n:i64 p:P) {
+	7 swap return
+}
+
+fn main() {
+	Q {
+		y = "s"
+	} rx <<x print nl drop
+}

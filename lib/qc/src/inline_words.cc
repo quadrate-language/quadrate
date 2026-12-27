@@ -488,6 +488,9 @@ namespace Qd {
 							word->hasReceiver() || !word->body() || !splicable(word->body(), 0)) {
 						continue;
 					}
+					if (!word->resultCasts().empty()) {
+						continue; // checked where the call returns
+					}
 					// A name that is the word's local in one place and something else in another,
 					// as `len -> len`, is left to the call
 					BodyNames names = namesIn(word, prefix);

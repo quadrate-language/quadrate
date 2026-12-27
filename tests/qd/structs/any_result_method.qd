@@ -1,0 +1,22 @@
+// A method's result
+struct P {
+	x: i64
+}
+
+struct Q {
+	y: str
+}
+
+fn id(v:any -- r:any) {
+}
+
+fn (p:P) rm(v:any -- r:Q) {
+}
+
+fn main() {
+	P {
+		x = 1
+	} P {
+		x = 2
+	} rm <<y print nl
+}

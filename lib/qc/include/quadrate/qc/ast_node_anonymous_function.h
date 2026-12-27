@@ -2,6 +2,7 @@
 #define QD_QC_AST_NODE_ANONYMOUS_FUNCTION_H
 
 #include "ast_node.h"
+#include "ast_types.h"
 #include <memory>
 #include <string>
 #include <utility>
@@ -30,7 +31,7 @@ namespace Qd {
 	 * 3. If captures: allocate closure struct, copy captures, push closure ptr
 	 * 4. If no captures: push a plain function pointer onto the stack
 	 */
-	class AstNodeAnonymousFunction : public IAstNode {
+	class AstNodeAnonymousFunction : public IAstNode, public ReturnSite {
 	public:
 		AstNodeAnonymousFunction() : mParent(nullptr), mLine(0), mColumn(0) {
 		}

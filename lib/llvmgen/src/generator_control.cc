@@ -914,6 +914,7 @@ namespace Qd {
 				if (useCompileTimeStack && currentNativeInfo) {
 					storeNativeResults(*currentNativeInfo);
 				}
+				generateResultChecks(*static_cast<AstNodeReturn*>(node), ctx);
 				builder->CreateBr(currentFunctionReturnBlock);
 			}
 			break;

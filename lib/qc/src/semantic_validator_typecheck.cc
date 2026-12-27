@@ -918,8 +918,8 @@ namespace Qd {
 
 	// Skipped when the end cannot be reached, each `return` being checked where it stands, or the
 	// stack effect cannot be known (e.g. `read`).
-	void SemanticValidator::checkBodyEnd(const IAstNode* node, IAstNode* body,
-			const std::vector<StackValueType>& typeStack, const std::vector<std::string>& structTypeStack) {
+	void SemanticValidator::checkBodyEnd(IAstNode* node, IAstNode* body, const std::vector<StackValueType>& typeStack,
+			const std::vector<std::string>& structTypeStack) {
 		if (!body || diverges(body) || mHasUnpredictableStack) {
 			return;
 		}
@@ -1035,18 +1035,28 @@ namespace Qd {
 		}
 	}
 
-	void SemanticValidator::checkOutputTypes(const IAstNode* node, const std::vector<StackValueType>& typeStack,
+	static bool isOpenType(StackValueType type) {
+		return type == StackValueType::ANY || type == StackValueType::UNKNOWN || type == StackValueType::TYPEVAR;
+	}
+
+	void SemanticValidator::checkOutputTypes(IAstNode* node, const std::vector<StackValueType>& typeStack,
 			const std::vector<std::string>& structTypeStack) {
 		const std::string& label = mBody.label;
 		const bool nameOutputs = mBody.nameOutputs;
 		const auto& outputs = *mBody.outputs;
+		std::vector<CastDirection> checks(outputs.size());
+		bool anyCheckNeeded = false;
 		for (size_t i = 0; i < outputs.size(); i++) {
 			const AstNodeParameter* outParam = static_cast<const AstNodeParameter*>(outputs[i].get());
 			const StackValueType expectedType = stringToStackValueType(outParam->typeString());
 			const StackValueType actualType = typeStack[i];
-			if (expectedType == StackValueType::ANY || expectedType == StackValueType::UNKNOWN ||
-					expectedType == StackValueType::TYPEVAR || actualType == StackValueType::ANY ||
-					actualType == StackValueType::UNKNOWN || actualType == StackValueType::TYPEVAR) {
+			if (isOpenType(expectedType)) {
+				continue;
+			}
+			// Only the running program knows whether it is what the signature says
+			if (isOpenType(actualType)) {
+				checks[i] = anyCheck(expectedType, outParam->typeString());
+				anyCheckNeeded = true;
 				continue;
 			}
 			if (actualType != expectedType) {
@@ -1079,6 +1089,11 @@ namespace Qd {
 					reportError(node, errorMsg.c_str());
 				}
 			}
+		}
+		// A body walked again, with nothing left to check, may be one that needed it before
+		auto* site = dynamic_cast<ReturnSite*>(node);
+		if (site && anyCheckNeeded && mInferringEffect == 0) {
+			site->setResultCasts(checks);
 		}
 	}
 
@@ -1377,10 +1392,6 @@ namespace Qd {
 			}
 		}
 	} // namespace
-
-	static bool isOpenType(StackValueType type) {
-		return type == StackValueType::ANY || type == StackValueType::UNKNOWN || type == StackValueType::TYPEVAR;
-	}
 
 	bool SemanticValidator::pointeesDisagree(const std::string& a, const std::string& b) const {
 		return !a.empty() && !b.empty() && !fieldTypesCompatible(a, b) && !fieldTypesCompatible(b, a);
@@ -3538,7 +3549,9 @@ namespace Qd {
 			// for each value it runs on, and one walk that needs the check is enough.
 			if (checkedAs != StackValueType::UNKNOWN) {
 				if (mInferringEffect == 0) {
-					local->setStoreCheck(nameIndex, anyCheck(checkedAs, ""));
+					const auto held = mLocalVariableStructTypes.find(varName);
+					const bool typed = held != mLocalVariableStructTypes.end() && held->second != "_";
+					local->setStoreCheck(nameIndex, anyCheck(checkedAs, typed ? held->second : ""));
 				}
 				localVariables[varName] = checkedAs;
 				if (!structTypeStack.empty()) {
@@ -3566,6 +3579,9 @@ namespace Qd {
 				const std::string declared = resolveTypeAliasChain(globalIt->second);
 				const StackValueType expected = stringToStackValueType(declared);
 				const std::string actualType = structTypeStack.empty() ? "" : structTypeStack.back();
+				if (isOpenType(varType) && mInferringEffect == 0) {
+					local->setStoreCheck(nameIndex, anyCheck(expected, declared));
+				}
 				const bool definite = varType != StackValueType::ANY && varType != StackValueType::UNKNOWN &&
 									  varType != StackValueType::TYPEVAR && expected != StackValueType::ANY &&
 									  expected != StackValueType::UNKNOWN && expected != StackValueType::TYPEVAR;

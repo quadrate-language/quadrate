@@ -611,6 +611,8 @@ from its parameters (§10.3), and a stack variable has no depth until the call.
 
 A value of type `any` carries its type with it, so a parameter of type `any` accepts every value. Passing an `any` on to a parameter of a definite type is checked when the call runs: the value MUST hold that type, or an `i64` where the parameter takes `f64` or `d128`, which widens as a plain `i64` argument does. For a pointer that is the kind declared -- a raw `ptr`, an array, a function value or a struct -- and for a struct its struct type as well, type arguments aside; `null` passes for each. Element types and function signatures are not compared. A struct allocated by a native library that does not name its type (§11.4) passes for any struct. Anything else MUST stop the program with a type mismatch naming the function and the parameter.
 
+A value of unknown type that a function leaves where it declares a result of a definite type MUST be checked in the same way when the function returns, at the end of the body and at each `return` alike, and a mismatch MUST name the function and the result. This holds for a method and an anonymous function too. A function that fails is not checked: its results are zero values (§10.3).
+
 <!-- doccheck: skip the second call stops the program on purpose -->
 ```quadrate
 fn next(x:i64 -- r:i64) { 1 + }
@@ -622,7 +624,7 @@ fn relay(a:any -- r:i64) { next }
 
 A global `var` of type `any` MUST accept every value, in its initializer and in a store, and MUST keep the value's type with it. It is read back as an `any`, whatever was stored last.
 
-A value of unknown type stored in a global `var` of a definite type MUST be checked when the program runs, as an argument is: an `i64` widens to an `f64` or a `d128`, and any other type than the global's is fatal. The global is read back as its declared type.
+A value of unknown type stored in a global `var` of a definite type MUST be checked when the program runs, as an argument is: an `i64` widens to an `f64` or a `d128`, and any other type than the global's is fatal, another struct type or pointer kind among them. The global is read back as its declared type.
 
 #### 3.5.1 `ptr`
 
@@ -918,8 +920,8 @@ fn main() {
 Types are compared as those of the arms of an `if` are (§6.1.1): an `i64` and an `f64` differ, `null`
 MAY be stored in a local that holds a struct, an array or a function value, and a value whose type is
 not known, such as an `any`, in any local. Where one of the rules above makes the local keep its type,
-an implementation MUST check such a value when the assignment runs: it MUST have the local's type, any
-pointer kind standing for another (§3.5), and MUST NOT be widened. Anything else MUST stop the program
+an implementation MUST check such a value when the assignment runs: it MUST have the local's type, a
+pointer being compared as an argument is (§3.5), and MUST NOT be widened. Anything else MUST stop the program
 with a type mismatch naming the local, so code that reads the local MAY rely on its type. A local first bound inside a block belongs to it, so each arm MAY bind the same
 new name to a type of its own, and so does the local that `->` makes of a `for` iterator's name.
 

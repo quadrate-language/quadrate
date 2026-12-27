@@ -168,6 +168,9 @@ namespace Qd {
 				if (!node) {
 					return;
 				}
+				if (auto* site = dynamic_cast<ReturnSite*>(node)) {
+					site->setResultCasts(casts(site->resultCasts()));
+				}
 				switch (node->type()) {
 				case IAstNode::Type::IDENTIFIER: {
 					auto* ident = static_cast<AstNodeIdentifier*>(node);

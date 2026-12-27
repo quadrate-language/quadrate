@@ -364,6 +364,7 @@ namespace Qd {
 		// Where a `return`, `?` or `panic` goes: in a loop on the runtime stack, that loop's defers first
 		llvm::BasicBlock* currentFunctionReturnBlock = nullptr;
 		bool currentFunctionIsFallible = false;
+		std::string currentFunctionLabel; // as the message of a failed result check names it
 		// i64: the code a fallible function itself failed with, 0 while it has not. The error
 		// state on the context cannot say: it also holds the failures the body handled. Null in a
 		// function that is not fallible.
@@ -629,6 +630,7 @@ namespace Qd {
 			llvm::Value* testErrorAlloca = nullptr;
 			llvm::BasicBlock* returnBlock = nullptr;
 			bool isFallible = false;
+			std::string functionLabel;
 			llvm::AllocaInst* failure = nullptr;
 			llvm::AllocaInst* failureMsg = nullptr;
 			llvm::BasicBlock* insertBlock = nullptr;
@@ -651,17 +653,18 @@ namespace Qd {
 		void generateLocal(AstNodeLocal* local, llvm::Value* ctx);
 		void generateWordEnd(AstNodeLocal* end);
 		void generateStoreCheck(const AstNodeLocal::StoreCheck& check, llvm::Value* ctx);
-		void generateLocalOne(const std::string& name, size_t lineNum, llvm::Value* ctx);
+		void generateLocalOne(const std::string& name, size_t lineNum, const std::string& pointee, llvm::Value* ctx);
 		void popIntoSlot(llvm::Value* slot, const std::string& name, llvm::Value* ctx);
-		void checkGlobalStore(
-				llvm::Value* slot, const std::string& name, const std::string& typeName, llvm::Value* ctx);
+		void checkGlobalStore(llvm::Value* slot, const std::string& name, const std::string& typeName,
+				const std::string& pointee, llvm::Value* ctx);
 		llvm::AllocaInst* createCapturedSlot(const std::string& name);
 		void bindParameter(const std::string& name, llvm::Value* ctx);
 		void generateLocalCleanup();
 		void emitSlotRelease(llvm::Value* slot, const std::string& name);
 		void emitCaptureBlockRelease(llvm::Value* elemPtr, const std::string& name);
 		void generateCastInstructions(const std::vector<CastDirection>& casts, const std::string& callee,
-				bool receiverFirst, llvm::Value* ctx);
+				bool receiverFirst, llvm::Value* ctx, const char* checkName = "qd_check_param");
+		void generateResultChecks(const ReturnSite& site, llvm::Value* ctx);
 
 		// Error state
 		/** @brief The error state left by a fallible call that has just returned. */

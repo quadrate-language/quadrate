@@ -1,0 +1,89 @@
+// An `any` that holds what the result, the global or the local takes passes the run-time check
+struct P {
+	x: i64
+}
+
+struct Q {
+	y: str
+}
+
+fn id(v:any -- r:any) {
+}
+
+type Alias = P
+
+struct Box<T> {
+	v: T
+}
+
+var g:P = P { x = 1 }
+var l:[]i64 = [1]
+
+fn p(v:any -- r:P) {
+}
+
+fn alias(v:any -- r:Alias) {
+}
+
+fn boxed(v:any -- r:Box<i64>) {
+}
+
+fn arr(v:any -- r:[]i64) {
+}
+
+fn func(v:any -- r:fn(i64 -- i64)) {
+}
+
+fn wide(v:any -- r:f64) {
+}
+
+fn early(v:any -- r:P) {
+	dup null == if {
+		return
+	}
+}
+
+fn fails(v:any -- r:P)! {
+	drop "no" 3 panic
+}
+
+fn gen<T>(v:T -- r:i64) {
+}
+
+fn inc(x:i64 -- r:i64) {
+	1 +
+}
+
+fn main() {
+	P {
+		x = 2
+	} p <<x print nl
+	P {
+		x = 3
+	} alias <<x print nl
+	Box<i64> { v = 4 } boxed <<v print nl
+	[1 2 3 4 5] arr len print nl
+	&inc func -> f
+	5 f call print nl
+	7 wide print nl
+	null early null == print nl
+	8 gen print nl
+	"x" fails print nl drop
+	P {
+		x = 9
+	} id -> g
+	g <<x print nl
+	[1 2] id -> l
+	l len print nl
+	P {
+		x = 0
+	} -> q
+	1 if {
+		P {
+			x = 10
+		} id -> q
+	}
+	q <<x print nl
+	null id -> g
+	g null == print nl
+}

@@ -32,6 +32,23 @@ pub inline fn relay(v:any -- r:i64) {
 	px
 }
 
+var held:P = P { pad = 0 x = 0 }
+
+pub fn result(v:any -- p:Alias) {
+}
+
+pub fn early(v:any -- p:P) {
+	return
+}
+
+pub fn store(v:any -- ) {
+	-> held
+}
+
+pub fn stored( -- p:P) {
+	held
+}
+
 pub fn hold(v:any -- h:Holder) {
 	-> v
 	Holder {

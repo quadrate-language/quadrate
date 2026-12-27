@@ -1,0 +1,18 @@
+// A combinator runs a function value whose result is checked
+struct P {
+	x: i64
+}
+
+struct Q {
+	y: str
+}
+
+fn id(v:any -- r:any) {
+}
+
+fn main() {
+	Q {
+		y = "s"
+	} id fn (v:any -- p:P) { } keep
+	drop <<x print nl
+}

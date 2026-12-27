@@ -132,8 +132,10 @@ namespace Qd {
 			return nullptr;
 		}
 
+		// One whose results are checked when it returns has to return
 		bool inlinable(const AstNodeAnonymousFunction* literal) {
-			return literal->isStack() && !literal->throws() && literal->body() && standsAlone(literal->body(), 0);
+			return literal->isStack() && !literal->throws() && literal->resultCasts().empty() && literal->body() &&
+				   standsAlone(literal->body(), 0);
 		}
 
 		class Lowering {
