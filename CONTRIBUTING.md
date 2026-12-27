@@ -107,7 +107,7 @@ quadrate/
 │   ├── rt/       # Runtime (librt)
 │   ├── llvmgen/  # LLVM code generator
 │   ├── interp/   # AST interpreter (no LLVM)
-│   └── ...       # cli, platform, version
+│   └── ...       # cli, version
 ├── stdlib/       # Standard library modules (fmt, io, json, math, ...)
 ├── examples/     # Example programs
 ├── tests/        # Test suite

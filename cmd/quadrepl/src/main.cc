@@ -1,7 +1,6 @@
 #include <quadrate/cli/cli.h>
 #include <quadrate/cli/file_utils.h>
 #include <quadrate/cli/help.h>
-#include <quadrate/platform/platform.h>
 #include <quadrate/qc/ast.h>
 #include <quadrate/qc/ast_node_constant.h>
 #include <quadrate/qc/ast_node_enum.h>
@@ -55,7 +54,7 @@ static bool isWordChar(char c) {
 #define QUADRATE_SOURCE_ROOT ""
 #endif
 
-#ifdef QD_PLATFORM_HAIKU
+#ifdef __HAIKU__
 #define QD_DATA_DIR_NAME "data"
 #else
 #define QD_DATA_DIR_NAME "share"
@@ -236,7 +235,7 @@ static std::string getHistoryFilePath() {
 		}
 	}
 	if (home) {
-#ifdef QD_PLATFORM_HAIKU
+#ifdef __HAIKU__
 		// Haiku uses ~/config/settings/ for user settings
 		return std::string(home) + "/config/settings/quadrepl_history";
 #else

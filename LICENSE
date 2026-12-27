@@ -38,7 +38,6 @@ SPDX-License-Identifier: Apache-2.0
 
 This includes:
 - lib/rt/       (runtime library)
-- lib/platform/ (platform helpers)
 - stdlib/       (standard library modules: io, strings, math, etc.)
 
 Programs compiled with Quadrate link against the standard library and
