@@ -46,7 +46,7 @@ make tests SUITE=linter
 make tests SUITE=embed
 make tests SUITE=args
 
-# Available suites: cpp, lsp, qd, formatter, linter, embed, quadpm, tools, examples, args, stdlib, mtls, fuzz
+# Available suites: cpp, lsp, qd, formatter, linter, embed, quadpm, tools, examples, args, stdlib, mtls, playground, fuzz
 ```
 
 ### Individual tests
@@ -208,6 +208,16 @@ The suite also runs `run_tls_server_test.sh`: a Quadrate server using `tls::acce
 
 ```bash
 bash tests/run_all.sh --suite mtls
+```
+
+### Playground tests (`playground`)
+
+The Go tests of the playground server in `tools/playground`: the sandbox's time and output
+limits, and container removal. They use a fake `docker`, so they need Go but not Docker, and
+are skipped when `go` is missing. In CI, `.github/workflows/playground.yml` runs them.
+
+```bash
+bash tests/run_all.sh --suite playground
 ```
 
 ### Fuzz tests (`fuzz`)

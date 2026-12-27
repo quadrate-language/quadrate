@@ -19,6 +19,15 @@ go build -o playground .
 
 Open http://localhost:8080
 
+## Tests
+
+```bash
+cd tools/playground
+go test ./...
+```
+
+They use a fake `docker`, so Docker is not needed. `make tests` runs them too when Go is installed.
+
 ## Options
 
 | Flag | Default | Description |

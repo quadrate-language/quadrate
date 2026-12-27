@@ -62,6 +62,7 @@ Tests are organized across multiple locations:
 - Linter tests: `tests/linter/`
 - Embedding tests: `tests/embed/`
 - LSP tests: `cmd/quadlsp/tests/` (Python)
+- Playground tests: `tools/playground/` (Go)
 
 Run specific tests with `make tests TEST=arrays/basic` or suites with `make tests SUITE=qd`.
 Use `bash tests/run_all.sh --list` to see all available tests.

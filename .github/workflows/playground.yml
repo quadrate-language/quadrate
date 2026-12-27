@@ -1,0 +1,36 @@
+name: Playground
+
+# The images ci.yml uses have no Go, so tests/run_all.sh skips the playground suite there.
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'tools/playground/**'
+      - '.github/workflows/playground.yml'
+  pull_request:
+    paths:
+      - 'tools/playground/**'
+      - '.github/workflows/playground.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: go test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: tools/playground/go.mod
+          # No dependencies, so there is no go.sum to key a cache on.
+          cache: false
+
+      # The tests put a fake docker on PATH; no sandbox image is needed.
+      - name: Test
+        working-directory: tools/playground
+        run: go test ./...

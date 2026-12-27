@@ -5,7 +5,7 @@
 #   ./tests/run_all.sh                    # Run all tests
 #   ./tests/run_all.sh --failed           # Run only previously failed tests
 #   ./tests/run_all.sh --test NAME        # Run specific test
-#   ./tests/run_all.sh --suite SUITE      # Run specific suite (cpp, lsp, qd, formatter, linter, embed, quadpm, build_cache, quadc, args, reference, crosscompile, stdlib, tools, examples, memory, http, mtls, fuzz)
+#   ./tests/run_all.sh --suite SUITE      # Run specific suite (cpp, lsp, qd, formatter, linter, embed, quadpm, build_cache, quadc, args, reference, crosscompile, stdlib, tools, examples, memory, http, mtls, playground, fuzz)
 #   ./tests/run_all.sh --clear            # Clear failed tests file
 #   ./tests/run_all.sh --list             # List all available tests
 
@@ -118,7 +118,7 @@ while [[ $# -gt 0 ]]; do
             echo "Options:"
             echo "  --failed, -f       Run only previously failed tests"
             echo "  --test, -t NAME    Run specific test by name"
-            echo "  --suite, -s SUITE  Run specific suite (cpp, lsp, qd, formatter, linter, embed, quadpm, build_cache, quadc, args, reference, crosscompile, stdlib, tools, examples, memory, http, mtls, fuzz)"
+            echo "  --suite, -s SUITE  Run specific suite (cpp, lsp, qd, formatter, linter, embed, quadpm, build_cache, quadc, args, reference, crosscompile, stdlib, tools, examples, memory, http, mtls, playground, fuzz)"
             echo "  --fuzz-time SECS   Fuzz test duration in seconds (default: 10)"
             echo "  --list, -l         List all available tests"
             echo "  --clear, -c        Clear failed tests file"
@@ -1789,6 +1789,38 @@ run_mtls_tests() {
     run_tls_script tls_server_test run_tls_server_test.sh "TLS Server Tests"
 }
 
+# Run the Go tests of the playground server. They put a fake docker on PATH, so they need
+# only Go.
+run_playground_tests() {
+    local suite="playground"
+    local playground_dir="$PROJECT_ROOT/tools/playground"
+
+    if ! should_run_test "$suite" "playground_test"; then
+        return
+    fi
+
+    print_header "Playground Tests"
+
+    if ! command -v go &> /dev/null; then
+        log_skip "$suite" "playground_test" "go not found"
+        return
+    fi
+
+    # go.mod names a toolchain, which an older go downloads. Offline, that fails before
+    # any test is built.
+    if ! (cd "$playground_dir" && go version) &> /dev/null; then
+        log_skip "$suite" "playground_test" "the Go toolchain go.mod asks for is not available"
+        return
+    fi
+
+    local output
+    if output=$(cd "$playground_dir" && go test ./... 2>&1); then
+        log_pass "$suite" "playground_test"
+    else
+        log_fail "$suite" "playground_test" "test failed" "$output"
+    fi
+}
+
 run_stdlib_tests() {
     local suite="stdlib"
     local quad="$PROJECT_ROOT/$BUILD_DIR/cmd/quad/quad"
@@ -2052,6 +2084,10 @@ list_all_tests() {
     echo "  tls_server_test"
     echo ""
 
+    echo "Playground Tests (suite: playground):"
+    echo "  playground_test"
+    echo ""
+
     echo "Fuzz Tests (suite: fuzz):"
     echo "  fuzz_parser"
     echo "  fuzz_formatter"
@@ -2066,7 +2102,7 @@ print_summary() {
     echo -e "${BOLD}═══════════════════════════════════════════════════════════════════════════════${NC}"
 
     # Print per-suite summary
-    for suite in cpp lsp qd formatter linter embed quadpm build_cache quadc stdlib tools examples memory http mtls fuzz; do
+    for suite in cpp lsp qd formatter linter embed quadpm build_cache quadc stdlib tools examples memory http mtls playground fuzz; do
         local passed=${SUITE_PASSED[$suite]:-0}
         local failed=${SUITE_FAILED[$suite]:-0}
         local skipped=${SUITE_SKIPPED[$suite]:-0}
@@ -2091,6 +2127,7 @@ print_summary() {
             memory) suite_name="Memory" ;;
             http) suite_name="HTTP Integration" ;;
             mtls) suite_name="mTLS" ;;
+            playground) suite_name="Playground" ;;
             fuzz) suite_name="Fuzz" ;;
         esac
 
@@ -2270,6 +2307,10 @@ main() {
 
     if [[ -z "$SPECIFIC_SUITE" ]] || [[ "$SPECIFIC_SUITE" == "mtls" ]]; then
         run_mtls_tests
+    fi
+
+    if [[ -z "$SPECIFIC_SUITE" ]] || [[ "$SPECIFIC_SUITE" == "playground" ]]; then
+        run_playground_tests
     fi
 
     # Fuzz tests only run when explicitly requested (--suite fuzz)
