@@ -17,36 +17,62 @@ class LSPStressTester:
         self.passed = 0
         self.failed = 0
 
-    def send_request(self, request_dict, timeout=5):
-        """Send a JSON-RPC request to the LSP server"""
-        request_json = json.dumps(request_dict)
-        message = f"Content-Length: {len(request_json)}\r\n\r\n{request_json}"
+    def send_messages(self, messages, timeout=5):
+        """Send JSON-RPC messages to one server. Returns everything it sent back, and the time taken.
 
+        A server that hangs, dies or sends garbage gives a single {"error": reason} instead.
+        """
+        data = b""
+        for message in messages:
+            body = json.dumps(message).encode()
+            data += b"Content-Length: %d\r\n\r\n" % len(body) + body
+
+        start_time = time.time()
         try:
-            start_time = time.time()
-            result = subprocess.run(
-                [self.lsp_path],
-                input=message.encode(),
-                capture_output=True,
-                timeout=timeout
-            )
-            elapsed = time.time() - start_time
-
-            output = result.stdout.decode()
-            if not output:
-                return None, elapsed
-
-            lines = output.split('\r\n')
-            for i, line in enumerate(lines):
-                if line == '':
-                    json_str = '\r\n'.join(lines[i+1:])
-                    return json.loads(json_str), elapsed
-
-            return None, elapsed
+            result = subprocess.run([self.lsp_path], input=data, capture_output=True, timeout=timeout)
         except subprocess.TimeoutExpired:
-            return {"error": "timeout"}, timeout
-        except json.JSONDecodeError:
-            return {"error": "json_decode"}, elapsed
+            return [{"error": "timeout"}], timeout
+        elapsed = time.time() - start_time
+
+        if result.returncode < 0:
+            return [{"error": f"server died on signal {-result.returncode}"}], elapsed
+        if result.returncode > 0:
+            return [{"error": f"server exited with status {result.returncode}"}], elapsed
+
+        responses = []
+        rest = result.stdout
+        try:
+            while rest:
+                header, _, rest = rest.partition(b"\r\n\r\n")
+                length = int(header.split(b":")[1])
+                responses.append(json.loads(rest[:length]))
+                rest = rest[length:]
+        except (ValueError, IndexError):
+            return [{"error": "malformed output"}], elapsed
+        return responses, elapsed
+
+    def send_request(self, request_dict, timeout=5):
+        """Send one JSON-RPC message to the LSP server and get its first response, or None"""
+        responses, elapsed = self.send_messages([request_dict], timeout)
+        return (responses[0] if responses else None), elapsed
+
+    @staticmethod
+    def document_problem(responses, uri):
+        """Why responses don't show that the server handled the document at uri, or "" if they do"""
+        for response in responses:
+            if "error" in response:
+                return str(response["error"])
+        if not any(r.get("method") == "textDocument/publishDiagnostics" and r["params"]["uri"] == uri
+                   for r in responses):
+            return f"no diagnostics published for {uri}"
+        return ""
+
+    def assert_document_handled(self, request, limit, test_name, details="", timeout=5):
+        """Send a didOpen, for which the server must publish diagnostics within limit seconds"""
+        responses, elapsed = self.send_messages([request], timeout)
+        problem = self.document_problem(responses, request["params"]["textDocument"]["uri"])
+        self.assert_test(not problem and elapsed < limit, test_name,
+                        problem or f"{details}{elapsed:.3f}s")
 
     def send_request_best_of(self, request_dict, limit, attempts=5):
         """Send a request until it completes within limit seconds, and return the fastest attempt.
@@ -66,14 +92,14 @@ class LSPStressTester:
     def assert_test(self, condition, test_name, details=""):
         """Assert a test condition"""
         self.test_count += 1
+        suffix = f" ({details})" if details else ""
         if condition:
             self.passed += 1
-            suffix = f" ({details})" if details else ""
             print(f"  ✓ {test_name}{suffix}")
             return True
         else:
             self.failed += 1
-            print(f"  ✗ {test_name}")
+            print(f"  ✗ {test_name}{suffix}")
             return False
 
     def test_rapid_initialize_requests(self):
@@ -146,9 +172,7 @@ class LSPStressTester:
             }
         }
 
-        response, elapsed = self.send_request(request, timeout=5)
-        self.assert_test(elapsed < 3.0, "Long line handled efficiently",
-                        f"{elapsed:.3f}s")
+        self.assert_document_handled(request, 3.0, "Long line handled efficiently")
 
     def test_deeply_nested_code(self):
         """Test deeply nested code structures"""
@@ -176,9 +200,7 @@ class LSPStressTester:
             }
         }
 
-        response, elapsed = self.send_request(request, timeout=5)
-        self.assert_test(elapsed < 3.0, "Deeply nested code handled",
-                        f"{elapsed:.3f}s")
+        self.assert_document_handled(request, 3.0, "Deeply nested code handled")
 
     def test_many_functions(self):
         """Test document with many function definitions"""
@@ -201,22 +223,24 @@ class LSPStressTester:
             }
         }
 
-        response, elapsed = self.send_request(request, timeout=5)
-        self.assert_test(elapsed < 3.0, "Many functions handled",
-                        f"100 functions in {elapsed:.3f}s")
+        self.assert_document_handled(request, 3.0, "Many functions handled", "100 functions in ")
 
     def test_repeated_didChange(self):
         """Test repeated document changes"""
         print("\n=== Testing Repeated Document Changes ===")
 
-        success = 0
+        uri = "file:///quadlsp-tests/changing.qd"
+        # A change is only validated after a pause in typing; saving validates it at once
+        save = {"jsonrpc": "2.0", "method": "textDocument/didSave", "params": {"textDocument": {"uri": uri}}}
+        fast = 0
+        problems = []
         for i in range(15):
             request = {
                 "jsonrpc": "2.0",
                 "method": "textDocument/didChange",
                 "params": {
                     "textDocument": {
-                        "uri": "file:///quadlsp-tests/changing.qd",
+                        "uri": uri,
                         "version": i + 1
                     },
                     "contentChanges": [
@@ -225,11 +249,16 @@ class LSPStressTester:
                 }
             }
 
-            response, elapsed = self.send_request(request, timeout=2)
+            responses, elapsed = self.send_messages([request, save])
+            problem = self.document_problem(responses, uri)
+            if problem:
+                problems.append(problem)
             if elapsed < 2.0:
-                success += 1
+                fast += 1
 
-        self.assert_test(success >= 13, f"Repeated changes handled ({success}/15)")
+        # A few may be slow on a busy machine, but none may fail
+        self.assert_test(not problems and fast >= 13, f"Repeated changes handled ({fast}/15 fast)",
+                        "; ".join(problems))
 
     def test_maximum_document_size(self):
         """Test with very large document"""
@@ -255,11 +284,10 @@ class LSPStressTester:
             }
         }
 
-        response, elapsed = self.send_request(request, timeout=15)
         size_kb = len(large_doc) / 1024
         # More lenient timeout for large documents
-        self.assert_test(elapsed < 12.0, f"Large document handled",
-                        f"{size_kb:.1f}KB in {elapsed:.3f}s")
+        self.assert_document_handled(request, 12.0, "Large document handled",
+                                     f"{size_kb:.1f}KB in ", timeout=15)
 
     def test_unicode_edge_cases(self):
         """Test various Unicode edge cases"""
@@ -274,8 +302,10 @@ class LSPStressTester:
             "// Special: ™®©€£¥",
         ]
 
-        success = 0
+        fast = 0
+        problems = []
         for i, test_str in enumerate(unicode_tests):
+            uri = f"file:///quadlsp-tests/unicode{i}.qd"
             code = f"fn test() {{\n    {test_str}\n    5 10 add\n}}"
 
             request = {
@@ -283,7 +313,7 @@ class LSPStressTester:
                 "method": "textDocument/didOpen",
                 "params": {
                     "textDocument": {
-                        "uri": f"file:///quadlsp-tests/unicode{i}.qd",
+                        "uri": uri,
                         "languageId": "quadrate",
                         "version": 1,
                         "text": code
@@ -291,11 +321,16 @@ class LSPStressTester:
                 }
             }
 
-            response, elapsed = self.send_request(request, timeout=2)
+            responses, elapsed = self.send_messages([request])
+            problem = self.document_problem(responses, uri)
+            if problem:
+                problems.append(problem)
             if elapsed < 2.0:
-                success += 1
+                fast += 1
 
-        self.assert_test(success >= 5, f"Unicode variations handled ({success}/6)")
+        # One may be slow on a busy machine, but none may fail
+        self.assert_test(not problems and fast >= 5, f"Unicode variations handled ({fast}/6 fast)",
+                        "; ".join(problems))
 
     def test_binary_like_content(self):
         """Test with content that looks like binary"""
@@ -317,8 +352,7 @@ class LSPStressTester:
             }
         }
 
-        response, elapsed = self.send_request(request, timeout=2)
-        self.assert_test(elapsed < 2.0, "Binary-like content handled")
+        self.assert_document_handled(request, 2.0, "Binary-like content handled")
 
     def test_completion_performance(self):
         """Test completion response time"""
@@ -339,9 +373,8 @@ class LSPStressTester:
         # Completion should be fast
         self.assert_test(elapsed < 0.5, "Completion is fast", f"{elapsed:.3f}s")
 
-        if response and "result" in response:
-            items = response["result"].get("items", [])
-            self.assert_test(len(items) > 0, "Returns completion items")
+        result = (response or {}).get("result") or {}
+        self.assert_test(len(result.get("items", [])) > 0, "Returns completion items")
 
     def test_formatting_performance(self):
         """Test formatting response time"""
@@ -359,6 +392,8 @@ class LSPStressTester:
 
         response, elapsed = self.send_request_best_of(request, limit=0.5)
         self.assert_test(elapsed < 0.5, "Formatting is fast", f"{elapsed:.3f}s")
+        self.assert_test(response is not None and response.get("id") == 501 and "result" in response,
+                        "Formatting returns a result")
 
     def test_mixed_requests_sequence(self):
         """Test mixed request types in sequence"""
