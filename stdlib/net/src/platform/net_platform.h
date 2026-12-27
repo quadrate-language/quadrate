@@ -16,13 +16,6 @@ typedef int net_socket_t;
 #define NET_SUCCESS 0
 #define NET_ERROR -1
 
-// Initialize networking subsystem (required on some platforms like Windows)
-// Returns 0 on success, non-zero on failure
-int net_platform_init(void);
-
-// Cleanup networking subsystem
-void net_platform_cleanup(void);
-
 // Create a TCP server socket, bind to port, and start listening
 // Returns socket descriptor on success, NET_SOCKET_INVALID on failure
 net_socket_t net_platform_listen(int port);

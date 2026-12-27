@@ -16,16 +16,6 @@
 #include <time.h>
 #include <unistd.h>
 
-// Initialize networking (no-op on POSIX)
-int net_platform_init(void) {
-	return NET_SUCCESS;
-}
-
-// Cleanup networking (no-op on POSIX)
-void net_platform_cleanup(void) {
-	// Nothing to do on POSIX
-}
-
 // Create a TCP server socket, bind to port, and start listening
 net_socket_t net_platform_listen(int port) {
 	// Create socket
