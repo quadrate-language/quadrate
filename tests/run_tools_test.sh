@@ -1022,6 +1022,15 @@ else
 fi
 
 echo ""
+echo "=== tools/check_wrap_vulns.py ==="
+
+if output=$(python3 "$PROJECT_ROOT/tests/check_wrap_vulns_test.py" 2>&1); then
+    pass "vulnerable and unchecked wraps are reported"
+else
+    fail "check_wrap_vulns_test.py" "$(echo "$output" | tail -20)"
+fi
+
+echo ""
 if [ "$TESTS_FAILED" -gt 0 ]; then
     echo -e "${RED}FAILED${NC}: $TESTS_FAILED of $TESTS_RUN checks failed"
     exit 1
