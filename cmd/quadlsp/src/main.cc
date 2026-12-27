@@ -492,6 +492,7 @@ void QuadrateLSP::applyContentChanges(const std::string& uri, json_t* contentCha
 
 void QuadrateLSP::handleMessage(const std::string& message) {
 	currentIdIsString_ = false;
+	lookups_ = {};
 	json_error_t error;
 	json_t* root = json_loads(message.c_str(), 0, &error);
 
@@ -662,11 +663,13 @@ QuadrateLSP::DispatchResult QuadrateLSP::dispatchMessage(
 			   method == "workspace/didChangeWorkspaceFolders") {
 		// Nothing to do
 	} else if (method == "workspace/didChangeWatchedFiles") {
-		// Workspace symbols are re-read when a file's time or size changes; this also
+		// What is kept of a file is re-read when its time or size changes; this also
 		// catches an edit that changes neither
 		json_t* changes = getJsonObject(params, "changes");
 		for (size_t i = 0; json_is_array(changes) && i < json_array_size(changes); i++) {
-			fileSymbols_.erase(lspUriToPath(getJsonString(json_array_get(changes, i), "uri")));
+			const std::string path = lspUriToPath(getJsonString(json_array_get(changes, i), "uri"));
+			fileSymbols_.erase(path);
+			fileFacts_.erase(path);
 		}
 	} else if (method == "workspace/didChangeConfiguration") {
 		json_t* settings = (params && json_is_object(params)) ? getJsonObject(params, "settings") : nullptr;
@@ -970,6 +973,7 @@ void QuadrateLSP::handleInitialize(const std::string& id, json_t* initOptions) {
 void QuadrateLSP::setDocument(const std::string& uri, const std::string& text) {
 	wordIndexes_.erase(uri); // Its keys view the text being replaced
 	documentSymbols_.erase(uri);
+	documentFacts_.erase(uri);
 	cancelDiagnostics(uri);
 	documents_[uri] = text;
 }
@@ -1000,6 +1004,7 @@ void QuadrateLSP::handleDidClose(const std::string& uri) {
 	// diagnostics is what retires the squiggles the client is still showing.
 	wordIndexes_.erase(uri);
 	documentSymbols_.erase(uri);
+	documentFacts_.erase(uri);
 	cancelDiagnostics(uri);
 	documents_.erase(uri);
 	diagnostics_.erase(uri);

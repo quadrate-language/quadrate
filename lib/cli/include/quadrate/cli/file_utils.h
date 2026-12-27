@@ -4,10 +4,15 @@
 #ifndef QDCLI_FILE_UTILS_H
 #define QDCLI_FILE_UTILS_H
 
+#include <functional>
 #include <optional>
 #include <string>
 #include <unordered_set>
 #include <vector>
+
+namespace Qd {
+	class IAstNode;
+}
 
 namespace qdcli {
 
@@ -40,8 +45,16 @@ namespace qdcli {
 	// Returns false if string contains invalid UTF-8 or null bytes
 	bool isValidUtf8(const std::string& source);
 
-	// The file names of the .qd files `filePath` imports with `use "name.qd"`
-	std::unordered_set<std::string> qdFileImports(const std::string& filePath);
+	// The file names of the .qd files a parsed file imports with `use "name.qd"`
+	std::unordered_set<std::string> qdFileImports(Qd::IAstNode* root);
+
+	struct QdFile {
+		std::string path; // In the directory as the caller spelled it
+		std::string canonicalPath;
+	};
+
+	// The .qd files directly in a directory, in no particular order. Empty if it cannot be read.
+	std::vector<QdFile> listQdFiles(const std::string& directory);
 
 	// The .qd files a program's directory adds to it: every one beside filePath that is
 	// neither filePath itself, a *_test.qd, a program with its own main(), nor a file linked
@@ -59,10 +72,13 @@ namespace qdcli {
 			SiblingPaths paths = SiblingPaths::CANONICAL, const std::optional<std::string>& text = std::nullopt);
 
 	// The .qd files beside filePath that share some program with it: its siblings, and the
-	// programs and *_test.qd files it is itself a sibling of. Paths as with AS_WRITTEN, and
-	// `text` as above.
-	std::vector<std::string> getProgramQdFiles(
-			const std::string& filePath, const std::optional<std::string>& text = std::nullopt);
+	// programs and *_test.qd files it is itself a sibling of. Paths as with AS_WRITTEN.
+	// Reads nothing itself, so that a caller asking often can keep what it needs: `directoryFiles`
+	// is listQdFiles() of filePath's directory, and the functions tell whether a file, filePath or
+	// one of those by its `path`, declares main() and what qdFileImports() finds in it.
+	std::vector<std::string> getProgramQdFiles(const std::string& filePath, const std::vector<QdFile>& directoryFiles,
+			const std::function<bool(const std::string&)>& declaresMain,
+			const std::function<std::unordered_set<std::string>(const std::string&)>& importsOf);
 
 	// The module search paths the qd.json in `directory` adds: each local dependency's
 	// directory, and each git dependency quadpm has installed. Empty without a qd.json.

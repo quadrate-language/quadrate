@@ -12,6 +12,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <quadrate/cli/file_utils.h>
 #include <quadrate/qc/ast.h>
 #include <quadrate/qc/ast_node.h>
 #include <quadrate/qc/ast_node_function.h>
@@ -21,6 +22,7 @@
 #include <quadrate/qc/error_reporter.h>
 #include <set>
 #include <string>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -313,6 +315,28 @@ private:
 	// asked only where that matters.
 	std::vector<std::vector<Qd::IAstNode*>> nameGroups(
 			Qd::IAstNode* root, const std::string& name, const std::function<bool()>& isGlobalElsewhere = nullptr);
+
+	// What the lookups across a program's files need to know of each
+	struct ProgramFacts {
+		bool declaresMain = false;
+		std::unordered_set<std::string> imports; // See qdcli::qdFileImports
+		std::unordered_set<std::string> globals; // The names of its `var`s
+	};
+
+	struct FileFacts {
+		std::filesystem::file_time_type modified;
+		std::uintmax_t size = 0;
+		ProgramFacts facts;
+	};
+
+	static ProgramFacts extractProgramFacts(const std::string& text);
+	// Of an open document or a file on disk, parsed only if it is new or has changed. Valid until the
+	// next message.
+	const ProgramFacts& programFactsOf(const std::string& uri);
+	// The paths of the files sharing a program with the document. Valid until the next message.
+	const std::vector<std::string>& programFilesOf(const std::string& uri);
+	// The first of those that declares a global variable of the name, or ""
+	std::string fileDeclaringGlobal(const std::string& uri, const std::string& name);
 	// Whether a file sharing a program with the document declares a global variable of the name
 	bool isGlobalInOtherFile(const std::string& uri, const std::string& name);
 	// Location of the `var` that declares the name in such a file, or null
@@ -386,6 +410,20 @@ private:
 	// Word indexes of open documents, built on demand and dropped whenever the
 	// document changes or closes
 	std::map<std::string, WordIndex> wordIndexes_;
+	// Program facts of open documents by URI, dropped whenever the document changes or closes
+	std::map<std::string, ProgramFacts> documentFacts_;
+	// Program facts of files that aren't open, by path
+	std::map<std::string, FileFacts> fileFacts_;
+
+	// What the message being handled has looked up already, so that it lists a directory and checks
+	// a file for changes only once
+	struct ProgramLookups {
+		std::map<std::string, std::vector<qdcli::QdFile>> directories; // By path
+		std::map<std::string, std::vector<std::string>> programFiles;  // By URI
+		std::map<std::string, const ProgramFacts*> facts;			   // By URI
+	};
+
+	ProgramLookups lookups_;
 	bool currentIdIsString_ = false;
 	bool responded_ = false;
 	bool shutdownRequested_ = false;

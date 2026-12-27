@@ -267,6 +267,98 @@ class LSPFeatureTester:
         if response:
             self.assert_test("result" in response, "Response has result field")
 
+    def test_globals_of_other_files(self):
+        """Whether a `->` stores to a neighbouring file's global follows every change to that file"""
+        print("\n=== Testing Globals of Other Files ===")
+
+        import os
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(os.path.realpath(tmpdir))
+            proc = subprocess.Popen([self.lsp_path], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+
+            def send(method, params, request_id=None):
+                message = {"jsonrpc": "2.0", "method": method, "params": params}
+                if request_id is not None:
+                    message["id"] = request_id
+                body = json.dumps(message).encode()
+                proc.stdin.write(b"Content-Length: %d\r\n\r\n" % len(body) + body)
+                proc.stdin.flush()
+                while request_id is not None:
+                    length = 0
+                    while True:
+                        line = proc.stdout.readline()
+                        if not line:
+                            raise RuntimeError("server closed its output")
+                        if line == b"\r\n":
+                            break
+                        if line.lower().startswith(b"content-length:"):
+                            length = int(line.split(b":")[1])
+                    response = json.loads(proc.stdout.read(length))
+                    if response.get("id") == request_id:
+                        return response["result"]
+                return None
+
+            next_id = iter(range(2, 1000))
+            main = root / "main.qd"
+            lib = root / "lib.qd"
+
+            def at_foo(method, **more):
+                return send("textDocument/" + method, {"textDocument": {"uri": main.as_uri()},
+                                                       "position": {"line": 0, "character": 18}, **more}, next(next_id))
+
+            def is_global():
+                """A global's uses in both functions of main.qd are highlighted, a local's in one"""
+                return len(at_foo("documentHighlight")) == 3
+
+            try:
+                text = "fn main() { 2 -> foo foo drop }\nfn f() { 3 -> foo }\n"
+                main.write_text(text)
+                lib.write_text("var foo = 1\n")
+                send("initialize", {"capabilities": {}, "rootUri": root.as_uri()}, 1)
+                send("textDocument/didOpen", {"textDocument": {"uri": main.as_uri(), "languageId": "quadrate",
+                                                               "version": 1, "text": text}})
+                self.assert_test(is_global() and is_global(), "A neighbouring file's global is found, also again")
+                found = at_foo("definition")
+                self.assert_test(found and found["uri"] == lib.as_uri() and
+                                 found["range"]["start"] == {"line": 0, "character": 4},
+                                 "Definition goes to the `var` in the other file")
+
+                # Same size and time: read again only once the notification tells
+                stat = lib.stat()
+                lib.write_text("var bar = 1\n")
+                os.utime(lib, ns=(stat.st_atime_ns, stat.st_mtime_ns))
+                self.assert_test(is_global(), "An unchanged file is not read again")
+                send("workspace/didChangeWatchedFiles", {"changes": [{"uri": lib.as_uri(), "type": 2}]})
+                self.assert_test(not is_global(), "didChangeWatchedFiles drops what is kept of a file")
+
+                lib.write_text("\nvar foo = 10\n")
+                self.assert_test(is_global(), "A file changed on disk is read again")
+
+                doc = {"uri": lib.as_uri(), "languageId": "quadrate", "version": 1}
+                send("textDocument/didOpen", {"textDocument": {**doc, "text": "var baz = 1\n"}})
+                self.assert_test(not is_global(), "An open document replaces the file")
+                send("textDocument/didChange", {"textDocument": {"uri": lib.as_uri(), "version": 2},
+                                                "contentChanges": [{"text": "var foo = 1\n"}]})
+                self.assert_test(is_global(), "A document change is seen")
+                send("textDocument/didChange", {"textDocument": {"uri": lib.as_uri(), "version": 3},
+                                                "contentChanges": [{"text": "var foo = 1\nfn main() { }\n"}]})
+                self.assert_test(not is_global(), "A file that became a program of its own is left out")
+                send("textDocument/didClose", {"textDocument": {"uri": lib.as_uri()}})
+                self.assert_test(is_global(), "A closed document falls back to the file")
+
+                lib.unlink()
+                self.assert_test(not is_global(), "A deleted file is dropped")
+                (root / "new.qd").write_text("var foo = 1\n")
+                self.assert_test(is_global(), "A new file is found")
+                changes = at_foo("rename", newName="zz")["changes"]
+                self.assert_test({uri: len(edits) for uri, edits in changes.items()} ==
+                                 {main.as_uri(): 3, (root / "new.qd").as_uri(): 1}, "Rename edits both files")
+            finally:
+                proc.kill()
+                proc.communicate()
+
     # ============================================================================
     # Signature help tests
     # ============================================================================
@@ -878,6 +970,7 @@ class LSPFeatureTester:
 
         # Document highlight tests
         self.test_document_highlight_basic()
+        self.test_globals_of_other_files()
 
         # Signature help tests
         self.test_signature_help_basic()

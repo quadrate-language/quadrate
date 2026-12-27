@@ -606,31 +606,101 @@ static Qd::IAstNode* findGlobalVar(Qd::IAstNode* root, const std::string& name) 
 	return found == children.end() ? nullptr : *found;
 }
 
-json_t* QuadrateLSP::findGlobalInOtherFile(const std::string& uri, const std::string& name) {
+QuadrateLSP::ProgramFacts QuadrateLSP::extractProgramFacts(const std::string& text) {
+	ProgramFacts facts;
+	facts.declaresMain = Qd::declaresMain(text.c_str());
+	SourceAst ast;
+	Qd::IAstNode* root = ast.generate(text.c_str(), false, nullptr);
+	if (!root) {
+		return facts;
+	}
+	facts.imports = qdcli::qdFileImports(root);
+	for (Qd::IAstNode* child : root->children()) {
+		if (child && child->type() == Qd::IAstNode::Type::GLOBAL_VAR_DECLARATION) {
+			facts.globals.insert(static_cast<Qd::AstNodeGlobalVar*>(child)->name());
+		}
+	}
+	return facts;
+}
+
+const QuadrateLSP::ProgramFacts& QuadrateLSP::programFactsOf(const std::string& uri) {
+	const ProgramFacts*& found = lookups_.facts[uri];
+	if (found) {
+		return *found;
+	}
+	const auto document = documents_.find(uri);
+	if (document != documents_.end()) {
+		auto known = documentFacts_.find(uri);
+		if (known == documentFacts_.end()) {
+			known = documentFacts_.emplace(uri, extractProgramFacts(document->second)).first;
+		}
+		found = &known->second;
+		return *found;
+	}
+
+	const std::string path = lspUriToPath(uri);
+	try {
+		// Read before the text, so a write in between is picked up by the next request
+		const auto modified = std::filesystem::last_write_time(path);
+		const auto size = std::filesystem::file_size(path);
+		auto known = fileFacts_.find(path);
+		if (known == fileFacts_.end() || known->second.modified != modified || known->second.size != size) {
+			FileFacts file{modified, size, extractProgramFacts(qdcli::readFile(path))};
+			known = fileFacts_.insert_or_assign(path, std::move(file)).first;
+		}
+		found = &known->second.facts;
+	} catch (const std::exception&) {
+		// Unreadable or not a regular file
+		static const ProgramFacts none;
+		fileFacts_.erase(path);
+		found = &none;
+	}
+	return *found;
+}
+
+const std::vector<std::string>& QuadrateLSP::programFilesOf(const std::string& uri) {
+	const auto [entry, added] = lookups_.programFiles.try_emplace(uri);
 	const std::string filePath = lspUriToPath(uri);
-	if (filePath.empty()) {
-		return json_null();
+	if (!added || filePath.empty()) {
+		return entry->second;
 	}
-	for (const std::string& path : qdcli::getProgramQdFiles(filePath, getDocumentText(uri))) {
-		const std::string otherUri = lspPathToUri(path);
-		const std::string text = getDocumentText(otherUri);
-		if (text.find(name) == std::string::npos) { // Spares parsing most files
-			continue;
-		}
-		SourceAst ast;
-		Qd::IAstNode* root = ast.generate(text.c_str(), false, nullptr);
-		if (Qd::IAstNode* var = root ? findGlobalVar(root, name) : nullptr) {
-			return makeNameLocation(otherUri, text, var, name);
-		}
+	const std::string directory = std::filesystem::path(filePath).parent_path().string();
+	const auto [listing, unlisted] = lookups_.directories.try_emplace(directory);
+	if (unlisted) {
+		listing->second = qdcli::listQdFiles(directory);
 	}
-	return json_null();
+	// An editor may spell the document's URI in its own way
+	auto factsOf = [&](const std::string& path) -> const ProgramFacts& {
+		return programFactsOf(path == filePath ? uri : lspPathToUri(path));
+	};
+	entry->second = qdcli::getProgramQdFiles(
+			filePath, listing->second, [&](const std::string& path) { return factsOf(path).declaresMain; },
+			[&](const std::string& path) { return factsOf(path).imports; });
+	return entry->second;
+}
+
+std::string QuadrateLSP::fileDeclaringGlobal(const std::string& uri, const std::string& name) {
+	const std::vector<std::string>& paths = programFilesOf(uri);
+	const auto found = std::find_if(paths.begin(), paths.end(),
+			[&](const std::string& path) { return programFactsOf(lspPathToUri(path)).globals.count(name) > 0; });
+	return found == paths.end() ? "" : *found;
 }
 
 bool QuadrateLSP::isGlobalInOtherFile(const std::string& uri, const std::string& name) {
-	json_t* location = findGlobalInOtherFile(uri, name);
-	const bool found = !json_is_null(location);
-	json_decref(location);
-	return found;
+	return !fileDeclaringGlobal(uri, name).empty();
+}
+
+json_t* QuadrateLSP::findGlobalInOtherFile(const std::string& uri, const std::string& name) {
+	const std::string path = fileDeclaringGlobal(uri, name);
+	if (path.empty()) {
+		return json_null();
+	}
+	const std::string otherUri = lspPathToUri(path);
+	const std::string text = getDocumentText(otherUri);
+	SourceAst ast;
+	Qd::IAstNode* root = ast.generate(text.c_str(), false, nullptr);
+	Qd::IAstNode* var = root ? findGlobalVar(root, name) : nullptr;
+	return var ? makeNameLocation(otherUri, text, var, name) : json_null();
 }
 
 json_t* QuadrateLSP::findGlobalDefinition(const std::string& uri, const std::string& text, Qd::IAstNode* root,
@@ -859,7 +929,7 @@ namespace {
 
 		const std::string& mName;
 		const std::function<bool()>& mIsGlobalElsewhere;
-		std::optional<bool> mIsGlobalVar; // Empty until asked for, as the other files are slow to read
+		std::optional<bool> mIsGlobalVar; // Empty until asked for, as the other files may have to be read
 		std::vector<std::vector<Qd::IAstNode*>> mGroups{1};
 	};
 }
@@ -1979,7 +2049,7 @@ void QuadrateLSP::handleRename(
 	addEdits(uri, occurrences);
 
 	// An edited file takes along the files it shares a program with, such as every program beside a helper file
-	std::vector<std::pair<std::string, std::string>> pending; // Path and text
+	std::vector<std::string> pending; // URIs
 	std::set<std::string> visited;
 	auto visit = [&](const std::string& path) { // By real path, as an editor may spell a URI in its own way
 		std::error_code ec;
@@ -1988,12 +2058,12 @@ void QuadrateLSP::handleRename(
 	const std::string filePath = lspUriToPath(uri);
 	if (!isLocal && !filePath.empty()) {
 		visit(filePath);
-		pending.emplace_back(filePath, documentText);
+		pending.push_back(uri);
 	}
 	while (!pending.empty()) {
-		const auto [editedPath, editedText] = pending.back();
+		const std::string editedUri = pending.back();
 		pending.pop_back();
-		for (const auto& path : qdcli::getProgramQdFiles(editedPath, editedText)) {
+		for (const auto& path : programFilesOf(editedUri)) {
 			if (!visit(path)) {
 				continue;
 			}
@@ -2013,7 +2083,7 @@ void QuadrateLSP::handleRename(
 			const std::vector<NameOccurrence> found = nameOccurrences(text, groups[0], word, false);
 			if (!found.empty()) {
 				addEdits(otherUri, found);
-				pending.emplace_back(path, text);
+				pending.push_back(otherUri);
 			}
 		}
 	}

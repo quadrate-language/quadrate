@@ -174,9 +174,8 @@ namespace qdcli {
 		return true;
 	}
 
-	static std::unordered_set<std::string> qdImportsIn(const std::string& source, const std::string& filePath) {
+	std::unordered_set<std::string> qdFileImports(Qd::IAstNode* root) {
 		std::unordered_set<std::string> names;
-		Qd::Ast ast;
 		std::function<void(Qd::IAstNode*)> collect = [&](Qd::IAstNode* node) {
 			if (!node) {
 				return;
@@ -191,18 +190,8 @@ namespace qdcli {
 				collect(node->child(i));
 			}
 		};
-		collect(ast.generate(source.c_str(), false, filePath.c_str()));
+		collect(root);
 		return names;
-	}
-
-	std::unordered_set<std::string> qdFileImports(const std::string& filePath) {
-		const auto content = tryReadFile(filePath);
-		return content ? qdImportsIn(*content, filePath) : std::unordered_set<std::string>();
-	}
-
-	static bool hasMainFunction(const std::string& file) {
-		const auto content = tryReadFile(file);
-		return content && Qd::declaresMain(content->c_str());
 	}
 
 	static bool isTestFile(const std::string& path) {
@@ -210,71 +199,59 @@ namespace qdcli {
 		return name.size() > 8 && name.ends_with("_test.qd");
 	}
 
+	static std::string directoryOf(const std::string& filePath) {
+		const std::string dir = std::filesystem::path(filePath).parent_path().string();
+		return dir.empty() ? "." : dir;
+	}
+
+	std::vector<QdFile> listQdFiles(const std::string& directory) {
+		std::vector<QdFile> files;
+		try {
+			for (const auto& entry : std::filesystem::directory_iterator(directory)) {
+				if (entry.is_regular_file() && entry.path().filename().string().ends_with(".qd")) {
+					files.push_back({entry.path().string(), std::filesystem::canonical(entry.path()).string()});
+				}
+			}
+		} catch (...) {
+			// Ignore filesystem errors
+		}
+		return files;
+	}
+
 	// The files beside filePath that share a program with it: those merged into its own, and with
-	// `dependents` also those it is merged into. With `text`, filePath need not exist.
-	static std::vector<std::string> neighbouringQdFiles(
-			const std::string& filePath, SiblingPaths paths, bool dependents, const std::optional<std::string>& text) {
+	// `dependents` also those it is merged into. The functions are given filePath or a QdFile's path.
+	static std::vector<std::string> neighbouringQdFiles(const std::string& filePath,
+			const std::vector<QdFile>& directoryFiles, SiblingPaths paths, bool dependents,
+			const std::function<bool(const std::string&)>& declaresMain,
+			const std::function<std::unordered_set<std::string>(const std::string&)>& importsOf) {
 		std::vector<std::string> siblings;
 		if (filePath.empty()) { // Not a file, such as an editor's untitled document
 			return siblings;
 		}
 
 		try {
-			std::filesystem::path path(filePath);
-			std::filesystem::path dir = path.parent_path();
-			if (dir.empty()) {
-				dir = ".";
-			}
-
 			// Get canonical path of the input file for comparison
 			const std::string canonicalInput =
-					std::filesystem::weakly_canonical(std::filesystem::absolute(path)).string();
-
-			auto inputHasMain = [&] {
-				return text ? Qd::declaresMain(text->c_str()) : hasMainFunction(canonicalInput);
-			};
+					std::filesystem::weakly_canonical(std::filesystem::absolute(filePath)).string();
 
 			// A program or a test file is merged into nothing
-			const bool includeUnmerged = dependents && !isTestFile(filePath) && !inputHasMain();
+			const bool includeUnmerged = dependents && !isTestFile(filePath) && !declaresMain(filePath);
 
-			// Collect all .qd files in the directory except the input file
-			for (const auto& entry : std::filesystem::directory_iterator(dir)) {
-				if (!entry.is_regular_file()) {
+			for (const QdFile& file : directoryFiles) {
+				if (file.canonicalPath == canonicalInput) {
 					continue;
 				}
-
-				std::string filename = entry.path().filename().string();
-
-				// Must end in .qd
-				if (filename.size() < 3 || filename.substr(filename.size() - 3) != ".qd") {
+				// Test files, and files with their own main(), are standalone programs, not helper modules
+				if (!includeUnmerged && (isTestFile(file.path) || declaresMain(file.path))) {
 					continue;
 				}
-
-				// Exclude test files
-				if (!includeUnmerged && isTestFile(filename)) {
-					continue;
-				}
-
-				// Exclude the input file itself
-				std::string canonicalEntry = std::filesystem::canonical(entry.path()).string();
-				if (canonicalEntry == canonicalInput) {
-					continue;
-				}
-
-				// Exclude files that have their own main() function
-				// These are standalone programs, not helper modules
-				if (!includeUnmerged && hasMainFunction(canonicalEntry)) {
-					continue;
-				}
-
-				siblings.push_back(paths == SiblingPaths::AS_WRITTEN ? entry.path().string() : canonicalEntry);
+				siblings.push_back(paths == SiblingPaths::AS_WRITTEN ? file.path : file.canonicalPath);
 			}
 
 			// A file the program `use`s, or that `use`s it, comes in through that `use`, as in a
 			// module's own directory
-			siblings = Qd::moduleSiblings(canonicalInput, siblings, [&](const std::string& file) {
-				return text && file == canonicalInput ? qdImportsIn(*text, file) : qdFileImports(file);
-			});
+			siblings = Qd::moduleSiblings(canonicalInput, siblings,
+					[&](const std::string& file) { return importsOf(file == canonicalInput ? filePath : file); });
 			std::sort(siblings.begin(), siblings.end());
 		} catch (...) {
 			// Ignore filesystem errors
@@ -285,11 +262,27 @@ namespace qdcli {
 
 	std::vector<std::string> getSiblingQdFiles(
 			const std::string& filePath, SiblingPaths paths, const std::optional<std::string>& text) {
-		return neighbouringQdFiles(filePath, paths, false, text);
+		if (filePath.empty()) {
+			return {};
+		}
+		auto contentOf = [&](const std::string& file) { return text && file == filePath ? text : tryReadFile(file); };
+		auto declaresMain = [&](const std::string& file) {
+			const auto content = contentOf(file);
+			return content && Qd::declaresMain(content->c_str());
+		};
+		auto importsOf = [&](const std::string& file) {
+			const auto content = contentOf(file);
+			Qd::Ast ast;
+			return content ? qdFileImports(ast.generate(content->c_str(), false, file.c_str()))
+						   : std::unordered_set<std::string>();
+		};
+		return neighbouringQdFiles(filePath, listQdFiles(directoryOf(filePath)), paths, false, declaresMain, importsOf);
 	}
 
-	std::vector<std::string> getProgramQdFiles(const std::string& filePath, const std::optional<std::string>& text) {
-		return neighbouringQdFiles(filePath, SiblingPaths::AS_WRITTEN, true, text);
+	std::vector<std::string> getProgramQdFiles(const std::string& filePath, const std::vector<QdFile>& directoryFiles,
+			const std::function<bool(const std::string&)>& declaresMain,
+			const std::function<std::unordered_set<std::string>(const std::string&)>& importsOf) {
+		return neighbouringQdFiles(filePath, directoryFiles, SiblingPaths::AS_WRITTEN, true, declaresMain, importsOf);
 	}
 
 	// An existing path without its `.` and `..`, keeping the symlinks it is written through. Where
