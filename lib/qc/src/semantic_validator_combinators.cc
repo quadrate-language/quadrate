@@ -266,7 +266,12 @@ namespace Qd {
 				if (isOpen(before[j]) || isOpen(typeStack[j])) {
 					continue;
 				}
-				if (before[j] == typeStack[j] && !pointeesDisagree(beforeStructs[j], structTypeStack[j])) {
+				if (before[j] == typeStack[j] && !pointeesDisagree(beforeStructs[j], structTypeStack[j]) &&
+						!pointeeWider(structTypeStack[j], beforeStructs[j])) {
+					// It may have run no time at all
+					if (pointeeWider(beforeStructs[j], structTypeStack[j])) {
+						structTypeStack[j] = beforeStructs[j];
+					}
 					continue;
 				}
 				reportError(instr, (mustLeave + "turns a " + typeNameOf(before[j], beforeStructs[j]) + " into a " +
@@ -484,7 +489,8 @@ namespace Qd {
 			std::string resultStruct;
 			runAlone(quotations[0], {accType, elemType}, {accStruct, elemStruct}, result, resultStruct);
 			if (!isOpen(accType) && !isOpen(result) &&
-					(result != accType || pointeesDisagree(accStruct, resultStruct))) {
+					(result != accType || pointeesDisagree(accStruct, resultStruct) ||
+							pointeeWider(resultStruct, accStruct))) {
 				reportError(instr, (prefix + "the function value must leave the accumulator's type, " +
 										   typeNameOf(accType, accStruct) + ", but it leaves a " +
 										   typeNameOf(result, resultStruct))

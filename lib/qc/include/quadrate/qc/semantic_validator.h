@@ -555,6 +555,8 @@ namespace Qd {
 
 		// Two known pointer types, structs, arrays or function types, that do not fit each other
 		bool pointeesDisagree(const std::string& a, const std::string& b) const;
+		// Whether a `b` passes as an `a` but not the other way round: a `Box` and a `Box<i64>`
+		bool pointeeWider(const std::string& a, const std::string& b) const;
 
 		// A value two paths to the same point leave with different types
 		struct TypeDisagreement {
@@ -564,10 +566,11 @@ namespace Qd {
 		};
 
 		// Merges into a stack the one another path leaves at the same depth: what is known of a
-		// value afterwards holds on both paths. Returns the topmost value whose known types disagree.
+		// value afterwards holds on both paths. Returns the topmost value whose known types disagree;
+		// with `mustKeep`, one the other path leaves a wider type for (pointeeWider) is such a value.
 		std::optional<TypeDisagreement> mergeStacks(std::vector<StackValueType>& typeStack,
 				std::vector<std::string>& structTypeStack, const std::vector<StackValueType>& otherStack,
-				const std::vector<std::string>& otherStructStack) const;
+				const std::vector<std::string>& otherStructStack, bool mustKeep = false) const;
 		// The condition of an `if`, `while` or `until`, taken off the stack: an i64 where its type is known
 		void popCondition(const IAstNode* node, const std::string& word, std::vector<StackValueType>& typeStack,
 				std::vector<std::string>& structTypeStack);

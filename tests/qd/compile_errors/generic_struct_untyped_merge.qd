@@ -1,0 +1,84 @@
+// Where one way to a point leaves a `Box<i64>` and another a `Box` built without type arguments,
+// what follows has a `Box`; a local and a loop head that are a `Box<i64>` refuse one
+struct Box<T> { v:T }
+
+fn f(p:Box<i64> -- n:i64) { <<v }
+fn list(p:[]Box<i64> -- ) { drop }
+
+fn in_then(c:i64 -- ) {
+	if { Box { v = "s" } } else { Box<i64> { v = 1 } } f drop
+}
+fn in_else(c:i64 -- ) {
+	if { Box<i64> { v = 1 } } else { Box { v = "s" } } f drop
+}
+fn without_else(c:i64 -- ) {
+	-> c Box<i64> { v = 1 } c if { drop Box { v = "s" } } f drop
+}
+fn below(c:i64 -- ) {
+	if { Box<i64> { v = 1 } 7 } else { Box { v = "s" } 7 } drop f drop
+}
+fn arrays(c:i64 -- ) {
+	if { [Box<i64> { v = 1 }] } else { [Box { v = "s" }] } list
+}
+fn in_switch(c:i64 -- ) {
+	switch {
+		1 { Box<i64> { v = 1 } }
+		2 { Box { v = "s" } }
+		_ { Box<i64> { v = 2 } }
+	} f drop
+}
+fn no_arm(c:i64 -- ) {
+	-> c Box { v = "s" } c switch { 1 { drop Box<i64> { v = 1 } } } f drop
+}
+fn way_out(c:i64 -- ) {
+	-> c loop {
+		c if { Box<i64> { v = 1 } break }
+		Box { v = "s" } break
+	} f drop
+}
+fn no_iteration( -- ) {
+	Box { v = "s" } 0 0 1 for i { drop Box<i64> { v = 1 } } f drop
+}
+fn next_iteration( -- ) {
+	Box<i64> { v = 1 } 0 2 1 for i { dup f drop drop Box { v = "s" } } drop
+}
+fn wider_store(c:i64 -- ) {
+	Box<i64> { v = 1 } -> a
+	if { Box { v = "s" } -> a }
+	a f drop
+}
+fn narrower_store(c:i64 -- ) {
+	Box { v = "s" } -> b
+	if { Box<i64> { v = 1 } -> b }
+	b f drop
+}
+fn closure_store( -- ) {
+	Box { v = 1 } -> d
+	fn ( -- ) { d drop Box { v = "s" } -> d } -> g
+	Box<i64> { v = 1 } -> d
+	g call
+	d f drop
+}
+fn combinators( -- ) {
+	Box<i64> { v = 1 } 2 fn { drop Box { v = "s" } } times drop
+	Box<i64> { v = 1 } 1 fn { drop Box { v = "s" } } when drop
+	Box { v = "s" } 0 fn { drop Box<i64> { v = 1 } } times f drop
+	[1] Box<i64> { v = 1 } fn { drop2 Box { v = "s" } } fold drop
+}
+
+fn main() {
+	1 in_then
+	1 in_else
+	1 without_else
+	1 below
+	1 arrays
+	1 in_switch
+	1 no_arm
+	1 way_out
+	no_iteration
+	next_iteration
+	1 wider_store
+	1 narrower_store
+	closure_store
+	combinators
+}

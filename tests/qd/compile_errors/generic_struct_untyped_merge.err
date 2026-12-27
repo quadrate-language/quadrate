@@ -1,0 +1,17 @@
+9:53: error: Type error in function 'f': Parameter 1 expects type 'Box<i64>' but got 'Box'
+12:53: error: Type error in function 'f': Parameter 1 expects type 'Box<i64>' but got 'Box'
+15:56: error: Type error in function 'f': Parameter 1 expects type 'Box<i64>' but got 'Box'
+18:62: error: Type error in function 'f': Parameter 1 expects type 'Box<i64>' but got 'Box'
+21:57: error: Type error in function 'list': Parameter 1 expects type '[]Box<i64>' but got '[]Box'
+28:4: error: Type error in function 'f': Parameter 1 expects type 'Box<i64>' but got 'Box'
+31:66: error: Type error in function 'f': Parameter 1 expects type 'Box<i64>' but got 'Box'
+37:4: error: Type error in function 'f': Parameter 1 expects type 'Box<i64>' but got 'Box'
+40:58: error: Type error in function 'f': Parameter 1 expects type 'Box<i64>' but got 'Box'
+43:33: error: for body leaves Box where it found Box<i64>, on top of the stack; a loop body must leave the stack as it found it, since the next iteration starts where the last one ended
+47:23: error: Type error in '-> a': the local is Box<i64> outside this block, but the value is Box
+53:4: error: Type error in function 'f': Parameter 1 expects type 'Box<i64>' but got 'Box'
+60:4: error: Type error in function 'f': Parameter 1 expects type 'Box<i64>' but got 'Box'
+63:51: error: Type error in 'times': the function value must leave the stack as it found it, since it runs again on what it leaves, but it turns a Box<i64> into a Box
+64:51: error: Type error in 'when': the function value must leave the stack as it found it, since it may not run, but it turns a Box<i64> into a Box
+65:57: error: Type error in function 'f': Parameter 1 expects type 'Box<i64>' but got 'Box'
+66:54: error: Type error in 'fold': the function value must leave the accumulator's type, Box<i64>, but it leaves a Box

@@ -1411,9 +1411,14 @@ namespace Qd {
 		return !a.empty() && !b.empty() && !fieldTypesCompatible(a, b) && !fieldTypesCompatible(b, a);
 	}
 
+	bool SemanticValidator::pointeeWider(const std::string& a, const std::string& b) const {
+		return !a.empty() && !b.empty() && fieldTypesCompatible(a, b) && !fieldTypesCompatible(b, a);
+	}
+
 	std::optional<SemanticValidator::TypeDisagreement> SemanticValidator::mergeStacks(
 			std::vector<StackValueType>& typeStack, std::vector<std::string>& structTypeStack,
-			const std::vector<StackValueType>& otherStack, const std::vector<std::string>& otherStructStack) const {
+			const std::vector<StackValueType>& otherStack, const std::vector<std::string>& otherStructStack,
+			bool mustKeep) const {
 		auto named = [](StackValueType type, const std::string& structType) -> std::string {
 			return qdTypeName(type, "_", structType.empty() || structType == "_" ? "ptr" : structType.c_str());
 		};
@@ -1440,7 +1445,8 @@ namespace Qd {
 				structType.clear();
 				continue;
 			}
-			if (type != otherType || pointeesDisagree(structType, otherStruct)) {
+			const bool otherWider = type == otherType && pointeeWider(otherStruct, structType);
+			if (type != otherType || pointeesDisagree(structType, otherStruct) || (mustKeep && otherWider)) {
 				if (!found) {
 					found = TypeDisagreement{named(type, structType), named(otherType, otherStruct),
 							below == 0 ? "on top of the stack" : std::to_string(below) + " below the top of the stack"};
@@ -1449,8 +1455,9 @@ namespace Qd {
 				structType.clear();
 				continue;
 			}
-			// `null` and an empty `[]` take the type of what the other path leaves
-			if (structType.empty() || structType == "_" || isPartialArrayOf(structType, otherStruct)) {
+			// `null` and an empty `[]` take the type of what the other path leaves, and a `Box<i64>`
+			// that is a `Box` on the other path is only known to be a `Box`
+			if (structType.empty() || structType == "_" || isPartialArrayOf(structType, otherStruct) || otherWider) {
 				structType = otherStruct;
 			}
 		}
@@ -1518,11 +1525,13 @@ namespace Qd {
 				mergeStacks(typeStack, structTypeStack, stack, structs);
 			}
 		};
-		// What a way back to the head, or out of a `for`, leaves against what the loop started on
-		auto differsFromHead = [&](const std::vector<StackValueType>& stack, const std::vector<std::string>& structs) {
+		// What a way back to the head, or out of a `for`, leaves against what the loop started on.
+		// The body was checked on what the head has, so a way back has to keep that.
+		auto differsFromHead = [&](const std::vector<StackValueType>& stack, const std::vector<std::string>& structs,
+									   bool goesBack) {
 			std::vector<StackValueType> head = headStack;
 			std::vector<std::string> headStructs = headStructStack;
-			return mergeStacks(head, headStructs, stack, structs);
+			return mergeStacks(head, headStructs, stack, structs, goesBack);
 		};
 
 		auto describe = [](size_t depth, size_t against) {
@@ -1542,7 +1551,7 @@ namespace Qd {
 							  "to a named local instead)";
 			reportErrorConditional(body, msg.c_str(), true);
 		} else if (!diverges(body)) {
-			if (const auto differs = differsFromHead(bodyEndStack, bodyEndStructStack)) {
+			if (const auto differs = differsFromHead(bodyEndStack, bodyEndStructStack, true)) {
 				const std::string msg = std::string(loopKeyword) + " body leaves " + differs->theirs +
 										" where it found " + differs->mine + ", " + differs->where +
 										"; a loop body must leave the stack as it found it, since the next "
@@ -1575,7 +1584,7 @@ namespace Qd {
 									  " head; 'continue' jumps back to the head, so it has to leave the stack "
 									  "the way an iteration starts";
 					reportErrorConditional(jump.node, msg.c_str(), true);
-				} else if (const auto differs = differsFromHead(jump.typeStack, jump.structTypeStack)) {
+				} else if (const auto differs = differsFromHead(jump.typeStack, jump.structTypeStack, true)) {
 					const std::string msg = "'continue' leaves " + differs->theirs + " where the " + loopKeyword +
 											" head has " + differs->mine + ", " + differs->where +
 											"; 'continue' jumps back to the head, so it has to leave the stack "
@@ -1596,7 +1605,7 @@ namespace Qd {
 									  "read a value whose presence depends on which way it left";
 					reportErrorConditional(jump.node, msg.c_str(), true);
 				} else {
-					if (const auto differs = differsFromHead(jump.typeStack, jump.structTypeStack)) {
+					if (const auto differs = differsFromHead(jump.typeStack, jump.structTypeStack, false)) {
 						const std::string msg = "'" + exitWord(jump.node) + "' leaves " + differs->theirs +
 												" where the " + loopKeyword + " head has " + differs->mine + ", " +
 												differs->where + "; a '" + loopKeyword +
@@ -3473,7 +3482,9 @@ namespace Qd {
 		const std::string valueStruct = structTypeStack.empty() ? "" : structTypeStack.back();
 		const auto heldIt = mLocalVariableStructTypes.find(name);
 		const std::string heldStruct = heldIt != mLocalVariableStructTypes.end() ? heldIt->second : "";
-		if (held == type && (type != StackValueType::PTR || !pointeesDisagree(heldStruct, valueStruct))) {
+		// A `Box` is no `Box<i64>`, which is what the code that reads the local elsewhere takes it for
+		if (held == type && (type != StackValueType::PTR || (!pointeesDisagree(heldStruct, valueStruct) &&
+																	!pointeeWider(valueStruct, heldStruct)))) {
 			return true;
 		}
 		auto named = [](StackValueType valueType, const std::string& structType) {
@@ -3622,8 +3633,14 @@ namespace Qd {
 				// `null` and an empty `[]` stored in a block leave the type the local has outside it
 				auto heldType = mLocalVariableStructTypes.find(varName);
 				const bool untyped = structType.empty() || structType == "_";
-				if (!mOuterLocals.count(varName) || heldType == mLocalVariableStructTypes.end() ||
-						!(untyped || isPartialArrayOf(structType, heldType->second))) {
+				const bool outer = mOuterLocals.count(varName) > 0;
+				const bool hasHeld = heldType != mLocalVariableStructTypes.end();
+				const bool keepsOuter = outer && hasHeld && (untyped || isPartialArrayOf(structType, heldType->second));
+				// Nor does a `Box<i64>` make one of a `Box` local: the block may not run, and a closure
+				// or a `defer` may store another `Box`
+				const bool keepsWider = (outer || mSharedLocals.count(varName)) && hasHeld &&
+										pointeeWider(heldType->second, structType);
+				if (!keepsOuter && !keepsWider) {
 					mLocalVariableStructTypes[varName] = structType;
 				}
 				static bool debug = std::getenv("QUADC_DEBUG_MERGE") != nullptr;

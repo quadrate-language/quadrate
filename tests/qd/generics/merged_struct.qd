@@ -1,0 +1,32 @@
+// A `Box` and a `Box<i64>` may meet where nothing goes on to need the `Box<i64>`
+struct Box<T> { v:T }
+
+fn f(p:Box<i64> -- n:i64) { <<v }
+fn show(p:Box -- ) { <<v print nl }
+
+fn choose(c:i64 -- ) {
+	if { Box<i64> { v = 1 } } else { Box { v = "s" } } show
+}
+
+fn store(c:i64 -- ) {
+	Box { v = "t" } -> b
+	if { Box<i64> { v = 2 } -> b }
+	b show
+}
+
+fn main() {
+	1 choose
+	0 choose
+	1 store
+	0 store
+	1 if { Box<i64> { v = 3 } } else { Box<i64> { v = 4 } } f print nl
+	Box<i64> { v = 5 } -> a
+	1 if { Box<i64> { v = 6 } -> a }
+	a f print nl
+	// Outside a block, a local takes the type of what is stored
+	Box { v = "u" } -> c
+	Box<i64> { v = 7 } -> c
+	c f print nl
+	0 if { null } else { Box<i64> { v = 8 } } f print nl
+	Box { v = "w" } 0 2 1 for i { drop Box<i64> { v = i } } show
+}

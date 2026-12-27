@@ -927,6 +927,9 @@ pointer being compared as an argument is (§3.5), and MUST NOT be widened. Anyth
 with a type mismatch naming the local, so code that reads the local MAY rely on its type. A local first bound inside a block belongs to it, so each arm MAY bind the same
 new name to a type of its own, and so does the local that `->` makes of a `for` iterator's name.
 
+Under the same rules a local that holds a `Box<i64>` MUST refuse a `Box` built without type arguments
+(§8.2), and one that holds a `Box` takes a `Box<i64>` but is still a `Box`.
+
 ---
 
 ## 5. Syntax and Grammar
@@ -1281,6 +1284,9 @@ fn main() {
 - Two structs, two arrays or two function values differ when their types do.
 - `null` agrees with any struct, array or function value, and an array whose element type is not
   known with any array.
+- A generic struct built without type arguments (§8.2) agrees with one that has them, and after the
+  `if` the value is one without: a `Box` from one arm and a `Box<i64>` from the other leave a `Box`.
+  Where a loop goes back to its head, a `Box` MUST be refused if the head has a `Box<i64>`.
 - A value whose type is not known, or is a type parameter's or `any`, agrees with every type. After
   the `if` its type is not known, whichever arm it came from.
 
