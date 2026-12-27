@@ -230,6 +230,8 @@ Iterates from start to end with a step, binding the iterator variable.
 }
 ```
 
+The iterator cannot be a reserved word such as `if` or `true`. Write `_` for one the body does not need.
+
 ### loop
 
 Repeats a block indefinitely until break is called.
@@ -424,7 +426,7 @@ Use `pub type` to export from a module, which other modules then name as `mod::N
 a struct constructs it too: with `type Q = Point`, `Q { x = 1 y = 2 }` and `1 2 Q` are Points.
 
 The type has to exist, and may be declared further down. A name already taken by another alias, a
-struct or a built-in type is an error, and so is an alias that leads back to itself. An enum is not
+struct, a built-in type or, in a program, a builtin such as `swap` is an error, and so is an alias that leads back to itself. An enum is not
 a type, so it has no alias.
 
 <!-- doccheck: skip signature shown with its body elided -->

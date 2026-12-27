@@ -1,0 +1,7 @@
+struct dup {
+	x: i64
+}
+
+type swap = i64
+
+const _ = 4

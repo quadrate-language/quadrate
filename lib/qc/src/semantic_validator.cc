@@ -758,7 +758,7 @@ namespace Qd {
 		// Merged declarations are used by their bare names, but never pass through collectDefinitions
 		for (const auto* child : root->children()) {
 			if (child) {
-				checkNotBuiltinName(child);
+				checkUsableName(child);
 			}
 		}
 

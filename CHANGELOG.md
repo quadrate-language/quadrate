@@ -203,6 +203,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A reserved word cannot be a `for` iterator.** `for if { }` compiled, and in `for true { true print }` and `for return { return }` the body ran the keyword and never saw the iterator. It is an error now, as `-> if` is. `for _`, and an iterator named like a builtin or a constant, work as before.
+- **A struct or type alias in a program cannot take a builtin's name, and nothing declared can be named `_`.** `struct dup { x:i64 }` compiled, and `3 dup` ran the builtin. A module's struct or alias may, since it is used qualified. `fn _()` and `const _ = 4` declared a name no word could read; `-> _` and `for _` stay.
 - **`null` works as a `switch` label.** It matches a null of any pointer kind, and is a duplicate of a `0` label. It used to pass validation and fail with "LLVM generation failed". Any other label code generation cannot resolve, such as a variable or a function, is now an error with a position.
 - **A `switch` on a pointer rejects a label it can never match.** On a `ptr`, struct, array or function value only `null` and an integer label of value 0 are accepted; `P { x = 1 } switch { 1 { ... } _ { ... } }` compiled and always took `_`.
 - **`clone` of a null struct stops with `Fatal error in clone: Null struct`** and a stack trace, as a null array does. It was a segmentation fault.

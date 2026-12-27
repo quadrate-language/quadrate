@@ -1,0 +1,5 @@
+// Test: the names of a merged file are held to the same rules
+use state.qd
+
+fn main() {
+}

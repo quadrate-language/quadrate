@@ -1,0 +1,17 @@
+// Test: a reserved word cannot be a `for` iterator, as it cannot be a local: the body would read the keyword
+fn main() {
+	0 3 1 for if {
+		1 print
+	}
+	0 2 1 for true {
+		true print nl
+	}
+	0 2 1 for i64 {
+		1 print
+	}
+	fn {
+		0 2 1 for return {
+			return print nl
+		}
+	} call
+}

@@ -82,31 +82,58 @@ namespace Qd {
 		return false;
 	}
 
-	// The bare name of such a function, constant or var would always run the builtin. A module's
-	// function or constant is used qualified, `mem::free`, so it may share a builtin's name. A
-	// module's var is read by its bare name, and a method is called by its own wherever it is.
-	bool SemanticValidator::checkNotBuiltinName(const IAstNode* node) {
+	// `_` is the default label of a `switch` and, as a word, an error, so a declaration by that name
+	// could not be used. `-> _` and `for _` stay: they say the value is not wanted.
+	bool SemanticValidator::checkNotPlaceholderName(
+			const IAstNode* node, const std::string& name, const std::string& usedAs) {
+		if (name != "_") {
+			return true;
+		}
+		reportError(node, ("'_' is the default label of a 'switch' and cannot be used as " + usedAs).c_str());
+		return false;
+	}
+
+	// The bare name of such a function, constant, struct or var would always run the builtin. A
+	// module's function, constant or struct is used qualified, `mem::free`, so it may share a
+	// builtin's name. A module's var is read by its bare name, and a method is called by its own
+	// wherever it is. A type alias is checkTypeAliases's.
+	bool SemanticValidator::checkUsableName(const IAstNode* node) {
+		if (node->type() == IAstNode::Type::ENUM_DECLARATION) {
+			return checkNotPlaceholderName(
+					node, static_cast<const AstNodeEnumDeclaration*>(node)->name(), "an enum name");
+		}
 		if (node->type() == IAstNode::Type::FUNCTION_DECLARATION) {
 			const auto* func = static_cast<const AstNodeFunctionDeclaration*>(node);
 			if (func->hasReceiver()) {
-				return checkMethodNotBuiltinName(func);
+				return checkNotPlaceholderName(func, func->name(), "a method name") && checkMethodNotBuiltinName(func);
 			}
 		}
-		if (mIsModuleFile && node->type() != IAstNode::Type::GLOBAL_VAR_DECLARATION) {
-			return true;
-		}
 		std::string name;
+		const char* usedAs = nullptr;
 		const char* why = nullptr;
 		if (node->type() == IAstNode::Type::FUNCTION_DECLARATION) {
 			name = static_cast<const AstNodeFunctionDeclaration*>(node)->name();
+			usedAs = "a function name";
 			why = "a function cannot take its name: a call to it would run the builtin";
 		} else if (node->type() == IAstNode::Type::CONSTANT_DECLARATION) {
 			name = static_cast<const AstNodeConstant*>(node)->name();
+			usedAs = "a constant name";
 			why = "a constant cannot take its name: a read of it would run the builtin";
 		} else if (node->type() == IAstNode::Type::GLOBAL_VAR_DECLARATION) {
 			name = static_cast<const AstNodeGlobalVar*>(node)->name();
+			usedAs = "a var name";
 			why = "a var cannot take its name: a read of it would run the builtin";
+		} else if (node->type() == IAstNode::Type::STRUCT_DECLARATION) {
+			name = static_cast<const AstNodeStructDeclaration*>(node)->name();
+			usedAs = "a struct name";
+			why = "a struct cannot take its name: constructing one would run the builtin";
 		} else {
+			return true;
+		}
+		if (!checkNotPlaceholderName(node, name, usedAs)) {
+			return false;
+		}
+		if (mIsModuleFile && node->type() != IAstNode::Type::GLOBAL_VAR_DECLARATION) {
 			return true;
 		}
 		if (!isBuiltInInstruction(name.c_str())) {
@@ -165,7 +192,7 @@ namespace Qd {
 		if (!checkDeclName(func, func->name(), "a function name")) {
 			return false;
 		}
-		if (!checkNotBuiltinName(func)) {
+		if (!checkUsableName(func)) {
 			return false;
 		}
 
@@ -275,7 +302,7 @@ namespace Qd {
 		if (!checkDeclName(constant, constant->name(), "a constant name")) {
 			return false;
 		}
-		if (!checkNotBuiltinName(constant)) {
+		if (!checkUsableName(constant)) {
 			return false;
 		}
 
@@ -359,7 +386,7 @@ namespace Qd {
 		if (!checkDeclName(varNode, varNode->name(), "a var name")) {
 			return false;
 		}
-		if (!checkNotBuiltinName(varNode)) {
+		if (!checkUsableName(varNode)) {
 			return false;
 		}
 		if (!noteGlobalVar(varNode)) {
@@ -400,6 +427,9 @@ namespace Qd {
 		if (!checkDeclName(enumDecl, enumDecl->name(), "an enum name")) {
 			return false;
 		}
+		if (!checkUsableName(enumDecl)) {
+			return false;
+		}
 
 		if (mDefinedEnums.find(enumDecl->name()) != mDefinedEnums.end()) {
 			std::string errorMsg = "Duplicate enum definition: '" + enumDecl->name() + "'";
@@ -421,6 +451,9 @@ namespace Qd {
 	// A struct declaration goes into the symbol table along with its field types
 	bool SemanticValidator::collectStructDefinition(AstNodeStructDeclaration* structDecl) {
 		if (!checkDeclName(structDecl, structDecl->name(), "a struct name")) {
+			return false;
+		}
+		if (!checkUsableName(structDecl)) {
 			return false;
 		}
 
@@ -656,6 +689,13 @@ namespace Qd {
 				}
 			}
 			return;
+		case IAstNode::Type::FOR_STATEMENT: {
+			const auto* loop = static_cast<const AstNodeForStatement*>(node);
+			AstNodeIdentifier position(loop->iteratorName());
+			position.setPosition(loop->iteratorLine(), loop->iteratorColumn());
+			checkDeclName(&position, loop->iteratorName(), "an iterator name");
+			break; // Its body is walked below
+		}
 		case IAstNode::Type::BREAK_STATEMENT:
 		case IAstNode::Type::CONTINUE_STATEMENT:
 		case IAstNode::Type::CONDITIONAL_BREAK:

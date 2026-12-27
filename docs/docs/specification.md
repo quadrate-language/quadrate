@@ -106,6 +106,9 @@ These identifiers are reserved and MUST evaluate to integer literals:
 **Note**: `Ok` and `Err` are a status and an error code, not `false` and `true` under other
 names: no error is 0. `null` pushes `0` with pointer type for use in nullable struct fields.
 
+`_` is the default label of a `switch` (§6.5), and a function, method, constant, `var`, struct, enum
+or type alias MUST NOT be named `_`. A local or a `for` iterator MAY be, for a value that is not wanted.
+
 #### 2.3.3 Identifiers
 
 ```
@@ -1101,7 +1104,7 @@ The following are errors:
 
 - **Unknown target**: the target, or a type within it (`[]T`, `fn(...)`, `Generic<T>`), names no type. Aliases and the types they name may be declared in any order.
 - **Circular alias**: an alias that is defined by way of itself, `type A = B` with `type B = []A`.
-- **Taken name**: an alias may not have the name of another alias or a struct of its namespace, nor of a built-in type, `bool` included.
+- **Taken name**: an alias may not have the name of another alias or a struct of its namespace, nor of a built-in type, `bool` included, nor, in a program, of a builtin (§7.7).
 
 An enum is not a type (its variants are `i64` constants), so an alias cannot name one, and `Alias::Variant` does not exist.
 
@@ -1334,6 +1337,9 @@ checked then, and be a fatal error if it is not a number.
 A `step` of 0, or 0.0, would never reach `end`. It MUST be a fatal error when the loop is entered,
 even if the range is empty, and an implementation MUST reject a literal 0 at compile time. Use
 `loop` (§6.3) to repeat without an end.
+
+The iterator's name MUST NOT be a reserved word, as for a local: `for if` and `for true` are errors.
+It MAY be `_`, or the name of a builtin or a constant, which it then hides in the body.
 
 The iterator is scoped to the body. There it MUST take precedence over a variable of the same name
 declared outside the loop, which the loop leaves unchanged.
@@ -1884,6 +1890,9 @@ names, nor any other builtin's: that name would run the builtin. This includes t
 into the program, by `use "file.qd"` or from its directory (§9.7). A module's function or constant
 MAY, since it is used qualified. For methods, see §7.4.
 A global `var` MUST NOT take a builtin's name even in a module, where it is read by its bare name.
+A struct or type alias is held to the rule for functions, since its name is the word that constructs
+it: a program's MUST NOT take a builtin's name, and a module's MAY, though the bare name is the
+builtin inside the module too. An alias is refused whatever type it names.
 
 ---
 

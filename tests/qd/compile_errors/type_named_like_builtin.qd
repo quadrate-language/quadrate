@@ -1,0 +1,10 @@
+// Test: a struct or type alias cannot take a builtin's name, since constructing one runs the builtin
+struct dup {
+	x: i64
+}
+
+type swap = i64
+
+fn main() {
+	3 dup print print nl
+}

@@ -1,0 +1,3 @@
+'dup' is a builtin, and a struct cannot take its name: constructing one would run the builtin
+'swap' is a builtin, and a type alias cannot take its name: as a word it would run the builtin
+'_' is the default label of a 'switch' and cannot be used as a constant name

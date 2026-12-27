@@ -1,0 +1,7 @@
+'_' is the default label of a 'switch' and cannot be used as a function name
+'_' is the default label of a 'switch' and cannot be used as a method name
+'_' is the default label of a 'switch' and cannot be used as a constant name
+'_' is the default label of a 'switch' and cannot be used as a var name
+'_' is the default label of a 'switch' and cannot be used as a struct name
+'_' is the default label of a 'switch' and cannot be used as an enum name
+'_' is the default label of a 'switch' and cannot be used as a type alias

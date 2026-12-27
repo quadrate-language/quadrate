@@ -408,6 +408,15 @@ namespace Qd {
 			position.setPosition(alias->nameLine(), alias->nameColumn());
 			const auto report = [&](const std::string& message) { reportError(&position, message.c_str()); };
 
+			if (!checkNotPlaceholderName(&position, name, "a type alias")) {
+				continue;
+			}
+			// An alias of a struct constructs it, so its name is a word. A module's is used qualified.
+			if (!mIsModuleFile && isBuiltInInstruction(name.c_str())) {
+				report("'" + name +
+						"' is a builtin, and a type alias cannot take its name: as a word it would run the builtin");
+				continue;
+			}
 			if (isBuiltinTypeName(name)) {
 				report("'" + name + "' is a built-in type, and a type alias cannot take its name");
 				continue;

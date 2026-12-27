@@ -1,0 +1,26 @@
+// Test: an iterator may be `_`, start with `_`, or share the name of a builtin, a constant or a modifier
+const I = 40
+
+fn main() {
+	0 2 1 for _ {
+		"x" print
+	}
+	nl
+	0 2 1 for _i {
+		_i print
+	}
+	nl
+	0 2 1 for len {
+		len print
+	}
+	nl
+	0 2 1 for I {
+		I print
+	}
+	nl
+	0 2 1 for inline {
+		inline print
+	}
+	nl
+	I print nl
+}

@@ -338,8 +338,11 @@ namespace Qd {
 		void checkMergedFile(IAstNode* root);
 		// Warns about the locals of a file's functions and tests that nothing reads
 		void warnUnusedLocals(const IAstNode* root);
-		// Reports a function, constant or var whose bare name would run a builtin instead
-		bool checkNotBuiltinName(const IAstNode* node);
+		// Reports a declaration named `_`, and a function, constant, struct or var whose bare name
+		// would run a builtin instead
+		bool checkUsableName(const IAstNode* node);
+		// `usedAs` is as for checkDeclName
+		bool checkNotPlaceholderName(const IAstNode* node, const std::string& name, const std::string& usedAs);
 		bool checkMethodNotBuiltinName(const AstNodeFunctionDeclaration* func);
 
 		// Pass 1: Collect all function definitions

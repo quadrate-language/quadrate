@@ -1,0 +1,27 @@
+// Test: `_` is the default label of a `switch`, so nothing declared by that name could be used
+struct P {
+	x: i64
+}
+
+fn _() {
+}
+
+fn (p:P) _() {
+}
+
+const _ = 4
+
+var _:i64 = 4
+
+struct _ {
+	x: i64
+}
+
+enum _ {
+	A
+}
+
+type _ = i64
+
+fn main() {
+}

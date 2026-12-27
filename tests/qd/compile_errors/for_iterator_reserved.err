@@ -1,0 +1,4 @@
+for_iterator_reserved.qd:3:12: error: 'if' is a reserved keyword and cannot be used as an iterator name
+for_iterator_reserved.qd:6:12: error: 'true' is a reserved keyword and cannot be used as an iterator name
+'i64' is a reserved keyword and cannot be used as an iterator name
+'return' is a reserved keyword and cannot be used as an iterator name
