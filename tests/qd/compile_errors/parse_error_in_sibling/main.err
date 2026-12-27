@@ -1,0 +1,4 @@
+first.qd:2:14: error: Invalid numeric literal '1_0'
+second.qd:2:20: error: This 'if' already has an 'else'
+second.qd:4:1: error: Unmatched '}' at top level
+!main.qd:

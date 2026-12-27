@@ -203,6 +203,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A parse error in another file of the program is reported.** `quadc` ignored those in a file beside the main one, a used module or a `use "file.qd"`, and compiled what it could read of it: `enum E { A = 1_0 }`, a second `else` or an unmatched `}` there went unnoticed. They are errors now, under that file's name, as they are when it is compiled itself.
 - **A value of unknown type stored in a global is checked against the global's type.** With `var N:i64 = 1`, `fn f(x:any -- ) { -> N }` called with `"s"` stored the string's address in `N`. It is now fatal, as passing one to an `i64` parameter is, and an i64 widens to an `f64` or `d128` global. `-5 -> D` stored garbage in a `d128` global. After any store, the global is read as its declared type.
 - **A global can be declared through an alias of an array or function type.** With `type L = []i64`, `var l:L = [2]i64` was refused with "Global 'l' is L, which cannot hold an array".
 - **An `any` stored in a branch, a loop, a closure or a `defer` could change the type of a local from outside it.** With an `any` holding a string in `a`, `5 -> A 1 if { a -> A } A h` passed the string's address to an `i64` parameter, and a struct local overwritten that way in a loop crashed. The value is checked when it is stored now, and one of another type stops the program with "Type mismatch for local 'A' (expected i64, got str)".

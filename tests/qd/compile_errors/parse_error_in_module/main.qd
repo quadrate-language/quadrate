@@ -1,0 +1,5 @@
+use shapes
+
+fn main() {
+	shapes::go
+}

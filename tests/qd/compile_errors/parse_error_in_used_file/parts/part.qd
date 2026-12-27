@@ -1,0 +1,4 @@
+inline inline fn go( -- ) {
+	2 print nl
+}
+}

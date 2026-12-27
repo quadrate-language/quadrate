@@ -1064,6 +1064,31 @@ TEST(ModuleEnumSwitchIsJudged) {
 	ASSERT(complete.empty(), "covering every variant should not warn");
 }
 
+// An editor shows the errors of the file it has open, whatever state the files beside it are in
+TEST(SiblingParseErrorKeepsOwnErrors) {
+	const std::filesystem::path dir =
+			std::filesystem::temp_directory_path() / ("qd_sibling_parse_" + std::to_string(std::random_device{}()));
+	std::filesystem::create_directories(dir);
+	const std::string sibling = (dir / "a.qd").string();
+	const std::string file = (dir / "main.qd").string();
+	std::ofstream(sibling) << "enum E { A = 1_0 }\n";
+	Qd::Ast ast;
+	Qd::IAstNode* root = ast.generate("fn main() { missing }\n", false, nullptr);
+	Qd::SemanticValidator validator;
+	validator.setStoreErrors(true);
+	validator.setSiblingFiles({sibling});
+	validator.validate(root, file.c_str(), false, false);
+	std::filesystem::remove_all(dir);
+	bool siblingError = false;
+	bool ownError = false;
+	for (const Qd::ErrorInfo& e : validator.getErrors()) {
+		siblingError = siblingError || (e.file == sibling && e.line == 1 && e.column == 14);
+		ownError = ownError || e.file == file;
+	}
+	ASSERT(siblingError, "the sibling's parse error should be reported in the sibling");
+	ASSERT(ownError, "the file's own error should still be reported");
+}
+
 // The warnings about `free` skipping a `release`, as "line:column message"
 static std::vector<std::string> freeWarnings(const std::string& src, const std::string& module = "") {
 	const std::filesystem::path dir =

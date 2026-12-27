@@ -1,0 +1,5 @@
+use "parts/part.qd"
+
+fn main() {
+	go
+}

@@ -772,7 +772,7 @@ expect_rc "quad test -s <size> discovers test files" 0 sh -c "cd '$WORK_DIR/quad
 mkdir -p "$WORK_DIR/quadclean"
 printf 'fn main() {\n\t1 print nl\n}\n' > "$WORK_DIR/quadclean/app.qd"
 printf 'notes\n' > "$WORK_DIR/quadclean/README"
-printf 'notes\n' > "$WORK_DIR/quadclean/notes.qd"
+printf '// notes\n' > "$WORK_DIR/quadclean/notes.qd"
 printf 'keep me\n' > "$WORK_DIR/quadclean/notes"
 printf '.global _start\n' > "$WORK_DIR/quadclean/boot.s"
 printf '.global _start\n' > "$WORK_DIR/quadclean/app.s"

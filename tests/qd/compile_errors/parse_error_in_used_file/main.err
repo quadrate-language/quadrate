@@ -1,0 +1,3 @@
+parts/part.qd:1:8: error: 'inline' is written twice
+parts/part.qd:4:1: error: Unmatched '}' at top level
+!main.qd:

@@ -80,7 +80,7 @@ namespace Qd {
 		mRegisteredModuleFiles = outer;
 	}
 
-	ParsedModuleAst SemanticValidator::parseModuleFile(const std::string& source, const std::string& filePath) const {
+	ParsedModuleAst SemanticValidator::parseModuleFile(const std::string& source, const std::string& filePath) {
 		// Timing helper - only active when QUADC_TIMING is set
 		static const bool timing = std::getenv("QUADC_TIMING") != nullptr;
 		const auto start = std::chrono::steady_clock::now();
@@ -96,6 +96,13 @@ namespace Qd {
 		}
 		parsed.source = source;
 		parsed.filePath = filePath;
+		if (parsed.ast->hasErrors()) {
+			mModuleParseFailed = true;
+			const FileScope scope(*this, parsed.filePath, parsed.source);
+			for (const ErrorInfo& error : parsed.ast->getErrors()) {
+				reportErrorAt(error.line, error.column, error.message.c_str(), nullptr);
+			}
+		}
 		return parsed;
 	}
 
@@ -313,6 +320,9 @@ namespace Qd {
 		// A file brought in by a `use "file.qd"` is left to the load that reached it
 		if (isOutermost) {
 			mRegisteredModuleFiles = nullptr;
+			if (stopsAtParseErrors()) {
+				return;
+			}
 			for (const RegisteredModuleFile& file : registered) {
 				analyzeRegisteredModule(file);
 			}

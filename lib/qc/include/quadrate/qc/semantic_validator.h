@@ -415,8 +415,14 @@ namespace Qd {
 
 		void parseModuleAndCollectFunctions(const std::string& moduleName, const std::string& source,
 				const std::string& filePath, bool mergeIntoMain = false);
-		// Its root is null when the file does not parse
-		ParsedModuleAst parseModuleFile(const std::string& source, const std::string& filePath) const;
+		// Reports the file's parse errors. Its root is then what could be read of the file.
+		ParsedModuleAst parseModuleFile(const std::string& source, const std::string& filePath);
+
+		// Whether to check no further: a file did not parse, and what is missing from it would only
+		// be reported again where it is used. An editor still wants the errors of the file it shows.
+		bool stopsAtParseErrors() const {
+			return mModuleParseFailed && !mStoreErrors;
+		}
 
 		// A file of a module whose definitions are registered and whose signatures are not analyzed
 		struct RegisteredModuleFile {
@@ -817,6 +823,8 @@ namespace Qd {
 		void reportErrorConditional(const IAstNode* node, const char* message, bool shouldReport);
 		void reportErrorConditionalWithHint(
 				const IAstNode* node, const char* message, const char* hint, bool shouldReport);
+		// Counts an error and prints or stores it, once. Line 0 is no position.
+		void reportErrorAt(size_t line, size_t column, const char* message, const char* hint);
 
 		// Report a warning (gcc/clang style)
 		void reportWarning(const IAstNode* node, const char* message);
@@ -1025,6 +1033,9 @@ namespace Qd {
 
 		// Error count
 		size_t mErrorCount;
+
+		// Whether a sibling or a module had parse errors
+		bool mModuleParseFailed = false;
 
 		// Warning count
 		size_t mWarningCount;

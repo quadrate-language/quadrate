@@ -318,13 +318,13 @@ namespace Qd {
 			return;
 		}
 
+		reportErrorAt(node ? node->line() : 0, node ? node->column() : 0, message, hint);
+	}
+
+	void SemanticValidator::reportErrorAt(size_t line, size_t column, const char* message, const char* hint) {
 		// Create a key for deduplication: file:line:column:message
 		std::string errorKey = std::string(mFilename ? mFilename : "") + ":";
-		if (node) {
-			errorKey += std::to_string(node->line()) + ":" + std::to_string(node->column()) + ":" + message;
-		} else {
-			errorKey += std::string("0:0:") + message;
-		}
+		errorKey += std::to_string(line) + ":" + std::to_string(column) + ":" + message;
 
 		// Skip if we've already reported this exact error
 		if (mReportedErrors.find(errorKey) != mReportedErrors.end()) {
@@ -336,8 +336,8 @@ namespace Qd {
 
 		if (mStoreErrors) {
 			ErrorInfo err;
-			err.line = node ? node->line() : 0;
-			err.column = node ? node->column() : 0;
+			err.line = line;
+			err.column = column;
 			err.message = message;
 			err.file = mFilename ? mFilename : "";
 			if (hint) {
@@ -348,8 +348,8 @@ namespace Qd {
 			mStoredErrors.push_back(err);
 		} else {
 			// GCC/Clang style: filename:line:column: error: message
-			if (mFilename && node) {
-				std::cerr << Colors::bold() << displayFilename() << ":" << node->line() << ":" << node->column() << ":"
+			if (mFilename && line > 0) {
+				std::cerr << Colors::bold() << displayFilename() << ":" << line << ":" << column << ":"
 						  << Colors::reset() << " ";
 			} else if (mFilename) {
 				std::cerr << Colors::bold() << displayFilename() << ":" << Colors::reset() << " ";
@@ -358,8 +358,8 @@ namespace Qd {
 			std::cerr << Colors::bold() << message << Colors::reset() << std::endl;
 
 			// Print source context if available
-			if (mSource && node) {
-				printSourceContext(node->line(), node->column());
+			if (mSource && line > 0) {
+				printSourceContext(line, column);
 			}
 
 			// Print hint if provided
@@ -462,6 +462,7 @@ namespace Qd {
 
 	void SemanticValidator::resetState(const char* filename, bool isModuleFile, bool werror) {
 		mErrorCount = 0;
+		mModuleParseFailed = false;
 		mWarningCount = 0;
 		mWerror = werror;
 		mFilename = filename;
@@ -589,6 +590,10 @@ namespace Qd {
 					parsedSiblings.push_back(std::move(parsed));
 				}
 			}
+		}
+
+		if (stopsAtParseErrors()) {
+			return {};
 		}
 
 		for (const ParsedModuleAst& sibling : parsedSiblings) {
@@ -927,6 +932,10 @@ namespace Qd {
 		}
 		preCollectMainDefinitions(program);
 		const auto siblings = loadSiblingFiles();
+		if (stopsAtParseErrors()) {
+			mRegisteredModuleFiles = nullptr;
+			return mErrorCount;
+		}
 		loadNamespaceFiles();
 
 		// The modules come first: a type written anywhere in the file may be an alias of one
@@ -934,6 +943,10 @@ namespace Qd {
 			if (child && child->type() == IAstNode::Type::USE_STATEMENT) {
 				collectUseStatement(static_cast<AstNodeUse*>(child));
 			}
+		}
+		if (stopsAtParseErrors()) {
+			mRegisteredModuleFiles = nullptr;
+			return mErrorCount;
 		}
 		expandAliasTargets(program, "main", true, "");
 		{

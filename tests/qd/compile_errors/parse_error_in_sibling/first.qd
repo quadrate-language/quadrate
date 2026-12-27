@@ -1,0 +1,2 @@
+// Parse errors here are reported when main.qd is compiled, and nothing is checked after them
+enum E { A = 1_0 }
