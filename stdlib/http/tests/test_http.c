@@ -16,6 +16,7 @@
  * here; they need integration tests with a real or loopback server.
  */
 
+#include <platform/tls_platform.h>
 #include <quadrate/http/http.h>
 #include <quadrate/rt/context.h>
 #include <quadrate/rt/runtime.h>
@@ -23,8 +24,14 @@
 #include <unit-check/uc.h>
 #include <arpa/inet.h>
 #include <netinet/in.h>
+#include <openssl/evp.h>
+#include <openssl/pem.h>
+#include <openssl/ssl.h>
+#include <openssl/x509v3.h>
+#include <poll.h>
 #include <pthread.h>
 #include <setjmp.h>
+#include <signal.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -1417,22 +1424,27 @@ TEST(HttpMaxResponseInvalidTest) {
 /* ------------------------------------------------------------------ */
 
 typedef enum {
-	STALL_ACCEPT,  /* never accept: the system completes the connection, and nothing reads */
-	STALL_REPLY,   /* read the request, and send nothing */
-	STALL_BODY,	   /* send part of the response, and no more */
-	STALL_TRICKLE, /* send a byte at a time, each well within the timeout */
+	STALL_ACCEPT,	 /* never accept: the system completes the connection, and nothing reads */
+	STALL_HANDSHAKE, /* read the client's part of the TLS handshake, and send nothing */
+	STALL_REQUEST,	 /* complete the TLS handshake, and read nothing after it */
+	STALL_REPLY,	 /* read the request, and send nothing */
+	STALL_BODY,		 /* send part of the response, and no more */
+	STALL_TRICKLE,	 /* send a byte at a time, each well within the timeout */
+	STALL_FLOOD,	 /* send without a pause, so that a read need not wait; https only */
 } stall_t;
 
 typedef struct {
 	int listener;
 	stall_t stall;
+	const char* identity; /* a PEM file with the certificate and its key, NULL for a server without TLS */
+	int done;			  /* readable once the client has given up */
+	bool stalled;		  /* set when the server got as far as `stall` says */
 } stalling_server_t;
 
-static void* stalling_server_run(void* arg) {
-	const stalling_server_t* server = arg;
-	const int fd = accept(server->listener, NULL, NULL);
-	if (fd < 0) {
-		return NULL;
+static bool stalling_server_send(int fd, tls_conn_t tls, const char* data) {
+	if (tls != TLS_CONN_INVALID) {
+		int sent = 0;
+		return tls_platform_send(tls, data, strlen(data), &sent) == TLS_OK;
 	}
 #ifdef SO_NOSIGPIPE
 	const int on = 1;
@@ -1441,42 +1453,118 @@ static void* stalling_server_run(void* arg) {
 #else
 	const int flags = MSG_NOSIGNAL;
 #endif
+	return send(fd, data, strlen(data), flags) > 0;
+}
+
+static bool stalling_server_read(int fd, tls_conn_t tls) {
 	char buf[4096];
-	if (read(fd, buf, sizeof(buf)) > 0) {
-		if (server->stall != STALL_REPLY) {
-			const char* head = "HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\nhel";
-			(void)!send(fd, head, strlen(head), flags);
-		}
-		/* Bounded, so that a client without a timeout fails the test rather than hanging it */
-		for (int i = 0; server->stall == STALL_TRICKLE && i < 200; i++) {
-			usleep(20000);
-			if (send(fd, "x", 1, flags) < 0) {
-				break;
-			}
-		}
-		struct timeval limit = {5, 0};
-		setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &limit, sizeof(limit));
-		while (read(fd, buf, sizeof(buf)) > 0) {
+	int got = 0;
+	return tls != TLS_CONN_INVALID ? tls_platform_receive(tls, buf, sizeof(buf), &got) == TLS_OK
+								   : read(fd, buf, sizeof(buf)) > 0;
+}
+
+/* Every wait is bounded, so that a client without a timeout fails the test rather than hanging it */
+static void stalling_server_talk(stalling_server_t* server, int fd, tls_conn_t tls) {
+	struct pollfd done = {.fd = server->done, .events = POLLIN};
+	if (server->stall == STALL_REQUEST) {
+		server->stalled = true;
+		poll(&done, 1, 5000);
+		return;
+	}
+	if (!stalling_server_read(fd, tls)) {
+		return;
+	}
+	if ((server->stall == STALL_BODY || server->stall == STALL_TRICKLE) &&
+			!stalling_server_send(fd, tls, "HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\nhel")) {
+		return;
+	}
+	server->stalled = true;
+	for (int i = 0; server->stall == STALL_TRICKLE && i < 200; i++) {
+		usleep(20000);
+		if (!stalling_server_send(fd, tls, "x")) {
+			break;
 		}
 	}
+	while (stalling_server_read(fd, tls)) {
+	}
+}
+
+/* Pour out a response in TLS records of one byte. The client needs longer to read them than
+ * this takes to write them, many to a system call, so it always has one to read. That is why
+ * this uses OpenSSL directly: tls_platform_send makes a system call for each. */
+static void stalling_server_flood(stalling_server_t* server, int fd) {
+	/* OpenSSL writes with write(); the signal stays with this thread, and ends with it */
+	sigset_t pipe_only;
+	sigemptyset(&pipe_only);
+	sigaddset(&pipe_only, SIGPIPE);
+	pthread_sigmask(SIG_BLOCK, &pipe_only, NULL);
+#ifdef SO_NOSIGPIPE
+	const int on = 1;
+	setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &on, sizeof(on));
+#endif
+	SSL_CTX* ctx = SSL_CTX_new(TLS_server_method());
+	SSL_CTX_use_certificate_file(ctx, server->identity, SSL_FILETYPE_PEM);
+	SSL_CTX_use_PrivateKey_file(ctx, server->identity, SSL_FILETYPE_PEM);
+	SSL* ssl = SSL_new(ctx);
+	SSL_set_fd(ssl, fd);
+	char buf[4096];
+	if (SSL_accept(ssl) == 1 && SSL_read(ssl, buf, sizeof(buf)) > 0) {
+		BIO* socket_bio = SSL_get_wbio(ssl);
+		BIO_up_ref(socket_bio);
+		SSL_set0_wbio(ssl, BIO_push(BIO_new(BIO_f_buffer()), socket_bio));
+		const char* head = "HTTP/1.1 200 OK\r\nContent-Length: 50000000\r\n\r\n";
+		server->stalled = SSL_write(ssl, head, (int)strlen(head)) > 0;
+		const time_t end = time(NULL) + 5;
+		while (time(NULL) < end && SSL_write(ssl, "x", 1) > 0) {
+		}
+	}
+	SSL_free(ssl);
+	SSL_CTX_free(ctx);
+}
+
+static void* stalling_server_run(void* arg) {
+	stalling_server_t* server = arg;
+	const int fd = accept(server->listener, NULL, NULL);
+	if (fd < 0) {
+		return NULL;
+	}
+	const struct timeval limit = {5, 0};
+	setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &limit, sizeof(limit));
+	setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &limit, sizeof(limit));
+	tls_conn_t tls = TLS_CONN_INVALID;
+	if (server->stall == STALL_FLOOD) {
+		stalling_server_flood(server, fd);
+	} else if (server->identity == NULL ||
+			   tls_platform_accept(fd, server->identity, server->identity, &tls) == TLS_OK) {
+		stalling_server_talk(server, fd, tls);
+	}
+	tls_platform_close(tls);
 	close(fd);
 	return NULL;
 }
 
-/* The error of a request with a timeout of 200 ms to a server that stalls, or -1 when it
- * did not fail between 150 ms and 3 s after it was sent */
-static int stalled_request(const char* scheme, stall_t stall, size_t body_len) {
+/* The request did not fail between 3/4 of its timeout and 3 s after it was sent */
+#define STALLED_WRONG_TIME (-1)
+/* The server did not get as far as it was to, so the request failed for something else */
+#define STALLED_EARLY (-2)
+
+/* The error of a request with a timeout of `timeout_ms` to a server that stalls, or one of
+ * the above. The server has TLS when `identity` is not NULL. */
+static int stalled_request(const char* scheme, const char* identity, stall_t stall, size_t body_len, int timeout_ms) {
 	struct sockaddr_in addr = {0};
 	addr.sin_family = AF_INET;
 	addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
 	socklen_t addr_len = sizeof(addr);
-	stalling_server_t server = {socket(AF_INET, SOCK_STREAM, 0), stall};
+	int done[2];
+	if (pipe(done) != 0) {
+		return STALLED_EARLY;
+	}
+	stalling_server_t server = {socket(AF_INET, SOCK_STREAM, 0), stall, identity, done[0], stall == STALL_ACCEPT};
 	pthread_t thread;
 	if (server.listener < 0 || bind(server.listener, (struct sockaddr*)&addr, sizeof(addr)) != 0 ||
-			listen(server.listener, 1) != 0 ||
-			getsockname(server.listener, (struct sockaddr*)&addr, &addr_len) != 0 ||
+			listen(server.listener, 1) != 0 || getsockname(server.listener, (struct sockaddr*)&addr, &addr_len) != 0 ||
 			(stall != STALL_ACCEPT && pthread_create(&thread, NULL, stalling_server_run, &server) != 0)) {
-		return -1;
+		return STALLED_EARLY;
 	}
 
 	qd_context* ctx = create_test_context();
@@ -1488,7 +1576,7 @@ static int stalled_request(const char* scheme, stall_t stall, size_t body_len) {
 	qd_stack_pop(ctx->st, &elem);
 	void* req = elem.value.p;
 	qd_stack_push_ptr(ctx->st, req);
-	qd_push_i(ctx, 200);
+	qd_push_i(ctx, timeout_ms);
 	usr_http_timeout(ctx);
 	if (body_len > 0) {
 		char* body = malloc(body_len + 1);
@@ -1508,12 +1596,17 @@ static int stalled_request(const char* scheme, stall_t stall, size_t body_len) {
 	clock_gettime(CLOCK_MONOTONIC, &to);
 	const long ms = (long)(to.tv_sec - from.tv_sec) * 1000 + (to.tv_nsec - from.tv_nsec) / 1000000;
 
+	close(done[1]);
 	if (stall != STALL_ACCEPT) {
 		pthread_join(thread, NULL);
 	}
+	close(done[0]);
 	close(server.listener);
 	qd_stack_pop(ctx->st, &elem);
-	const int result = ms >= 150 && ms < 3000 ? (int)elem.value.i : -1;
+	int result = ms >= timeout_ms * 3 / 4 && ms < 3000 ? (int)elem.value.i : STALLED_WRONG_TIME;
+	if (!server.stalled) {
+		result = STALLED_EARLY;
+	}
 	if (elem.value.i == HTTP_OK) {
 		usr_http_close(ctx);
 	}
@@ -1523,12 +1616,77 @@ static int stalled_request(const char* scheme, stall_t stall, size_t body_len) {
 	return result;
 }
 
+/* Over https the timeout must run out after the handshake. On a slow machine, or under
+ * valgrind, the handshake alone may take 200 ms; then try again with longer. */
+static int stalled_tls_request(const char* identity, stall_t stall, size_t body_len) {
+	int result = STALLED_EARLY;
+	for (int timeout_ms = 200; result == STALLED_EARLY && timeout_ms <= 1600; timeout_ms *= 2) {
+		result = stalled_request("https", identity, stall, body_len, timeout_ms);
+	}
+	return result;
+}
+
+/* Write a new key and a certificate it signs itself, for 127.0.0.1, to `file` */
+static bool write_identity(FILE* file) {
+	EVP_PKEY* key = NULL;
+	EVP_PKEY_CTX* key_ctx = EVP_PKEY_CTX_new_id(EVP_PKEY_EC, NULL);
+	X509* cert = X509_new();
+	X509_NAME* name = X509_NAME_new();
+	X509_EXTENSION* san = X509V3_EXT_conf_nid(NULL, NULL, NID_subject_alt_name, "IP:127.0.0.1");
+	const bool ok = key_ctx && cert && name && san && EVP_PKEY_keygen_init(key_ctx) == 1 &&
+					EVP_PKEY_CTX_set_ec_paramgen_curve_nid(key_ctx, NID_X9_62_prime256v1) == 1 &&
+					EVP_PKEY_keygen(key_ctx, &key) == 1 && X509_set_version(cert, 2) == 1 &&
+					ASN1_INTEGER_set(X509_get_serialNumber(cert), 1) == 1 &&
+					X509_NAME_add_entry_by_txt(
+							name, "CN", MBSTRING_ASC, (const unsigned char*)"quadrate test", -1, -1, 0) == 1 &&
+					X509_set_subject_name(cert, name) == 1 && X509_set_issuer_name(cert, name) == 1 &&
+					X509_gmtime_adj(X509_getm_notBefore(cert), -3600) &&
+					X509_gmtime_adj(X509_getm_notAfter(cert), 86400) && X509_set_pubkey(cert, key) == 1 &&
+					X509_add_ext(cert, san, -1) == 1 && X509_sign(cert, key, EVP_sha256()) > 0 &&
+					PEM_write_X509(file, cert) == 1 && PEM_write_PrivateKey(file, key, NULL, NULL, 0, NULL, NULL) == 1;
+	X509_EXTENSION_free(san);
+	X509_NAME_free(name);
+	X509_free(cert);
+	EVP_PKEY_free(key);
+	EVP_PKEY_CTX_free(key_ctx);
+	return ok;
+}
+
 TEST(HttpTimeoutTest) {
-	ASSERT_EQ(HTTP_ERR_TIMEOUT, stalled_request("http", STALL_REPLY, 0), "no response");
-	ASSERT_EQ(HTTP_ERR_TIMEOUT, stalled_request("http", STALL_BODY, 0), "half a response");
-	ASSERT_EQ(HTTP_ERR_TIMEOUT, stalled_request("http", STALL_TRICKLE, 0), "a response that keeps trickling in");
-	ASSERT_EQ(HTTP_ERR_TIMEOUT, stalled_request("http", STALL_ACCEPT, 32 * 1024 * 1024), "a request nobody reads");
-	ASSERT_EQ(HTTP_ERR_TIMEOUT, stalled_request("https", STALL_REPLY, 0), "no answer to the TLS handshake");
+	ASSERT_EQ(HTTP_ERR_TIMEOUT, stalled_request("http", NULL, STALL_REPLY, 0, 200), "no response");
+	ASSERT_EQ(HTTP_ERR_TIMEOUT, stalled_request("http", NULL, STALL_BODY, 0, 200), "half a response");
+	ASSERT_EQ(HTTP_ERR_TIMEOUT, stalled_request("http", NULL, STALL_TRICKLE, 0, 200),
+			"a response that keeps trickling in");
+	ASSERT_EQ(HTTP_ERR_TIMEOUT, stalled_request("http", NULL, STALL_ACCEPT, 32 * 1024 * 1024, 200),
+			"a request nobody reads");
+	ASSERT_EQ(HTTP_ERR_TIMEOUT, stalled_request("https", NULL, STALL_HANDSHAKE, 0, 200),
+			"no answer to the TLS handshake");
+}
+
+/* The same once the TLS handshake is done, with a server whose certificate the client trusts */
+TEST(HttpTlsTimeoutTest) {
+	char path[] = "/tmp/test_http_XXXXXX";
+	const int fd = mkstemp(path);
+	ASSERT_TRUE(fd >= 0, "a file for the certificate");
+	FILE* file = fdopen(fd, "w");
+	const bool written = write_identity(file);
+	fclose(file);
+	setenv("SSL_CERT_FILE", path, 1);
+
+	const int reply = stalled_tls_request(path, STALL_REPLY, 0);
+	const int body = stalled_tls_request(path, STALL_BODY, 0);
+	const int trickle = stalled_tls_request(path, STALL_TRICKLE, 0);
+	const int flood = stalled_tls_request(path, STALL_FLOOD, 0);
+	const int request = stalled_tls_request(path, STALL_REQUEST, 32 * 1024 * 1024);
+	unsetenv("SSL_CERT_FILE");
+	unlink(path);
+
+	ASSERT_TRUE(written, "a certificate for the server");
+	ASSERT_EQ(HTTP_ERR_TIMEOUT, reply, "no response");
+	ASSERT_EQ(HTTP_ERR_TIMEOUT, body, "half a response");
+	ASSERT_EQ(HTTP_ERR_TIMEOUT, trickle, "a response that keeps trickling in");
+	ASSERT_EQ(HTTP_ERR_TIMEOUT, flood, "a response that keeps pouring in");
+	ASSERT_EQ(HTTP_ERR_TIMEOUT, request, "a request nobody reads");
 }
 
 TEST(HttpTimeoutInvalidTest) {
