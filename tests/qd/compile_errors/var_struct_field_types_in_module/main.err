@@ -1,0 +1,1 @@
+module.qd:3:9: error: Type error in struct construction 'P': Field 'x' expects int, but got string

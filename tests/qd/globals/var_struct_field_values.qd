@@ -1,0 +1,25 @@
+// Fields of a global's struct literal: widened, computed, and read from another global, whose
+// name a function's input may share
+struct P { x:i64 }
+
+struct Q { p:P }
+
+struct R { z:str }
+
+struct F { x:f64 d:d128 }
+
+fn seven( -- n:i64) { 7 }
+
+var G = P { x = seven 1 + }
+var Wide = F { x = 1 2 / 0.5 + d = seven }
+
+def show(G:R -- ) { G <<z print nl }
+
+var H = Q { p = G }
+
+fn main() {
+	H <<p <<x print nl
+	Wide <<x print nl
+	Wide <<d print nl
+	R { z = "r" } show
+}

@@ -1,0 +1,6 @@
+6:9: error: Type error in struct construction 'P': Field 'x' expects int, but got string
+7:9: error: Unknown field 'y' in struct 'P'
+7:9: error: Missing field 'x' in struct construction 'P'
+8:9: error: Field 'x' in struct construction 'P' must be given one value, but its expression leaves 2
+9:17: error: Type error in struct construction 'P': Field 'x' expects int
+10:9: error: Type error in struct construction 'Q': Field 'p' expects P, but got int

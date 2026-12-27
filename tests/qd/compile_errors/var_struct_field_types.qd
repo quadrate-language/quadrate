@@ -1,0 +1,12 @@
+// The fields of a struct literal that initializes a global are checked as in a function
+struct P { x:i64 }
+
+struct Q { p:P }
+
+var A = P { x = "s" }
+var B = P { y = 1 }
+var C = P { x = 1 2 }
+var D = Q { p = P { x = 1.5d } }
+var E = Q { p = 5 }
+
+fn main() { }

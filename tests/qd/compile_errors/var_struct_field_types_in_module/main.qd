@@ -1,0 +1,3 @@
+use state
+
+fn main() { state::show }

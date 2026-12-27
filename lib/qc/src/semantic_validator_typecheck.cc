@@ -1106,7 +1106,7 @@ namespace Qd {
 			return;
 		}
 
-		// `var xs = [1 2]`: an array literal outside any body
+		// `var xs = [1 2]` or `var p = P { x = 1 }`: a literal outside any body
 		if (node->type() == IAstNode::Type::GLOBAL_VAR_DECLARATION) {
 			IAstNode* value = static_cast<AstNodeGlobalVar*>(node)->initializerNode();
 			if (value && value->type() == IAstNode::Type::ARRAY_LITERAL) {
@@ -1117,6 +1117,11 @@ namespace Qd {
 				} else {
 					typeCheckArrayElements(literal, {});
 				}
+			} else if (value && value->type() == IAstNode::Type::STRUCT_CONSTRUCTION) {
+				std::vector<StackValueType> typeStack;
+				std::vector<std::string> structTypeStack;
+				std::unordered_map<std::string, StackValueType> localVariables;
+				typeCheckStructConstruction(value, typeStack, localVariables, structTypeStack);
 			}
 		}
 
