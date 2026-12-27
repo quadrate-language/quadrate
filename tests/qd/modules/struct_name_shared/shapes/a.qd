@@ -1,0 +1,39 @@
+type Pts = []Point
+
+pub struct Holder {
+	ps:    []Point
+	show:  fn(Point -- i64)
+	boxed: Box<Point>
+	near:  ?Point
+	late:  []Late
+}
+
+pub def mk(x:i64 -- p:Point) {
+	Point {
+		x = x
+	}
+}
+
+pub def show(p:Point -- ) { p <<x print nl }
+pub fn many( -- ps:[]Point) { [Point { x = 1 } Point { x = 2 }] }
+pub def count(ps:[]Point -- n:i64) { ps len }
+pub def aliased(ps:Pts -- n:i64) { ps len }
+pub def box(p:Point -- b:Box<Point>) { Box<Point> { v = p } }
+pub def unbox(b:Box<Point> -- p:Point) { b <<v }
+pub def getx(p:Point -- x:i64) { p <<x }
+pub def apply(p:Point f:fn(Point -- i64) -- n:i64) { p f call }
+
+pub fn holder( -- h:Holder) {
+	Holder {
+		ps = many
+		show = &getx
+		boxed = 5 mk box
+		near = 6 mk
+		late = [Late { n = 1 }]
+	}
+}
+
+pub def latecount(l:[]Late -- n:i64) { l len }
+pub def same<T>(a:T b:T -- a:T) { b drop a }
+pub def (p:Point) add(q:Point -- r:Point) { p <<x q <<x + mk }
+pub def (b:Box<Point>) sum(q:Point -- n:i64) { b <<v <<x q <<x + }

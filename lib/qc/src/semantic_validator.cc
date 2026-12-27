@@ -1011,13 +1011,24 @@ namespace Qd {
 		SignatureType out;
 		out.name = resolveTypeAliasChain(expandTypeAliases(written, mTypeAliases, mCurrentTypeParams));
 		out.stack = stringToStackValueType(out.name);
-		const bool isStruct = isStructTypeName(out.name);
+		out.name = qualifyOwnStructs(out.name, qualifyIn, mCurrentTypeParams);
 		if (out.stack == StackValueType::PTR &&
-				(isStruct || isArrayTypeName(out.name) || out.name.compare(0, 3, "fn(") == 0)) {
-			const bool qualify = isStruct && !qualifyIn.empty() && out.name.find("::") == std::string::npos;
-			out.tracked = qualify ? qualifyIn + "::" + out.name : out.name;
+				(isStructTypeName(out.name) || isArrayTypeName(out.name) || out.name.compare(0, 3, "fn(") == 0)) {
+			out.tracked = out.name;
 		}
 		return out;
+	}
+
+	std::string SemanticValidator::qualifyOwnStructs(
+			const std::string& type, const std::string& moduleName, const std::vector<std::string>& typeParams) const {
+		const auto structs = mModuleStructs.find(moduleName);
+		if (moduleName.empty() || structs == mModuleStructs.end()) {
+			return type;
+		}
+		return mapTypeNames(type, [&](const std::string& name, bool) {
+			const bool own = structs->second.count(name) > 0 && !isTypeParamName(name, typeParams);
+			return own ? moduleName + "::" + name : name;
+		});
 	}
 
 	void SemanticValidator::addSignatureInput(

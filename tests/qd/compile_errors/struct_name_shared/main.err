@@ -1,0 +1,4 @@
+main.qd:13:12: error: Type error in function 'shapes::show': Parameter 1 expects type 'shapes::Point' but got 'Point'
+main.qd:14:36: error: Type error in function 'shapes::count': Parameter 1 expects type '[]shapes::Point' but got '[]Point'
+main.qd:15:55: error: Type error in function 'shapes::apply': Parameter 2 expects type 'fn(shapes::Point -- i64)' but got 'fn(Point -- i64)'
+main.qd:16:61: error: Type error in function 'shapes::unbox': Parameter 1 expects type 'shapes::Box<shapes::Point>' but got 'shapes::Box<Point>'

@@ -399,7 +399,27 @@ namespace Qd {
 		// We use a simplified analysis since we don't need iterative convergence for modules
 		const FileScope scope(*this, file.parsed->filePath, file.parsed->source);
 		const ModuleAliasScope aliases(*this, moduleName, file.mergeIntoMain);
+		if (!file.mergeIntoMain) {
+			qualifyStructFieldTypes(moduleAstRoot, moduleName);
+		}
 		analyzeModuleFunctionSignatures(moduleAstRoot, moduleName, file.mergeIntoMain);
+	}
+
+	void SemanticValidator::qualifyStructFieldTypes(const IAstNode* root, const std::string& moduleName) {
+		for (size_t i = 0; i < root->childCount(); i++) {
+			const IAstNode* child = root->child(i);
+			if (!child || child->type() != IAstNode::Type::STRUCT_DECLARATION) {
+				continue;
+			}
+			const auto* decl = static_cast<const AstNodeStructDeclaration*>(child);
+			const auto fields = mStructFieldStructTypes.find(moduleName + "::" + decl->name());
+			if (fields == mStructFieldStructTypes.end()) {
+				continue;
+			}
+			for (auto& [field, type] : fields->second) {
+				type = qualifyOwnStructs(type, moduleName, decl->typeParams());
+			}
+		}
 	}
 
 	void SemanticValidator::registerModuleDefinitions(
@@ -919,7 +939,10 @@ namespace Qd {
 				// Insert receiver as first consumed parameter
 				sig.consumes.insert(sig.consumes.begin(), StackValueType::PTR);
 				sig.receiverTypeParams = receiverTypeParamNames(func);
-				sig.receiverTypeName = func->receiverType() + typeArgListOf(func->receiverTypeParams());
+				std::vector<std::string> typeParams = func->typeParams();
+				typeParams.insert(typeParams.end(), sig.receiverTypeParams.begin(), sig.receiverTypeParams.end());
+				sig.receiverTypeName = qualifyOwnStructs(
+						func->receiverType() + typeArgListOf(func->receiverTypeParams()), qualifyIn, typeParams);
 				// Track receiver struct type (shift other indices)
 				std::unordered_map<size_t, std::string> newParamStructTypes;
 				for (const auto& entry : sig.parameterStructTypes) {
@@ -941,7 +964,7 @@ namespace Qd {
 				for (const auto& entry : sig.parameterTypeNames) {
 					newParamTypeNames[entry.first + 1] = entry.second;
 				}
-				newParamTypeNames[0] = func->receiverType();
+				newParamTypeNames[0] = newParamStructTypes[0];
 				sig.parameterTypeNames = std::move(newParamTypeNames);
 
 				// Use mangled name: moduleName::StructType::methodName

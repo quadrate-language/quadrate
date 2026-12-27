@@ -1,0 +1,5 @@
+pub def show(p:Point -- ) { p <<x print nl }
+pub def count(ps:[]Point -- n:i64) { ps len }
+pub def unbox(b:Box<Point> -- p:Point) { b <<v }
+pub def apply(p:Point f:fn(Point -- i64) -- n:i64) { p f call }
+pub fn mk(x:i64 -- p:Point) { -> x Point { x = x } }

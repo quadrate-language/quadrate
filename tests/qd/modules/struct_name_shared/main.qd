@@ -1,0 +1,41 @@
+// Test: a module's signatures and fields name its own structs, though the program declares others
+// of the same names.
+use shapes
+
+struct Point {
+	z: str
+	x: i64
+}
+
+struct Box<T> {
+	w: str
+	v: T
+}
+
+struct Late {
+	s: str
+}
+
+def own(p:Point -- ) { p <<z print nl }
+
+fn main() {
+	7 shapes::mk shapes::show
+	shapes::many shapes::count print nl
+	shapes::many shapes::aliased print nl
+	8 shapes::mk shapes::box shapes::unbox shapes::show
+	9 shapes::mk fn (p:shapes::Point -- n:i64) { p <<x 1 + } shapes::apply print nl
+	shapes::holder -> h
+	h <<ps shapes::count print nl
+	h <<ps 1 nth shapes::show
+	h <<boxed shapes::unbox shapes::show
+	h <<near shapes::show
+	h <<late shapes::latecount print nl
+	3 shapes::mk h <<show call print nl
+	1 shapes::mk 2 shapes::mk shapes::same shapes::show
+	1 shapes::mk 2 shapes::mk add shapes::show
+	4 shapes::mk shapes::box 5 shapes::mk sum print nl
+	Point {
+		z = "mine"
+		x = 1
+	} own
+}

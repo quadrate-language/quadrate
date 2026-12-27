@@ -1,0 +1,17 @@
+// Test: the program's struct is not the module's of the same name, alone or inside another type.
+use shapes
+
+struct Point {
+	z: str
+	x: i64
+}
+
+fn main() {
+	Point {
+		z = "a"
+		x = 1
+	} shapes::show
+	[Point { z = "a" x = 1 }] shapes::count print nl
+	1 shapes::mk fn (p:Point -- n:i64) { p <<x } shapes::apply print nl
+	shapes::Box<Point> { v = Point { z = "a" x = 1 } } shapes::unbox drop
+}

@@ -768,6 +768,15 @@ namespace Qd {
 			std::string tracked; // A struct, array or fn type, kept beside a PTR; empty otherwise
 		};
 
+		// `type` with each of the module's own structs in it qualified, wherever it stands:
+		// `fn(Box<Point> -- i64)` is `fn(m::Box<m::Point> -- i64)`. Outside the module the bare name
+		// may be another struct. Every file of the module must have been registered.
+		std::string qualifyOwnStructs(const std::string& type, const std::string& moduleName,
+				const std::vector<std::string>& typeParams) const;
+
+		// The same for the recorded field types of the structs a module's file declares
+		void qualifyStructFieldTypes(const IAstNode* root, const std::string& moduleName);
+
 		// The one mapping every signature builder uses. `qualifyIn` is the module an unqualified
 		// struct name belongs to, or empty to leave the name as written.
 		SignatureType signatureType(const std::string& written, const std::string& qualifyIn) const;
