@@ -457,7 +457,6 @@ namespace Qd {
 		std::map<std::string, llvm::Function*> structDestructors;
 		// `__qd_clone_<S>`: the shallow copy `clone` calls, one per struct that can be cloned.
 		std::map<std::string, llvm::Function*> structCloners;
-		std::unordered_map<std::string, std::string> typeAliases; // name → resolved type
 		std::string currentModuleName;
 
 		// Test mode
@@ -531,7 +530,6 @@ namespace Qd {
 
 		// generateProgram's phases, in the order it runs them
 		void applyTargetLayout();
-		void collectTypeAliases(IAstNode* root);
 		void declareImports(IAstNode* root);
 		void collectConstants(IAstNode* root);
 		void collectGlobalVars(IAstNode* root);

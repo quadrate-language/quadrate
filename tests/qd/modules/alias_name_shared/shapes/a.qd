@@ -1,0 +1,68 @@
+pub struct Point {
+	x: i64
+}
+
+pub struct Label {
+	text: str
+}
+
+pub struct Line {
+	from: Point
+	label: Label
+}
+
+pub struct Box<T> {
+	v: T
+}
+
+// The module's own alias, of a name the program gives another type
+type Size = i64
+
+pub def mk(x:i64 -- p:Point) {
+	Point {
+		x = x
+	}
+}
+
+pub def show(p:Point -- ) {
+	p <<x print nl
+}
+
+pub fn same(p:Point -- p:Point) {
+}
+
+pub inline def shown(p:Point -- p:Point) {
+	p <<x print nl
+	p
+}
+
+pub fn (p:Point) doubled( -- n:Size) {
+	p <<x 2 *
+}
+
+pub def line(x:i64 text:str -- l:Line) {
+	Line {
+		from = x mk
+		label = Label {
+			text = text
+		}
+	}
+}
+
+pub def describe(l:Line -- ) {
+	l <<label <<text print " " print
+	l <<from show
+}
+
+pub def box(p:Point -- b:Box<Point>) {
+	Box<Point> {
+		v = p
+	}
+}
+
+pub def try(x:i64 -- p:Point)! {
+	x 0 < if {
+		"negative" 2 panic
+	}
+	x mk
+}

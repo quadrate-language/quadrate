@@ -1,0 +1,5 @@
+type Line = str
+
+def twice(n:Point -- n:Point) {
+	n 2 *
+}

@@ -2666,24 +2666,6 @@ namespace Qd {
 		}
 	}
 
-	void LlvmGenerator::Impl::collectTypeAliases(IAstNode* root) {
-		// A module's own aliases are gone by now (resolveNames); a merged file's are the program's
-		for (const auto& modulePair : moduleASTs) {
-			if (modulePair.second && mergedModules.count(modulePair.first) > 0) {
-				for (auto* child : modulePair.second->children()) {
-					if (auto typeAlias = dynamic_cast<AstNodeTypeAlias*>(child)) {
-						typeAliases[typeAlias->name()] = typeAlias->targetType();
-					}
-				}
-			}
-		}
-		for (auto* child : root->children()) {
-			if (auto typeAlias = dynamic_cast<AstNodeTypeAlias*>(child)) {
-				typeAliases[typeAlias->name()] = typeAlias->targetType();
-			}
-		}
-	}
-
 	void LlvmGenerator::Impl::declareImports(IAstNode* root) {
 		// Process import statements from all modules
 		for (const auto& modulePair : moduleASTs) {
@@ -3314,9 +3296,6 @@ namespace Qd {
 		setupRuntimeDeclarations();
 		timer.lap("setupRuntimeDeclarations");
 
-		// Type aliases first: every signature read below, the imported ones included, goes
-		// through resolveTypeName
-		collectTypeAliases(root);
 		declareImports(root);
 		timer.lap("declareImports");
 
@@ -3475,14 +3454,19 @@ namespace Qd {
 		// nodes go, and then a word can be spliced from any file into any other.
 		std::vector<InlineModule> modules;
 		std::vector<std::pair<std::string, IAstNode*>> moduleFiles;
+		std::vector<IAstNode*> programFiles;
 		for (const auto& [name, moduleRoot] : mImpl->moduleASTs) {
 			const bool merged = mImpl->mergedModules.count(name) > 0;
-			if (!merged) {
+			if (merged) {
+				programFiles.push_back(moduleRoot);
+			} else {
 				moduleFiles.push_back({name, moduleRoot});
 			}
 			modules.push_back({name, moduleRoot, merged});
 		}
+		programFiles.push_back(root); // last: its aliases win over a merged file's
 		resolveNames(moduleFiles);
+		resolveProgramAliases(programFiles);
 		inlineWords(root, modules);
 		return mImpl->generateProgram(root);
 	}

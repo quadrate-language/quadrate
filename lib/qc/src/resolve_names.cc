@@ -70,13 +70,20 @@ namespace Qd {
 					case IAstNode::Type::ENUM_DECLARATION:
 						mEnums.insert(static_cast<AstNodeEnumDeclaration*>(child)->name());
 						break;
-					case IAstNode::Type::TYPE_ALIAS_DECLARATION: {
-						auto* alias = static_cast<AstNodeTypeAlias*>(child);
-						mAliases[alias->name()] = alias->targetType();
-						break;
-					}
 					default:
 						break;
+					}
+				}
+				collectAliases(root);
+			}
+
+			// The type aliases alone: with nothing else collected, run() leaves every other name bare
+			void collectAliases(IAstNode* root) {
+				for (size_t i = 0; i < root->childCount(); i++) {
+					IAstNode* child = root->child(i);
+					if (child && child->type() == IAstNode::Type::TYPE_ALIAS_DECLARATION) {
+						auto* alias = static_cast<AstNodeTypeAlias*>(child);
+						mAliases[alias->name()] = alias->targetType();
 					}
 				}
 			}
@@ -258,6 +265,20 @@ namespace Qd {
 		for (const auto& [module, root] : files) {
 			if (root) {
 				modules.at(module).run(root);
+			}
+		}
+	}
+
+	void resolveProgramAliases(const std::vector<IAstNode*>& files) {
+		Resolver program("");
+		for (IAstNode* root : files) {
+			if (root) {
+				program.collectAliases(root);
+			}
+		}
+		for (IAstNode* root : files) {
+			if (root) {
+				program.run(root);
 			}
 		}
 	}

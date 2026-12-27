@@ -1,0 +1,44 @@
+// Test: the program's type aliases mean nothing in a module whose structs have the same names,
+// and still name their types in the program and the files it merges.
+use more.qd
+use shapes
+
+type Point = i64
+type Label = f64
+type Size = str
+
+struct Mine {
+	p:    Point
+	l:    Label
+	s:    Size
+	line: Line
+}
+
+def own(n:Point s:Size -- r:Point) {
+	s print nl
+	n twice
+}
+
+fn main() {
+	7 shapes::mk shapes::show
+	8 shapes::mk shapes::same shapes::shown shapes::show
+	9 shapes::mk -> p
+	p doubled print nl
+	10 "ten" shapes::line -> l
+	l shapes::describe
+	l <<from shapes::show
+	l <<label <<text print nl
+	l clone shapes::describe
+	11 shapes::mk shapes::box <<v shapes::show
+	12 shapes::try! shapes::show
+	21 "own" own print nl
+	Mine {
+		p = 1
+		l = 2.5
+		s = "s"
+		line = "line"
+	} -> m
+	m <<p print " " print m <<l print " " print m <<s print " " print m <<line print nl
+	[3]Point -> ps
+	ps len print nl
+}

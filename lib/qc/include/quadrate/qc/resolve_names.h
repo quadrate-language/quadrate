@@ -25,6 +25,12 @@ namespace Qd {
 	// names. Runs after validation and lowerCombinators, before inlining and code generation.
 	// Each file is named with its module; a module of several files is resolved as one.
 	void resolveNames(const std::vector<std::pair<std::string, IAstNode*>>& files);
+
+	// Replaces the program's type aliases by the types they name, in the program's own files: its
+	// root and the files merged into it, which share their aliases. Its other names stay bare.
+	// With this and resolveNames no alias is left for code generation, where the program's
+	// `type Point` would otherwise be taken for a module's `Point`. Runs when resolveNames does.
+	void resolveProgramAliases(const std::vector<IAstNode*>& files);
 }
 
 #endif

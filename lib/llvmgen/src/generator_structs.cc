@@ -6,20 +6,11 @@ namespace Qd {
 		return findStructDefinition(typeName) != nullptr;
 	}
 
+	// The type a built-in alias (`bool`) names, any other type as it is. Declared aliases are gone
+	// by now (resolveNames, resolveProgramAliases).
 	std::string LlvmGenerator::Impl::resolveTypeName(const std::string& typeStr) {
-		std::string resolved = typeStr;
-		// The validator rejects a cycle; the bound only keeps a bad AST from hanging codegen
-		for (size_t depth = 0; depth < typeAliases.size(); depth++) {
-			auto aliasIt = typeAliases.find(resolved);
-			if (aliasIt == typeAliases.end()) {
-				break;
-			}
-			resolved = aliasIt->second;
-		}
-		if (const std::string_view builtin = builtinTypeAliasTarget(resolved); !builtin.empty()) {
-			resolved = builtin;
-		}
-		return resolved;
+		const std::string_view builtin = builtinTypeAliasTarget(typeStr);
+		return builtin.empty() ? typeStr : std::string(builtin);
 	}
 
 	LlvmGenerator::Impl::ValueKind LlvmGenerator::Impl::valueKind(const std::string& typeStr) {
@@ -210,7 +201,7 @@ namespace Qd {
 		for (const auto& field : structDecl->fields()) {
 			FieldInfo fieldInfo;
 			fieldInfo.name = field->name();
-			// Resolve type aliases, the program's and the built-in ones (`bool`)
+			// Resolve the built-in type aliases (`bool`)
 			const std::string resolvedType = resolveTypeName(field->typeName());
 			fieldInfo.typeName = resolvedType;
 			fieldInfo.offset = layout.totalSize;
