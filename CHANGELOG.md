@@ -203,6 +203,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`and`, `or`, `not`, `ok`, `fail`, `within` and `neg` check the types of their operands.** `1.5 2 and` and `"a" neg` compiled and died when they ran; an operand known to be of a type the word does not take is a compile error now, as it is for `%`.
+- **`<<field` and `>>field` on a value of unknown type that is not a struct stop the program with an error.** `5 id <<x`, for an `id` that returns `any`, was a segmentation fault, and an array or a string there gave garbage. It is `Fatal error in <<x: Expected a struct, got i64` now, and `5 7 >>x` is a compile error.
+- **An `any` can be passed to a function-value parameter.** It was refused as "a raw 'ptr'", though it is accepted for every other type. Calling an `any` that holds a struct stops with "Expected a function value, got a struct"; it was a segmentation fault.
 - **`quadc -` calls the functions of a file its program uses.** A program read from stdin compiled without the files it brought in with `use "file.qd"`, and ran with the calls of their functions left out. A call that code generation finds no definition for is an error now, never dropped.
 - **An anonymous `fn` cannot read an input by its name.** `fn (a:i64 b:i64 -- n:i64) { b a - }` compiled as `-` alone: the names are documentation there, and the reads were dropped. It is the error it is in a named `fn`; `def` binds the inputs.
 - **A name declared in two files of a program is an error.** Two files beside the main file could define the same function, constant, struct, enum or method, and every use got one of them; so could two used files in any directory with a constant. The main file may still declare a constant that another file declares, and its own value then holds.

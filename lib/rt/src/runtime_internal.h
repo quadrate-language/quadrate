@@ -58,6 +58,9 @@ static inline bool qdrt_is_numeric_type(qd_stack_type type) {
 	return type == QD_STACK_TYPE_INT || type == QD_STACK_TYPE_FLOAT;
 }
 
+// Whether a counted struct is a function value: a closure, or a named function's static value
+bool qdrt_is_function_value(void* fields);
+
 // Validate binary numeric operation setup
 // Aborts on error, returns true if validation passed
 bool qdrt_validate_binary_numeric_op(qd_context* ctx, const char* op_name);

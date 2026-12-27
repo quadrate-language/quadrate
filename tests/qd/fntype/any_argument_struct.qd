@@ -1,0 +1,13 @@
+// Nor is one that holds a struct: its fields would be called as code
+struct P {
+	x: i64
+}
+
+fn run(q:fn(i64 -- i64) -- n:i64) { 21 swap call }
+fn relay(q:any -- ) { run print nl }
+
+fn main() {
+	P {
+		x = 3
+	} relay
+}

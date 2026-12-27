@@ -157,8 +157,8 @@ namespace Qd {
 		// types, and generic type parameters), binding the type parameters as it goes. Reports
 		// mismatches at `site`, naming the callee `displayName`. Returns false if anything failed.
 		bool bindCallTypeParams(const FunctionSignature& sig, const std::vector<StackValueType>& typeStack,
-				const std::vector<std::string>& structTypeStack, IAstNode* site, const std::string& displayName,
-				std::map<std::string, std::string>& bindings);
+				const std::vector<std::string>& structTypeStack, const std::vector<CastDirection>& casts,
+				IAstNode* site, const std::string& displayName, std::map<std::string, std::string>& bindings);
 		bool checkNaturalOrder(
 				const IAstNode* site, const std::string& name, const std::map<std::string, std::string>& bindings);
 		const class AstNodeStructDeclaration* findStructDeclaration(const std::string& base) const;

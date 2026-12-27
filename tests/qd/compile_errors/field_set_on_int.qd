@@ -1,0 +1,8 @@
+// `>>field` on a number, as `<<field` on one
+struct P {
+	x: i64
+}
+
+fn main() {
+	5 7 >>x drop
+}

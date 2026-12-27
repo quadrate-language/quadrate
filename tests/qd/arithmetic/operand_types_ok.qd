@@ -1,0 +1,14 @@
+// What the integer words, `within` and `neg` take, and open types, which are checked at run time
+fn both_set(a:any b:any -- flag:i64) { and }
+fn flip<T>(v:T -- r:T) { neg }
+
+fn main() {
+	2 1 and print nl
+	0 not print nl
+	1.5 1 2.5 within print nl
+	1.5 neg print nl
+	1.5d neg print nl
+	3 4 both_set print nl
+	7 flip print nl
+	[1 0] fn { not } map 0 nth print nl
+}

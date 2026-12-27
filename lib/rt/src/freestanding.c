@@ -577,6 +577,20 @@ void qd_check_global(qd_context* ctx, qd_stack_element_t* slot, int64_t type, co
 	slot->type = QD_STACK_TYPE_FLOAT;
 }
 
+// A field of a value of unknown type
+int qd_check_struct(qd_context* ctx, int64_t depth, const char* op) {
+	(void)op;
+	const qd_stack* st = ctx->st;
+	if (st->size <= (uint64_t)depth) {
+		qd_freestanding_halt();
+	}
+	const qd_stack_element_t* e = &st->data[st->size - 1 - (uint64_t)depth];
+	if (e->type != QD_STACK_TYPE_PTR || e->value.p == (void*)0 || e->ptr_kind == QD_PTR_ARRAY) {
+		qd_freestanding_halt();
+	}
+	return 0;
+}
+
 // A value of unknown type stored in a local that keeps its type
 int qd_check_local(qd_context* ctx, int64_t type, const char* name) {
 	(void)name;

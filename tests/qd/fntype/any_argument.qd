@@ -1,0 +1,12 @@
+// An `any` passed to a function-value parameter is checked when the call runs
+fn run(q:fn(i64 -- i64) -- n:i64) { 21 swap call }
+fn relay(q:any -- ) { run print nl }
+
+fn half(n:i64 -- r:i64) { 2 / }
+
+fn main() {
+	2 -> k
+	fn { 2 * } relay
+	fn { k + } relay
+	&half relay
+}

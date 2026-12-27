@@ -1,0 +1,21 @@
+// An `any` that holds a struct has fields to read and write
+struct P {
+	x: i64
+}
+
+fn id(v:any -- r:any) {
+}
+
+fn first<T>(v:T -- r:i64) { <<x }
+
+fn main() {
+	P {
+		x = 4
+	} id <<x print nl
+	P {
+		x = 4
+	} id 9 >>x <<x print nl
+	P {
+		x = 6
+	} first print nl
+}

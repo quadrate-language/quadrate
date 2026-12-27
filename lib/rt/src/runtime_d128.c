@@ -135,6 +135,24 @@ void qd_check_global(qd_context* ctx, qd_stack_element_t* slot, int64_t type, co
 	}
 }
 
+int qd_check_struct(qd_context* ctx, int64_t depth, const char* op) {
+	QDRT_CHECK_STACK(ctx, op, (size_t)depth + 1);
+	const qd_stack_element_t* e = &ctx->st->data[ctx->st->size - 1 - (size_t)depth];
+	if (e->type != QD_STACK_TYPE_PTR) {
+		QDRT_FATAL(ctx, op, "Expected a struct, got %s", qd_type_name(e->type));
+	}
+	if (e->value.p == NULL) {
+		QDRT_FATAL(ctx, op, "Expected a struct, got null");
+	}
+	if (e->ptr_kind == QD_PTR_ARRAY) {
+		QDRT_FATAL(ctx, op, "Expected a struct, got an array");
+	}
+	if (e->ptr_kind == QD_PTR_STRUCT && qdrt_is_function_value(e->value.p)) {
+		QDRT_FATAL(ctx, op, "Expected a struct, got a function value");
+	}
+	return (int){0};
+}
+
 int qd_check_local(qd_context* ctx, int64_t type, const char* name) {
 	QDRT_CHECK_STACK(ctx, "->", 1);
 	const qd_stack_element_t* e = &ctx->st->data[ctx->st->size - 1];

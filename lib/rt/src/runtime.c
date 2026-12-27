@@ -338,6 +338,15 @@ static void closure_destroy(void* fields) {
 	free((void*)closure->env);
 }
 
+// A closure is known by its destructor, and a named function's static value, which has none, by
+// a count no other struct reaches
+bool qdrt_is_function_value(void* fields) {
+	qd_struct_header_t* header = qd_struct_get_header(fields);
+	return header->destructor == closure_destroy ||
+		   (header->destructor == NULL &&
+				   (uint64_t)atomic_load_explicit(&header->refcount, memory_order_relaxed) >= (UINT64_C(1) << 61));
+}
+
 void* qd_closure_new(void* fn, void* env, int64_t captures) {
 	qd_closure_t* closure = (qd_closure_t*)qd_struct_alloc(sizeof(qd_closure_t), closure_destroy);
 	if (closure == NULL) {
@@ -728,6 +737,11 @@ int qd_call(qd_context* ctx) {
 	if (val.type != QD_STACK_TYPE_PTR || val.ptr_kind != QD_PTR_STRUCT) {
 		QDRT_FATAL(ctx, "call", "Expected a function value, got %s",
 				val.type == QD_STACK_TYPE_PTR ? "raw memory" : qd_type_name(val.type));
+	}
+	// An `any` can hold another struct, whose fields would be called as code
+	if (!qdrt_is_function_value(val.value.p)) {
+		qdrt_release_element(&val);
+		QDRT_FATAL(ctx, "call", "Expected a function value, got a struct");
 	}
 	const int result = qd_call_value(ctx, val.value.p);
 	qdrt_release_element(&val);

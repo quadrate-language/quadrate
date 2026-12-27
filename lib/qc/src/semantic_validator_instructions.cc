@@ -22,6 +22,8 @@
 
 namespace Qd {
 
+#include "semantic_validator_internal.h"
+
 	namespace {
 		// The node that follows this one in its parent block, or nullptr. A fallible call's
 		// next sibling is what the rule against an `if` straight after it is about.
@@ -55,30 +57,77 @@ namespace Qd {
 			return nullptr;
 		}
 
-		// A builtin that takes `arity` values of any type and leaves one int
+		// What the runtime takes as an operand of a builtin
+		enum class Operands {
+			Integer, // i64 only
+			Real,	 // i64 or f64
+			Numeric, // i64, f64 or d128
+		};
+
+		// Whether a value of this type is known to be refused. A type still open is left to the
+		// runtime's own check.
+		bool operandRejected(StackValueType type, Operands takes) {
+			switch (type) {
+			case StackValueType::STRING:
+			case StackValueType::PTR:
+				return true;
+			case StackValueType::FLOAT:
+				return takes == Operands::Integer;
+			case StackValueType::D128:
+				return takes != Operands::Numeric;
+			default:
+				return false;
+			}
+		}
+
+		// The error for the top `arity` values when one of them is refused, or "" when none is
+		std::string operandTypeError(
+				const char* name, size_t arity, Operands takes, const std::vector<StackValueType>& typeStack) {
+			bool rejected = false;
+			std::string got;
+			for (size_t i = 0; i < arity; i++) {
+				const StackValueType type = typeStack[typeStack.size() - arity + i];
+				rejected = rejected || operandRejected(type, takes);
+				if (i > 0) {
+					got += i + 1 == arity ? " and " : ", ";
+				}
+				got += stackValueTypeToString(type);
+			}
+			if (!rejected) {
+				return "";
+			}
+			const char* expected = takes == Operands::Integer ? "integer"
+								   : takes == Operands::Real  ? "int or float"
+															  : "numeric";
+			return std::string("Type error in '") + name + "': Expected " + expected +
+				   (arity == 1 ? " type, got " : " types, got ") + got;
+		}
+
+		// A builtin that takes `arity` values and leaves one int
 		struct SimpleBuiltin {
 			const char* name;
 			size_t arity;
+			Operands takes;
 		};
 
 		const SimpleBuiltin kSimpleBuiltins[] = {
 				// Logical and, or, and the bitwise forms behind the bits module
-				{"and", 2},
-				{"or", 2},
-				{"__and", 2},
-				{"__or", 2},
-				{"__xor", 2},
+				{"and", 2, Operands::Integer},
+				{"or", 2, Operands::Integer},
+				{"__and", 2, Operands::Integer},
+				{"__or", 2, Operands::Integer},
+				{"__xor", 2, Operands::Integer},
 				// Shifts behind bits::shl and bits::shr
-				{"__shl", 2},
-				{"__shr", 2},
+				{"__shl", 2, Operands::Integer},
+				{"__shr", 2, Operands::Integer},
 				// Logical 'not', the bitwise form behind the bits module, and 'ok' and 'fail',
 				// which test a fallible call's status
-				{"not", 1},
-				{"__not", 1},
-				{"ok", 1},
-				{"fail", 1},
+				{"not", 1, Operands::Integer},
+				{"__not", 1, Operands::Integer},
+				{"ok", 1, Operands::Integer},
+				{"fail", 1, Operands::Integer},
 				// within ( value min max -- flag )
-				{"within", 3},
+				{"within", 3, Operands::Real},
 		};
 
 		const SimpleBuiltin* findSimpleBuiltin(const char* name) {
@@ -102,8 +151,6 @@ namespace Qd {
 			structTypeStack.push_back("");
 		}
 	}
-
-#include "semantic_validator_internal.h"
 
 	void SemanticValidator::typeCheckInstruction(IAstNode* node, const char* name,
 			std::vector<StackValueType>& typeStack, std::vector<std::string>& structTypeStack) {
@@ -146,13 +193,17 @@ namespace Qd {
 			}
 		}
 
-		// Words that take N values of any type and leave an int
+		// Words that take N values and leave an int
 		if (const SimpleBuiltin* simple = findSimpleBuiltin(name)) {
 			if (typeStack.size() < simple->arity) {
 				std::string errorMsg = std::string("Type error in '") + name + "': Stack underflow (requires " +
 									   std::to_string(simple->arity) + (simple->arity == 1 ? " value)" : " values)");
 				reportErrorConditional(node, errorMsg.c_str(), reportErrors);
 				return;
+			}
+			const std::string mismatch = operandTypeError(name, simple->arity, simple->takes, typeStack);
+			if (!mismatch.empty()) {
+				reportErrorConditional(node, mismatch.c_str(), reportErrors);
 			}
 			popNPushInt(simple->arity, typeStack, structTypeStack);
 			return;
@@ -253,6 +304,10 @@ namespace Qd {
 						node, "Type error in 'neg': Stack underflow (requires 1 numeric value)", reportErrors);
 				return;
 			}
+			const std::string mismatch = operandTypeError(name, 1, Operands::Numeric, typeStack);
+			if (!mismatch.empty()) {
+				reportErrorConditional(node, mismatch.c_str(), reportErrors);
+			}
 			// Type stays the same
 			return;
 		}
@@ -285,25 +340,18 @@ namespace Qd {
 			}
 			const StackValueType b = typeStack[typeStack.size() - 1];
 			const StackValueType a = typeStack[typeStack.size() - 2];
-			// A type still open is left to the runtime's own check
-			auto notInteger = [](StackValueType t) {
-				return t == StackValueType::FLOAT || t == StackValueType::STRING || t == StackValueType::PTR;
-			};
+			const std::string mismatch = operandTypeError(name, 2, Operands::Integer, typeStack);
 			if (a == StackValueType::D128 || b == StackValueType::D128) {
 				reportErrorConditionalWithHint(node, "Type error in '%': it is integer-only and does not take d128",
 						"use 'decimal::fmod' for the truncating remainder, or 'decimal::remainder' for IEEE's",
 						reportErrors);
-			} else if (notInteger(a) || notInteger(b)) {
-				std::string errorMsg = "Type error in '%': Expected integer types, got ";
-				errorMsg += stackValueTypeToString(a);
-				errorMsg += " and ";
-				errorMsg += stackValueTypeToString(b);
+			} else if (!mismatch.empty()) {
 				const bool numeric = isNumericType(a) && isNumericType(b);
 				if (numeric) {
 					reportErrorConditionalWithHint(
-							node, errorMsg.c_str(), "use 'math::fmod' for the remainder of two f64s", reportErrors);
+							node, mismatch.c_str(), "use 'math::fmod' for the remainder of two f64s", reportErrors);
 				} else {
-					reportErrorConditional(node, errorMsg.c_str(), reportErrors);
+					reportErrorConditional(node, mismatch.c_str(), reportErrors);
 				}
 			}
 			popNPushInt(2, typeStack, structTypeStack);
@@ -873,7 +921,7 @@ namespace Qd {
 					casts.push_back(CastDirection::NONE); // the function value, on top of its arguments
 					static_cast<AstNodeInstruction*>(node)->setParameterCasts(casts);
 				}
-				bindCallTypeParams(sig, typeStack, structTypeStack, node, name, bindings);
+				bindCallTypeParams(sig, typeStack, structTypeStack, {}, node, name, bindings);
 			}
 
 			// Pop consumed types

@@ -1,0 +1,11 @@
+logical_operand_types.qd:7:8: error: Type error in 'and': Expected integer types, got float and int
+logical_operand_types.qd:8:8: error: Type error in 'or': Expected integer types, got string and int
+logical_operand_types.qd:9:6: error: Type error in 'not': Expected integer type, got float
+logical_operand_types.qd:10:7: error: Type error in 'not': Expected integer type, got d128
+logical_operand_types.qd:13:4: error: Type error in 'not': Expected integer type, got ptr
+logical_operand_types.qd:14:6: error: Type error in 'ok': Expected integer type, got string
+logical_operand_types.qd:15:6: error: Type error in 'fail': Expected integer type, got float
+logical_operand_types.qd:16:10: error: Type error in 'within': Expected int or float types, got int, string and int
+logical_operand_types.qd:17:9: error: Type error in 'within': Expected int or float types, got d128, int and int
+logical_operand_types.qd:18:6: error: Type error in 'neg': Expected numeric type, got string
+logical_operand_types.qd:21:4: error: Type error in 'neg': Expected numeric type, got ptr

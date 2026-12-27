@@ -1,0 +1,11 @@
+// A field of an `any` that holds no struct
+struct P {
+	x: i64
+}
+
+fn id(v:any -- r:any) {
+}
+
+fn main() {
+	[1 2] id <<x print nl
+}

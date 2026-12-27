@@ -68,6 +68,16 @@ namespace Qd {
 			mStructType = structType;
 		}
 
+		// Whether the running program has to check that the operand is a struct, since the
+		// validator did not know. Once set it stays: a body can be checked for several types.
+		bool checksOperand() const {
+			return mChecksOperand;
+		}
+
+		void setChecksOperand() {
+			mChecksOperand = true;
+		}
+
 		void setCast(CastDirection cast) {
 			mCast = cast;
 		}
@@ -75,6 +85,7 @@ namespace Qd {
 	private:
 		std::string mFieldName;
 		std::string mStructType;
+		bool mChecksOperand = false;
 		CastDirection mCast = CastDirection::NONE;
 		IAstNode* mParent;
 		size_t mLine;

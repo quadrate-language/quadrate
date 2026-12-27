@@ -687,6 +687,14 @@ namespace Qd {
 		return matchingField;
 	}
 
+	// The field is read or written through the slot's pointer, which a value of unknown type need
+	// not hold. `op` is the access as the message names it, `<<x`.
+	void LlvmGenerator::Impl::checkStructOperand(uint64_t depth, const std::string& op, llvm::Value* ctx) {
+		llvm::Function* checkFn = declareRuntimeFunction(
+				"qd_check_struct", llvm::FunctionType::get(execResultTy, {contextPtrTy, int64Ty, ptrTy}, false));
+		builder->CreateCall(checkFn, {ctx, builder->getInt64(depth), getOrCreateGlobalString(op)});
+	}
+
 	void LlvmGenerator::Impl::generateFieldAccess(AstNodeFieldAccess* fieldAccess, llvm::Value* ctx) {
 		const std::string& fieldName = fieldAccess->fieldName();
 
@@ -703,6 +711,10 @@ namespace Qd {
 		// What the validator knew beats a hint, when it names a struct known here
 		if (!fieldAccess->structType().empty() && findStructDefinition(fieldAccess->structType())) {
 			structTypeName = fieldAccess->structType();
+		}
+
+		if (fieldAccess->checksOperand()) {
+			checkStructOperand(0, "<<" + fieldName, ctx);
 		}
 
 		// Pop the struct pointer from the stack
@@ -849,6 +861,10 @@ namespace Qd {
 		}
 		if (!fieldSet->structType().empty() && findStructDefinition(fieldSet->structType())) {
 			structTypeName = fieldSet->structType();
+		}
+
+		if (fieldSet->checksOperand()) {
+			checkStructOperand(1, ">>" + fieldName, ctx);
 		}
 
 		// Into the field's own representation before it is stored

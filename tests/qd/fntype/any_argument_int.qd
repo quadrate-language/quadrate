@@ -1,0 +1,7 @@
+// An `any` that holds an i64 is not a function value
+fn run(q:fn(i64 -- i64) -- n:i64) { 21 swap call }
+fn relay(q:any -- ) { run print nl }
+
+fn main() {
+	5 relay
+}

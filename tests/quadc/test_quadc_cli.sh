@@ -263,7 +263,7 @@ fi
 # ===================================================================
 # Nothing else builds one: the runtime stopped compiling when the hosted context gained a
 # jmp_buf, and stack code needed words it never had, unnoticed until the kernel example was
-# built. Stack words, a local, a store to a global, and a loop, linked with what the runtime defines, leave nothing
+# built. Stack words, a local, a store to a global, a field of an untyped pointer, and a loop, linked with what the runtime defines, leave nothing
 # undefined.
 # The objects are ELF, which Apple's ld cannot link: on macOS only the compiling is checked
 # unless lld is installed.
@@ -274,7 +274,7 @@ elif [[ "$(uname -s)" != Darwin ]] && command -v ld > /dev/null 2>&1; then
     elf_ld=ld
 fi
 if command -v clang > /dev/null 2>&1; then
-    printf 'var total = 0\nfn _start() {\n\t1 2 3 rot drop2 dup over swap nip 4 pick drop2 tuck drop2 drop\n\t7 -> x\n\tx -> total\n\tloop { }\n}\n' > bare.qd
+    printf 'var total = 0\nstruct P { x:i64 }\nfn field(p:ptr -- x:i64) { <<x }\nfn _start() {\n\t1 2 3 rot drop2 dup over swap nip 4 pick drop2 tuck drop2 drop\n\t7 -> x\n\tx -> total\n\tnull field drop\n\tloop { }\n}\n' > bare.qd
     if ! output=$("$QUADC" --freestanding --target x86_64-unknown-none-elf bare.qd -o bare.o 2>&1); then
         fail "a freestanding program did not compile" "$output"
     elif ! output=$(clang --target=x86_64-unknown-none-elf -ffreestanding -fno-builtin -nostdlib \

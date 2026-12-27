@@ -704,6 +704,18 @@ int qd_check_param(qd_context* ctx, int64_t depth, int64_t type, int64_t param, 
 void qd_check_global(qd_context* ctx, qd_stack_element_t* slot, int64_t type, const char* store);
 
 /**
+ * @brief Check that a value of unknown type can have a field read or written
+ *
+ * A number, a string, an array, a function value or a null is fatal, and is left on the stack. Raw memory is
+ * taken as the struct the program says it is.
+ *
+ * @param ctx Execution context
+ * @param depth How far below the top of the stack the value is
+ * @param op The access as the message names it, `<<field` or `>>field`
+ */
+int qd_check_struct(qd_context* ctx, int64_t depth, const char* op);
+
+/**
  * @brief Check a value of unknown type before it is stored in a local that keeps its type
  *
  * The top of the stack must hold exactly `type`. Anything else is a fatal type mismatch

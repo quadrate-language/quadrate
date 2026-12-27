@@ -2011,6 +2011,8 @@ P <<x <<y         // Chained access (if x is a struct)
 
 When the struct type cannot be determined and the field name exists in multiple struct definitions, implementations MUST produce an error; declaring the value with its struct type resolves it.
 
+Where the type of the operand is not known until run time, as for an `any` or a type parameter's value, an implementation MUST check it when the access runs, for `<<` and `>>` (§8.4) alike: a number, a string, an array, a function value or a null MUST stop the program with a fatal error. An operand known not to be a struct, such as an `i64`, MUST be rejected at compile time.
+
 ### 8.4 Field Set (Write)
 
 Use `>>` operator (data flows right, into struct). The struct and value are popped from the stack:
@@ -2673,6 +2675,10 @@ fn process(path:str -- )! {
 | `++` | `(a -- b)` | Increment by 1 |
 | `--` | `(a -- b)` | Decrement by 1 |
 
+`neg` takes an `i64`, an `f64` or a `d128`. An implementation MUST reject an operand known to be of
+another type at compile time; one whose type is not known until run time, such as an `any`, is
+checked when it runs.
+
 **Integer semantics.** Integer arithmetic is two's-complement and wraps on overflow:
 `9223372036854775807 1 +` yields `-9223372036854775808`, and `-9223372036854775808 -1 /`
 yields `-9223372036854775808` with remainder `0`. Division or modulo by zero is a fatal
@@ -2723,7 +2729,8 @@ a runtime type error.
 
 The ordering operators are numeric only. Comparing two pointers with `<` is a type error rather
 than an address comparison: the relative order of two allocations is not something a program
-should be written against.
+should be written against. `within` takes `i64` and `f64` operands, and one known to be of another
+type MUST be rejected at compile time.
 
 ### 12.3 Logical
 
@@ -2736,6 +2743,10 @@ form `i len < xs i nth ... and` reads `xs[i]` whether or not the bound check pas
 | `and` | `(a b -- flag)` | 1 if both operands are non-zero |
 | `or` | `(a b -- flag)` | 1 if either operand is non-zero |
 | `not` | `(a -- flag)` | 1 if the operand is zero |
+
+The operands are `i64`. One known to be of another type (`f64`, `d128`, `str`, `ptr`, a struct, an
+array) MUST be rejected at compile time, and so MUST an operand of `ok` or `fail` (§10); one whose
+type is not known until run time, such as an `any`, is checked when it runs.
 
 ### 12.3.1 Bitwise
 

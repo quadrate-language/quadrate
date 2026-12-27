@@ -236,7 +236,8 @@ namespace Qd {
 
 	bool SemanticValidator::bindCallTypeParams(const FunctionSignature& sig,
 			const std::vector<StackValueType>& typeStack, const std::vector<std::string>& structTypeStack,
-			IAstNode* site, const std::string& displayName, std::map<std::string, std::string>& bindings) {
+			const std::vector<CastDirection>& casts, IAstNode* site, const std::string& displayName,
+			std::map<std::string, std::string>& bindings) {
 		if (typeStack.size() < sig.consumes.size()) {
 			return true; // the underflow is reported by the caller
 		}
@@ -257,6 +258,11 @@ namespace Qd {
 				if (stIt != sig.parameterStructTypes.end()) {
 					expected = stIt->second;
 				}
+			}
+			// An `any`, which the call checks when it runs. Its slot is marked as the parameter's type
+			// by now, and would read as a raw `ptr`.
+			if (idx < casts.size() && casts[idx] == CastDirection::ANY_TO_PTR) {
+				continue;
 			}
 			// A declared `ptr` used to be skipped here alongside `any`. It is still a top type, but
 			// `unifyTypeName` has one thing to say about it -- a `[]T` is not a raw buffer -- so
@@ -2680,7 +2686,7 @@ namespace Qd {
 
 		// Struct, array and fn-pointer arguments, binding generic type parameters
 		std::map<std::string, std::string> typeBindings;
-		bindCallTypeParams(sig, typeStack, structTypeStack, call, name, typeBindings);
+		bindCallTypeParams(sig, typeStack, structTypeStack, paramCasts, call, name, typeBindings);
 
 		const bool consumesPtrParam =
 				std::find(sig.consumes.begin(), sig.consumes.end(), StackValueType::PTR) != sig.consumes.end();
@@ -4409,7 +4415,9 @@ namespace Qd {
 				fieldType = StackValueType::ANY;
 			}
 		} else {
-			// An untyped pointer: the first struct with a field of this name supplies the type.
+			// An untyped pointer, or a value of a type only the running program knows: the first
+			// struct with a field of this name supplies the type.
+			fieldAccess->setChecksOperand();
 			bool found = false;
 			for (const auto& structEntry : mStructFieldTypes) {
 				auto it = structEntry.second.find(fieldName);
@@ -4462,8 +4470,15 @@ namespace Qd {
 		std::string structType =
 				structTypeStack.size() >= 2 ? structTypeStack[structTypeStack.size() - 2] : std::string();
 		StackValueType valueType = typeStack.back();
+		const StackValueType operandType = typeStack[typeStack.size() - 2];
 		const auto* knownFields = structType.empty() ? nullptr : lookupStructFieldTypes(structType);
-		if (knownFields != nullptr) {
+		if (operandType == StackValueType::INT || operandType == StackValueType::FLOAT ||
+				operandType == StackValueType::D128 || operandType == StackValueType::STRING) {
+			std::string msg = "Type error in field set '>>" + fieldName +
+							  "': the value under the top of the stack is " + stackValueTypeToString(operandType) +
+							  ", not a struct";
+			reportError(fieldSet, msg.c_str());
+		} else if (knownFields != nullptr) {
 			fieldSet->setStructType(structType);
 			auto fieldIt = knownFields->find(fieldName);
 			if (fieldIt == knownFields->end()) {
@@ -4514,6 +4529,7 @@ namespace Qd {
 				}
 			}
 		} else {
+			fieldSet->setChecksOperand();
 			bool fieldFound = false;
 			for (const auto& structEntry : mStructFieldTypes) {
 				if (structEntry.second.find(fieldName) != structEntry.second.end()) {

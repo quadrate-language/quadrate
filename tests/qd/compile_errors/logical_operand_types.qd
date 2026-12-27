@@ -1,0 +1,22 @@
+// The integer words, `within` and `neg` reject an operand known to be of a type they do not take
+struct P {
+	x: i64
+}
+
+fn main() {
+	1.5 2 and drop
+	"a" 2 or drop
+	1.5 not drop
+	1.5d not drop
+	P {
+		x = 1
+	} not drop
+	"a" ok drop
+	1.5 fail drop
+	1 "a" 3 within drop
+	1d 0 3 within drop
+	"a" neg drop
+	P {
+		x = 1
+	} neg drop
+}
