@@ -1253,9 +1253,10 @@ namespace Qd {
 			}
 			registerName = qualifiedReceiverType + "::" + funcNode->name();
 
-			// Also register with unqualified struct type for intra-module method calls
+			// Also register with unqualified struct type, in the program and its merged files: another
+			// module's struct of that name is not the program's
 			std::string unqualifiedRegisterName = funcNode->receiverType() + "::" + funcNode->name();
-			if (unqualifiedRegisterName != registerName) {
+			if (unqualifiedRegisterName != registerName && !inSeparateModule) {
 				userFunctions[unqualifiedRegisterName] = fn;
 				fallibleFunctions[unqualifiedRegisterName] = funcNode->throws();
 			}
@@ -2166,19 +2167,17 @@ namespace Qd {
 			}
 			registerName = qualifiedReceiverType + "::" + funcNode->name();
 
-			// Also register with unqualified struct type for intra-module method calls
+			// Also register with unqualified struct type, in the program and its merged files: another
+			// module's struct of that name is not the program's
 			std::string unqualifiedRegisterName = funcNode->receiverType() + "::" + funcNode->name();
-			if (unqualifiedRegisterName != registerName) {
+			if (unqualifiedRegisterName != registerName && !inSeparateModule) {
 				userFunctions[unqualifiedRegisterName] = fn;
 				fallibleFunctions[unqualifiedRegisterName] = funcNode->throws();
+				methodReceiverPosition[unqualifiedRegisterName] = funcNode->inputParameters().size();
 			}
 
 			// Store receiver position (number of non-receiver args) for fallback method resolution
-			size_t receiverPos = funcNode->inputParameters().size();
-			methodReceiverPosition[registerName] = receiverPos;
-			if (unqualifiedRegisterName != registerName) {
-				methodReceiverPosition[unqualifiedRegisterName] = receiverPos;
-			}
+			methodReceiverPosition[registerName] = funcNode->inputParameters().size();
 		} else {
 			registerName = (namePrefix == "main") ? funcNode->name() : (namePrefix + "::" + funcNode->name());
 

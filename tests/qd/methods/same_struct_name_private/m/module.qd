@@ -1,0 +1,5 @@
+pub struct P {
+	x: i64
+}
+
+fn (p:P) priv() { "privm" print nl }

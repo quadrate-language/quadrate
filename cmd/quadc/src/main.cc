@@ -309,17 +309,21 @@ static std::string packageDirectoryOf(const std::string& moduleDirectory) {
 	return "";
 }
 
+// Whether the file is the program's or merged into it, rather than an imported module's
+static bool isProgramFile(const ParsedModule& module) {
+	return module.package == "main" || module.mergeIntoMain;
+}
+
 // The other files that share `file`'s names: the program and every file merged into it, or the
 // files of the module, those it brings in by `use "file.qd"` included
 static std::vector<Qd::ParsedModuleAst> namespaceFilesOf(
 		const ParsedModule& file, const std::vector<ParsedModule>& parsedModules) {
-	const auto isProgram = [](const ParsedModule& module) { return module.package == "main" || module.mergeIntoMain; };
 	std::vector<Qd::ParsedModuleAst> files;
 	for (const ParsedModule& other : parsedModules) {
 		if (other.root == file.root) {
 			continue;
 		}
-		if (isProgram(file) ? isProgram(other) : !isProgram(other) && other.package == file.package) {
+		if (isProgramFile(file) ? isProgramFile(other) : !isProgramFile(other) && other.package == file.package) {
 			files.push_back({nullptr, other.root, other.source, other.name});
 		}
 	}
@@ -358,7 +362,7 @@ static bool validateModules(const Options& opts, Timer& timer, const std::vector
 		validator.setSource(module.source.c_str());
 		validator.setProgramDirectory(programDirectory);
 		validator.setReportedWarnings(&reportedWarnings());
-		validator.setNamespaceFiles(namespaceFilesOf(module, parsedModules));
+		validator.setNamespaceFiles(namespaceFilesOf(module, parsedModules), !isProgramFile(module));
 		validator.setFreestandingMode(opts.freestanding);
 		const size_t errorCount = validator.validate(module.root, module.name.c_str(), true, opts.werror);
 		if (timer.enabled()) {

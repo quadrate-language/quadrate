@@ -338,7 +338,7 @@ private:
 			}
 			Qd::SemanticValidator validator;
 			validator.setIncludePaths({mTempDir});
-			validator.setNamespaceFiles(std::move(namespaceFiles));
+			validator.setNamespaceFiles(std::move(namespaceFiles), true);
 			ok = validator.validate(modules[i].second, mPaths[i].c_str(), true, false) == 0;
 		}
 	}

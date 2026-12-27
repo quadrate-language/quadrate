@@ -1,0 +1,31 @@
+use mem
+
+struct P {
+	x: i64
+}
+
+struct R {
+	y: str
+}
+var p = P { x = 1 }
+var F:fn(i64 --) = &show
+fn show(n:i64 -- ) { print nl }
+fn text(s:str -- ) { print nl }
+
+fn main() {
+	R {
+		y = "s"
+	} -> p
+	8 mem::alloc! -> p
+	&show -> p
+	[1 2] -> p
+	&text -> F
+	P {
+		x = 2
+	} -> F
+	R {
+		y = "s"
+	} -> later
+	later -> G
+}
+var G = P { x = 4 }

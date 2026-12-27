@@ -102,6 +102,11 @@ namespace Qd {
 			return mParameterCasts;
 		}
 
+		// For resolveNames(): the receiver's struct by its module's name
+		void setQualifiedReceiverType(const std::string& type) {
+			mReceiverType = type;
+		}
+
 		void setParameterCasts(const std::vector<CastDirection>& casts) {
 			mParameterCasts = casts;
 		}

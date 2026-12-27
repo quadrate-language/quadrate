@@ -1,0 +1,3 @@
+use m
+
+fn main() { m::fa print nl m::fb print nl }

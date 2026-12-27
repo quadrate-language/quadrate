@@ -1420,7 +1420,9 @@ namespace Qd {
 				continue;
 			}
 			if (isOpenType(type) || isOpenType(otherType)) {
-				type = StackValueType::UNKNOWN;
+				// An `any` on either path stays one, which is checked where a definite type is wanted
+				type = type == StackValueType::ANY || otherType == StackValueType::ANY ? StackValueType::ANY
+																					   : StackValueType::UNKNOWN;
 				structType.clear();
 				continue;
 			}
@@ -3586,9 +3588,13 @@ namespace Qd {
 									  varType != StackValueType::TYPEVAR && expected != StackValueType::ANY &&
 									  expected != StackValueType::UNKNOWN && expected != StackValueType::TYPEVAR;
 				const bool widens = varType == StackValueType::INT && expected == StackValueType::D128;
-				const bool otherArray = declared.rfind("[]", 0) == 0 && actualType.rfind("[]", 0) == 0 &&
-										actualType != declared && !isPartialArrayOf(actualType, declared);
-				if ((definite && varType != expected && !widens) || otherArray) {
+				// Structs, arrays and function values are all pointers, told apart by the type they
+				// carry. `null` carries none, and a `ptr` global takes any pointer.
+				const bool otherPointee = varType == StackValueType::PTR && expected == StackValueType::PTR &&
+										  declared != "ptr" && !actualType.empty() && !isCurrentTypeParam(actualType) &&
+										  !isPartialArrayOf(actualType, declared) &&
+										  !fieldTypesCompatible(declared, actualType, {});
+				if ((definite && varType != expected && !widens) || otherPointee) {
 					const std::string got = !actualType.empty() ? actualType : stackValueTypeToString(varType);
 					reportError(local, ("Type error in '-> " + varName + "': the global is " + globalIt->second +
 											   ", but the value is " + got)
@@ -4333,8 +4339,34 @@ namespace Qd {
 			// This must stay inside the else: placed after the block it ran for every
 			// call, which switched off the arity, if-arm and defer checks in any
 			// function that called anything.
+			reportNoSuchMethod(ident, name, typeStack, structTypeStack);
 			mHasUnpredictableStack = true;
 		}
+	}
+
+	void SemanticValidator::reportNoSuchMethod(const IAstNode* call, const std::string& name,
+			const std::vector<StackValueType>& typeStack, const std::vector<std::string>& structTypeStack) {
+		const bool isMethod = std::any_of(mStructMethods.begin(), mStructMethods.end(),
+				[&](const auto& entry) { return entry.second.count(name) > 0; });
+		// The body of a `fn { }` is walked on fewer values than it runs on
+		if (!isMethod || mHasUnpredictableStack || mBody.kind == BodyContext::Kind::Inferred || typeStack.empty() ||
+				structTypeStack.size() != typeStack.size()) {
+			return;
+		}
+		std::string receiver; // the topmost struct
+		for (size_t idx = typeStack.size(); idx > 0; idx--) {
+			const std::string& type = structTypeStack[idx - 1];
+			if (isOpenType(typeStack[idx - 1]) ||
+					(typeStack[idx - 1] == StackValueType::PTR && (type.empty() || type == "_"))) {
+				return; // may be a receiver, for all that is known
+			}
+			if (receiver.empty() && typeStack[idx - 1] == StackValueType::PTR && isStructTypeName(type)) {
+				receiver = type;
+			}
+		}
+		const std::string why = receiver.empty() ? "there is no struct on the stack"
+												 : "struct '" + receiver + "' has no method of that name";
+		reportError(call, ("Type error in method call '" + name + "': " + why).c_str());
 	}
 
 	// A local's type, and for a pointer the struct it holds and the signature of the
@@ -4804,7 +4836,8 @@ namespace Qd {
 			}
 
 			std::string registeredStructType = findMethodStructType(receiverStructType, methodName);
-			if (registeredStructType.empty() && receiverStructType.find("::") == std::string::npos) {
+			if (registeredStructType.empty() && receiverStructType.find("::") == std::string::npos &&
+					!mDefinedStructs.count(typeBaseName(receiverStructType))) {
 				registeredStructType = findMethodStructType(moduleName + "::" + receiverStructType, methodName);
 			}
 			if (registeredStructType.empty()) {

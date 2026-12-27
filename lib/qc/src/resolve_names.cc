@@ -200,6 +200,13 @@ namespace Qd {
 					scoped->setParameterCasts(casts(scoped->parameterCasts()));
 					if (mEnums.count(scoped->scope())) {
 						scoped->setScope(qualified(scoped->scope()));
+					} else if (scoped->isMethodCall()) {
+						// `Struct::method`, or `module::method`, which has a receiver type
+						if (scoped->receiverType().empty()) {
+							scoped->setScope(structType(scoped->scope()));
+						} else {
+							scoped->setQualifiedReceiverType(structType(scoped->receiverType()));
+						}
 					}
 					break;
 				}

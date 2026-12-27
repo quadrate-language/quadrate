@@ -1,0 +1,25 @@
+use m
+
+struct P {
+	y: i64
+}
+
+fn (p:P) priv() { "own" print nl }
+fn (p:P) show(n:i64 -- ) { p <<y * print nl }
+fn (p:P) len( -- n:i64) { p <<y 100 + }
+
+fn main() {
+	P {
+		y = 3
+	} -> p
+	p priv
+	p 5 show
+	p len print nl
+	m::run
+	m::make -> q
+	q 2 show
+	q only
+	m::P {
+		x = 9
+	} 1 m::show
+}

@@ -512,7 +512,7 @@ namespace Qd {
 			}
 		}
 
-		collectModuleMethods(root, moduleName);
+		collectModuleMethods(root, moduleName, mergeIntoMain);
 	}
 
 	void SemanticValidator::collectModuleFunctions(IAstNode* node, const std::unordered_set<std::string>& ownFunctions,
@@ -590,7 +590,7 @@ namespace Qd {
 		}
 	}
 
-	void SemanticValidator::collectModuleMethods(IAstNode* node, const std::string& moduleName) {
+	void SemanticValidator::collectModuleMethods(IAstNode* node, const std::string& moduleName, bool mergeIntoMain) {
 		if (!node) {
 			return;
 		}
@@ -609,10 +609,12 @@ namespace Qd {
 				mStructMethods[qualifiedStructType][methodName] = isPublic;
 				mStructMethodDecls[qualifiedStructType][methodName] = func;
 
-				// Also register with unqualified struct type for intra-module method calls
-				// This allows a module to call its own methods when struct type is not yet qualified
-				mStructMethods[structType][methodName] = isPublic;
-				mStructMethodDecls[structType][methodName] = func;
+				// A merged file's struct goes by its bare name too. Another module's does not: the
+				// program may have a struct of that name.
+				if (mergeIntoMain) {
+					mStructMethods[structType][methodName] = isPublic;
+					mStructMethodDecls[structType][methodName] = func;
+				}
 
 				bool& anyPublic = mModuleMethods[moduleName][methodName];
 				anyPublic = anyPublic || isPublic;
@@ -621,7 +623,7 @@ namespace Qd {
 
 		// Recursively process children
 		for (auto* child : node->children()) {
-			collectModuleMethods(child, moduleName);
+			collectModuleMethods(child, moduleName, mergeIntoMain);
 		}
 	}
 
@@ -985,9 +987,9 @@ namespace Qd {
 				std::string qualifiedName = moduleName + "::" + func->receiverType() + "::" + func->name();
 				mFunctionSignatures[qualifiedName] = sig;
 
-				// Also register with unqualified struct type for intra-module method calls
+				// Also register with unqualified struct type, as collectModuleMethods does
 				std::string unqualifiedName = func->receiverType() + "::" + func->name();
-				if (unqualifiedName != qualifiedName) {
+				if (mergeIntoMain) {
 					mFunctionSignatures[unqualifiedName] = sig;
 				}
 			} else {

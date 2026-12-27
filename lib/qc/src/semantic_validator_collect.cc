@@ -306,7 +306,16 @@ namespace Qd {
 		// or if the name so far only came from a merged file import - this file declaring it too is a
 		// shadow, not a redefinition. The name is dropped from that set here so a second declaration
 		// in this file still reports.
+		// The files of a module are equal, and none shadows another's.
 		const bool isPreCollected = mPreCollectedConstants.erase(constant->name()) > 0;
+		const auto merged = mMergedDeclarations.find(constant->name());
+		const bool inModuleSibling = mNamespaceIsModule && merged != mMergedDeclarations.end() &&
+									 merged->second.kind == IAstNode::Type::CONSTANT_DECLARATION &&
+									 merged->second.file != canonicalFile(mFilename);
+		if (inModuleSibling) {
+			reportError(constant, ("Duplicate constant definition: '" + constant->name() + "'").c_str());
+			return false;
+		}
 		if (mMergedImportedConstants.erase(constant->name()) == 0 &&
 				mDefinedConstants.find(constant->name()) != mDefinedConstants.end() && !isPreCollected) {
 			std::string errorMsg = "Duplicate constant definition: '" + constant->name() + "'";
@@ -427,7 +436,8 @@ namespace Qd {
 				reportError(child, (label + " " + quoted + " conflicts with " + first->second.label + " name").c_str());
 			} else if (kind == IAstNode::Type::GLOBAL_VAR_DECLARATION) {
 				continue; // noteGlobalVar, which knows the program's own too
-			} else if (kind == IAstNode::Type::CONSTANT_DECLARATION && mIsModuleFile && first->second.root != root) {
+			} else if (kind == IAstNode::Type::CONSTANT_DECLARATION && mIsModuleFile && !mNamespaceIsModule &&
+					   first->second.root != root) {
 				continue; // one may be the program's, which may shadow another file's
 			} else if (key.find("::") != std::string::npos) {
 				const auto* func = static_cast<const AstNodeFunctionDeclaration*>(child);

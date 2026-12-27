@@ -1,0 +1,7 @@
+18:4: error: Type error in '-> p': the global is P, but the value is R
+19:16: error: Type error in '-> p': the global is P, but the value is ptr
+20:8: error: Type error in '-> p': the global is P, but the value is fn(i64 --)
+21:8: error: Type error in '-> p': the global is P, but the value is []i64
+22:8: error: Type error in '-> F': the global is fn(i64 --), but the value is fn(str --)
+25:4: error: Type error in '-> F': the global is fn(i64 --), but the value is P
+29:8: error: Type error in '-> G': the global is P, but the value is R

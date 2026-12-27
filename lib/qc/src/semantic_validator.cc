@@ -1208,6 +1208,13 @@ namespace Qd {
 			baseType = baseType.substr(0, anglePos);
 		}
 
+		// A bare name is the program's own struct when it has one, and never a module's then. A
+		// qualified one is that bare struct only where the module shares the program's names.
+		const std::string module = modulePrefix.empty() ? "" : modulePrefix.substr(0, modulePrefix.size() - 2);
+		const bool isOwnStruct = modulePrefix.empty() && mDefinedStructs.count(baseType) > 0;
+		const bool sharesNames =
+				mMergedModules.count(module) > 0 || (mIsModuleFile && module == mCurrentPackage) || module == "main";
+
 		// Search for generic variants that have this method
 		// Look for patterns like "BaseType<T>", "module::BaseType<T>", "BaseType<T, U>", etc.
 		// Two-pass search: first look for exact prefix match, then fallback to any match
@@ -1252,8 +1259,9 @@ namespace Qd {
 
 			// Fallback: if we have a module prefix but registered doesn't (or vice versa)
 			// Store as fallback but keep looking for exact match
-			if (fallbackMatch.empty() &&
-					(modulePrefix.empty() || registeredPrefix.empty() || modulePrefix == registeredPrefix)) {
+			const bool sameStruct = registeredPrefix.empty() ? modulePrefix.empty() || sharesNames
+															 : modulePrefix.empty() && !isOwnStruct;
+			if (fallbackMatch.empty() && sameStruct) {
 				fallbackMatch = registeredType;
 			}
 		}

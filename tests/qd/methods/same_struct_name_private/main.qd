@@ -1,0 +1,11 @@
+use m
+
+struct P {
+	y: i64
+}
+
+fn main() {
+	P {
+		y = 1
+	} priv
+}

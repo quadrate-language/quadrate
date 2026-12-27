@@ -1,0 +1,9 @@
+fn a( -- y:any) { "abc" }
+fn n( -- y:any) { 4 }
+fn h(s:i64 -- n:i64) { 1 + }
+
+struct S {
+	x: i64
+}
+
+fn main() { 2 switch { 1 { 5 } _ { a } } h print nl }

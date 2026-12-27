@@ -1,0 +1,26 @@
+// A global takes a value of its own type under any spelling of it, and `null`
+type Q = P
+
+struct P {
+	x: i64
+}
+var p:Q = P { x = 1 }
+var A:[]P = []P
+var F:fn(i64 --) = &show
+fn show(n:i64 -- ) { print nl }
+fn more(n:i64 -- ) { 1 + print nl }
+
+fn main() {
+	P {
+		x = 2
+	} -> p
+	p <<x print nl
+	[P { x = 5 }] -> A
+	A 0 nth <<x print nl
+	&more -> F
+	1 F call
+	fn { 2 * print nl } -> F
+	4 F call
+	null -> p
+	p null == print nl
+}

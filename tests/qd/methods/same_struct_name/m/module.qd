@@ -1,0 +1,21 @@
+pub struct P {
+	x: i64
+}
+
+fn (p:P) priv() { "privm" print nl }
+pub fn (p:P) show(n:i64 -- ) { p <<x + print nl }
+fn (p:P) len( -- n:i64) { p <<x }
+
+pub fn run() {
+	P {
+		x = 7
+	} -> p  p priv  p 1 show  p len print nl
+}
+
+pub fn make( -- p:P) {
+	P {
+		x = 40
+	}
+}
+
+pub fn (p:P) only() { "only m" print nl }

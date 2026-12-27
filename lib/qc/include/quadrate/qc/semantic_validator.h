@@ -291,9 +291,11 @@ namespace Qd {
 		// The other files of the validated file's namespace, already parsed: the program and all it
 		// merges, or a module's files, those a `use "file.qd"` brings in included. The file sees
 		// their definitions as it does a sibling's, but they are not checked here, and a `use` of
-		// one loads nothing. Their roots must outlive the validator.
-		void setNamespaceFiles(std::vector<ParsedModuleAst> files) {
+		// one loads nothing. Their roots must outlive the validator. `isModule` says the namespace is
+		// a module's: in the program's, the main file may shadow a constant of another.
+		void setNamespaceFiles(std::vector<ParsedModuleAst> files, bool isModule) {
 			mNamespaceFiles = std::move(files);
+			mNamespaceIsModule = isModule;
 		}
 
 		void setDisplayFilename(const std::string& name) {
@@ -468,7 +470,7 @@ namespace Qd {
 		// the name as written. Returns false after reporting a reserved or duplicate field name.
 		bool collectStructFields(class AstNodeStructDeclaration* structDecl, const std::vector<std::string>& keys,
 				const std::string& qualifyIn);
-		void collectModuleMethods(IAstNode* node, const std::string& moduleName);
+		void collectModuleMethods(IAstNode* node, const std::string& moduleName, bool mergeIntoMain);
 
 		// Helper: Look up struct field types, handling both qualified and unqualified names
 		const std::unordered_map<std::string, StackValueType>* lookupStructFieldTypes(
@@ -817,6 +819,9 @@ namespace Qd {
 		// Helper: Find the registered struct type for method lookup (handles generic types)
 		// Given a concrete type like Box<i64>, returns the registered type like Box<T> if method exists
 		std::string findMethodStructType(const std::string& concreteType, const std::string& methodName) const;
+		// Reports a call of a method that no struct on the stack has, where every type on it is known
+		void reportNoSuchMethod(const IAstNode* call, const std::string& name,
+				const std::vector<StackValueType>& typeStack, const std::vector<std::string>& structTypeStack);
 
 		// Warn when `free` is given a struct whose `release` method it leaves out
 		void warnFreeSkipsRelease(const IAstNode* node, const std::string& type);
@@ -1224,6 +1229,7 @@ namespace Qd {
 		// The parsed files of setNamespaceFiles(), and their canonical paths with the validated
 		// file's own, which no `use` loads
 		std::vector<ParsedModuleAst> mNamespaceFiles;
+		bool mNamespaceIsModule = false;
 		std::unordered_set<std::string> mNamespacePaths;
 		std::string mDisplayFilename;
 

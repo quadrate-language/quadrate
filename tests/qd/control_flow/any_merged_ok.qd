@@ -1,0 +1,12 @@
+// An `any` one arm leaves is checked where a definite type is wanted, and passes when it is one
+fn text( -- y:any) { "abc" }
+fn number( -- y:any) { 4 }
+fn next(s:i64 -- n:i64) { 1 + }
+fn half(x:f64 -- y:f64) { 2.0 / }
+
+fn main() {
+	0 if { text } else { 5 } next print nl
+	1 if { number } else { 5 } next print nl
+	1 if { number } else { 5.0 } half print nl
+	1 if { text } else { 5 } print nl
+}

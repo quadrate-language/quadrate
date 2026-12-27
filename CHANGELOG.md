@@ -203,6 +203,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **An `any` that one arm of an `if` or `switch`, or one way through a loop, leaves on the stack is checked where a definite type is wanted.** `1 if { a } else { 5 } h`, for an `a` that returns `any` and an `h` that takes an `i64`, passed a string on as an integer. It stops with the type mismatch `a h` does now. As with any other `any`, arithmetic on such a value needs a `cast` first.
+- **A global of a struct, array or function type refuses another one's value.** `R { y = "s" } -> p` compiled for a `var p = P { x = 1 }`, and so did a raw `ptr`, an array or a function value; so did a function of another signature in a `fn(...)` global. `null` is still accepted.
+- **A program's struct no longer gets the methods of an imported module's struct of the same name**, nor the module's struct the program's. With both declaring a `P`, `P { y = 1 } priv` ran the method of the module's `P`, and a program's own `priv` was refused as a duplicate. A call of a method the struct does not have is an error with a position now, instead of an internal one.
+- **A constant declared in two files of a module is an error**, as a function or a struct is. Both files read one of the two values.
 - **A generic struct literal can initialize a global.** `var A = Box<i64> { v = 3 }` was a parse error, "Unknown constant 'Box' in var initializer", though it worked in a function. A `Box<i64>` for a global declared `Box<str>` is a compile error; through an alias it was accepted.
 - **A `--freestanding` program that declares a struct links at `-O0`.** The unused code to clone the struct was kept in the object and left `qd_struct_alloc` undefined.
 - **Assigning to a captured local inside a closure leaked the value it held.** With a struct in `Q`, `fn ( -- ) { Q <<x print P { x = 3 } -> Q }` stored over it without releasing it; a string or an array leaked the same way.
