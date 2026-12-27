@@ -582,16 +582,38 @@ void qd_check_global(qd_context* ctx, qd_stack_element_t* slot, int64_t type, co
 	check_value(ctx, slot, type, store);
 }
 
+// The element `depth` places below the top, 0 being the top; halts when there are fewer
+static qd_stack_element_t* at_depth(qd_context* ctx, int64_t depth) {
+	return from_top(ctx, (size_t)depth + 1);
+}
+
+// An argument of unknown type, where a definite one is declared
+int qd_check_param(
+		qd_context* ctx, int64_t depth, int64_t type, const char* expected, int64_t param, const char* func_name) {
+	(void)expected;
+	(void)param;
+	check_value(ctx, at_depth(ctx, depth), type, func_name);
+	return 0;
+}
+
 // A result of unknown type, where a definite one is declared
 int qd_check_result(
 		qd_context* ctx, int64_t depth, int64_t type, const char* expected, int64_t result, const char* func_name) {
 	(void)expected;
 	(void)result;
-	qd_stack* st = ctx->st;
-	if (st->size <= (uint64_t)depth) {
-		qd_freestanding_halt();
+	check_value(ctx, at_depth(ctx, depth), type, func_name);
+	return 0;
+}
+
+// The conversion a call implies: an i64 to an f64, or an f64 to an i64 by truncation
+int qd_cast_param(qd_context* ctx, int64_t depth, int64_t type) {
+	qd_stack_element_t* e = at_depth(ctx, depth);
+	if (e->type == QD_STACK_TYPE_FLOAT && type == QD_STACK_TYPE_INT) {
+		e->value.i = (int64_t)e->value.f;
+		e->type = QD_STACK_TYPE_INT;
+		return 0;
 	}
-	check_value(ctx, &st->data[st->size - 1 - (uint64_t)depth], type, func_name);
+	check_value(ctx, e, type, "cast");
 	return 0;
 }
 

@@ -263,8 +263,9 @@ fi
 # ===================================================================
 # Nothing else builds one: the runtime stopped compiling when the hosted context gained a
 # jmp_buf, and stack code needed words it never had, unnoticed until the kernel example was
-# built. Stack words, a local, a store to a global, a field of an untyped pointer, and a loop, linked with what the runtime defines, leave nothing
-# undefined.
+# built. Stack words, a local, a store to a global, a field of an untyped pointer, an `any` and
+# an i64 passed to typed parameters, and a loop, linked with what the runtime defines, leave
+# nothing undefined.
 # The objects are ELF, which Apple's ld cannot link: on macOS, unless lld is installed, the
 # symbols the program needs are compared with those the runtime defines instead.
 elf_ld=""
@@ -274,7 +275,7 @@ elif [[ "$(uname -s)" != Darwin ]] && command -v ld > /dev/null 2>&1; then
     elf_ld=ld
 fi
 if command -v clang > /dev/null 2>&1; then
-    printf 'var total = 0\nstruct P { x:i64 }\nfn field(p:ptr -- x:i64) { <<x }\nfn _start() {\n\t1 2 3 rot drop2 dup over swap nip 4 pick drop2 tuck drop2 drop\n\t7 -> x\n\tx -> total\n\tnull field drop\n\tloop { }\n}\n' > bare.qd
+    printf 'var total = 0\nstruct P { x:i64 }\nfn field(p:ptr -- x:i64) { <<x }\nfn id(v:any -- r:any) { }\nfn k(v:i64 -- r:i64) { }\nfn half(v:f64 -- r:f64) { }\nfn _start() {\n\t1 2 3 rot drop2 dup over swap nip 4 pick drop2 tuck drop2 drop\n\t7 -> x\n\tx -> total\n\tnull field drop\n\t5 id k drop\n\t5 half drop\n\tloop { }\n}\n' > bare.qd
     if ! output=$("$QUADC" --freestanding --target x86_64-unknown-none-elf bare.qd -o bare.o 2>&1); then
         fail "a freestanding program did not compile" "$output"
     elif ! output=$(clang --target=x86_64-unknown-none-elf -ffreestanding -fno-builtin -nostdlib \
@@ -299,6 +300,8 @@ if command -v clang > /dev/null 2>&1; then
     else
         pass "a freestanding program links against the freestanding runtime"
     fi
+    # Later programs here are compiled with the files beside them, and this one has a warning
+    rm -f bare.qd
 fi
 
 # ===================================================================
