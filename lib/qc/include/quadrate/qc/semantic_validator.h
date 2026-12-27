@@ -731,7 +731,8 @@ namespace Qd {
 		void checkOutputTypes(IAstNode* node, const std::vector<StackValueType>& typeStack,
 				const std::vector<std::string>& structTypeStack);
 		// The effect of a `fn { }` is what its body leaves, so every way out has to leave the same.
-		// Where the end cannot be reached, typeStack becomes what a `return` leaves.
+		// typeStack, what the end leaves, becomes what holds on all of them; an end that cannot be
+		// reached is not one.
 		void settleInferredReturns(
 				IAstNode* body, std::vector<StackValueType>& typeStack, std::vector<std::string>& structTypeStack);
 		// Warns about each named input of a `def` that its body never refers to

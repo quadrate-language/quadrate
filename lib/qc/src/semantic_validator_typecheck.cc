@@ -1024,9 +1024,6 @@ namespace Qd {
 			typeStack = mBody.returns.front().typeStack;
 			structTypeStack = mBody.returns.front().structTypeStack;
 		}
-		auto known = [](StackValueType type) {
-			return type != StackValueType::ANY && type != StackValueType::UNKNOWN && type != StackValueType::TYPEVAR;
-		};
 		for (const auto& exit : mBody.returns) {
 			if (exit.typeStack.size() != typeStack.size()) {
 				const std::string msg = "'return' leaves " + std::to_string(exit.typeStack.size()) +
@@ -1035,16 +1032,11 @@ namespace Qd {
 				reportError(exit.node, msg.c_str());
 				continue;
 			}
-			for (size_t i = 0; i < typeStack.size(); i++) {
-				if (known(exit.typeStack[i]) && known(typeStack[i]) && exit.typeStack[i] != typeStack[i]) {
-					const std::string msg = "'return' leaves a value of type " +
-											std::string(stackValueTypeToString(exit.typeStack[i])) +
-											" where another way out of the 'fn { }' leaves " +
-											stackValueTypeToString(typeStack[i]) +
-											"; every way out has to leave the same";
-					reportError(exit.node, msg.c_str());
-					break;
-				}
+			if (const auto differs = mergeStacks(typeStack, structTypeStack, exit.typeStack, exit.structTypeStack)) {
+				const std::string msg = "'return' leaves " + differs->theirs +
+										" where another way out of the 'fn { }' leaves " + differs->mine + ", " +
+										differs->where + "; every way out has to leave the same";
+				reportError(exit.node, msg.c_str());
 			}
 		}
 	}

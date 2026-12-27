@@ -1,0 +1,9 @@
+10:30: error: 'return' leaves Q where another way out of the 'fn { }' leaves P, on top of the stack; every way out has to leave the same
+11:28: error: 'return' leaves Q where another way out of the 'fn { }' leaves P, on top of the stack; every way out has to leave the same
+12:30: error: 'return' leaves Q where another way out of the 'fn { }' leaves P, 1 below the top of the stack; every way out has to leave the same
+13:20: error: 'return' leaves []str where another way out of the 'fn { }' leaves []i64, on top of the stack; every way out has to leave the same
+14:17: error: 'return' leaves fn(Box<i64> -- i64) where another way out of the 'fn { }' leaves fn(i64 -- i64), on top of the stack; every way out has to leave the same
+15:56: error: 'return' leaves P where another way out of the 'fn { }' leaves Q, on top of the stack; every way out has to leave the same
+16:71: error: Type error in function 'f': Parameter 1 expects type 'Box<i64>' but got 'Box'
+17:71: error: Type error in function 'f': Parameter 1 expects type 'Box<i64>' but got 'Box'
+18:65: error: Type error in function 'f': Parameter 1 expects type 'Box<i64>' but got 'Box'

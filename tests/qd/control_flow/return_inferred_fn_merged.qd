@@ -1,0 +1,25 @@
+// The ways out of a `fn { }` may leave types that agree without being the same
+struct P { x:i64 }
+struct Box<T> { v:T }
+
+fn id(v:any -- r:any) { }
+fn inc(v:i64 -- r:i64) { 1 + }
+fn f(p:Box<i64> -- n:i64) { <<v }
+fn show(p:Box -- ) { <<v print nl }
+
+fn main() {
+	// A `Box` on one way out, a `Box<i64>` on the other
+	1 7 fn { if { Box { v = "s" } return } Box<i64> { v = 1 } } dip drop show
+	0 7 fn { if { Box { v = "s" } return } Box<i64> { v = 1 } } dip drop show
+	0 fn { if { Box<i64> { v = 2 } return } Box<i64> { v = 3 } } call f print nl
+	// `null` and an empty array take the type of the other way out
+	0 7 fn { if { null return } P { x = 4 } } dip drop <<x print nl
+	1 7 fn { if { P { x = 5 } return } null } dip drop <<x print nl
+	1 7 fn { if { [6] return } [] } dip drop 0 nth inc print nl
+	// An `any` on one way out stays one, and is checked where an i64 is wanted
+	1 7 fn { if { 8 id return } 9 } dip drop inc print nl
+	0 7 fn { if { 8 id return } 9 } dip drop inc print nl
+	// An input passed through on one of them
+	5 fn { dup 0 > if { return } drop 6 } call inc print nl
+	0 fn { dup 0 > if { return } drop 6 } call inc print nl
+}

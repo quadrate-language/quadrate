@@ -1,0 +1,19 @@
+// The ways out of a `fn { }` have to agree on struct, array and function types too, and what
+// follows has only what holds on all of them
+struct P { x:i64 }
+struct Q { y:str }
+struct Box<T> { v:T }
+
+fn f(p:Box<i64> -- n:i64) { <<v }
+
+fn main() {
+	1 7 fn { if { Q { y = "s" } return } P { x = 1 } } dip drop <<x 1 + print nl
+	1 fn { if { Q { y = "s" } return } P { x = 1 } } call <<x print nl
+	1 fn { if { Q { y = "s" } 7 return } P { x = 1 } 7 } call drop2
+	1 fn { if { ["a"] return } [1] } call drop
+	1 fn { if { &f return } fn (a:i64 -- b:i64) { } } call drop
+	1 fn { if { Q { y = "s" } return } else { P { x = 1 } return } } call drop
+	1 7 fn { if { Box { v = "s" } return } Box<i64> { v = 1 } } dip drop f print nl
+	1 7 fn { if { Box<i64> { v = 1 } return } Box { v = "s" } } dip drop f print nl
+	1 fn { if { Box { v = "s" } return } Box<i64> { v = 1 } } call f print nl
+}

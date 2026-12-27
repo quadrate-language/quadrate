@@ -1620,7 +1620,8 @@ fn main() {
 - In a function with stack variables (§3.4.1), the stack MUST also stand on the declared output
   variable.
 - In a `fn { }` (§7.5.1), which declares no outputs, every `return` and the end of the body, where
-  it can be reached, MUST leave the same number of values, of the same types.
+  it can be reached, MUST leave the same number of values, of the same types, which are compared and
+  combined as those of `if` arms are (§6.1.1).
 - In a `defer`, `return` ends the deferred block only (§6.7.2) and MUST leave the stack as the
   block found it.
 - A `test` has no outputs (§5.9): a `return` in one MUST leave the stack empty.

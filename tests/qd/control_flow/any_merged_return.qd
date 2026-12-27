@@ -1,0 +1,4 @@
+// An `any` on one way out of a `fn { }` is checked where an i64 is wanted
+fn id(v:any -- r:any) { }
+fn inc(v:i64 -- r:i64) { 1 + }
+fn main() { 1 7 fn { if { "s" id return } 9 } dip drop inc print nl }
