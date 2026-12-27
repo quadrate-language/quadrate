@@ -117,3 +117,13 @@ int qd_check_param(qd_context* ctx, int64_t depth, int64_t type, int64_t param, 
 	e->type = (qd_stack_type)type;
 	return (int){0};
 }
+
+int qd_check_local(qd_context* ctx, int64_t type, const char* name) {
+	QDRT_CHECK_STACK(ctx, "->", 1);
+	const qd_stack_element_t* e = &ctx->st->data[ctx->st->size - 1];
+	if (e->type != (qd_stack_type)type) {
+		QDRT_FATAL(ctx, "->", "Type mismatch for local '%s' (expected %s, got %s)", name,
+				qd_type_name((qd_stack_type)type), qd_type_name(e->type));
+	}
+	return (int){0};
+}

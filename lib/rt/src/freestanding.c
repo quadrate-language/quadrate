@@ -564,6 +564,16 @@ void qd_check_stack(qd_context* ctx, size_t count, const qd_stack_type* types, c
 	}
 }
 
+// A value of unknown type stored in a local that keeps its type
+int qd_check_local(qd_context* ctx, int64_t type, const char* name) {
+	(void)name;
+	const qd_stack* st = ctx->st;
+	if (st->size == 0 || st->data[st->size - 1].type != (qd_stack_type)type) {
+		qd_freestanding_halt();
+	}
+	return 0;
+}
+
 // `cast<ptr>` codegen lowers to qd_castp: pop value (any type), push as ptr.
 // In freestanding we treat the value as i64-sized regardless of the source
 // type tag, since all our types are 8-byte-equivalent.

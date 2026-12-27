@@ -1,0 +1,7 @@
+// Test: the start of a loop body reads what its end stored the time before
+struct P {
+	x: i64
+}
+
+fn number( -- y:any) { 5 }
+fn main() { P { x = 1 } -> A 0 2 1 for i { A <<x print nl number -> A } }

@@ -690,6 +690,19 @@ int qd_cast_param(qd_context* ctx, int64_t depth, int64_t type);
  */
 int qd_check_param(qd_context* ctx, int64_t depth, int64_t type, int64_t param, const char* func_name);
 
+/**
+ * @brief Check a value of unknown type before it is stored in a local that keeps its type
+ *
+ * The top of the stack must hold exactly `type`. Anything else is a fatal type mismatch
+ * naming the local.
+ *
+ * @param ctx Execution context
+ * @param type The qd_stack_type the local has
+ * @param name The local's name
+ * @return Execution result (0 on success)
+ */
+int qd_check_local(qd_context* ctx, int64_t type, const char* name);
+
 /** @} */ // end of TypeCast group
 
 /**

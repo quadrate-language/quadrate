@@ -456,6 +456,24 @@ namespace Qd {
 		}
 	}
 
+	// The run-time check that a value of unknown type is an `expected`
+	static CastDirection anyCheck(StackValueType expected) {
+		switch (expected) {
+		case StackValueType::INT:
+			return CastDirection::ANY_TO_INT;
+		case StackValueType::FLOAT:
+			return CastDirection::ANY_TO_FLOAT;
+		case StackValueType::D128:
+			return CastDirection::ANY_TO_D128;
+		case StackValueType::STRING:
+			return CastDirection::ANY_TO_STR;
+		case StackValueType::PTR:
+			return CastDirection::ANY_TO_PTR;
+		default:
+			return CastDirection::NONE;
+		}
+	}
+
 	CastDirection SemanticValidator::argumentCast(const IAstNode* site, const char* callKind, const std::string& callee,
 			size_t paramNumber, StackValueType expected, StackValueType& actual) {
 		// A parameter of type any, or a generic one, takes whatever it is given
@@ -466,20 +484,7 @@ namespace Qd {
 		// An `any` is whatever it holds, which only the running program knows
 		if (actual == StackValueType::ANY) {
 			actual = expected;
-			switch (expected) {
-			case StackValueType::INT:
-				return CastDirection::ANY_TO_INT;
-			case StackValueType::FLOAT:
-				return CastDirection::ANY_TO_FLOAT;
-			case StackValueType::D128:
-				return CastDirection::ANY_TO_D128;
-			case StackValueType::STRING:
-				return CastDirection::ANY_TO_STR;
-			case StackValueType::PTR:
-				return CastDirection::ANY_TO_PTR;
-			default:
-				return CastDirection::NONE;
-			}
+			return anyCheck(expected);
 		}
 		if (actual == StackValueType::UNKNOWN || actual == StackValueType::TYPEVAR || actual == expected) {
 			return CastDirection::NONE;
@@ -2037,7 +2042,7 @@ namespace Qd {
 				mLoopJumps.clear();
 				AstNodeLoopStatement* loopStmt = static_cast<AstNodeLoopStatement*>(child);
 				if (loopStmt->body()) {
-					typeCheckNestedBlock(loopStmt->body(), loopStack, localVariables, localVariables, loopStructStack);
+					typeCheckNestedBlock(loopStmt->body(), loopStack, localVariables, loopStructStack);
 				}
 				// Applies the loop's effect: a `loop` leaves the stack the way its breaks did.
 				checkLoopStackEffect(
@@ -2899,18 +2904,15 @@ namespace Qd {
 		IAstNode* elseBody = ifStmt->elseBody();
 
 		if (thenBody && elseBody) {
-			// Both arms start from the locals as they are here
-			const std::unordered_map<std::string, StackValueType> entryVars = localVariables;
-
 			// Analyze then branch
 			std::vector<StackValueType> thenStack = typeStack;
 			std::vector<std::string> thenStructStack = structTypeStack;
-			typeCheckNestedBlock(thenBody, thenStack, entryVars, localVariables, thenStructStack);
+			typeCheckNestedBlock(thenBody, thenStack, localVariables, thenStructStack);
 
 			// Analyze else branch
 			std::vector<StackValueType> elseStack = typeStack;
 			std::vector<std::string> elseStructStack = structTypeStack;
-			typeCheckNestedBlock(elseBody, elseStack, entryVars, localVariables, elseStructStack);
+			typeCheckNestedBlock(elseBody, elseStack, localVariables, elseStructStack);
 
 			// A diverging arm never reaches the merge point and contributes no stack effect.
 			bool thenDiverges = diverges(thenBody);
@@ -2961,7 +2963,7 @@ namespace Qd {
 		} else if (thenBody) {
 			std::vector<StackValueType> thenStack = typeStack;
 			std::vector<std::string> thenStructStack = structTypeStack;
-			typeCheckNestedBlock(thenBody, thenStack, localVariables, localVariables, thenStructStack);
+			typeCheckNestedBlock(thenBody, thenStack, localVariables, thenStructStack);
 
 			if (!diverges(thenBody) && !mHasUnpredictableStack && thenStack.size() != typeStack.size()) {
 				// An `if` with no `else` is an `if` whose other arm is empty, so the same rule
@@ -3017,7 +3019,7 @@ namespace Qd {
 		bool reachesEnd = true;
 		for (auto* deferChild : child->children()) {
 			if (deferChild && deferChild->type() == IAstNode::Type::BLOCK) {
-				typeCheckNestedBlock(deferChild, typeStack, localVariables, localVariables, structTypeStack);
+				typeCheckNestedBlock(deferChild, typeStack, localVariables, structTypeStack);
 				reachesEnd = reachesEnd && !diverges(deferChild);
 			}
 		}
@@ -3140,9 +3142,6 @@ namespace Qd {
 		int disagreeingEffect = 0;
 		std::optional<TypeDisagreement> armTypes;
 
-		// Every arm starts from the locals as they are here
-		const std::unordered_map<std::string, StackValueType> entryVars = localVariables;
-
 		for (const auto* caseNode : cases) {
 			if (caseNode->isDefault()) {
 				hasDefault = true;
@@ -3155,7 +3154,7 @@ namespace Qd {
 			std::vector<StackValueType> caseStack = typeStack;
 			std::vector<std::string> caseStructStack = structTypeStack;
 			size_t base = caseStack.size();
-			typeCheckNestedBlock(caseBody, caseStack, entryVars, localVariables, caseStructStack);
+			typeCheckNestedBlock(caseBody, caseStack, localVariables, caseStructStack);
 			int caseEffect = static_cast<int>(caseStack.size()) - static_cast<int>(base);
 
 			if (diverges(caseBody)) {
@@ -3303,8 +3302,7 @@ namespace Qd {
 		mLoopJumps.clear();
 		if (forStmt->body()) {
 			const std::pair<std::string, StackValueType> iterator(iterName, iteratorType);
-			typeCheckNestedBlock(
-					forStmt->body(), loopStack, localVariables, localVariables, loopStructStack, &iterator);
+			typeCheckNestedBlock(forStmt->body(), loopStack, localVariables, loopStructStack, &iterator);
 		}
 		checkLoopStackEffect(forStmt->body(), "for", true, typeStack, structTypeStack, loopStack, loopStructStack);
 		mLocalVariableStructTypes.erase(iterName);
@@ -3319,8 +3317,7 @@ namespace Qd {
 
 	void SemanticValidator::typeCheckNestedBlock(IAstNode* body, std::vector<StackValueType>& typeStack,
 			const std::unordered_map<std::string, StackValueType>& entryLocals,
-			std::unordered_map<std::string, StackValueType>& localVariables, std::vector<std::string>& structTypeStack,
-			const std::pair<std::string, StackValueType>* iterator) {
+			std::vector<std::string>& structTypeStack, const std::pair<std::string, StackValueType>* iterator) {
 		std::unordered_map<std::string, StackValueType> locals = entryLocals;
 		const auto savedOuter = mOuterLocals;
 		const auto savedIterators = mIteratorNames;
@@ -3338,16 +3335,6 @@ namespace Qd {
 
 		typeCheckBlock(body, typeStack, locals, structTypeStack);
 
-		// A value of unknown type stored in the block: what follows cannot go by the old type,
-		// as after arms that leave one on the stack. A pointer keeps the struct it was known by.
-		for (const auto& [name, outerType] : mOuterLocals) {
-			auto after = localVariables.find(name);
-			auto inside = locals.find(name);
-			if (after != localVariables.end() && inside != locals.end() && inside->second != after->second &&
-					isOpenType(inside->second) && after->second != StackValueType::PTR) {
-				after->second = StackValueType::UNKNOWN;
-			}
-		}
 		mOuterLocals = savedOuter;
 		mIteratorNames = savedIterators;
 	}
@@ -3410,7 +3397,7 @@ namespace Qd {
 
 	bool SemanticValidator::storeKeepsLocalType(const AstNodeLocal* local, const std::string& name, StackValueType type,
 			const std::vector<std::string>& structTypeStack,
-			const std::unordered_map<std::string, StackValueType>& localVariables) {
+			const std::unordered_map<std::string, StackValueType>& localVariables, StackValueType& checkedAs) {
 		if (mGlobalVarTypes.count(name)) {
 			return true; // checked against its declared type
 		}
@@ -3425,7 +3412,11 @@ namespace Qd {
 			return true;
 		}
 		const StackValueType held = outer != mOuterLocals.end() ? outer->second : shared->second;
-		if (isOpenType(held) || isOpenType(type)) {
+		if (isOpenType(held)) {
+			return true;
+		}
+		if (isOpenType(type)) {
+			checkedAs = held;
 			return true;
 		}
 		const std::string valueStruct = structTypeStack.empty() ? "" : structTypeStack.back();
@@ -3463,7 +3454,8 @@ namespace Qd {
 		const std::vector<std::string>& varNames = local->names();
 
 		// Process each variable name (in order: first name gets top of stack)
-		for (const std::string& varName : varNames) {
+		for (size_t nameIndex = 0; nameIndex < varNames.size(); nameIndex++) {
+			const std::string& varName = varNames[nameIndex];
 			// Special case: _ is discard (drop), not a variable
 			if (varName == "_") {
 				// Check if stack is empty
@@ -3500,11 +3492,27 @@ namespace Qd {
 			// Pop the value type from the stack and store it as the variable's type
 			StackValueType varType = typeStack.back();
 			typeStack.pop_back();
-			if (!storeKeepsLocalType(local, varName, varType, structTypeStack, localVariables)) {
+			StackValueType checkedAs = StackValueType::UNKNOWN;
+			if (!storeKeepsLocalType(local, varName, varType, structTypeStack, localVariables, checkedAs)) {
 				// Said once, here: what follows sees the type the local had
 				if (!structTypeStack.empty()) {
 					structTypeStack.pop_back();
 				}
+				continue;
+			}
+
+			// Only the running program knows whether the value has the type the local must keep: it
+			// checks that, and the local is still what it was. A combinator's body is walked once
+			// for each value it runs on, and one walk that needs the check is enough.
+			if (checkedAs != StackValueType::UNKNOWN) {
+				if (mInferringEffect == 0) {
+					local->setStoreCheck(nameIndex, anyCheck(checkedAs));
+				}
+				localVariables[varName] = checkedAs;
+				if (!structTypeStack.empty()) {
+					structTypeStack.pop_back();
+				}
+				mPendingFnSignature.reset();
 				continue;
 			}
 
@@ -3570,20 +3578,7 @@ namespace Qd {
 	// field holds its declared type's representation, whatever was pushed
 	static CastDirection fieldCast(StackValueType actual, StackValueType expected) {
 		if (actual == StackValueType::ANY) {
-			switch (expected) {
-			case StackValueType::INT:
-				return CastDirection::ANY_TO_INT;
-			case StackValueType::FLOAT:
-				return CastDirection::ANY_TO_FLOAT;
-			case StackValueType::D128:
-				return CastDirection::ANY_TO_D128;
-			case StackValueType::STRING:
-				return CastDirection::ANY_TO_STR;
-			case StackValueType::PTR:
-				return CastDirection::ANY_TO_PTR;
-			default:
-				return CastDirection::NONE;
-			}
+			return anyCheck(expected);
 		}
 		if (actual == StackValueType::INT && expected == StackValueType::FLOAT) {
 			return CastDirection::INT_TO_FLOAT;

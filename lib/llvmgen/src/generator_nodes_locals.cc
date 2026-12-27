@@ -12,9 +12,44 @@ namespace Qd {
 		}
 		// Handle multiple assignment: -> a b c pops 3 values into a, b, c respectively
 		const std::vector<std::string>& names = local->names();
-		for (const std::string& name : names) {
-			generateLocalOne(name, local->line(), ctx);
+		const auto& checks = local->storeChecks();
+		for (size_t i = 0; i < names.size(); i++) {
+			if (i < checks.size()) {
+				generateStoreCheck(checks[i], ctx);
+			}
+			generateLocalOne(names[i], local->line(), ctx);
 		}
+	}
+
+	// Stops the program unless the value about to be stored has the type the local must keep. Native
+	// code has no value of unknown type: whatever takes or leaves an `any` is not native.
+	void LlvmGenerator::Impl::generateStoreCheck(const AstNodeLocal::StoreCheck& check, llvm::Value* ctx) {
+		if (useCompileTimeStack) {
+			return;
+		}
+		uint64_t type = 0;
+		switch (check.type) {
+		case CastDirection::ANY_TO_INT:
+			type = 0; // QD_STACK_TYPE_INT
+			break;
+		case CastDirection::ANY_TO_FLOAT:
+			type = 1; // QD_STACK_TYPE_FLOAT
+			break;
+		case CastDirection::ANY_TO_PTR:
+			type = 2; // QD_STACK_TYPE_PTR
+			break;
+		case CastDirection::ANY_TO_STR:
+			type = 3; // QD_STACK_TYPE_STR
+			break;
+		case CastDirection::ANY_TO_D128:
+			type = kStackTypeD128;
+			break;
+		default:
+			return;
+		}
+		llvm::Function* checkFn = declareRuntimeFunction(
+				"qd_check_local", llvm::FunctionType::get(execResultTy, {contextPtrTy, int64Ty, ptrTy}, false));
+		builder->CreateCall(checkFn, {ctx, builder->getInt64(type), getOrCreateGlobalString(check.name)});
 	}
 
 	// A spliced word's locals are released where a call would have returned, rather than held

@@ -1,0 +1,6 @@
+// Test: a spliced word's local is named as written
+fn text( -- y:any) { "abc" }
+fn next(s:i64 -- n:i64) { 1 + }
+
+inline fn pick_text(n:i64 -- r:i64) { -> A 1 if { text -> A } A next }
+fn main() { 5 pick_text print nl }

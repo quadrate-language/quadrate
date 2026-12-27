@@ -101,7 +101,7 @@ fn main() {
 }
 ```
 
-In straight-line code the new value may be of another type. Inside an `if` or `switch` arm, a loop or a `defer`, a variable from outside keeps its type, since the code after goes by it: `"abc" -> A 1 if { 5 -> A }` is a compile error. The same goes for a variable that a closure or a `defer` uses. Bind a new name instead.
+In straight-line code the new value may be of another type. Inside an `if` or `switch` arm, a loop or a `defer`, a variable from outside keeps its type, since the code after goes by it: `"abc" -> A 1 if { 5 -> A }` is a compile error. An `any` is checked when the program runs, and stops it if it holds another type. The same goes for a variable that a closure or a `defer` uses. Bind a new name instead.
 
 ## Scope
 

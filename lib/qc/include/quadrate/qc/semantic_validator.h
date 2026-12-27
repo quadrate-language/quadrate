@@ -583,7 +583,6 @@ namespace Qd {
 		// `localVariables`. `iterator` is a `for`'s, with its type.
 		void typeCheckNestedBlock(IAstNode* body, std::vector<StackValueType>& typeStack,
 				const std::unordered_map<std::string, StackValueType>& entryLocals,
-				std::unordered_map<std::string, StackValueType>& localVariables,
 				std::vector<std::string>& structTypeStack,
 				const std::pair<std::string, StackValueType>* iterator = nullptr);
 
@@ -605,10 +604,11 @@ namespace Qd {
 		// Notes a local a `defer` reads, which it does when the scope ends
 		void noteDeferredRead(const std::string& name, StackValueType type);
 		// Whether `-> name` may store a value of this type, whose struct type is the top of
-		// `structTypeStack`; reports it when not
+		// `structTypeStack`; reports it when not. `checkedAs` is set to the type the value must turn
+		// out to have when the program runs, if its type is not known here.
 		bool storeKeepsLocalType(const AstNodeLocal* local, const std::string& name, StackValueType type,
 				const std::vector<std::string>& structTypeStack,
-				const std::unordered_map<std::string, StackValueType>& localVariables);
+				const std::unordered_map<std::string, StackValueType>& localVariables, StackValueType& checkedAs);
 		void typeCheckLocal(IAstNode* child, std::vector<StackValueType>& typeStack,
 				std::unordered_map<std::string, StackValueType>& localVariables,
 				std::vector<std::string>& structTypeStack);

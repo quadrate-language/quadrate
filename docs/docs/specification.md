@@ -912,7 +912,10 @@ fn main() {
 
 Types are compared as those of the arms of an `if` are (§6.1.1): an `i64` and an `f64` differ, `null`
 MAY be stored in a local that holds a struct, an array or a function value, and a value whose type is
-not known in any local. A local first bound inside a block belongs to it, so each arm MAY bind the same
+not known, such as an `any`, in any local. Where one of the rules above makes the local keep its type,
+an implementation MUST check such a value when the assignment runs: it MUST have the local's type, any
+pointer kind standing for another (§3.5), and MUST NOT be widened. Anything else MUST stop the program
+with a type mismatch naming the local, so code that reads the local MAY rely on its type. A local first bound inside a block belongs to it, so each arm MAY bind the same
 new name to a type of its own, and so does the local that `->` makes of a `for` iterator's name.
 
 ---

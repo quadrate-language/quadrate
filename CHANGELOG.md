@@ -203,6 +203,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **An `any` stored in a branch, a loop, a closure or a `defer` could change the type of a local from outside it.** With an `any` holding a string in `a`, `5 -> A 1 if { a -> A } A h` passed the string's address to an `i64` parameter, and a struct local overwritten that way in a loop crashed. The value is checked when it is stored now, and one of another type stops the program with "Type mismatch for local 'A' (expected i64, got str)".
 - **A `test` that leaves values on the stack is an error.** `test "sum" { 1 2 + 4 == }`, its assertion forgotten, compiled and was reported as passed. A test is checked as a function with no inputs and no outputs, at its end and at each `return`.
 - **A program's `type` alias no longer changes an imported module that has a struct of the same name.** With `type Point = i64` in the program, `shapes::mk shapes::show` compiled and then died with "Type mismatch for parameter 1 (expected i64, got ptr)". The alias now means its type in the program's own files only.
 - **A module's function takes the module's own struct when the program declares one of the same name.** `shapes::mk shapes::show` was refused with "expects type 'Point' but got 'shapes::Point'" as soon as the program had a `Point`. The names in a module's signatures and struct fields are the module's own now wherever they stand, as in `[]Point`, `Box<Point>` and `fn(Point -- f64)`, and messages show them as `shapes::Point`.

@@ -2,6 +2,7 @@
 #define QD_QC_AST_NODE_LOCAL_H
 
 #include "ast_node_base.h"
+#include "ast_types.h"
 #include <memory>
 #include <string>
 #include <vector>
@@ -73,6 +74,28 @@ namespace Qd {
 			return mNames;
 		}
 
+		// A store the validator could not check, a value of unknown type into a local that other code
+		// reads as one type: the ANY_TO_* the value must hold when the store runs, and the local's
+		// name as written, which a spliced copy no longer has.
+		struct StoreCheck {
+			CastDirection type = CastDirection::NONE;
+			std::string name;
+		};
+
+		void setStoreCheck(size_t index, CastDirection type) {
+			mStoreChecks.resize(mNames.size());
+			mStoreChecks[index] = {type, mNames[index]};
+		}
+
+		void setStoreChecks(const std::vector<StoreCheck>& checks) {
+			mStoreChecks = checks;
+		}
+
+		// By name index, or empty when no store needs one
+		const std::vector<StoreCheck>& storeChecks() const {
+			return mStoreChecks;
+		}
+
 		// For a word spliced on trial (inline_words.h): the call its copy stands for, and how many
 		// nodes right before this one are the copy. Not a child: the walks see the copy alone.
 		void setReplacedCall(std::unique_ptr<IAstNode> call, size_t copySize) {
@@ -102,6 +125,7 @@ namespace Qd {
 
 	private:
 		std::vector<std::string> mNames;
+		std::vector<StoreCheck> mStoreChecks;
 		bool mWordEnd = false;
 		NativeCaller mNativeCaller = NativeCaller::Any;
 		std::unique_ptr<IAstNode> mReplacedCall;

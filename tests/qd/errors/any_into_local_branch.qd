@@ -1,0 +1,4 @@
+// Test: an `any` stored in a branch must have the type the local has outside it
+fn text( -- y:any) { "abc" }
+fn next(s:i64 -- n:i64) { 1 + }
+fn main() { 5 -> A 1 if { text -> A } A next print nl }

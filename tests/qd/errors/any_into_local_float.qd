@@ -1,0 +1,3 @@
+// Test: an i64 in an `any` is not widened to the local's f64
+fn number( -- y:any) { 7 }
+fn main() { 5.5 -> A 1 if { number -> A } A print nl }

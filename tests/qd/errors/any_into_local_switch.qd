@@ -1,0 +1,4 @@
+// Test: as in a branch, in a `switch` arm
+fn text( -- y:any) { "abc" }
+fn next(s:i64 -- n:i64) { 1 + }
+fn main() { 5 -> A 1 switch { 1 { text -> A } _ { } } A next print nl }

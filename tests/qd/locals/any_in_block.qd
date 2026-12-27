@@ -1,0 +1,36 @@
+// An `any` stored in a block goes in a local of its own type, and the local keeps that type
+struct P {
+	x: i64
+}
+
+fn number( -- y:any) { 7 }
+fn text( -- y:any) { "abc" }
+fn point( -- y:any) { P { x = 3 } }
+fn nothing( -- y:any) { null }
+fn next(s:i64 -- n:i64) { 1 + }
+
+fn main() {
+	5 -> A
+	1 if { number -> A A next print nl }
+	A next print nl
+
+	"" -> S
+	0 3 1 for i { S len print nl text -> S }
+
+	P { x = 1 } -> Q
+	fn ( -- ) { Q <<x print nl point -> Q } -> F
+	F call
+	Q <<x print nl
+	1 if { nothing -> Q }
+	Q null == print nl
+
+	// And so in a `fn { }` a combinator runs in place
+	[6 7] fn { A + drop number -> A } each
+	A print nl
+
+	// Straight-line code may still change the type
+	text -> C
+	C print nl
+	number -> C
+	C next print nl
+}

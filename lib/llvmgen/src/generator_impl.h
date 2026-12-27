@@ -650,6 +650,7 @@ namespace Qd {
 				AstNodeScopedIdentifier* scopedIdent, const std::string& fullName, llvm::Value* ctx);
 		void generateLocal(AstNodeLocal* local, llvm::Value* ctx);
 		void generateWordEnd(AstNodeLocal* end);
+		void generateStoreCheck(const AstNodeLocal::StoreCheck& check, llvm::Value* ctx);
 		void generateLocalOne(const std::string& name, size_t lineNum, llvm::Value* ctx);
 		llvm::AllocaInst* createCapturedSlot(const std::string& name);
 		void bindParameter(const std::string& name, llvm::Value* ctx);

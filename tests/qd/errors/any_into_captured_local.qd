@@ -1,0 +1,4 @@
+// Test: a local a closure already reads keeps its type in straight-line code
+fn text( -- y:any) { "abc" }
+fn next(s:i64 -- n:i64) { 1 + }
+fn main() { 5 -> A fn ( -- ) { A next print nl } -> F text -> A F call }

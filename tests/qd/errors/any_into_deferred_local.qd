@@ -1,0 +1,4 @@
+// Test: a local a `defer` reads keeps its type
+fn text( -- y:any) { "abc" }
+fn next(s:i64 -- n:i64) { 1 + }
+fn main() { 5 -> A defer { A next print nl } text -> A }

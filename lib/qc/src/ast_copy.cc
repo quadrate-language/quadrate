@@ -148,7 +148,9 @@ namespace Qd {
 				}
 				return end;
 			}
-			return new AstNodeLocal(names);
+			auto* out = new AstNodeLocal(names);
+			out->setStoreChecks(src->storeChecks());
+			return out;
 		}
 		case IAstNode::Type::ANONYMOUS_FUNCTION: {
 			const auto* src = static_cast<const AstNodeAnonymousFunction*>(node);

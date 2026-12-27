@@ -1,0 +1,4 @@
+// Test: a closure stores an `any` in a local it captures
+fn text( -- y:any) { "abc" }
+fn next(s:i64 -- n:i64) { 1 + }
+fn main() { 5 -> A fn ( -- ) { A print nl text -> A } -> F F call A next print nl }
