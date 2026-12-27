@@ -691,6 +691,19 @@ int qd_cast_param(qd_context* ctx, int64_t depth, int64_t type);
 int qd_check_param(qd_context* ctx, int64_t depth, int64_t type, int64_t param, const char* func_name);
 
 /**
+ * @brief Check a value popped for a store to a global against the global's type
+ *
+ * As qd_check_param, for a slot already off the stack: an i64 becomes an f64 or a d128, and
+ * any other type than `type` is a fatal type mismatch, which releases the value.
+ *
+ * @param ctx Execution context
+ * @param slot The value to store
+ * @param type The qd_stack_type the global holds
+ * @param store The store as the message names it, `-> name`
+ */
+void qd_check_global(qd_context* ctx, qd_stack_element_t* slot, int64_t type, const char* store);
+
+/**
  * @brief Check a value of unknown type before it is stored in a local that keeps its type
  *
  * The top of the stack must hold exactly `type`. Anything else is a fatal type mismatch

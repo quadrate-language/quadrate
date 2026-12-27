@@ -1,0 +1,2 @@
+b
+Fatal error in -> s: Type mismatch for global (expected str, got i64)

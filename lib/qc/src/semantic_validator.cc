@@ -1239,8 +1239,8 @@ namespace Qd {
 				continue;
 			}
 			auto* var = static_cast<AstNodeGlobalVar*>(child);
-			const std::string& type = var->typeName();
-			const std::string prefix = "Global '" + var->name() + "' is " + type;
+			const std::string type = resolveTypeAliasChain(var->typeName());
+			const std::string prefix = "Global '" + var->name() + "' is " + var->typeName();
 			IAstNode* init = var->initializerNode();
 			const bool givenArray = init && init->type() == IAstNode::Type::ARRAY_LITERAL;
 			const bool givenFn = init && init->type() == IAstNode::Type::FUNCTION_POINTER_REFERENCE;
@@ -1252,7 +1252,7 @@ namespace Qd {
 					continue;
 				}
 				const std::string& element = static_cast<AstNodeArrayLiteral*>(init)->elementType();
-				if (!element.empty() && resolveTypeAliasChain("[]" + element) != resolveTypeAliasChain(type)) {
+				if (!element.empty() && resolveTypeAliasChain("[]" + element) != type) {
 					reportError(var, (prefix + ", but its initializer makes a []" + element).c_str());
 				}
 			} else if (type.rfind("fn(", 0) == 0) {
@@ -1271,7 +1271,7 @@ namespace Qd {
 										declared->produces != sigIt->second.produces)) {
 					reportError(var, (prefix + ", and '" + fnName + "' takes or leaves something else").c_str());
 				}
-			} else if ((givenArray || givenFn) && resolveTypeAliasChain(type) != "any") {
+			} else if ((givenArray || givenFn) && type != "any") {
 				reportError(var, (prefix + ", which cannot hold " + (givenArray ? "an array" : "a function")).c_str());
 			} else if (var->hasExplicitType()) {
 				checkGlobalValue(var);

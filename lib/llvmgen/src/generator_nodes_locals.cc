@@ -138,6 +138,37 @@ namespace Qd {
 		builder->CreateCall(stackPopFn, {builder->CreateLoad(ptrTy, stackPtrPtr, "stack"), slot});
 	}
 
+	// The store reads the slot by the global's declared type, which an `any` or a type
+	// parameter's value need not hold: another type stops the program, as it does for a call's
+	// argument, and an i64 widens to an f64 or a d128.
+	void LlvmGenerator::Impl::checkGlobalStore(
+			llvm::Value* slot, const std::string& name, const std::string& typeName, llvm::Value* ctx) {
+		uint32_t type = 0; // QD_STACK_TYPE_INT
+		if (typeName == "f64") {
+			type = 1; // QD_STACK_TYPE_FLOAT
+		} else if (typeName == "d128") {
+			type = kStackTypeD128;
+		} else if (typeName == "str") {
+			type = 3; // QD_STACK_TYPE_STR
+		} else if (globalHoldsPointer(typeName)) {
+			type = 2; // QD_STACK_TYPE_PTR
+		}
+		llvm::Value* tag = builder->CreateLoad(
+				int32Ty, builder->CreateStructGEP(stackElementTy, slot, 1, name + "_g_tp"), name + "_g_tag");
+		llvm::Function* fn = builder->GetInsertBlock()->getParent();
+		auto* otherBB = llvm::BasicBlock::Create(*context, "gstore_other", fn);
+		auto* storeBB = llvm::BasicBlock::Create(*context, "gstore", fn);
+		builder->CreateCondBr(builder->CreateICmpEQ(tag, builder->getInt32(type)), storeBB, otherBB);
+
+		builder->SetInsertPoint(otherBB);
+		llvm::Function* checkFn = declareRuntimeFunction("qd_check_global",
+				llvm::FunctionType::get(builder->getVoidTy(), {contextPtrTy, ptrTy, int64Ty, ptrTy}, false));
+		builder->CreateCall(checkFn, {ctx, slot, builder->getInt64(type), getOrCreateGlobalString("-> " + name)});
+		builder->CreateBr(storeBB);
+
+		builder->SetInsertPoint(storeBB);
+	}
+
 	void LlvmGenerator::Impl::generateLocalOne(const std::string& name, size_t lineNum, llvm::Value* ctx) {
 		// `-> global` always stores to the LLVM global, regardless of which
 		// stack is active. Checked before the native / runtime paths so
@@ -167,6 +198,9 @@ namespace Qd {
 				llvm::AllocaInst* tmp = createEntryAlloca(stackElementTy, (name + "_g_tmp").c_str());
 				builder->CreateCall(stackPopFn, {stackPtr, tmp});
 				llvm::Value* valuePtr = builder->CreateStructGEP(stackElementTy, tmp, 0, name + "_g_vp");
+				if (typeName != "any") {
+					checkGlobalStore(tmp, name, typeName, ctx);
+				}
 
 				if (typeName == "any") {
 					// The whole slot, type tag included. What it held is released once the new

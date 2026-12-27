@@ -100,22 +100,39 @@ int qd_cast_param(qd_context* ctx, int64_t depth, int64_t type) {
 	return (int){0};
 }
 
+// An i64 becomes the f64 or d128 that is wanted; false for any other pair of types
+static bool widen_int(qd_stack_element_t* e, int64_t type) {
+	if (e->type != QD_STACK_TYPE_INT) {
+		return false;
+	}
+	if (type == QD_STACK_TYPE_D128) {
+		e->value.d = qd_d128_from_i64(e->value.i);
+	} else if (type == QD_STACK_TYPE_FLOAT) {
+		e->value.f = (double)e->value.i;
+	} else {
+		return false;
+	}
+	e->type = (qd_stack_type)type;
+	return true;
+}
+
 int qd_check_param(qd_context* ctx, int64_t depth, int64_t type, int64_t param, const char* func_name) {
 	QDRT_CHECK_STACK(ctx, func_name, (size_t)depth + 1);
 	qd_stack_element_t* e = &ctx->st->data[ctx->st->size - 1 - (size_t)depth];
-	if (e->type == (qd_stack_type)type) {
-		return (int){0};
-	}
-	if (e->type == QD_STACK_TYPE_INT && type == QD_STACK_TYPE_D128) {
-		e->value.d = qd_d128_from_i64(e->value.i);
-	} else if (e->type == QD_STACK_TYPE_INT && type == QD_STACK_TYPE_FLOAT) {
-		e->value.f = (double)e->value.i;
-	} else {
+	if (e->type != (qd_stack_type)type && !widen_int(e, type)) {
 		QDRT_FATAL(ctx, func_name, "Type mismatch for parameter %lld (expected %s, got %s)", (long long)param,
 				qd_type_name((qd_stack_type)type), qd_type_name(e->type));
 	}
-	e->type = (qd_stack_type)type;
 	return (int){0};
+}
+
+void qd_check_global(qd_context* ctx, qd_stack_element_t* slot, int64_t type, const char* store) {
+	if (slot->type != (qd_stack_type)type && !widen_int(slot, type)) {
+		const qd_stack_type got = slot->type;
+		qdrt_release_element(slot);
+		QDRT_FATAL(ctx, store, "Type mismatch for global (expected %s, got %s)", qd_type_name((qd_stack_type)type),
+				qd_type_name(got));
+	}
 }
 
 int qd_check_local(qd_context* ctx, int64_t type, const char* name) {

@@ -564,6 +564,19 @@ void qd_check_stack(qd_context* ctx, size_t count, const qd_stack_type* types, c
 	}
 }
 
+// A store to a global of another type than the value's: an i64 widens to an f64, and anything
+// else halts. There is no d128 here.
+void qd_check_global(qd_context* ctx, qd_stack_element_t* slot, int64_t type, const char* store) {
+	if (slot->type == (qd_stack_type)type) {
+		return;
+	}
+	if (slot->type != QD_STACK_TYPE_INT || type != QD_STACK_TYPE_FLOAT) {
+		qd_fatal_raise(ctx, store, "Type mismatch");
+	}
+	slot->value.f = (double)slot->value.i;
+	slot->type = QD_STACK_TYPE_FLOAT;
+}
+
 // A value of unknown type stored in a local that keeps its type
 int qd_check_local(qd_context* ctx, int64_t type, const char* name) {
 	(void)name;

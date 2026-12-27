@@ -652,6 +652,8 @@ namespace Qd {
 		void generateWordEnd(AstNodeLocal* end);
 		void generateStoreCheck(const AstNodeLocal::StoreCheck& check, llvm::Value* ctx);
 		void generateLocalOne(const std::string& name, size_t lineNum, llvm::Value* ctx);
+		void checkGlobalStore(
+				llvm::Value* slot, const std::string& name, const std::string& typeName, llvm::Value* ctx);
 		llvm::AllocaInst* createCapturedSlot(const std::string& name);
 		void bindParameter(const std::string& name, llvm::Value* ctx);
 		void generateLocalCleanup();

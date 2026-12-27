@@ -1,0 +1,10 @@
+// An `any` holding an i64 is not a str
+var s:str = "a"
+
+fn f(x:any -- ) { -> s }
+
+fn main() {
+	"b" f s print nl
+	5 f
+	s print nl
+}

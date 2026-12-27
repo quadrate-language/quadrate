@@ -619,6 +619,8 @@ fn relay(a:any -- r:i64) { next }
 
 A global `var` of type `any` MUST accept every value, in its initializer and in a store, and MUST keep the value's type with it. It is read back as an `any`, whatever was stored last.
 
+A value of unknown type stored in a global `var` of a definite type MUST be checked when the program runs, as an argument is: an `i64` widens to an `f64` or a `d128`, and any other type than the global's is fatal. The global is read back as its declared type.
+
 #### 3.5.1 `ptr`
 
 A `ptr` is raw memory: an address the program allocated (`mem::alloc`), took from a string

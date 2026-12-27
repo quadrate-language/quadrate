@@ -1,0 +1,33 @@
+// A value of unknown type stored in a global of a definite one: checked when the program
+// runs, and read back as the global's type
+struct P {
+	x: i64
+}
+var n:i64 = 1
+var p = P { x = 1 }
+var s:str = "a"
+var f:f64 = 0.0
+var d:d128 = 0d
+var l:[]i64 = [2]i64
+
+fn setn(x:any -- ) { -> n n 1 + print nl }
+fn setp(x:any -- ) { -> p p <<x print nl }
+fn sets(x:any -- ) { -> s s len print nl }
+fn setf(x:any -- ) { -> f }
+fn setd(x:any -- ) { -> d }
+fn setl(x:any -- ) { -> l }
+fn sett<T>(x:T -- ) { -> n }
+
+fn main() {
+	5 setn
+	P {
+		x = 7
+	} setp
+	"bcd" sets
+	[1 2 3] setl l len print nl
+	8 sett n print nl
+	// An i64 widens
+	3 setf f 0.5 + print nl
+	-3 setd d print nl
+	-5 -> d d print nl
+}

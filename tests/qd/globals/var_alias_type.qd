@@ -1,0 +1,25 @@
+// A global declared through an alias holds what its type does
+type S = str
+type D = d128
+type F = f64
+type I = i64
+type A = any
+var a:S = "s"
+var b:D = 1.5d
+var c:D = 2
+var d:F = 3
+var e:A = 2.5d
+var f:A = "x"
+const K = "k"
+const Q = 7.5d
+var g:S = K
+var h:D = Q
+fn main() { a print nl b print nl c print nl d print nl e print nl f print nl g print nl h print nl "t" -> a a print nl 5 -> b b print nl 4.5d -> b b print nl [1 2 3] -> l l len print nl 9 m call }
+
+// An array or a function value through an alias
+type L = []i64
+type G = fn(i64 --)
+
+fn show(x:i64 -- ) { print nl }
+var l:L = [2]i64
+var m:G = &show
