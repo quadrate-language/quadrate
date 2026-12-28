@@ -554,9 +554,9 @@ fn none( -- ) {
             self.assert_test(outgoing == [("target", [expected])], f"Outgoing calls of {name}: {outgoing}")
         self.assert_test(calls("outgoingCalls", "none", 17) == [], "No outgoing calls from an empty function")
 
-    def test_incoming_calls_grouped(self):
-        """Each caller is one item with all its calls, also when it is written on one line"""
-        print("\n  [Incoming Calls Grouped]")
+    def test_calls_in_body(self):
+        """Calls are those in the body, also when functions share a line, and each caller is one item"""
+        print("\n  [Calls In Body]")
 
         uri = "file:///quadlsp-tests/callhier_grouped_test.qd"
         content = '''import "libx.a" as "x" {
@@ -582,6 +582,25 @@ fn many( -- ) {
                                       ("right", [(6, 35, 36)]),
                                       ("many", [(8, 4, 5), (8, 6, 7), (9, 11, 12)])],
                          f"One item per caller with every call: {incoming}")
+
+        def outgoing(name, line):
+            resp = self.session.send_request("callHierarchy/outgoingCalls", {"item": {"data": f"{uri}|{name}|{line}"}})
+            return [(call["to"]["name"],
+                     [(r["start"]["line"], r["start"]["character"], r["end"]["character"])
+                      for r in call["fromRanges"]])
+                    for call in (resp or {}).get("result") or []]
+
+        for name, line, expected in (
+            ("one", 4, [("t", [(4, 15, 16)])]),
+            ("param", 5, []),
+            ("left", 6, []),
+            ("right", 6, [("t", [(6, 35, 36)])]),
+            ("many", 7, [("t", [(8, 4, 5), (8, 6, 7), (9, 11, 12)])]),
+            # The line is out of date after an edit above the function
+            ("right", 0, [("t", [(6, 35, 36)])]),
+        ):
+            found = outgoing(name, line)
+            self.assert_test(found == expected, f"Outgoing calls of {name} are those in its body: {found}")
 
     def test_unopened_document(self):
         """A file the client has not opened is read from disk, and answers as it does once opened"""
@@ -1203,7 +1222,7 @@ fn main() {
             self.test_call_hierarchy()
             self.test_call_hierarchy_ranges()
             self.test_call_hierarchy_function_end()
-            self.test_incoming_calls_grouped()
+            self.test_calls_in_body()
             self.test_unopened_document()
             self.test_selection_range()
             self.test_type_hierarchy()

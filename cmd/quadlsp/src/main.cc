@@ -2232,6 +2232,24 @@ static size_t functionEndLine(const std::vector<std::string>& lines, size_t star
 	return functionBody(lines, startLine, 0).endLine;
 }
 
+// Every place in `body` where `name` stands, as (line, column)
+static std::vector<std::pair<size_t, size_t>> namesInBody(
+		const std::vector<std::string>& lines, const BodySpan& body, const std::string& name) {
+	std::vector<std::pair<size_t, size_t>> places;
+	for (size_t lineNum = body.startLine; lineNum <= body.endLine && lineNum < lines.size(); lineNum++) {
+		const std::string& line = lines[lineNum];
+		const size_t end = lineNum == body.endLine ? body.endColumn : line.size();
+		size_t pos = lineNum == body.startLine ? body.startColumn : 0;
+		while ((pos = line.find(name, pos)) != std::string::npos && pos < end) {
+			if (nameAtOffset(line, pos, name)) {
+				places.push_back({lineNum, pos});
+			}
+			pos++;
+		}
+	}
+	return places;
+}
+
 void QuadrateLSP::handleIncomingCalls(const std::string& id, const std::string& itemData) {
 	json_t* calls = json_array();
 
@@ -2258,17 +2276,9 @@ void QuadrateLSP::handleIncomingCalls(const std::string& id, const std::string& 
 				// Every place in the body where targetFunc is named
 				json_t* fromRanges = json_array();
 				const BodySpan body = functionBody(lines, func.line, func.nameColumn);
-				for (size_t lineNum = body.startLine; lineNum <= body.endLine && lineNum < lines.size(); lineNum++) {
-					const std::string& line = lines[lineNum];
-					const size_t end = lineNum == body.endLine ? body.endColumn : line.size();
-					size_t pos = lineNum == body.startLine ? body.startColumn : 0;
-					while ((pos = line.find(targetFunc, pos)) != std::string::npos && pos < end) {
-						if (nameAtOffset(line, pos, targetFunc)) {
-							json_array_append_new(
-									fromRanges, lspMakeRange(lineNum, pos, lineNum, pos + targetFunc.size()));
-						}
-						pos++;
-					}
+				for (const auto& [callLine, callCol] : namesInBody(lines, body, targetFunc)) {
+					json_array_append_new(
+							fromRanges, lspMakeRange(callLine, callCol, callLine, callCol + targetFunc.size()));
 				}
 
 				// One item for each caller, with all its calls
@@ -2323,20 +2333,26 @@ void QuadrateLSP::handleOutgoingCalls(const std::string& id, const std::string& 
 			std::map<std::string, std::vector<std::pair<size_t, size_t>>> callSites; // funcName -> [(line, col)]
 
 			const std::vector<std::string> lines = splitLines(docText);
-			const size_t endLine = functionEndLine(lines, sourceLine);
-			for (size_t lineNum = sourceLine; lineNum <= endLine && lineNum < lines.size(); lineNum++) {
-				const std::string& line = lines[lineNum];
+
+			// The function the item is for. The line tells apart functions of one name; after an edit it
+			// may be out of date, and then the name alone decides.
+			const FunctionInfo* source = nullptr;
+			for (const auto& f : functions) {
+				if (f.name == sourceFuncName && (!source || f.line == sourceLine)) {
+					source = &f;
+				}
+			}
+
+			// An imported function has no body here
+			if (source && sourceFuncName.find("::") == std::string::npos) {
+				const BodySpan body = functionBody(lines, source->line, source->nameColumn);
 				for (const auto& funcName : knownFuncs) {
 					if (funcName == sourceFuncName) {
 						continue; // Skip self
 					}
-
-					size_t pos = 0;
-					while ((pos = line.find(funcName, pos)) != std::string::npos) {
-						if (nameAtOffset(line, pos, funcName)) {
-							callSites[funcName].push_back({lineNum, pos});
-						}
-						pos++;
+					auto sites = namesInBody(lines, body, funcName);
+					if (!sites.empty()) {
+						callSites[funcName] = std::move(sites);
 					}
 				}
 			}
