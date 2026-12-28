@@ -975,6 +975,45 @@ fn main() {
                 })
                 self.assert_test(resp3 is not None, "Subtypes returns response")
 
+    def test_type_hierarchy_ranges(self):
+        """Test that a type hierarchy item points at the declaration of exactly that struct"""
+        print("\n  [Type Hierarchy Ranges]")
+
+        uri = "file:///quadlsp-tests/typehier_ranges.qd"
+        self.session.open_document(uri, '''// struct Foo is declared below
+struct FooBar {
+    x:i64
+}
+
+/* Foo */ pub struct Foo {
+    y:i64
+}
+
+struct Bar {
+    foo:Foo
+}
+''')
+
+        def span(line, start, end):
+            return {"start": {"line": line, "character": start}, "end": {"line": line, "character": end}}
+
+        for name, position, line, column in [
+            ("Foo", (5, 22), 5, 21),
+            ("Foo", (10, 9), 5, 21),
+            ("FooBar", (1, 8), 1, 7),
+        ]:
+            resp = self.session.send_request("textDocument/prepareTypeHierarchy", {
+                "textDocument": {"uri": uri},
+                "position": {"line": position[0], "character": position[1]}
+            })
+            items = (resp or {}).get('result') or [{}]
+            end = column + len(name)
+            self.assert_test(items[0].get('name') == name, f"Finds {name} from line {position[0]}")
+            self.assert_test(items[0].get('selectionRange') == span(line, column, end),
+                             f"Selection range is the name {name}")
+            self.assert_test(items[0].get('range') == span(line, 0, end),
+                             f"Range is on the declaration of {name}")
+
     # ==========================================================================
     # On Type Formatting Tests
     # ==========================================================================
@@ -1326,6 +1365,7 @@ fn main() {
             self.test_unopened_document()
             self.test_selection_range()
             self.test_type_hierarchy()
+            self.test_type_hierarchy_ranges()
 
             # Editor features
             self.test_code_lens()

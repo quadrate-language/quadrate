@@ -2704,26 +2704,19 @@ void QuadrateLSP::handlePrepareTypeHierarchy(
 
 					json_object_set_new(item, "uri", json_string(uri.c_str()));
 
-					// Find struct line by searching for "struct <name>"
-					size_t structLine = 0;
-					std::istringstream iss(documentText);
-					std::string lineContent;
-					size_t lineNum = 0;
-					std::string searchPattern = "struct " + structInfo.name;
-					while (std::getline(iss, lineContent)) {
-						if (lineContent.find(searchPattern) != std::string::npos) {
-							structLine = lineNum;
-							break;
-						}
-						lineNum++;
+					// Comments are blanked, as one before the declaration may spell the name too
+					const std::string declLine = lineAt(withoutComments(documentText), structInfo.line);
+					size_t column = declLine.find(word);
+					while (column != std::string::npos && !nameAtOffset(declLine, column, word)) {
+						column = declLine.find(word, column + 1);
 					}
-
-					// Range
-					json_object_set_new(item, "range", lspMakeRange(structLine, 0, structLine, searchPattern.size()));
-
-					// Selection range (just the struct name, 7 columns in, after "struct ")
-					json_object_set_new(item, "selectionRange",
-							lspMakeRange(structLine, 7, structLine, 7 + structInfo.name.size()));
+					if (column == std::string::npos) {
+						column = 0; // Not expected: the line is the one the name is on
+					}
+					const size_t nameEnd = std::min(column + word.size(), declLine.size());
+					json_object_set_new(item, "range", lspMakeRange(structInfo.line, 0, structInfo.line, nameEnd));
+					json_object_set_new(
+							item, "selectionRange", lspMakeRange(structInfo.line, column, structInfo.line, nameEnd));
 
 					// Data for supertypes/subtypes
 					std::string data = uri + "|" + structInfo.name;
