@@ -945,6 +945,44 @@ class LSPFeatureTester:
         response = self.send_request(request)
         self.assert_test(response is not None, "Non-existent file doesn't crash")
 
+    def test_inlay_hints_content(self):
+        """Test the position, label and kind of each sort of hint"""
+        print("\n=== Testing Inlay Hints Content ===")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp).resolve() / "hints.qd"
+
+            def hints(text, start, end):
+                path.write_text(text)
+                response = self.send_request({
+                    "jsonrpc": "2.0",
+                    "id": 94,
+                    "method": "textDocument/inlayHint",
+                    "params": {
+                        "textDocument": {"uri": path.as_uri()},
+                        "range": {
+                            "start": {"line": start, "character": 0},
+                            "end": {"line": end, "character": 0}
+                        }
+                    }
+                })
+                return [(h["position"]["line"], h["position"]["character"], h["label"], h["kind"])
+                        for h in (response or {}).get("result", [])]
+
+            text = ("fn add(a:i64 b:i64 -- r:i64) { + }\n"
+                    "fn none( -- ) { }\n"
+                    "fn main( -- ) {\n"
+                    "\t1 2 m::add 3 m::add -> x\n"
+                    "\tm::none\n"
+                    "\tfn { 1 + } -> f\n"
+                    "}\n")
+            call_line = [(3, 21, ": local", 1), (3, 11, "(a, b)", 2), (3, 20, "(a, b)", 2)]
+            fn_line = [(5, 12, ": local", 1), (5, 3, "(_ -- _)", 1)]
+            self.assert_test(hints(text, 0, 100) == call_line + fn_line, "Local, parameter and effect hints are given")
+            self.assert_test(hints(text, 3, 3) == call_line, "Lines after the range get no hints")
+            self.assert_test(hints(text, 4, 5) == fn_line, "Lines before the range get no hints")
+            self.assert_test(hints("fn main( -- ) { 1 -> x\n", 0, 100) == [], "A file that does not parse gets no hints")
+
     def run_all_tests(self):
         """Run all feature tests"""
         print("=" * 60)
@@ -1001,6 +1039,7 @@ class LSPFeatureTester:
         self.test_inlay_hints_small_range()
         self.test_inlay_hints_empty_range()
         self.test_inlay_hints_nonexistent_file()
+        self.test_inlay_hints_content()
 
         print("\n" + "=" * 60)
         print(f"Tests run:    {self.test_count}")

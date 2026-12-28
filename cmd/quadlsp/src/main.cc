@@ -1504,128 +1504,73 @@ void QuadrateLSP::handleCodeAction(const std::string& id, const std::string& uri
 	sendResult(id, actions);
 }
 
-static void addInferredEffectHints(Qd::IAstNode* node, size_t startLine, size_t endLine, json_t* hints);
+// LSP InlayHintKind values
+static constexpr int INLAY_HINT_TYPE = 1;
+static constexpr int INLAY_HINT_PARAMETER = 2;
 
-void QuadrateLSP::handleInlayHints(const std::string& id, const std::string& uri, size_t startLine, size_t endLine) {
-	json_t* hints = json_array();
+static json_t* makeInlayHint(size_t line, size_t column, const std::string& label, int kind) {
+	json_t* position = json_object();
+	json_object_set_new(position, "line", json_integer(static_cast<json_int_t>(line)));
+	json_object_set_new(position, "character", json_integer(static_cast<json_int_t>(column)));
 
-	const std::string documentText = getDocumentText(uri);
+	json_t* hint = json_object();
+	json_object_set_new(hint, "position", position);
+	json_object_set_new(hint, "label", json_string(label.c_str()));
+	json_object_set_new(hint, "kind", json_integer(kind));
+	json_object_set_new(hint, "paddingLeft", json_true());
+	return hint;
+}
 
-	if (!documentText.empty()) {
-		// Parse the document to get AST
-		SourceAst ast;
-		Qd::IAstNode* astRoot = ast.generate(documentText.c_str(), false, nullptr);
+// A `: local` hint at the first `->` of the line, when a variable name follows it.
+static void addLocalHints(const std::string& line, size_t lineNum, json_t* hints) {
+	const size_t arrowPos = line.find("->");
+	if (arrowPos == std::string::npos) {
+		return;
+	}
+	size_t varStart = arrowPos + 2;
+	while (varStart < line.size() && (line[varStart] == ' ' || line[varStart] == '\t')) {
+		varStart++;
+	}
+	if (varStart < line.size() && (std::isalpha(line[varStart]) || line[varStart] == '_')) {
+		// We could infer type from context but that's complex
+		// For now, just add a hint marker at the arrow
+		json_array_append_new(hints, makeInlayHint(lineNum, arrowPos, ": local", INLAY_HINT_TYPE));
+	}
+}
 
-		if (astRoot && !ast.hasErrors()) {
-			(void)astRoot; // Used only for validation
-			// Extract functions from the document for signature lookup
-			std::vector<FunctionInfo> functions = extractFunctions(documentText);
+// The names of the function's input parameters, without their types: `(a, b)`.
+static std::string parameterNamesLabel(const FunctionInfo& func) {
+	std::string label = "(";
+	for (size_t i = 0; i < func.inputParams.size(); i++) {
+		if (i > 0) {
+			label += ", ";
+		}
+		// Parameters are stored as "name:type"
+		const std::string& param = func.inputParams[i];
+		label += param.substr(0, param.find(':'));
+	}
+	return label + ")";
+}
 
-			// Create a map for quick function lookup
-			std::map<std::string, FunctionInfo> funcMap;
-			for (const auto& func : functions) {
-				funcMap[func.name] = func;
-			}
+// A parameter hint after every `module::func` on the line whose function is in funcMap and takes parameters.
+static void addCallHints(
+		const std::string& line, size_t lineNum, const std::map<std::string, FunctionInfo>& funcMap, json_t* hints) {
+	for (size_t colonPos = line.find("::"); colonPos != std::string::npos; colonPos = line.find("::", colonPos + 2)) {
+		const size_t funcStart = colonPos + 2;
+		if (funcStart >= line.size() || !(std::isalpha(line[funcStart]) || line[funcStart] == '_')) {
+			continue;
+		}
+		size_t funcEnd = funcStart;
+		while (funcEnd < line.size() && (std::isalnum(line[funcEnd]) || line[funcEnd] == '_')) {
+			funcEnd++;
+		}
 
-			// Look for local variable declarations (-> syntax) to show type hints
-			// Parse line by line within the requested range
-			std::istringstream iss(documentText);
-			std::string line;
-			size_t lineNum = 0;
-
-			while (std::getline(iss, line)) {
-				if (lineNum >= startLine && lineNum <= endLine) {
-					// Look for -> (local variable declaration)
-					size_t arrowPos = line.find("->");
-					if (arrowPos != std::string::npos) {
-						// Find the variable name after ->
-						size_t varStart = arrowPos + 2;
-						while (varStart < line.size() && (line[varStart] == ' ' || line[varStart] == '\t')) {
-							varStart++;
-						}
-
-						if (varStart < line.size() && (std::isalpha(line[varStart]) || line[varStart] == '_')) {
-							size_t varEnd = varStart;
-							while (varEnd < line.size() && (std::isalnum(line[varEnd]) || line[varEnd] == '_')) {
-								varEnd++;
-							}
-
-							// We could infer type from context but that's complex
-							// For now, just add a hint marker at the arrow
-							json_t* hint = json_object();
-							json_t* position = json_object();
-							json_object_set_new(position, "line", json_integer(static_cast<json_int_t>(lineNum)));
-							json_object_set_new(position, "character", json_integer(static_cast<json_int_t>(arrowPos)));
-							json_object_set_new(hint, "position", position);
-							json_object_set_new(hint, "label", json_string(": local"));
-							json_object_set_new(hint, "kind", json_integer(1)); // Type hint
-							json_object_set_new(hint, "paddingLeft", json_true());
-
-							json_array_append_new(hints, hint);
-						}
-					}
-
-					// Look for function calls with module prefix (module::func)
-					size_t colonPos = 0;
-					while ((colonPos = line.find("::", colonPos)) != std::string::npos) {
-						// Check if this is followed by a function name
-						size_t funcStart = colonPos + 2;
-						if (funcStart < line.size() && (std::isalpha(line[funcStart]) || line[funcStart] == '_')) {
-							size_t funcEnd = funcStart;
-							while (funcEnd < line.size() && (std::isalnum(line[funcEnd]) || line[funcEnd] == '_')) {
-								funcEnd++;
-							}
-
-							std::string funcName = line.substr(funcStart, funcEnd - funcStart);
-
-							// Check if we have info about this function
-							auto it = funcMap.find(funcName);
-							if (it != funcMap.end() && !it->second.inputParams.empty()) {
-								// Add parameter hint after the function name
-								std::string paramHint = "(";
-								for (size_t i = 0; i < it->second.inputParams.size(); i++) {
-									if (i > 0) {
-										paramHint += ", ";
-									}
-									// Extract just the parameter name from "name:type"
-									std::string param = it->second.inputParams[i];
-									size_t colonIdx = param.find(':');
-									if (colonIdx != std::string::npos) {
-										paramHint += param.substr(0, colonIdx);
-									} else {
-										paramHint += param;
-									}
-								}
-								paramHint += ")";
-
-								json_t* hint = json_object();
-								json_t* position = json_object();
-								json_object_set_new(position, "line", json_integer(static_cast<json_int_t>(lineNum)));
-								json_object_set_new(
-										position, "character", json_integer(static_cast<json_int_t>(funcEnd)));
-								json_object_set_new(hint, "position", position);
-								json_object_set_new(hint, "label", json_string(paramHint.c_str()));
-								json_object_set_new(hint, "kind", json_integer(2)); // Parameter hint
-								json_object_set_new(hint, "paddingLeft", json_true());
-
-								json_array_append_new(hints, hint);
-							}
-						}
-						colonPos += 2;
-					}
-				}
-				lineNum++;
-			}
-
-			// The effect the checker inferred for each `fn { }`, shown where a signature would go
-			Qd::SemanticValidator validator;
-			validator.setStoreErrors(true);
-			runSemanticValidator(validator, astRoot, lspUriToPath(uri), documentText);
-			addInferredEffectHints(astRoot, startLine, endLine, hints);
+		const auto it = funcMap.find(line.substr(funcStart, funcEnd - funcStart));
+		if (it != funcMap.end() && !it->second.inputParams.empty()) {
+			json_array_append_new(
+					hints, makeInlayHint(lineNum, funcEnd, parameterNamesLabel(it->second), INLAY_HINT_PARAMETER));
 		}
 	}
-
-	sendResult(id, hints);
 }
 
 // An inlay hint after the `fn` of every `fn { }` in [startLine, endLine], giving the effect the
@@ -1640,20 +1585,52 @@ static void addInferredEffectHints(Qd::IAstNode* node, size_t startLine, size_t 
 		const size_t line = node->line() > 0 ? node->line() - 1 : 0;
 		if (!anonFunc->hasSignature() && type.size() > 2 && line >= startLine && line <= endLine) {
 			const size_t column = node->column() > 0 ? node->column() - 1 : 0;
-			json_t* hint = json_object();
-			json_t* position = json_object();
-			json_object_set_new(position, "line", json_integer(static_cast<json_int_t>(line)));
-			json_object_set_new(position, "character", json_integer(static_cast<json_int_t>(column + 2)));
-			json_object_set_new(hint, "position", position);
-			json_object_set_new(hint, "label", json_string(type.substr(2).c_str()));
-			json_object_set_new(hint, "kind", json_integer(1)); // Type hint
-			json_object_set_new(hint, "paddingLeft", json_true());
-			json_array_append_new(hints, hint);
+			json_array_append_new(hints, makeInlayHint(line, column + 2, type.substr(2), INLAY_HINT_TYPE));
 		}
 	}
 	for (size_t i = 0; i < node->childCount(); i++) {
 		addInferredEffectHints(node->child(i), startLine, endLine, hints);
 	}
+}
+
+void QuadrateLSP::handleInlayHints(const std::string& id, const std::string& uri, size_t startLine, size_t endLine) {
+	json_t* hints = json_array();
+
+	const std::string documentText = getDocumentText(uri);
+	if (documentText.empty()) {
+		sendResult(id, hints);
+		return;
+	}
+
+	SourceAst ast;
+	Qd::IAstNode* astRoot = ast.generate(documentText.c_str(), false, nullptr);
+	if (!astRoot || ast.hasErrors()) {
+		sendResult(id, hints);
+		return;
+	}
+
+	std::map<std::string, FunctionInfo> funcMap;
+	for (const auto& func : extractFunctions(documentText)) {
+		funcMap[func.name] = func;
+	}
+
+	std::istringstream iss(documentText);
+	std::string line;
+	for (size_t lineNum = 0; std::getline(iss, line); lineNum++) {
+		if (lineNum < startLine || lineNum > endLine) {
+			continue;
+		}
+		addLocalHints(line, lineNum, hints);
+		addCallHints(line, lineNum, funcMap, hints);
+	}
+
+	// The effect the checker inferred for each `fn { }`, shown where a signature would go
+	Qd::SemanticValidator validator;
+	validator.setStoreErrors(true);
+	runSemanticValidator(validator, astRoot, lspUriToPath(uri), documentText);
+	addInferredEffectHints(astRoot, startLine, endLine, hints);
+
+	sendResult(id, hints);
 }
 
 // Semantic token type indices (must match the order in handleInitialize)
