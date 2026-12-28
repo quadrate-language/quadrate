@@ -227,6 +227,23 @@ class Runner:
         self.check("an open document reports its symbols", bool(base),
                    "got %r" % (base,))
 
+        text = ("import \"libm.so\" as \"m\" {\n\tfn sqrt(x:f64 -- r:f64)\n}\n"
+                "struct Point { x:f64 y:f64 }\n"
+                "fn add(a:i64 b:i64 -- sum:i64) { + }\n"
+                "fn noop() { }\n"
+                "test \"adds\" { }\n")
+        symbols = symbols_after(did_open(text=text)) or []
+        got = [(s["name"], s["kind"], s.get("detail"), s["range"]["start"]["line"],
+                s["range"]["end"]["character"]) for s in symbols]
+        expected = [("m", 3, None, 0, 1),
+                    ("Point", 23, "{ x:f64 y:f64 }", 3, 5),
+                    ("add", 12, "(a:i64 b:i64 -- sum:i64)", 4, 3),
+                    ("noop", 12, "()", 5, 4),
+                    ("adds", 12, 'test "adds"', 6, 4)]
+        self.check("symbols have a name, kind, detail and range", got == expected, "got %r" % (got,))
+        self.check("a symbol's selectionRange equals its range",
+                   all(s["selectionRange"] == s["range"] for s in symbols), "got %r" % (symbols,))
+
         cleared = symbols_after(did_open(), {
             "jsonrpc": "2.0", "method": "textDocument/didChange",
             "params": {"textDocument": {"uri": DOC_URI, "version": 2},

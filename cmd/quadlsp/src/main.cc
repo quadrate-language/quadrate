@@ -3287,126 +3287,83 @@ void QuadrateLSP::handleSignatureHelp(const std::string& id, const std::string& 
 	sendResult(id, result);
 }
 
-void QuadrateLSP::handleDocumentSymbols(const std::string& id, const std::string& uri) {
-	// Get document text
-	std::string documentText = getDocumentText(uri);
+// LSP SymbolKind values
+static constexpr int SYMBOL_NAMESPACE = 3;
+static constexpr int SYMBOL_FUNCTION = 12;
+static constexpr int SYMBOL_STRUCT = 23;
 
+// A symbol on the node's line. An empty detail is left out.
+static json_t* makeDocumentSymbol(
+		const Qd::IAstNode* node, const std::string& name, int kind, const std::string& detail) {
+	json_t* symbol = json_object();
+	json_object_set_new(symbol, "name", json_string(name.c_str()));
+	json_object_set_new(symbol, "kind", json_integer(kind));
+	if (!detail.empty()) {
+		json_object_set_new(symbol, "detail", json_string(detail.c_str()));
+	}
+
+	// AST lines are 1-based, LSP lines 0-based
+	const size_t line = node->line() > 0 ? node->line() - 1 : 0;
+	json_t* range = lspMakeRange(line, 0, line, name.length());
+	json_object_set_new(symbol, "range", range);
+	json_object_set_new(symbol, "selectionRange", json_deep_copy(range));
+	return symbol;
+}
+
+// The function's stack effect, such as `(a:i64 b:i64 -- sum:i64)`.
+static std::string functionSymbolDetail(const Qd::AstNodeFunctionDeclaration* funcNode) {
+	const FunctionInfo info = lspMakeFunctionInfo(funcNode);
+	const bool hasParams = !info.inputParams.empty() || !info.outputParams.empty();
+	return "(" + joinNames(info.inputParams, " ") + (hasParams ? " -- " : "") + joinNames(info.outputParams, " ") + ")";
+}
+
+// The struct's fields, such as `{ x:f64 y:f64 }`.
+static std::string structSymbolDetail(const Qd::AstNodeStructDeclaration* structNode) {
+	std::vector<std::string> fields;
+	for (const auto& child : structNode->fields()) {
+		const auto* field = static_cast<const Qd::AstNodeStructField*>(child.get());
+		fields.push_back(field->name() + ":" + field->typeName());
+	}
+	return "{ " + joinNames(fields, " ") + " }";
+}
+
+void QuadrateLSP::handleDocumentSymbols(const std::string& id, const std::string& uri) {
 	json_t* symbols = json_array();
 
-	if (!documentText.empty()) {
-		// Parse the document
-		SourceAst ast;
-		Qd::IAstNode* root = ast.generate(documentText.c_str(), false, nullptr);
+	const std::string documentText = getDocumentText(uri);
+	if (documentText.empty()) {
+		sendResult(id, symbols);
+		return;
+	}
 
-		if (root && !ast.hasErrors() && root->type() == Qd::IAstNode::Type::PROGRAM) {
-			// Iterate through program children looking for functions and imports
-			for (size_t i = 0; i < root->childCount(); i++) {
-				Qd::IAstNode* child = root->child(i);
+	SourceAst ast;
+	const Qd::IAstNode* root = ast.generate(documentText.c_str(), false, nullptr);
+	if (!root || ast.hasErrors() || root->type() != Qd::IAstNode::Type::PROGRAM) {
+		sendResult(id, symbols);
+		return;
+	}
 
-				if (child && child->type() == Qd::IAstNode::Type::FUNCTION_DECLARATION) {
-					Qd::AstNodeFunctionDeclaration* funcNode = static_cast<Qd::AstNodeFunctionDeclaration*>(child);
+	for (size_t i = 0; i < root->childCount(); i++) {
+		const Qd::IAstNode* child = root->child(i);
+		if (!child) {
+			continue;
+		}
 
-					json_t* symbol = json_object();
-					json_object_set_new(symbol, "name", json_string(funcNode->name().c_str()));
-					json_object_set_new(symbol, "kind", json_integer(12)); // Function kind
-
-					// Build detail string showing signature
-					std::ostringstream detail;
-					detail << "(";
-					const auto& inputs = funcNode->inputParameters();
-					for (size_t j = 0; j < inputs.size(); j++) {
-						if (j > 0) {
-							detail << " ";
-						}
-						Qd::AstNodeParameter* param = static_cast<Qd::AstNodeParameter*>(inputs[j].get());
-						detail << param->displayString();
-					}
-					if (!inputs.empty() || !funcNode->outputParameters().empty()) {
-						detail << " -- ";
-					}
-					const auto& outputs = funcNode->outputParameters();
-					for (size_t j = 0; j < outputs.size(); j++) {
-						if (j > 0) {
-							detail << " ";
-						}
-						Qd::AstNodeParameter* param = static_cast<Qd::AstNodeParameter*>(outputs[j].get());
-						detail << param->displayString();
-					}
-					detail << ")";
-					json_object_set_new(symbol, "detail", json_string(detail.str().c_str()));
-
-					// Add range (line is 1-based in AST, LSP uses 0-based)
-					size_t lspLine = (funcNode->line() > 0) ? funcNode->line() - 1 : 0;
-					json_t* range = lspMakeRange(lspLine, 0, lspLine, funcNode->name().length());
-					json_object_set_new(symbol, "range", range);
-					json_object_set_new(symbol, "selectionRange", json_deep_copy(range));
-
-					json_array_append_new(symbols, symbol);
-				} else if (child && child->type() == Qd::IAstNode::Type::STRUCT_DECLARATION) {
-					Qd::AstNodeStructDeclaration* structNode = static_cast<Qd::AstNodeStructDeclaration*>(child);
-
-					json_t* symbol = json_object();
-					json_object_set_new(symbol, "name", json_string(structNode->name().c_str()));
-					json_object_set_new(symbol, "kind", json_integer(23)); // Struct kind
-
-					// Build detail string showing fields
-					std::ostringstream detail;
-					detail << "{ ";
-					const auto& fields = structNode->fields();
-					for (size_t j = 0; j < fields.size(); j++) {
-						if (j > 0) {
-							detail << " ";
-						}
-						const Qd::AstNodeStructField* field =
-								static_cast<const Qd::AstNodeStructField*>(fields[j].get());
-						detail << field->name() << ":" << field->typeName();
-					}
-					detail << " }";
-					json_object_set_new(symbol, "detail", json_string(detail.str().c_str()));
-
-					// Add range
-					size_t lspLine = (structNode->line() > 0) ? structNode->line() - 1 : 0;
-					json_t* range = lspMakeRange(lspLine, 0, lspLine, structNode->name().length());
-					json_object_set_new(symbol, "range", range);
-					json_object_set_new(symbol, "selectionRange", json_deep_copy(range));
-
-					json_array_append_new(symbols, symbol);
-				} else if (child && child->type() == Qd::IAstNode::Type::IMPORT_STATEMENT) {
-					Qd::AstNodeImport* importNode = static_cast<Qd::AstNodeImport*>(child);
-					std::string namespaceName = importNode->namespaceName();
-
-					// Add the import itself as a namespace symbol
-					json_t* nsSymbol = json_object();
-					json_object_set_new(nsSymbol, "name", json_string(namespaceName.c_str()));
-					json_object_set_new(nsSymbol, "kind", json_integer(3)); // Namespace kind
-
-					// Add range
-					size_t lspLine = (importNode->line() > 0) ? importNode->line() - 1 : 0;
-					json_t* range = lspMakeRange(lspLine, 0, lspLine, namespaceName.length());
-					json_object_set_new(nsSymbol, "range", range);
-					json_object_set_new(nsSymbol, "selectionRange", json_deep_copy(range));
-
-					json_array_append_new(symbols, nsSymbol);
-				} else if (child && child->type() == Qd::IAstNode::Type::TEST_DECLARATION) {
-					Qd::AstNodeTest* testNode = static_cast<Qd::AstNodeTest*>(child);
-
-					json_t* symbol = json_object();
-					json_object_set_new(symbol, "name", json_string(testNode->name().c_str()));
-					json_object_set_new(symbol, "kind", json_integer(12)); // Function kind
-
-					// Build detail string
-					std::string detail = "test \"" + testNode->name() + "\"";
-					json_object_set_new(symbol, "detail", json_string(detail.c_str()));
-
-					// Add range (line is 1-based in AST, LSP uses 0-based)
-					size_t lspLine = (testNode->line() > 0) ? testNode->line() - 1 : 0;
-					json_t* range = lspMakeRange(lspLine, 0, lspLine, testNode->name().length());
-					json_object_set_new(symbol, "range", range);
-					json_object_set_new(symbol, "selectionRange", json_deep_copy(range));
-
-					json_array_append_new(symbols, symbol);
-				}
-			}
+		if (child->type() == Qd::IAstNode::Type::FUNCTION_DECLARATION) {
+			const auto* funcNode = static_cast<const Qd::AstNodeFunctionDeclaration*>(child);
+			json_array_append_new(symbols,
+					makeDocumentSymbol(child, funcNode->name(), SYMBOL_FUNCTION, functionSymbolDetail(funcNode)));
+		} else if (child->type() == Qd::IAstNode::Type::STRUCT_DECLARATION) {
+			const auto* structNode = static_cast<const Qd::AstNodeStructDeclaration*>(child);
+			json_array_append_new(symbols,
+					makeDocumentSymbol(child, structNode->name(), SYMBOL_STRUCT, structSymbolDetail(structNode)));
+		} else if (child->type() == Qd::IAstNode::Type::IMPORT_STATEMENT) {
+			const auto* importNode = static_cast<const Qd::AstNodeImport*>(child);
+			json_array_append_new(
+					symbols, makeDocumentSymbol(child, importNode->namespaceName(), SYMBOL_NAMESPACE, ""));
+		} else if (child->type() == Qd::IAstNode::Type::TEST_DECLARATION) {
+			const std::string& name = static_cast<const Qd::AstNodeTest*>(child)->name();
+			json_array_append_new(symbols, makeDocumentSymbol(child, name, SYMBOL_FUNCTION, "test \"" + name + "\""));
 		}
 	}
 
