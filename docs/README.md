@@ -24,6 +24,10 @@ pip-compile --generate-hashes --allow-unsafe --strip-extras -o requirements.lock
 pip-compile --generate-hashes --allow-unsafe --strip-extras --upgrade -o requirements.lock requirements.in  # take new releases
 ```
 
+`make docsaudit` from the repository root looks the pinned packages up in public
+vulnerability databases. It needs `pip-audit` (`pipx install pip-audit`). CI runs it
+weekly and on pull requests that change the lock.
+
 ## Development
 
 ```bash

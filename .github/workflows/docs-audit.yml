@@ -1,0 +1,28 @@
+name: Docs audit
+
+# New vulnerabilities are published against pins that have not changed, so this
+# runs on a schedule as well as when the lock is updated.
+on:
+  schedule:
+    - cron: "37 6 * * 1"
+  pull_request:
+    paths:
+      - docs/requirements.lock
+      - .github/workflows/docs-audit.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - name: Install pip-audit
+        run: pipx install pip-audit==2.10.1
+
+      - name: Look up pinned Python packages
+        run: make docsaudit

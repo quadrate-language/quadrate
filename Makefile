@@ -74,7 +74,7 @@ LIBS_WITH_HEADERS := $(LIBS_WITH_C)
 # Standard library modules (auto-discovered from stdlib/*/qd/*/)
 STDLIB_MODULES := $(shell find stdlib/*/qd -maxdepth 1 -mindepth 1 -type d -exec basename {} \; 2>/dev/null | sort -u)
 
-.PHONY: all debug release docker-x64 docker-arm64 docker-all tests tests-failed tests-clear valgrind asan fuzz examples format fmtcheck docscheck wrapaudit install uninstall clean docs playground
+.PHONY: all debug release docker-x64 docker-arm64 docker-all tests tests-failed tests-clear valgrind asan fuzz examples format fmtcheck docscheck wrapaudit docsaudit install uninstall clean docs playground
 
 all: debug
 
@@ -258,6 +258,12 @@ docscheck: debug
 # Look up the pinned Meson wraps in public vulnerability databases. Needs network access.
 wrapaudit:
 	python3 tools/check_wrap_vulns.py
+
+# Look up the Python packages pinned for the docs build in public vulnerability databases.
+# Needs network access and pip-audit (pipx install pip-audit).
+docsaudit:
+	@if ! command -v pip-audit >/dev/null 2>&1; then echo "Error: pip-audit required: pipx install pip-audit"; exit 1; fi
+	pip-audit --disable-pip --require-hashes -r docs/requirements.lock
 
 # Build playground (web-based REPL) - requires Go and Docker
 playground: release
