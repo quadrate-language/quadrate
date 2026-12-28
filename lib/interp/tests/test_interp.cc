@@ -671,6 +671,30 @@ TEST(Switch) {
 	qd_interp_destroy(interp);
 }
 
+TEST(SwitchStringHoldingNul) {
+	qd_interp* interp = qd_interp_create(256);
+	qd_context* ctx = qd_interp_context(interp);
+	ASSERT(qd_interp_eval(interp, "const Label = \"a\""), "the constant is defined");
+
+	// Both label forms compare the subject's whole string
+	ASSERT(qd_push_s_len(ctx, "a\0b", 3) == 0, "a string holding a NUL is pushed");
+	ASSERT(std::strcmp(top(interp, "switch { \"a\" { 1 } _ { 0 } }"), "0") == 0,
+			"a literal does not match the part before the NUL");
+	emptied(interp);
+	ASSERT(qd_push_s_len(ctx, "a\0b", 3) == 0, "and pushed again");
+	ASSERT(std::strcmp(top(interp, "switch { Label { 1 } _ { 0 } }"), "0") == 0, "nor does a constant");
+
+	ASSERT(std::strcmp(top(emptied(interp), "\"a\" switch { \"a\" { 1 } _ { 0 } }"), "1") == 0,
+			"the literal matches the string itself");
+	ASSERT(std::strcmp(top(emptied(interp), "\"a\" switch { Label { 1 } _ { 0 } }"), "1") == 0, "as does the constant");
+
+	// A literal ends at a NUL when pushed, and so does the same literal as a label
+	ASSERT(std::strcmp(top(emptied(interp), "\"a\\0b\" switch { \"a\\0b\" { 1 } _ { 0 } }"), "1") == 0,
+			"a literal matches itself");
+
+	qd_interp_destroy(interp);
+}
+
 TEST(Return) {
 	qd_interp* interp = qd_interp_create(256);
 

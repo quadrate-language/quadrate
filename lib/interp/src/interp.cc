@@ -1338,6 +1338,17 @@ namespace {
 		return equal;
 	}
 
+	// The subject's whole string, so one holding a NUL is not equal to its part
+	// before the NUL. The label ends at a NUL, as the same literal does when pushed.
+	bool stringMatches(const std::string& text, const qd_stack_element_t& subject) {
+		if (subject.type != QD_STACK_TYPE_STR || subject.value.s == nullptr) {
+			return false;
+		}
+		const std::string label = Qd::decodeStringLiteral(text);
+		const std::string_view held(qd_string_data(subject.value.s), qd_string_length(subject.value.s));
+		return held == std::string_view(label.c_str());
+	}
+
 	// A 0 label matches `null` too, which is a pointer
 	bool integerMatches(int64_t label, const qd_stack_element_t& subject) {
 		if (subject.type == QD_STACK_TYPE_PTR) {
@@ -1348,13 +1359,7 @@ namespace {
 
 	bool constantMatches(const std::string& text, const qd_stack_element_t& subject) {
 		if (text.size() >= 2 && text.front() == '"') {
-			if (subject.type != QD_STACK_TYPE_STR || subject.value.s == nullptr) {
-				return false;
-			}
-			// The whole string, so one holding a NUL is not equal to its part before the NUL
-			const std::string label = Qd::decodeStringLiteral(text);
-			const std::string_view held(qd_string_data(subject.value.s), qd_string_length(subject.value.s));
-			return held == std::string_view(label.c_str());
+			return stringMatches(text, subject);
 		}
 		if (Qd::isD128LiteralText(text)) {
 			return d128Matches(text, subject);
@@ -1408,13 +1413,8 @@ namespace {
 		case Qd::AstNodeLiteral::LiteralType::D128:
 			return d128Matches(text, subject);
 
-		case Qd::AstNodeLiteral::LiteralType::STRING: {
-			if (subject.type != QD_STACK_TYPE_STR || subject.value.s == nullptr) {
-				return false;
-			}
-			const char* held = qd_string_data(subject.value.s);
-			return held != nullptr && Qd::decodeStringLiteral(text) == held;
-		}
+		case Qd::AstNodeLiteral::LiteralType::STRING:
+			return stringMatches(text, subject);
 
 		case Qd::AstNodeLiteral::LiteralType::NULL_PTR:
 			return subject.type == QD_STACK_TYPE_PTR && subject.value.p == nullptr;
