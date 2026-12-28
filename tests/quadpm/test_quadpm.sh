@@ -2166,6 +2166,21 @@ if echo "$output" | grep -q "dependencies installed" && ! echo "$output" | grep 
 else
     fail "agreeing versions were reported as a conflict" "$output"
 fi
+# ./deep only exists below near, so it is found only when resolved against the module that names it
+mkdir -p near/deep
+echo "fn f() {}" > near/module.qd
+echo "fn f() {}" > near/deep/module.qd
+echo '{"name": "near", "dependencies": {"deep": "./deep"}}' > near/qd.json
+echo "{\"name\": \"deep\", \"dependencies\": {\"vcleaf\": \"file://$REG/vc/vcleaf@^1.0.0\"}}" > near/deep/qd.json
+echo "{\"name\": \"vcp\", \"dependencies\": {\"near\": \"./near\", \"vctwo\": \"file://$REG/vc/vctwo@v1.0.0\"}}" > qd.json
+"$QUADPM" install > /dev/null 2>&1
+output=$("$QUADPM" install 2>&1)
+if echo "$output" | grep -q "detected version conflicts" && echo "$output" | grep -q "deep requires .*^1.0.0" &&
+        echo "$output" | grep -q "vctwo requires .*^2.0.0"; then
+    pass "conflict reached through nested path dependencies is reported"
+else
+    fail "conflict reached through nested path dependencies was missed" "$output"
+fi
 unset QUADRATE_PATH
 cd - > /dev/null
 
