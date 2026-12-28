@@ -120,7 +120,7 @@ class Runner:
     def __init__(self, lsp_path):
         self.lsp = str(lsp_path)
         self.passed = 0
-        self.failed = 0
+        self.failures = []
 
     def drive(self, data):
         """Feed raw bytes to a fresh server; return (returncode, responses)."""
@@ -145,8 +145,8 @@ class Runner:
             self.passed += 1
             print("✓ %s" % name)
         else:
-            self.failed += 1
-            print("✗ %s%s" % (name, (" -- " + detail) if detail else ""))
+            self.failures.append("✗ %s%s" % (name, (" -- " + detail) if detail else ""))
+            print(self.failures[-1])
 
     def survives(self, name, data):
         """The server must exit cleanly (never on a signal) and never hang."""
@@ -1178,7 +1178,7 @@ class Runner:
                         pass
                 return alive
 
-            def eventually(condition, timeout=5):
+            def eventually(condition, timeout=TIMEOUT):
                 deadline = time.monotonic() + timeout
                 while not condition() and time.monotonic() < deadline:
                     time.sleep(0.02)
@@ -1199,22 +1199,25 @@ class Runner:
                 self.check("the linted copy is removed", eventually(lambda: not any((tmp / "tmp").iterdir())))
 
             behaviour.write_text("sleep 60\n")
+            # Less than the 10 s after which quadlsp gives up on a linter: a wait that outlasts it
+            # would also accept a server that is held back until then
+            before_giving_up = 5
             with Session(self.lsp, lint, env) as session:
                 session.send(did_open(text="fn main() { missing }\n"))
-                found = session.diagnostics(5)
+                found = session.diagnostics(before_giving_up)
                 self.check("a hung quadlint doesn't hold back errors",
                            bool(found) and "missing" in found[0], "got %r" % (found,))
                 self.check("quadlint was started", eventually(lambda: len(running()) == 1))
                 session.send(symbols)
                 self.check("a hung quadlint doesn't hold back requests",
-                           session.until(lambda m: m.get("id") == 2, 5)[-1] is not None)
+                           session.until(lambda m: m.get("id") == 2, before_giving_up)[-1] is not None)
 
                 first = running()
                 session.send(did_change(DOC_TEXT, 2))
                 self.check("a change stops the quadlint of the old text",
-                           eventually(lambda: running() != first and len(running()) == 1),
+                           eventually(lambda: running() != first and len(running()) == 1, before_giving_up),
                            "running: %r, first: %r" % (running(), first))
-                self.check("a hung quadlint is given up on", eventually(lambda: not running(), 15))
+                self.check("a hung quadlint is given up on", eventually(lambda: not running()))
                 self.check("its copy is removed", eventually(lambda: not any((tmp / "tmp").iterdir())))
 
                 session.send(did_open())
@@ -1238,8 +1241,11 @@ class Runner:
         self.test_names()
         self.test_diagnostics()
         print("\n" + "=" * 40)
-        print("passed: %d  failed: %d" % (self.passed, self.failed))
-        return 1 if self.failed else 0
+        # Again at the end: tests/run_all.sh only shows the last lines of a failed test
+        for failure in self.failures:
+            print(failure)
+        print("passed: %d  failed: %d" % (self.passed, len(self.failures)))
+        return 1 if self.failures else 0
 
 
 def main():
