@@ -847,7 +847,7 @@ fn caller( -- ) {
                 self.assert_test(parent_count >= 2, "Selection range has nested parents")
 
     def test_selection_range_blocks(self):
-        """The block is the innermost one around the position, between the line and the function"""
+        """The block is the innermost one around the position, and each range contains the one before it"""
         print("\n  [Selection Range Blocks]")
 
         def ranges(uri, line, character):
@@ -860,6 +860,9 @@ fn caller( -- ) {
                 start, end = current["range"]["start"], current["range"]["end"]
                 found.append((start["line"], start["character"], end["line"], end["character"]))
                 current = current.get("parent")
+            self.assert_test(
+                all(outer[:2] <= inner[:2] and inner[2:] <= outer[2:] for inner, outer in zip(found, found[1:])),
+                f"Each range at {line}:{character} is inside its parent: {found}")
             return found
 
         nested = "file:///quadlsp-tests/selrange_nested.qd"
@@ -876,14 +879,17 @@ fn f( -- ) {
         body = (1, 11, 7, 1)
         outer = (2, 9, 5, 5)
         for what, line, character, expected in (
-            ("in the first inner block", 3, 16, [(3, 15, 3, 17), (3, 8, 3, 31), (3, 13, 3, 19), function]),
-            ("in the second inner block", 3, 28, [(3, 27, 3, 29), (3, 8, 3, 31), (3, 25, 3, 31), function]),
+            ("in the first inner block", 3, 16, [(3, 15, 3, 17), (3, 13, 3, 19), (3, 8, 3, 31), function]),
+            ("in the second inner block", 3, 28, [(3, 27, 3, 29), (3, 25, 3, 31), (3, 8, 3, 31), function]),
             ("between the inner blocks", 3, 21, [(3, 20, 3, 24), (3, 8, 3, 31), outer, function]),
             ("after the inner blocks", 4, 9, [(4, 8, 4, 10), (4, 8, 4, 10), outer, function]),
             ("after the outer block", 6, 5, [(6, 4, 6, 6), (6, 4, 6, 6), body, function]),
             ("just before a brace", 2, 9, [(2, 9, 2, 9), (2, 4, 2, 10), body, function]),
-            ("just after a brace", 2, 10, [(2, 10, 2, 10), (2, 4, 2, 10), outer, function]),
-            ("past the end of the line", 4, 1000, [(4, 1000, 4, 1000), (4, 8, 4, 10), outer, function]),
+            ("just after a brace", 2, 10, [(2, 10, 2, 10), outer, function]),
+            ("past the end of the line", 4, 1000, [(4, 10, 4, 10), (4, 8, 4, 10), outer, function]),
+            ("in the indentation", 4, 2, [(4, 2, 4, 2), (4, 2, 4, 10), outer, function]),
+            ("on the closing brace", 5, 4, [(5, 4, 5, 4), (5, 4, 5, 5), outer, function]),
+            ("just after the closing brace", 5, 5, [(5, 5, 5, 5), (5, 4, 5, 5), body, function]),
             ("outside every block", 0, 5, [(0, 4, 0, 7), (0, 0, 0, 7), (0, 0, 7, 1)]),
         ):
             found = ranges(nested, line, character)
@@ -895,12 +901,18 @@ fn f( -- ) {
         document = (0, 0, 3, 6)
         for what, line, character, expected in (
             ("in an unclosed block", 2, 9, [(2, 8, 2, 10), (2, 8, 2, 10), (1, 9, 3, 6), document]),
-            ("just after an unclosed brace", 1, 10, [(1, 10, 1, 10), (1, 4, 1, 10), (1, 9, 3, 6), document]),
+            ("just after an unclosed brace", 1, 10, [(1, 10, 1, 10), (1, 9, 3, 6), document]),
             ("on the first line of an unclosed function", 0, 12,
-             [(0, 12, 0, 12), (0, 0, 0, 12), (0, 11, 3, 6), document]),
+             [(0, 12, 0, 12), (0, 11, 3, 6), document]),
         ):
             found = ranges(unclosed, line, character)
             self.assert_test(found == expected, f"Position {what}: {found}")
+
+        # The second function starts on the line the first one is on
+        shared = "file:///quadlsp-tests/selrange_shared.qd"
+        self.session.open_document(shared, "fn f( -- ) { } fn g( -- ) {\n    aa\n}\n")
+        ranges(shared, 0, 27)
+        ranges(shared, 1, 5)
 
     # ==========================================================================
     # Code Lens Tests

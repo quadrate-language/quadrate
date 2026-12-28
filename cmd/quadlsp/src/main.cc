@@ -2462,12 +2462,27 @@ static std::optional<BodySpan> enclosingBlock(const std::vector<std::string>& li
 	return std::nullopt;
 }
 
-// A SelectionRange. Takes over both references; `parent` is null for the outermost range.
-static json_t* makeSelectionRange(json_t* range, json_t* parent) {
-	json_t* selection = json_object();
-	json_object_set_new(selection, "range", range);
-	if (parent) {
-		json_object_set_new(selection, "parent", parent);
+// A range in a document. Positions are (line, column).
+struct TextSpan {
+	std::pair<size_t, size_t> start;
+	std::pair<size_t, size_t> end;
+
+	bool contains(const TextSpan& other) const {
+		return start <= other.start && other.end <= end;
+	}
+};
+
+// A SelectionRange with its parents. `spans` go from the innermost to the outermost, each inside the next.
+static json_t* makeSelectionRange(const std::vector<TextSpan>& spans) {
+	json_t* selection = nullptr;
+	for (auto it = spans.rbegin(); it != spans.rend(); ++it) {
+		json_t* child = json_object();
+		json_object_set_new(
+				child, "range", lspMakeRange(it->start.first, it->start.second, it->end.first, it->end.second));
+		if (selection) {
+			json_object_set_new(child, "parent", selection);
+		}
+		selection = child;
 	}
 	return selection;
 }
@@ -2493,45 +2508,58 @@ void QuadrateLSP::handleSelectionRange(
 		}
 
 		// Process each requested position
-		for (const auto& [posLine, posChar] : positions) {
+		for (const auto& [posLine, requestedChar] : positions) {
 			if (posLine >= lines.size()) {
 				json_array_append_new(results, json_null());
 				continue;
 			}
 
 			const std::string& line = lines[posLine];
+			// A character past the end of the line means the end of the line
+			const size_t posChar = std::min(requestedChar, line.size());
 
-			// The function around the position, or else the whole document
+			// LSP requires each range to contain the one before it
+			const auto [wordStart, wordEnd] = wordBounds(line, posChar);
+			std::vector<TextSpan> spans{{{posLine, wordStart}, {posLine, wordEnd}}};
+
+			// The line without the whitespace around it, except for what the position itself is in
+			const auto [textStart, textEnd] = trimmedBounds(line);
+			const TextSpan lineSpan{{posLine, std::min(textStart, wordStart)}, {posLine, std::max(textEnd, wordEnd)}};
+
+			if (const std::optional<BodySpan> block = enclosingBlock(codeLines, posLine, posChar)) {
+				// The braces are part of the range. A block that is not closed runs to the end of the document.
+				const bool closed = block->endLine < lines.size();
+				const TextSpan blockSpan{{block->startLine, block->startColumn - 1},
+						{closed ? block->endLine : lines.size() - 1,
+								closed ? block->endColumn + 1 : lines.back().size()}};
+
+				// The line is left out if it and the block only partly overlap
+				if (blockSpan.contains(lineSpan)) {
+					spans.push_back(lineSpan);
+					spans.push_back(blockSpan);
+				} else {
+					spans.push_back(blockSpan);
+					if (lineSpan.contains(blockSpan)) {
+						spans.push_back(lineSpan);
+					}
+				}
+			} else {
+				spans.push_back(lineSpan);
+			}
+
+			// The function around all of that, or else the whole document
 			size_t funcStartLine = 0;
 			size_t funcEndLine = lines.size() - 1;
 			for (const auto& [fStart, fEnd] : functionBounds) {
-				if (posLine >= fStart && posLine <= fEnd) {
+				if (fStart <= spans.back().start.first && spans.back().end.first <= fEnd) {
 					funcStartLine = fStart;
 					funcEndLine = fEnd;
 					break;
 				}
 			}
+			spans.push_back({{funcStartLine, 0}, {funcEndLine, lines[funcEndLine].size()}});
 
-			// Each range is the parent of the next: function, block, line, word
-			json_t* selection =
-					makeSelectionRange(lspMakeRange(funcStartLine, 0, funcEndLine, lines[funcEndLine].size()), nullptr);
-
-			if (const std::optional<BodySpan> block = enclosingBlock(codeLines, posLine, posChar)) {
-				// The braces are part of the range. A block that is not closed runs to the end of the document.
-				const bool closed = block->endLine < lines.size();
-				selection = makeSelectionRange(lspMakeRange(block->startLine, block->startColumn - 1,
-													   closed ? block->endLine : lines.size() - 1,
-													   closed ? block->endColumn + 1 : lines.back().size()),
-						selection);
-			}
-
-			const auto [lineStart, lineEnd] = trimmedBounds(line);
-			selection = makeSelectionRange(lspMakeRange(posLine, lineStart, posLine, lineEnd), selection);
-
-			const auto [wordStart, wordEnd] = wordBounds(line, posChar);
-			selection = makeSelectionRange(lspMakeRange(posLine, wordStart, posLine, wordEnd), selection);
-
-			json_array_append_new(results, selection);
+			json_array_append_new(results, makeSelectionRange(spans));
 		}
 	}
 
