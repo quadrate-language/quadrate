@@ -62,6 +62,9 @@ make tests-failed
 make tests-clear
 ```
 
+The summary at the end of a run repeats the last lines of the first few failures. The full log of a
+failed C++ or LSP test is kept in `build/debug/failed-test-logs/<test>.txt` until that test fails again.
+
 ### Memory testing
 
 ```bash

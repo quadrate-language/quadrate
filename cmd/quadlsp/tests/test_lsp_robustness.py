@@ -1249,6 +1249,8 @@ class Runner:
 
 
 def main():
+    # A test killed at meson's timeout doesn't flush, and would leave nothing to say how far it got
+    sys.stdout.reconfigure(line_buffering=True)
     candidates = [
         Path("dist/bin/quadlsp"),
         Path("build/release/cmd/quadlsp/quadlsp"),

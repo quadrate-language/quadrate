@@ -29,6 +29,8 @@ fi
 QUADRATE_ROOT_DEFAULT="$PROJECT_ROOT/$DIST_DATADIR/quadrate"
 QUADRATE_LIBDIR_DEFAULT="$PROJECT_ROOT/dist/lib"
 FAILED_TESTS_FILE="$PROJECT_ROOT/.failed_tests"
+# The log of each meson test's last failure. Meson has one log, which its next test overwrites.
+FAILED_LOGS_DIR="$PROJECT_ROOT/$BUILD_DIR/failed-test-logs"
 TEMP_DIR="${QUADRATE_TEST_TMPDIR:-/tmp}/quadrate_tests_$$"
 # macOS has no nproc
 PARALLEL_JOBS="${PARALLEL_JOBS:-$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)}"
@@ -56,6 +58,9 @@ TOTAL_SKIPPED=0
 
 # Failed tests array
 declare -a FAILED_TESTS_LIST=()
+
+# What each failed test printed, by "suite:name", for the summary to repeat
+declare -A FAILED_OUTPUT
 
 # Tests this run selected and did not skip, by "suite:name". --failed compares .failed_tests
 # with it, so that a listed test nothing ran is not taken for one that passes.
@@ -323,6 +328,7 @@ log_fail() {
     SUITE_FAILED[$suite]=$((${SUITE_FAILED[$suite]:-0} + 1))
     TOTAL_FAILED=$((TOTAL_FAILED + 1))
     FAILED_TESTS_LIST+=("$suite:$test_name")
+    FAILED_OUTPUT["$suite:$test_name"]="$error_output"
 }
 
 log_skip() {
@@ -416,6 +422,17 @@ lsp_test_names() {
     fi
 }
 
+# Copy the log of the meson test that just failed to a file of its own. Takes the output of
+# `meson test`, which names the log, and prints the path of the copy.
+save_meson_log() {
+    local name="$1"
+    local output="$2"
+    local log
+    log=$(echo "$output" | sed -n 's/^Full log written to //p' | tail -1)
+    [[ -f "$log" ]] || return 1
+    mkdir -p "$FAILED_LOGS_DIR" && cp "$log" "$FAILED_LOGS_DIR/$name.txt" && echo "$FAILED_LOGS_DIR/$name.txt"
+}
+
 # Run each named meson test binary as one test of the suite
 run_meson_tests() {
     local suite="$1"
@@ -453,7 +470,12 @@ run_meson_tests() {
         if [[ $exit_code -eq 0 ]]; then
             log_pass "$suite" "$test"
         else
-            local error_msg=$(echo "$output" | tail -80)
+            # No more lines than log_fail shows: it cuts off the end, where tests sum up
+            local error_msg=$(echo "$output" | grep -v '^Full log written to ' | tail -59)
+            local saved_log
+            if saved_log=$(save_meson_log "$test" "$output"); then
+                error_msg+=$'\n'"Full log: $saved_log"
+            fi
             log_fail "$suite" "$test" "test failed" "$error_msg"
         fi
     done
@@ -2095,6 +2117,24 @@ list_all_tests() {
     echo "  fuzz_lsp_text"
 }
 
+# Repeat the end of what the failed tests printed, for whoever sees only the end of a long run
+print_failures() {
+    local max_tests=5
+    local max_lines=30
+    local test
+    for test in "${FAILED_TESTS_LIST[@]:0:$max_tests}"; do
+        echo -e "${RED}FAIL${NC}  $test"
+        if [[ -n "${FAILED_OUTPUT["$test"]:-}" ]]; then
+            echo "${FAILED_OUTPUT["$test"]}" | grep -v '^[[:space:]]*$' | tail -n "$max_lines" | sed 's/^/        /'
+        fi
+        echo ""
+    done
+    if [[ ${#FAILED_TESTS_LIST[@]} -gt $max_tests ]]; then
+        echo -e "${DIM}... and $((${#FAILED_TESTS_LIST[@]} - max_tests)) more, listed in .failed_tests${NC}"
+        echo ""
+    fi
+}
+
 # Print summary
 print_summary() {
     echo ""
@@ -2174,6 +2214,7 @@ print_summary() {
         for test in "${FAILED_TESTS_LIST[@]}" "${not_run[@]}"; do
             echo "$test" >> "$FAILED_TESTS_FILE"
         done
+        print_failures
         echo -e "${YELLOW}$TOTAL_FAILED failing test(s) written to .failed_tests${NC}"
         echo -e "Re-run with: ${CYAN}make tests-failed${NC}"
         echo ""
