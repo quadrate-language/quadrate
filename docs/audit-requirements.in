@@ -1,0 +1,7 @@
+# The tool the docs audit workflow runs (.github/workflows/docs-audit.yml). Edit
+# this file, then regenerate the lock (see docs/README.md):
+#
+#   pip-compile --generate-hashes --allow-unsafe --strip-extras -o audit-requirements.lock audit-requirements.in
+#
+# Separate from requirements.in so the docs build doesn't install the audit tool.
+pip-audit==2.10.1

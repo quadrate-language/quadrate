@@ -8,6 +8,7 @@ on:
   pull_request:
     paths:
       - docs/requirements.lock
+      - docs/audit-requirements.lock
       - .github/workflows/docs-audit.yml
   workflow_dispatch:
 
@@ -21,8 +22,18 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          # Matches the Python audit-requirements.lock was compiled with.
+          python-version: '3.14'
+
+      # audit-requirements.lock pins pip-audit and its transitive dependencies
+      # with hashes, so the job runs reviewed versions only.
       - name: Install pip-audit
-        run: pipx install pip-audit==2.10.1
+        run: |
+          python -m venv "$RUNNER_TEMP/pip-audit"
+          "$RUNNER_TEMP/pip-audit/bin/pip" install --require-hashes -r docs/audit-requirements.lock
+          echo "$RUNNER_TEMP/pip-audit/bin" >> "$GITHUB_PATH"
 
       - name: Look up pinned Python packages
         run: make docsaudit
