@@ -36,10 +36,6 @@
 #include <quadrate/qc/reference.h>
 #include <sstream>
 
-static bool isIdentifierChar(char c) {
-	return std::isalnum(static_cast<unsigned char>(c)) || c == '_';
-}
-
 static size_t offsetOfPosition(const std::string& text, size_t line, size_t column) {
 	size_t lineStart = 0;
 	for (size_t i = 0; i < line; i++) {
@@ -111,8 +107,8 @@ bool nameAtOffset(const std::string& text, size_t offset, const std::string& nam
 	if (name.empty() || offset + name.size() > text.size() || text.compare(offset, name.size(), name) != 0) {
 		return false;
 	}
-	bool startOk = offset == 0 || !isIdentifierChar(text[offset - 1]);
-	bool endOk = offset + name.size() >= text.size() || !isIdentifierChar(text[offset + name.size()]);
+	bool startOk = offset == 0 || !isWordChar(text[offset - 1]);
+	bool endOk = offset + name.size() >= text.size() || !isWordChar(text[offset + name.size()]);
 	return startOk && endOk;
 }
 
@@ -231,7 +227,7 @@ static std::vector<size_t> typeNameOffsets(
 	}
 	auto isFiller = [](char c) { return c == ',' || std::isspace(static_cast<unsigned char>(c)); };
 	size_t pos = lastToken + 1;
-	while (isIdentifierChar(text[lastToken]) && pos < text.size() && isIdentifierChar(text[pos])) {
+	while (isWordChar(text[lastToken]) && pos < text.size() && isWordChar(text[pos])) {
 		pos++;
 	}
 	for (size_t i = type.size(); i-- > 0;) {
@@ -1997,7 +1993,7 @@ static bool isValidIdentifier(const std::string& name) {
 	if (name.empty() || !(std::isalpha(static_cast<unsigned char>(name[0])) || name[0] == '_')) {
 		return false;
 	}
-	return std::all_of(name.begin(), name.end(), isIdentifierChar);
+	return std::all_of(name.begin(), name.end(), isWordChar);
 }
 
 bool QuadrateLSP::findRenameTarget(const std::string& uri, const std::string& documentText, size_t line,

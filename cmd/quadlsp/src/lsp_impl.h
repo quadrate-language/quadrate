@@ -55,6 +55,12 @@ std::string lspGetWordAtPosition(const std::string& text, size_t line, size_t ch
 size_t lspByteToUtf16Column(const std::string& lineText, size_t byteColumn);
 size_t lspUtf16ToByteColumn(const std::string& lineText, size_t utf16Column);
 
+// True for the characters an identifier is made of: letters, digits and '_'.
+bool isWordChar(char c);
+
+// Where the identifier that ends at byte `end` of `line` begins; `end` itself if there is none.
+size_t lspIdentifierStart(const std::string& line, size_t end);
+
 // Index the words of a text in one pass.
 WordIndex lspIndexWords(const std::string& text);
 

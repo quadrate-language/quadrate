@@ -178,8 +178,15 @@ size_t lspUtf16ToByteColumn(const std::string& lineText, size_t utf16Column) {
 	return i;
 }
 
-static bool isWordChar(char c) {
+bool isWordChar(char c) {
 	return std::isalnum(static_cast<unsigned char>(c)) || c == '_';
+}
+
+size_t lspIdentifierStart(const std::string& line, size_t end) {
+	while (end > 0 && isWordChar(line[end - 1])) {
+		end--;
+	}
+	return end;
 }
 
 WordIndex lspIndexWords(const std::string& text) {

@@ -98,15 +98,11 @@ static bool isInTypePosition(const std::string& text, size_t line, size_t charac
 	}
 
 	// Look backwards from cursor to find if we're after a colon (for type annotation)
-	size_t pos = character;
-
 	// Skip back over any partial type name being typed (but NOT over colons - we need to find them)
-	while (pos > 0 && (isalnum(targetLine[pos - 1]) || targetLine[pos - 1] == '_')) {
-		pos--;
-	}
+	size_t pos = lspIdentifierStart(targetLine, character);
 
 	// Skip whitespace
-	while (pos > 0 && isspace(targetLine[pos - 1])) {
+	while (pos > 0 && isspace(static_cast<unsigned char>(targetLine[pos - 1]))) {
 		pos--;
 	}
 
@@ -122,15 +118,12 @@ static bool isInTypePosition(const std::string& text, size_t line, size_t charac
 		size_t identEnd = colonPos;
 
 		// Skip whitespace before colon
-		while (identEnd > 0 && isspace(targetLine[identEnd - 1])) {
+		while (identEnd > 0 && isspace(static_cast<unsigned char>(targetLine[identEnd - 1]))) {
 			identEnd--;
 		}
 
 		// Check for identifier before colon
-		size_t identStart = identEnd;
-		while (identStart > 0 && (isalnum(targetLine[identStart - 1]) || targetLine[identStart - 1] == '_')) {
-			identStart--;
-		}
+		size_t identStart = lspIdentifierStart(targetLine, identEnd);
 
 		// If there's an identifier before the colon, this is a type position
 		if (identEnd > identStart) {
@@ -497,24 +490,15 @@ std::string QuadrateLSP::getModulePrefixAtPosition(const std::string& text, size
 	}
 
 	// Check if the characters before cursor end with "::"
-	size_t pos = character;
-
 	// Skip back over any partial word being typed after ::
-	while (pos > 0 && (isalnum(targetLine[pos - 1]) || targetLine[pos - 1] == '_')) {
-		pos--;
-	}
+	size_t pos = lspIdentifierStart(targetLine, character);
 
 	// Now check if we have "::" before that
 	if (pos >= 2 && targetLine[pos - 1] == ':' && targetLine[pos - 2] == ':') {
 		// Found "::", now extract the module name before it
 		size_t colonPos = pos - 2;
 		size_t moduleEnd = colonPos;
-		size_t moduleStart = colonPos;
-
-		// Move back to find start of module name
-		while (moduleStart > 0 && (isalnum(targetLine[moduleStart - 1]) || targetLine[moduleStart - 1] == '_')) {
-			moduleStart--;
-		}
+		size_t moduleStart = lspIdentifierStart(targetLine, colonPos);
 
 		if (moduleEnd > moduleStart) {
 			return targetLine.substr(moduleStart, moduleEnd - moduleStart);
@@ -531,12 +515,8 @@ std::string QuadrateLSP::getFieldAccessVariableAtPosition(const std::string& tex
 	}
 
 	// Check if the characters before cursor end with "<<" (field read operator)
-	size_t pos = character;
-
 	// Skip back over any partial field name being typed after <<
-	while (pos > 0 && (isalnum(targetLine[pos - 1]) || targetLine[pos - 1] == '_')) {
-		pos--;
-	}
+	size_t pos = lspIdentifierStart(targetLine, character);
 
 	// Now check if we have "<<" before that
 	if (pos >= 2 && targetLine[pos - 1] == '<' && targetLine[pos - 2] == '<') {
@@ -546,12 +526,7 @@ std::string QuadrateLSP::getFieldAccessVariableAtPosition(const std::string& tex
 		while (varEnd > 0 && isspace(static_cast<unsigned char>(targetLine[varEnd - 1]))) {
 			varEnd--;
 		}
-		size_t varStart = varEnd;
-
-		// Move back to find start of variable name
-		while (varStart > 0 && (isalnum(targetLine[varStart - 1]) || targetLine[varStart - 1] == '_')) {
-			varStart--;
-		}
+		size_t varStart = lspIdentifierStart(targetLine, varEnd);
 
 		if (varEnd > varStart) {
 			return targetLine.substr(varStart, varEnd - varStart);
