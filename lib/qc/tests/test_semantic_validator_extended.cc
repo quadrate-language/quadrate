@@ -800,6 +800,22 @@ TEST(AnonymousAbortOnNonFallibleCallRejected) {
 	ASSERT(errors > 0, "'!' on a call to a lambda that cannot fail is an error");
 }
 
+TEST(FunctionInLocalNamedLikeABuiltinKeepsItsSignature) {
+	const std::string fns = "def risky(x:i64 -- r:i64)! { x 0 == if { \"boom\" 1 panic } x }\n"
+							"def safe(x:i64 -- r:i64) { x }\n";
+	// `dup` is a builtin and `f` is not: a local follows the same rule under either name
+	for (const std::string name : {"f", "dup"}) {
+		auto errorsIn = [&](const std::string& body) {
+			return validateCodeErrors((fns + "fn main() { " + body + " }\n").c_str());
+		};
+		ASSERT(errorsIn("&risky -> " + name + " 5 " + name + " call! print").empty(), "a fallible function, handled");
+		ASSERT(!errorsIn("&risky -> " + name + " 5 " + name + " call print").empty(), "a fallible function, unchecked");
+		// A signature of the same type that another function value left pending is not the local's
+		ASSERT(errorsIn("&safe -> " + name + " 5 &risky drop " + name + " call print").empty(),
+				"an infallible function after a fallible one");
+	}
+}
+
 TEST(AnonymousBareFallibleCallMustBeChecked) {
 	const char* src = R"(
 		fn main() {

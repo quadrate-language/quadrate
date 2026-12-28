@@ -2877,18 +2877,7 @@ namespace Qd {
 		if (localIt != localVariables.end()) {
 			rejectErrorSuffix(instr, instrName);
 			noteDeferredRead(instrName, localIt->second);
-			// Push the local variable's type onto the stack (variable shadowing)
-			typeStack.push_back(localIt->second);
-			if (localIt->second == StackValueType::PTR) {
-				auto structTypeIt = mLocalVariableStructTypes.find(instrName);
-				if (structTypeIt != mLocalVariableStructTypes.end()) {
-					structTypeStack.push_back(structTypeIt->second);
-				} else {
-					structTypeStack.push_back("");
-				}
-			} else {
-				structTypeStack.push_back("");
-			}
+			pushLocalVariable(instrName, localIt->second, typeStack, structTypeStack);
 			return;
 		}
 
