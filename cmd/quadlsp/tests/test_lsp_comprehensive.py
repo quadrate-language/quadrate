@@ -665,6 +665,8 @@ fn callee( -- ) {
 
 fn caller( -- ) {
       callee
+      1 -> n
+      n n + print
 }
 '''
         with tempfile.TemporaryDirectory() as root:
@@ -674,7 +676,7 @@ fn caller( -- ) {
             path.write_text(content)
             uri = f"file://{path}"
             options = {"tabSize": 4, "insertSpaces": False}
-            whole = {"start": {"line": 0, "character": 0}, "end": {"line": 11, "character": 0}}
+            whole = {"start": {"line": 0, "character": 0}, "end": {"line": 13, "character": 0}}
             requests = [
                 ("textDocument/semanticTokens/full", {}),
                 ("textDocument/documentLink", {}),
@@ -684,7 +686,7 @@ fn caller( -- ) {
                 ("textDocument/prepareCallHierarchy", {"position": {"line": 9, "character": 4}}),
                 ("textDocument/prepareTypeHierarchy", {"position": {"line": 2, "character": 8}}),
                 ("textDocument/selectionRange", {"positions": [{"line": 10, "character": 7}]}),
-                ("textDocument/linkedEditingRange", {"position": {"line": 9, "character": 4}}),
+                ("textDocument/linkedEditingRange", {"position": {"line": 11, "character": 11}}),
                 ("callHierarchy/outgoingCalls", {"item": {"data": f"{uri}|caller|9"}}),
             ]
 
@@ -697,8 +699,7 @@ fn caller( -- ) {
             opened = ask()
             for (method, _), before, after in zip(requests, unopened, opened):
                 self.assert_test(before == after, f"{method} is the same before opening: {before} / {after}")
-                if method != "textDocument/linkedEditingRange":
-                    self.assert_test(before and before != {"data": []}, f"{method} answers for an unopened file")
+                self.assert_test(before and before != {"data": []}, f"{method} answers for an unopened file")
 
     # ==========================================================================
     # Selection Range Tests
@@ -1005,30 +1006,27 @@ fn main() {
     x x + -> y
     y x * print nl
 }
+
+fn other() {
+    20 -> x
+    x print nl
+}
 '''
         self.session.open_document(uri, content)
 
-        # Request linked editing range for "x"
-        resp = self.session.send_request("textDocument/linkedEditingRange", {
-            "textDocument": {"uri": uri},
-            "position": {"line": 1, "character": 10}
-        })
-
-        self.assert_test(resp is not None, "Linked editing range returns response")
-        self.assert_test('result' in resp, "Response has result field")
-
-        if resp and 'result' in resp:
-            result = resp['result']
-            if result:  # Can be null if no linked ranges
-                self.assert_test('ranges' in result, "Result has ranges field")
-                ranges = result.get('ranges', [])
-                self.assert_test(len(ranges) >= 2, "Found multiple occurrences")
-
-                # Verify all ranges are for the same identifier
-                if ranges:
-                    for r in ranges:
-                        self.assert_test('start' in r, "Range has start")
-                        self.assert_test('end' in r, "Range has end")
+        # Both functions have an "x": each answers with its own uses only
+        for name, line, expected in [
+            ("calculate", 1, [(1, 10), (2, 4), (2, 6), (3, 6)]),
+            ("other", 7, [(7, 10), (8, 4)]),
+        ]:
+            resp = self.session.send_request("textDocument/linkedEditingRange", {
+                "textDocument": {"uri": uri},
+                "position": {"line": line, "character": 10}
+            })
+            result = (resp or {}).get('result') or {}
+            wanted = [{"start": {"line": l, "character": c}, "end": {"line": l, "character": c + 1}}
+                      for l, c in expected]
+            self.assert_test(result.get('ranges') == wanted, f"Linked ranges of x in {name}: {result}")
 
     # ==========================================================================
     # Edge Cases and Robustness Tests
