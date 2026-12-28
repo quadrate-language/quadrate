@@ -74,7 +74,7 @@ LIBS_WITH_HEADERS := $(LIBS_WITH_C)
 # Standard library modules (auto-discovered from stdlib/*/qd/*/)
 STDLIB_MODULES := $(shell find stdlib/*/qd -maxdepth 1 -mindepth 1 -type d -exec basename {} \; 2>/dev/null | sort -u)
 
-.PHONY: all debug release docker-x64 docker-arm64 docker-all tests tests-failed tests-clear valgrind asan fuzz examples format fmtcheck docscheck wrapaudit docsaudit install uninstall clean docs playground
+.PHONY: all debug release docker-x64 docker-arm64 docker-all tests tests-failed tests-clear valgrind asan fuzz examples format fmtcheck docscheck wrapaudit docsaudit playgroundaudit install uninstall clean docs playground
 
 all: debug
 
@@ -264,6 +264,12 @@ wrapaudit:
 docsaudit:
 	@if ! command -v pip-audit >/dev/null 2>&1; then echo "Error: pip-audit required: pipx install pip-audit"; exit 1; fi
 	pip-audit --disable-pip --require-hashes -r docs/requirements.lock
+
+# Look up the playground's Go code, standard library included, in the Go vulnerability database.
+# Needs network access and govulncheck (go install golang.org/x/vuln/cmd/govulncheck@latest).
+playgroundaudit:
+	@if ! command -v govulncheck >/dev/null 2>&1; then echo "Error: govulncheck required: go install golang.org/x/vuln/cmd/govulncheck@latest (and put \$$(go env GOPATH)/bin on PATH)"; exit 1; fi
+	cd tools/playground && govulncheck ./...
 
 # Build playground (web-based REPL) - requires Go and Docker
 playground: release

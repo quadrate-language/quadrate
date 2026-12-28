@@ -1,0 +1,36 @@
+name: Playground audit
+
+# New vulnerabilities are published against a Go toolchain that has not changed, so this
+# runs on a schedule as well as when the playground's Go code or toolchain is updated.
+on:
+  schedule:
+    - cron: "57 6 * * 1"
+  pull_request:
+    paths:
+      - "tools/playground/**.go"
+      - tools/playground/go.mod
+      - tools/playground/go.sum
+      - .github/workflows/playground-audit.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version-file: tools/playground/go.mod
+          # No dependencies, so there is no go.sum to key a cache on.
+          cache: false
+
+      - name: Install govulncheck
+        run: go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+
+      - name: Look up the Go standard library and modules
+        run: make playgroundaudit

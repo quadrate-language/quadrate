@@ -29,7 +29,8 @@ if quadpm_exe.found()
 		env: {
 			'QUADPM': quadpm_exe.full_path(),
 		},
-		timeout: 60
+		# Runs git hundreds of times: about 30 s, and over 60 s on a busy machine.
+		timeout: 300
 	)
 endif
 

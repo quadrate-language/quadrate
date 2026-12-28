@@ -28,6 +28,11 @@ go test ./...
 
 They use a fake `docker`, so Docker is not needed. `make tests` runs them too when Go is installed.
 
+`make playgroundaudit` from the repository root looks the code and the Go standard library it
+uses up in the Go vulnerability database. It needs `govulncheck`
+(`go install golang.org/x/vuln/cmd/govulncheck@latest`, with `$(go env GOPATH)/bin` on `PATH`).
+CI runs it weekly and on pull requests that change the Go code or toolchain.
+
 ## Options
 
 | Flag | Default | Description |
