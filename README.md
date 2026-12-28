@@ -82,3 +82,5 @@ Compiler: GNU General Public License v3.0 or later. The front end (`lib/qc`) and
 Standard library, runtime and embedding API (`libqd`): Apache License 2.0
 
 `libqd` also contains `lib/qc`, `lib/llvmgen` and the u8t tokenizer, which are covered by the [Quadrate Embedding Exception](./LICENSE-EXCEPTION), so programs that embed Quadrate through `qd.h` may be distributed under any license. See [LICENSE](./LICENSE) and [LICENSE-EXCEPTION](./LICENSE-EXCEPTION).
+
+The runtime, and so a compiled program, contains mpdecimal (BSD-2-Clause): include its notice from [THIRD-PARTY-NOTICES](./THIRD-PARTY-NOTICES) when you distribute one.

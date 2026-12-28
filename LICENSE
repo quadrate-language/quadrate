@@ -44,6 +44,10 @@ Programs compiled with Quadrate link against the standard library and
 runtime only, which are permissively licensed. You may distribute your
 compiled programs under any license you choose.
 
+The runtime contains mpdecimal, third-party code under the BSD-2-Clause
+license, so compiled programs may contain it too. Include its notice, in
+THIRD-PARTY-NOTICES, when you distribute them.
+
 
 Embedding API and interpreter
 =============================
@@ -64,3 +68,12 @@ license you choose.
 The exception covers libqd only. libinterp links the GPL-3.0-or-later
 front end (lib/qc) and u8t outside libqd, so binaries that link
 libinterp (such as quadrepl) are distributed under GPL-3.0-or-later.
+
+
+Third-party software
+====================
+
+Quadrate binaries contain third-party software under its own licenses:
+mpdecimal (BSD-2-Clause) in the runtime, and jansson (MIT) in the tools
+when built with the bundled copy. See THIRD-PARTY-NOTICES for the full
+texts.

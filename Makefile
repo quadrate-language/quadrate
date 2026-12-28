@@ -361,7 +361,7 @@ dist: release
 	cp -r dist/share/* "$$TARNAME/share/" 2>/dev/null || true && \
 	cp -r dist/include "$$TARNAME/" 2>/dev/null || true && \
 	cp completions/quad.bash completions/_quad completions/quad.fish "$$TARNAME/" && \
-	cp LICENSE README.md "$$TARNAME/" && \
+	cp LICENSE LICENSE-EXCEPTION LICENSE-STDLIB THIRD-PARTY-NOTICES README.md "$$TARNAME/" && \
 	sha256sum "$$TARNAME"/bin/* > "$$TARNAME/SHA256SUMS" && \
 	tar czf "$$TARNAME.tar.gz" "$$TARNAME" && \
 	rm -rf "$$TARNAME" && \
