@@ -92,19 +92,7 @@ static bool isAtTopLevel(const std::string& text, size_t line, size_t character)
 
 // Check if cursor is in a type position (after : in function signature, struct field, or variable declaration)
 static bool isInTypePosition(const std::string& text, size_t line, size_t character) {
-	// Split text into lines
-	std::vector<std::string> lines;
-	std::istringstream stream(text);
-	std::string currentLine;
-	while (std::getline(stream, currentLine)) {
-		lines.push_back(currentLine);
-	}
-
-	if (line >= lines.size()) {
-		return false;
-	}
-
-	const std::string& targetLine = lines[line];
+	const std::string targetLine = lineAt(text, line);
 	if (character > targetLine.length()) {
 		return false;
 	}
@@ -503,19 +491,7 @@ void QuadrateLSP::addBodyCompletions(
 }
 
 std::string QuadrateLSP::getModulePrefixAtPosition(const std::string& text, size_t line, size_t character) {
-	// Split text into lines
-	std::vector<std::string> lines;
-	std::istringstream stream(text);
-	std::string currentLine;
-	while (std::getline(stream, currentLine)) {
-		lines.push_back(currentLine);
-	}
-
-	if (line >= lines.size()) {
-		return "";
-	}
-
-	const std::string& targetLine = lines[line];
+	const std::string targetLine = lineAt(text, line);
 	if (character == 0 || character > targetLine.length()) {
 		return "";
 	}
@@ -549,19 +525,7 @@ std::string QuadrateLSP::getModulePrefixAtPosition(const std::string& text, size
 }
 
 std::string QuadrateLSP::getFieldAccessVariableAtPosition(const std::string& text, size_t line, size_t character) {
-	// Split text into lines
-	std::vector<std::string> lines;
-	std::istringstream stream(text);
-	std::string currentLine;
-	while (std::getline(stream, currentLine)) {
-		lines.push_back(currentLine);
-	}
-
-	if (line >= lines.size()) {
-		return "";
-	}
-
-	const std::string& targetLine = lines[line];
+	const std::string targetLine = lineAt(text, line);
 	if (character == 0 || character > targetLine.length()) {
 		return "";
 	}

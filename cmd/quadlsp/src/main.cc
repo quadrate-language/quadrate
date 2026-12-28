@@ -2542,19 +2542,8 @@ void QuadrateLSP::handleRangeFormatting(const std::string& id, const std::string
 
 	std::string formattedText;
 	if (formatDocument(uri, documentText, formattedText) && formattedText != documentText) {
-		std::vector<std::string> origLines;
-		std::vector<std::string> fmtLines;
-
-		std::istringstream origIss(documentText);
-		std::string line;
-		while (std::getline(origIss, line)) {
-			origLines.push_back(line);
-		}
-
-		std::istringstream fmtIss(formattedText);
-		while (std::getline(fmtIss, line)) {
-			fmtLines.push_back(line);
-		}
+		const std::vector<std::string> origLines = splitLines(documentText);
+		const std::vector<std::string> fmtLines = splitLines(formattedText);
 
 		if (origLines.size() != fmtLines.size()) {
 			json_array_append_new(edits, makeWholeDocumentEdit(documentText, formattedText));
@@ -2777,13 +2766,7 @@ void QuadrateLSP::handleOnTypeFormatting(
 	const std::string documentText = getDocumentText(uri);
 
 	if (!documentText.empty()) {
-		// Split into lines
-		std::vector<std::string> lines;
-		std::istringstream iss(documentText);
-		std::string lineContent;
-		while (std::getline(iss, lineContent)) {
-			lines.push_back(lineContent);
-		}
+		const std::vector<std::string> lines = splitLines(documentText);
 
 		if (ch == "\n" && line > 0 && line <= lines.size()) {
 			// Newline was typed - auto-indent based on previous line
@@ -3228,15 +3211,7 @@ void QuadrateLSP::handleSignatureHelp(const std::string& id, const std::string& 
 	json_t* result = json_null();
 
 	if (!documentText.empty()) {
-		// Get the current line up to cursor position
-		std::istringstream stream(documentText);
-		std::string currentLine;
-		for (size_t i = 0; i <= line; i++) {
-			if (!std::getline(stream, currentLine)) {
-				currentLine.clear();
-				break;
-			}
-		}
+		const std::string currentLine = lineAt(documentText, line);
 
 		if (!currentLine.empty() && character <= currentLine.length()) {
 			// Get the text before cursor on current line
