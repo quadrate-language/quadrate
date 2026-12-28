@@ -30,6 +30,7 @@
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 using namespace Qd;
@@ -67,6 +68,17 @@ struct LintIssue {
 	std::string rule;  // e.g. "unused-functions", "dead-code"
 	std::string keyword;
 };
+
+// Report a warning at `node`. A `keyword` moves the column back to where that keyword is written.
+static void addWarning(std::vector<LintIssue>& issues, const std::string& filename, const IAstNode* node,
+		const char* rule, std::string message, std::string keyword = "") {
+	issues.push_back({filename, node->line(), node->column(), std::move(message), "warning", rule, std::move(keyword)});
+}
+
+static void addParseError(
+		std::vector<LintIssue>& issues, const std::string& filename, size_t line, size_t column, std::string message) {
+	issues.push_back({filename, line, column, std::move(message), "error", "parse-error", ""});
+}
 
 // Check if a source line contains a //nolint directive that suppresses the given rule.
 // Supports: //nolint (suppresses all), //nolint:rule1,rule2 (suppresses named rules)
@@ -326,17 +338,11 @@ void detectDeadCode(IAstNode* node, const std::string& filename, std::vector<Lin
 
 			// Check if we already found a terminator
 			if (foundTerminator) {
-				LintIssue issue;
-				issue.filename = filename;
-				issue.line = child->line();
-				issue.column = child->column();
-				issue.message = "Unreachable code after " +
+				addWarning(issues, filename, child, "dead-code",
+						"Unreachable code after " +
 								std::string(terminator->type() == IAstNode::Type::RETURN_STATEMENT	? "return"
 											: terminator->type() == IAstNode::Type::BREAK_STATEMENT ? "break"
-																									: "continue");
-				issue.level = "warning";
-				issue.rule = "dead-code";
-				issues.push_back(issue);
+																									: "continue"));
 				break; // Only report first unreachable statement
 			}
 
@@ -386,16 +392,10 @@ void detectDeepNesting(IAstNode* node, const std::string& filename, int maxDepth
 		currentDepth++;
 
 		if (currentDepth > maxDepth) {
-			LintIssue issue;
-			issue.filename = filename;
-			issue.line = node->line();
-			issue.column = node->column();
-			issue.keyword = controlKeyword(node);
-			issue.message = "Deep nesting detected (depth: " + std::to_string(currentDepth) +
-							", max: " + std::to_string(maxDepth) + ")";
-			issue.level = "warning";
-			issue.rule = "deep-nesting";
-			issues.push_back(issue);
+			addWarning(issues, filename, node, "deep-nesting",
+					"Deep nesting detected (depth: " + std::to_string(currentDepth) +
+							", max: " + std::to_string(maxDepth) + ")",
+					controlKeyword(node));
 		}
 	}
 
@@ -485,15 +485,8 @@ void detectMissingDefer(IAstNode* node, const std::string& filename, std::vector
 		scanResources(node, false, resources);
 		for (const auto& resource : resources) {
 			if (!resource.held && resource.exposed && !resource.releasedInDefer) {
-				LintIssue issue;
-				issue.filename = filename;
-				issue.line = resource.acquisition->line();
-				issue.column = resource.acquisition->column();
-				issue.message =
-						"'" + resource.name + "' is not released on early exit - consider using defer for cleanup";
-				issue.level = "warning";
-				issue.rule = "missing-defer";
-				issues.push_back(issue);
+				addWarning(issues, filename, resource.acquisition, "missing-defer",
+						"'" + resource.name + "' is not released on early exit - consider using defer for cleanup");
 			}
 		}
 	}
@@ -548,15 +541,8 @@ void detectShadowVariables(IAstNode* node, const std::string& filename, std::vec
 
 		// Check if iterator shadows an outer variable
 		if (variableExistsInAnyScope(iterName, scopeStack)) {
-			LintIssue issue;
-			issue.filename = filename;
-			issue.line = node->line();
-			issue.column = node->column();
-			issue.keyword = "for";
-			issue.message = "Variable '" + iterName + "' shadows variable from outer scope";
-			issue.level = "warning";
-			issue.rule = "shadow-variables";
-			issues.push_back(issue);
+			addWarning(issues, filename, node, "shadow-variables",
+					"Variable '" + iterName + "' shadows variable from outer scope", "for");
 		}
 
 		// Create a temporary scope for the for-loop body with the iterator
@@ -622,15 +608,8 @@ void detectEmptyBlocks(IAstNode* node, const std::string& filename, std::vector<
 		for (size_t i = 0; i < node->childCount(); i++) {
 			IAstNode* child = node->child(i);
 			if (child && child->type() == IAstNode::Type::BLOCK && countStatements(child) == 0) {
-				LintIssue issue;
-				issue.filename = filename;
-				issue.line = node->line();
-				issue.column = node->column();
-				issue.keyword = controlKeyword(node);
-				issue.message = "Empty '" + std::string(controlKeyword(node)) + "' block";
-				issue.level = "warning";
-				issue.rule = "empty-blocks";
-				issues.push_back(issue);
+				addWarning(issues, filename, node, "empty-blocks",
+						"Empty '" + std::string(controlKeyword(node)) + "' block", controlKeyword(node));
 				break;
 			}
 		}
@@ -668,15 +647,8 @@ void detectConstantConditions(IAstNode* node, const std::string& filename, std::
 						continue;
 					}
 					bool isAlwaysTrue = value != 0;
-					LintIssue issue;
-					issue.filename = filename;
-					issue.line = previous->line();
-					issue.column = previous->column();
-					issue.message =
-							"Constant condition: expression is always " + std::string(isAlwaysTrue ? "true" : "false");
-					issue.level = "warning";
-					issue.rule = "constant-conditions";
-					issues.push_back(issue);
+					addWarning(issues, filename, previous, "constant-conditions",
+							"Constant condition: expression is always " + std::string(isAlwaysTrue ? "true" : "false"));
 				}
 			}
 		}
@@ -713,14 +685,8 @@ void detectMagicNumbers(IAstNode* node, const std::string& filename, std::vector
 				}
 
 				if (!inConstant) {
-					LintIssue issue;
-					issue.filename = filename;
-					issue.line = node->line();
-					issue.column = node->column();
-					issue.message = "Magic number '" + value + "' - consider using a named constant";
-					issue.level = "warning";
-					issue.rule = "magic-numbers";
-					issues.push_back(issue);
+					addWarning(issues, filename, node, "magic-numbers",
+							"Magic number '" + value + "' - consider using a named constant");
 				}
 			}
 		}
@@ -760,15 +726,9 @@ void detectLongFunctions(IAstNode* node, const std::string& filename, int maxLin
 
 		size_t functionLines = endLine - startLine + 1;
 		if (functionLines > static_cast<size_t>(maxLines)) {
-			LintIssue issue;
-			issue.filename = filename;
-			issue.line = func->line();
-			issue.column = func->column();
-			issue.message = "Function '" + func->name() + "' is too long (" + std::to_string(functionLines) +
-							" lines, max: " + std::to_string(maxLines) + ")";
-			issue.level = "warning";
-			issue.rule = "long-functions";
-			issues.push_back(issue);
+			addWarning(issues, filename, func, "long-functions",
+					"Function '" + func->name() + "' is too long (" + std::to_string(functionLines) +
+							" lines, max: " + std::to_string(maxLines) + ")");
 		}
 	}
 
@@ -873,15 +833,9 @@ void detectNeedlessBinding(IAstNode* node, const std::string& filename, std::vec
 		const bool onceEach = inOrder && std::all_of(names.begin(), names.end(),
 												 [&](const std::string& name) { return uses[name] == 1; });
 		if (onceEach) {
-			LintIssue issue;
-			issue.filename = filename;
-			issue.line = node->line();
-			issue.column = node->column();
-			issue.message = what + " only pushes its inputs back in the order they came; write 'fn' instead of " +
-							"'def' and drop them from the body";
-			issue.level = "warning";
-			issue.rule = "needless-binding";
-			issues.push_back(issue);
+			addWarning(issues, filename, node, "needless-binding",
+					what + " only pushes its inputs back in the order they came; write 'fn' instead of " +
+							"'def' and drop them from the body");
 		}
 	}
 
@@ -938,14 +892,7 @@ void detectNamingConventions(IAstNode* node, const std::string& filename, std::v
 		AstNodeFunctionDeclaration* func = static_cast<AstNodeFunctionDeclaration*>(node);
 		std::string name = func->name();
 		if (!isSnakeCase(name)) {
-			LintIssue issue;
-			issue.filename = filename;
-			issue.line = func->line();
-			issue.column = func->column();
-			issue.message = "Function '" + name + "' should use snake_case";
-			issue.level = "warning";
-			issue.rule = "naming";
-			issues.push_back(issue);
+			addWarning(issues, filename, func, "naming", "Function '" + name + "' should use snake_case");
 		}
 	}
 	// Check struct names (should be PascalCase)
@@ -953,14 +900,7 @@ void detectNamingConventions(IAstNode* node, const std::string& filename, std::v
 		AstNodeStructDeclaration* structDecl = static_cast<AstNodeStructDeclaration*>(node);
 		std::string name = structDecl->name();
 		if (!isPascalCase(name)) {
-			LintIssue issue;
-			issue.filename = filename;
-			issue.line = structDecl->line();
-			issue.column = structDecl->column();
-			issue.message = "Struct '" + name + "' should use PascalCase";
-			issue.level = "warning";
-			issue.rule = "naming";
-			issues.push_back(issue);
+			addWarning(issues, filename, structDecl, "naming", "Struct '" + name + "' should use PascalCase");
 		}
 	}
 
@@ -1007,24 +947,10 @@ std::vector<LintIssue> lintFile(
 
 		if (!root || ast.hasErrors()) {
 			for (const auto& err : ast.getErrors()) {
-				LintIssue issue;
-				issue.filename = filename;
-				issue.line = err.line;
-				issue.column = err.column;
-				issue.message = err.message;
-				issue.level = "error";
-				issue.rule = "parse-error";
-				issues.push_back(issue);
+				addParseError(issues, filename, err.line, err.column, err.message);
 			}
 			if (issues.empty()) {
-				LintIssue issue;
-				issue.filename = filename;
-				issue.line = 1;
-				issue.column = 1;
-				issue.message = "failed to parse";
-				issue.level = "error";
-				issue.rule = "parse-error";
-				issues.push_back(issue);
+				addParseError(issues, filename, 1, 1, "failed to parse");
 			}
 			return issues;
 		}
@@ -1056,14 +982,7 @@ std::vector<LintIssue> lintFile(
 
 				// Check if function is called
 				if (calls.find(funcName) == calls.end()) {
-					LintIssue issue;
-					issue.filename = filename;
-					issue.line = funcNode->line();
-					issue.column = funcNode->column();
-					issue.message = "Unused function '" + funcName + "'";
-					issue.level = "warning";
-					issue.rule = "unused-functions";
-					issues.push_back(issue);
+					addWarning(issues, filename, funcNode, "unused-functions", "Unused function '" + funcName + "'");
 				}
 			}
 		}
@@ -1072,14 +991,8 @@ std::vector<LintIssue> lintFile(
 		if (!opts.noUnusedVariables) {
 			const auto isGlobal = [&symbols](const std::string& name) { return symbols.globals.count(name) > 0; };
 			for (const UnusedBinding& binding : findUnusedBindings(root, isGlobal)) {
-				LintIssue issue;
-				issue.filename = filename;
-				issue.line = binding.node->line();
-				issue.column = binding.node->column();
-				issue.message = "Unused local variable '" + binding.name + "'";
-				issue.level = "warning";
-				issue.rule = "unused-variables";
-				issues.push_back(issue);
+				addWarning(issues, filename, binding.node, "unused-variables",
+						"Unused local variable '" + binding.name + "'");
 			}
 		}
 
