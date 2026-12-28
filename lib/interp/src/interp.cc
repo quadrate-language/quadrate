@@ -533,13 +533,20 @@ namespace {
 		return false;
 	}
 
+	bool haveArguments(qd_interp* interp, const std::string& name, size_t count) {
+		const size_t depth = static_cast<size_t>(qd_stack_size(interp->ctx->st));
+		if (depth < count) {
+			interp->error = "'" + name + "' needs " + std::to_string(count) + (count == 1 ? " value, " : " values, ") +
+							std::to_string(depth) + " on the stack";
+			return false;
+		}
+		return true;
+	}
+
 	// '-> a b c' pops three values, the top into a. '_' names nothing and drops.
 	bool evalLocalBinding(qd_interp* interp, const Qd::AstNodeLocal* local) {
 		const std::vector<std::string>& names = local->names();
-		const size_t depth = static_cast<size_t>(qd_stack_size(interp->ctx->st));
-		if (depth < names.size()) {
-			interp->error = "'->' needs " + std::to_string(names.size()) +
-							(names.size() == 1 ? " value, " : " values, ") + std::to_string(depth) + " on the stack";
+		if (!haveArguments(interp, "->", names.size())) {
 			return false;
 		}
 
@@ -904,10 +911,7 @@ namespace {
 
 	bool runBuiltin(qd_interp* interp, const std::string& name, const BuiltinOp& op) {
 		// Refuse rather than let the runtime end the process
-		const size_t depth = static_cast<size_t>(qd_stack_size(interp->ctx->st));
-		if (depth < op.arity) {
-			interp->error = "'" + name + "' needs " + std::to_string(op.arity) +
-							(op.arity == 1 ? " value, " : " values, ") + std::to_string(depth) + " on the stack";
+		if (!haveArguments(interp, name, op.arity)) {
 			return false;
 		}
 
@@ -1120,16 +1124,6 @@ namespace {
 		}
 	}
 
-	bool haveArguments(qd_interp* interp, const std::string& name, size_t count) {
-		const size_t depth = static_cast<size_t>(qd_stack_size(interp->ctx->st));
-		if (depth < count) {
-			interp->error = "'" + name + "' needs " + std::to_string(count) + (count == 1 ? " value, " : " values, ") +
-							std::to_string(depth) + " on the stack";
-			return false;
-		}
-		return true;
-	}
-
 	// Arguments arrive on the stack, and stay there for the body to read positionally --
 	// the rule the type checker states in semantic_validator_typecheck.cc -- unless the
 	// function is `def`, which binds them into the frame and takes them off the stack.
@@ -1318,10 +1312,7 @@ namespace {
 		}
 
 		// Same guard the builtins get
-		const size_t depth = static_cast<size_t>(qd_stack_size(interp->ctx->st));
-		if (depth < arity) {
-			interp->error = "'" + name + "' needs " + std::to_string(arity) + (arity == 1 ? " value, " : " values, ") +
-							std::to_string(depth) + " on the stack";
+		if (!haveArguments(interp, name, arity)) {
 			return false;
 		}
 
