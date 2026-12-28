@@ -1244,8 +1244,8 @@ std::string QuadrateLSP::findStructTypeOfVariable(Qd::IAstNode* root, const std:
 	return structType;
 }
 
-// The variable a `<<field`/`>>field` operates on, when the node just before it in its block
-// is an identifier. The field node itself carries only the field name.
+// The name just before a node in its block, or "": the variable that a `<<field` reads, as the
+// field node itself carries only the field name
 static std::string precedingIdentifierName(Qd::IAstNode* node) {
 	Qd::IAstNode* parent = node ? node->parent() : nullptr;
 	if (!parent) {
@@ -1256,6 +1256,25 @@ static std::string precedingIdentifierName(Qd::IAstNode* node) {
 			Qd::IAstNode* prev = parent->child(i - 1);
 			if (prev && prev->type() == Qd::IAstNode::Type::IDENTIFIER) {
 				return static_cast<Qd::AstNodeIdentifier*>(prev)->name();
+			}
+			return "";
+		}
+	}
+	return "";
+}
+
+// The struct variable of a store `v value >>field`, when the value is a single literal or name
+static std::string storedStructName(Qd::IAstNode* node) {
+	Qd::IAstNode* parent = node ? node->parent() : nullptr;
+	if (!parent) {
+		return "";
+	}
+	for (size_t i = 2; i < parent->childCount(); i++) {
+		if (parent->child(i) == node) {
+			Qd::IAstNode* value = parent->child(i - 1);
+			if (value &&
+					(value->type() == Qd::IAstNode::Type::LITERAL || value->type() == Qd::IAstNode::Type::IDENTIFIER)) {
+				return precedingIdentifierName(value);
 			}
 			return "";
 		}
@@ -1309,7 +1328,8 @@ json_t* QuadrateLSP::handleFieldAccessDefinition(
 			Qd::AstNodeFieldSet* fsNode = static_cast<Qd::AstNodeFieldSet*>(node);
 			size_t nodeLine = (fsNode->line() > 0) ? fsNode->line() - 1 : 0;
 			if (nodeLine == line) {
-				foundVarName = precedingIdentifierName(node);
+				// The name just before `>>` is the value stored, not the struct
+				foundVarName = cursorOnVariable ? precedingIdentifierName(node) : storedStructName(node);
 				foundFieldName = fsNode->fieldName();
 				foundNode = node;
 				return;

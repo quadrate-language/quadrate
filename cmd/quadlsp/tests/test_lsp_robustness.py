@@ -494,6 +494,23 @@ class Runner:
             self.check("percent-encoded URIs resolve sibling files",
                        target == "file://" + urllib.parse.quote(str(folder / "lib.qd")), "got %r" % (response,))
 
+        # A field whose struct is declared in the file beside the document
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "types.qd").write_text("struct P {\n  foo:i64\n}\n")
+            main_uri = "file://" + os.path.join(tmp, "main.qd")
+            expected = {"uri": "file://" + os.path.join(tmp, "types.qd"),
+                        "range": {"start": {"line": 1, "character": 2}, "end": {"line": 1, "character": 5}}}
+            for what, access in (("access", "p <<foo drop"), ("store", "p 1 >>foo drop"),
+                                 ("store of a variable", "2 -> n p n >>foo drop")):
+                main_text = "def f(p:P -- ) {\n  %s\n}\nfn main() { }\n" % access
+                (Path(tmp) / "main.qd").write_text(main_text)
+                character = main_text.splitlines()[1].index("foo")
+                response = self.answer([did_open(uri=main_uri, text=main_text),
+                                        self.request(2, "textDocument/definition",
+                                                     self.at(main_uri, 1, character))], 2)
+                self.check("definition on a field %s finds the struct in a sibling file" % what,
+                           (response or {}).get("result") == expected, "got %r" % (response,))
+
         # A workspace opened through a symlink: siblings keep the opened path, and the text the
         # editor has open for one is used rather than the file on disk
         with tempfile.TemporaryDirectory() as tmp:
