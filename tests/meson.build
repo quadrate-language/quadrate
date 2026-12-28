@@ -28,6 +28,7 @@ if quadpm_exe.found()
 		workdir: meson.project_source_root(),
 		env: {
 			'QUADPM': quadpm_exe.full_path(),
+			'QUADPM_EXPECTED_VERSION': meson.project_version(),
 		},
 		# Runs git hundreds of times: about 30 s, and over 60 s on a busy machine.
 		timeout: 300

@@ -24,6 +24,8 @@ TESTS_RUN=0
 TESTS_PASSED=0
 TESTS_FAILED=0
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
 # Get quadpm binary path (convert to absolute path)
 QUADPM="${QUADPM:-build/debug/cmd/quadpm/quadpm}"
 # Convert to absolute path if relative
@@ -84,13 +86,16 @@ fi
 # Test 2: Version output
 echo ""
 echo "Test 2: Version output"
-# Read expected version from the latest git tag (same source used by meson.build)
-EXPECTED_VERSION=$(git -C "$SCRIPT_DIR/../.." describe --tags --abbrev=0 2>/dev/null || echo "0.0.0-unknown")
+# meson passes the version it configured the binary with, which stays right when a
+# tag is added after configuring. Run by hand, fall back to the latest git tag (the
+# same source meson.build uses).
+EXPECTED_VERSION="${QUADPM_EXPECTED_VERSION:-$(git -C "$SCRIPT_DIR/../.." describe --tags --abbrev=0 2>/dev/null || echo "0.0.0-unknown")}"
 if output=$("$QUADPM" --version 2>&1); then
-    if echo "$output" | grep -q "quadpm $EXPECTED_VERSION"; then
+    # The trailing space keeps 0.7.0 from matching 0.7.01 or 0.7.0-rc1
+    if [[ "$output" == "quadpm $EXPECTED_VERSION "* ]]; then
         pass "Version displays correctly"
     else
-        fail "Version output incorrect" "$output"
+        fail "Version output incorrect" "expected version $EXPECTED_VERSION, got: $output"
     fi
 else
     fail "Version command failed" ""
