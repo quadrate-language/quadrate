@@ -396,11 +396,37 @@ private:
 			const std::string& modulePath, const std::string& symbolName, const std::string& symbolType);
 	json_t* findMethodInModule(const std::string& modulePath, const std::string& methodName);
 	std::string findStructTypeOfVariable(Qd::IAstNode* root, const std::string& varName, size_t requestLine);
-	std::string fieldOperandType(const std::string& uri, Qd::IAstNode* root, Qd::IAstNode* fieldNode);
+
+	struct ParsedFile {
+		SourceAst ast; // Owns the nodes of `root`
+		std::string text;
+		Qd::IAstNode* root = nullptr;
+	};
+
+	// What one go-to-definition of a field has found out about the files around the document. The walk
+	// back from the field asks for the same files and names over and over; each is looked up only once.
+	struct FieldLookup {
+		FieldLookup(const std::string& documentUri, Qd::IAstNode* documentRoot);
+
+		const std::string uri;
+		Qd::IAstNode* const root;
+		const std::string filePath;
+		const std::string sourceDir;
+		std::map<std::string, ParsedFile> files;						 // By path
+		std::optional<std::vector<std::string>> siblings;				 // Empty until asked for
+		std::map<std::string, std::vector<std::string>> modules;		 // The files of each, none if not found
+		std::map<std::string, std::unordered_set<Qd::IAstNode*>> locals; // The nodes that use a local of the name
+		std::map<std::string, std::optional<StackEffect>> effects;		 // See declaredStackEffect
+	};
+
+	const ParsedFile& parsedFileOf(FieldLookup& lookup, const std::string& path);
+	const std::vector<std::string>& moduleFilesOf(FieldLookup& lookup, const std::string& moduleName);
+	std::string fieldOperandType(FieldLookup& lookup, Qd::IAstNode* fieldNode);
 	// What a node, or a use of a name that is no local's, does to the stack. std::nullopt if unknown.
-	std::optional<StackEffect> nodeStackEffect(const std::string& uri, Qd::IAstNode* root, Qd::IAstNode* node);
-	std::optional<StackEffect> nameStackEffect(
-			const std::string& uri, Qd::IAstNode* root, const std::string& name, bool handlesError);
+	std::optional<StackEffect> nodeStackEffect(FieldLookup& lookup, Qd::IAstNode* node);
+	std::optional<StackEffect> nameStackEffect(FieldLookup& lookup, const std::string& name, bool handlesError);
+	// The same as the name's declarations have it, without the status that a fallible call may leave
+	std::optional<StackEffect> declaredStackEffect(FieldLookup& lookup, const std::string& name);
 	// Parse a file for a position in it: the text the editor has open for it, or else the file on disk.
 	// `text` is what was parsed. Errors are no reason to give up, as an open file may be half written.
 	Qd::IAstNode* parseFile(const std::string& path, SourceAst& ast, std::string& text);

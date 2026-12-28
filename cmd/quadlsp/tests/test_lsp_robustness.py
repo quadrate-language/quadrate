@@ -534,6 +534,31 @@ class Runner:
                 self.check("definition on a field %s finds the struct in a sibling file" % what,
                            (response or {}).get("result") == expected, "got %r" % (response,))
 
+        # The calls between the operand and the field, some to one function with and without its error
+        # handled, are declared in sibling and module files
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, text in (("types.qd", "struct P {\n  foo:i64\n}\nstruct Q {\n  foo:i64\n}\n"),
+                               ("calls.qd", "fn inc(a:i64 -- b:i64) { 1 + }\nfn risky( -- a:i64)! { 1 }\n"),
+                               ("lib/lib.qd", "pub struct R {\n  bar:i64\n}\npub fn two( -- a:i64 b:i64) { 1 2 }\n"
+                                              "pub fn (r:R) take(a:i64 -- ) { drop }\n")):
+                (Path(tmp) / name).parent.mkdir(exist_ok=True)
+                (Path(tmp) / name).write_text(text)
+            main_uri = "file://" + os.path.join(tmp, "main.qd")
+            for calls, line in (("1 inc inc inc drop", 1), ("lib::two drop inc drop lib::two drop drop", 1),
+                                ("risky! drop risky drop drop risky! drop", 1), ("risky drop risky! drop", None),
+                                ("r 1 take r 2 inc take", 1), ("drop lib::two inc drop drop", 4)):
+                main_text = ("use lib\ndef f(q:Q p:P r:lib::R -- ) {\n  q p %s <<foo drop\n}\nfn main() { }\n" % calls)
+                (Path(tmp) / "main.qd").write_text(main_text)
+                response = self.answer([did_open(uri=main_uri, text=main_text),
+                                        self.request(2, "textDocument/definition", self.at(
+                                            main_uri, 2, main_text.splitlines()[2].index("foo")))], 2)
+                expected = None if line is None else {
+                    "uri": "file://" + os.path.join(tmp, "types.qd"),
+                    "range": {"start": {"line": line, "character": 2}, "end": {"line": line, "character": 5}}}
+                self.check("definition on a field after `%s` finds its struct" % calls if expected else
+                           "definition on a field of what `%s` leaves finds nothing" % calls,
+                           response is not None and response.get("result") == expected, "got %r" % (response,))
+
         # The location is in the text the editor has open for the other file, not in the file on disk
         with tempfile.TemporaryDirectory() as tmp:
             for name, text in (("types.qd", "struct P {\n  foo:i64\n}\nfn helper( -- ) { }\n"),
