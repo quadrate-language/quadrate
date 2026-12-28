@@ -46,6 +46,12 @@ DOC_URI = "file:///robustness.qd"
 DOC_TEXT = "fn helper() { }\nfn main() { helper }\n"
 
 
+def launch_once(command):
+    """Runs a linter to completion before quadlsp does. The first launch of a new executable can
+    take longer than quadlsp waits for a linter (macOS seems to scan it); later ones are quick."""
+    subprocess.run(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, check=True)
+
+
 def did_open(uri=DOC_URI, text=DOC_TEXT, version=1):
     return {"jsonrpc": "2.0", "method": "textDocument/didOpen",
             "params": {"textDocument": {"uri": uri, "languageId": "quadrate",
@@ -1138,6 +1144,7 @@ class Runner:
         if quadlint is None:
             print("  (skipped: no quadlint beside quadlsp)")
         else:
+            launch_once([str(quadlint.resolve()), "--version"])
             with Session(self.lsp, {"enabled": True, "path": str(quadlint.resolve())}) as session:
                 session.send(did_open(text="fn main() {\n\t0 -> counter\n\t5 -> countr\n\tcounter print\n}\n"))
                 got = [session.diagnostics(), session.diagnostics()]
@@ -1149,10 +1156,15 @@ class Runner:
             (tmp / "tmp").mkdir()
             env = {**os.environ, "TMPDIR": str(tmp / "tmp")}
             linter = tmp / "it's a linter"
+            behaviour = tmp / "behaviour"
 
-            def write_linter(script):
-                linter.write_text("#!/bin/sh\necho $$ >> '%s/pids'\n%s\n" % (tmp, script))
-                linter.chmod(0o755)
+            # The executable stays the same; what it does is read from a file, so that a new
+            # behaviour isn't a new executable with a slow first launch
+            linter.write_text("#!/bin/sh\necho $$ >> '%s/pids'\n. '%s'\n" % (tmp, behaviour))
+            linter.chmod(0o755)
+            behaviour.write_text(":\n")
+            launch_once([str(linter)])
+            (tmp / "pids").unlink()
 
             def running():
                 """The started linters that are still alive"""
@@ -1174,7 +1186,7 @@ class Runner:
 
             lint = {"enabled": True, "path": str(linter)}
             # Warns with the first line of the file it is given last
-            write_linter('for f; do :; done\necho "$f:1:1: warning: $(head -n 1 "$f")"')
+            behaviour.write_text('for f; do :; done\necho "$f:1:1: warning: $(head -n 1 "$f")"\n')
             with Session(self.lsp, lint, env) as session:
                 session.send(did_open(text="fn one() { }\n"))
                 got = [session.diagnostics(), session.diagnostics()]
@@ -1186,7 +1198,7 @@ class Runner:
                            got == [["fn one() { }"], ["fn two() { }"]], "got %r" % (got,))
                 self.check("the linted copy is removed", eventually(lambda: not any((tmp / "tmp").iterdir())))
 
-            write_linter("sleep 60")
+            behaviour.write_text("sleep 60\n")
             with Session(self.lsp, lint, env) as session:
                 session.send(did_open(text="fn main() { missing }\n"))
                 found = session.diagnostics(5)
