@@ -1469,6 +1469,29 @@ static std::optional<std::string> findInstalledRef(const Dependency& dep, const 
 	return bestRef;
 }
 
+struct InstalledModule {
+	std::string path;
+	std::string ref; // Empty for a path dependency, and for a git one on the default branch
+};
+
+// Where a dependency is installed: a path dependency's own directory, or a git dependency's checkout.
+// Nothing when it is not there
+static std::optional<InstalledModule> findInstalledModule(
+		const Dependency& dep, const std::string& basePath, const std::string& modulesDir) {
+	if (dep.isPath) {
+		std::string path = resolveLocalPath(dep.url, basePath);
+		if (!fs::exists(path)) {
+			return std::nullopt;
+		}
+		return InstalledModule{path, ""};
+	}
+	std::optional<std::string> ref = findInstalledRef(dep, modulesDir);
+	if (!ref) {
+		return std::nullopt;
+	}
+	return InstalledModule{modulesDir + "/" + getInstalledDirName(extractHostPath(dep.url), *ref), *ref};
+}
+
 // Generate/update lockfile without installing. Walks transitive dependencies as installDependencies does
 int generateLockfile() {
 	std::string cwd = fs::current_path().string();
@@ -1511,58 +1534,41 @@ int generateLockfile() {
 
 		std::cout << COLOR_BOLD << dep.name << COLOR_RESET << ": ";
 
+		std::optional<InstalledModule> installed = findInstalledModule(dep, basePath, modulesDir);
+		if (!installed) {
+			std::cout << COLOR_YELLOW << (dep.isPath ? "⚠ not found" : "⚠ not installed") << COLOR_RESET << "\n";
+			missing++;
+			continue;
+		}
+
 		LockedDependency locked;
 		locked.name = dep.name;
 		locked.isPath = dep.isPath;
-		std::string modulePath;
+		locked.url = dep.url;
 
 		if (dep.isPath) {
-			// Local path dependency
-			std::string resolvedPath = resolveLocalPath(dep.url, basePath);
-
-			if (!fs::exists(resolvedPath)) {
-				std::cout << COLOR_YELLOW << "⚠ not found" << COLOR_RESET << "\n";
-				missing++;
-				continue;
-			}
-
-			locked.url = dep.url;
-			locked.resolvedPath = resolvedPath;
-			lockedDeps.push_back(locked);
-			modulePath = resolvedPath;
-			std::cout << COLOR_GREEN << "✓ " << COLOR_RESET << resolvedPath << "\n";
+			locked.resolvedPath = installed->path;
+			std::cout << COLOR_GREEN << "✓ " << COLOR_RESET << installed->path << "\n";
 		} else {
-			// Git URL dependency
-			std::optional<std::string> ref = findInstalledRef(dep, modulesDir);
-			if (!ref) {
-				std::cout << COLOR_YELLOW << "⚠ not installed" << COLOR_RESET << "\n";
-				missing++;
-				continue;
-			}
-
-			std::string installedDir = modulesDir + "/" + getInstalledDirName(extractHostPath(dep.url), *ref);
-			std::string commitHash = getModuleCommitHash(installedDir);
+			std::string commitHash = getModuleCommitHash(installed->path);
 			if (commitHash.empty()) {
 				std::cout << COLOR_YELLOW << "⚠ installed, but its commit could not be read" << COLOR_RESET << "\n";
 				missing++;
 				continue;
 			}
 
-			locked.url = dep.url;
-			locked.ref = *ref;
+			locked.ref = installed->ref;
 			locked.resolvedRef = commitHash;
 			locked.integrity = commitHash;
-			lockedDeps.push_back(locked);
-			modulePath = installedDir;
-
-			std::cout << COLOR_GREEN << "✓ " << COLOR_RESET << (ref->empty() ? "HEAD" : *ref) << " ("
-					  << commitHash.substr(0, 8) << ")\n";
+			std::cout << COLOR_GREEN << "✓ " << COLOR_RESET << (installed->ref.empty() ? "HEAD" : installed->ref)
+					  << " (" << commitHash.substr(0, 8) << ")\n";
 		}
+		lockedDeps.push_back(locked);
 
-		std::string depManifest = modulePath + "/qd.json";
+		std::string depManifest = installed->path + "/qd.json";
 		if (fs::exists(depManifest)) {
 			for (const auto& transDep : parseDependencies(depManifest)) {
-				pendingDeps.push({transDep, modulePath});
+				pendingDeps.push({transDep, installed->path});
 			}
 		}
 	}
@@ -1719,20 +1725,14 @@ std::vector<VersionConflict> detectVersionConflicts(
 		visited.insert(visitKey);
 
 		// Find transitive dependencies
-		std::string modulePath;
-		if (dep.isPath) {
-			modulePath = resolveLocalPath(dep.url, depBasePath);
-		} else {
-			GitRef gitRef = parseGitUrl(dep.url);
-			std::string installedDirName = getInstalledDirName(gitRef.hostPath, dep.version);
-			modulePath = modulesDir + "/" + installedDirName;
+		std::optional<InstalledModule> installed = findInstalledModule(dep, depBasePath, modulesDir);
+		if (!installed) {
+			continue;
 		}
-
-		std::string manifestPath = modulePath + "/qd.json";
+		std::string manifestPath = installed->path + "/qd.json";
 		if (fs::exists(manifestPath)) {
-			std::vector<Dependency> transitiveDeps = parseDependencies(manifestPath);
-			for (const auto& transDep : transitiveDeps) {
-				pendingDeps.push({transDep, dep.name, modulePath});
+			for (const auto& transDep : parseDependencies(manifestPath)) {
+				pendingDeps.push({transDep, dep.name, installed->path});
 			}
 		}
 	}

@@ -2128,6 +2128,47 @@ for pair in "red blue" "blue red"; do
 done
 unset QUADRATE_PATH
 
+echo ""
+echo "Test 62: install warns about conflicting versions behind a version range"
+export QUADRATE_PATH="$REG/vc_modules"
+mkdir -p "$REG/vc/proj"
+vc_module() { # vc_module <name> <dependencies>: tagged v1.0.0
+    mkdir -p "$REG/vc/$1"
+    echo "fn f() {}" > "$REG/vc/$1/module.qd"
+    printf '{"name": "%s", "dependencies": {%s}}\n' "$1" "$2" > "$REG/vc/$1/qd.json"
+    make_repo "$REG/vc/$1"
+    git -C "$REG/vc/$1" tag v1.0.0
+}
+vc_module vcleaf ""
+git -C "$REG/vc/vcleaf" tag v2.0.0
+vc_module vcone "\"vcleaf\": \"file://$REG/vc/vcleaf@^1.0.0\""
+vc_module vctwo "\"vcleaf\": \"file://$REG/vc/vcleaf@^2.0.0\""
+vc_module vcsame "\"vcleaf\": \"file://$REG/vc/vcleaf@^1.0.0\""
+cd "$REG/vc/proj"
+vc_install() { # vc_install <module> <module> <version>: the output once both are installed
+    printf '{"name": "vcp", "dependencies": {"%s": "file://%s@%s", "%s": "file://%s@%s"}}\n' \
+        "$1" "$REG/vc/$1" "$3" "$2" "$REG/vc/$2" "$3" > qd.json
+    "$QUADPM" install > /dev/null 2>&1
+    "$QUADPM" install 2>&1
+}
+for version in v1.0.0 ^1.0.0; do
+    output=$(vc_install vcone vctwo "$version")
+    if echo "$output" | grep -q "detected version conflicts" && echo "$output" | grep -q "vcone requires .*^1.0.0" &&
+            echo "$output" | grep -q "vctwo requires .*^2.0.0"; then
+        pass "conflict between the dependencies of modules on $version is reported"
+    else
+        fail "conflict between the dependencies of modules on $version was missed" "$output"
+    fi
+done
+output=$(vc_install vcone vcsame "^1.0.0")
+if echo "$output" | grep -q "dependencies installed" && ! echo "$output" | grep -q "version conflicts"; then
+    pass "no conflict is reported when the versions agree"
+else
+    fail "agreeing versions were reported as a conflict" "$output"
+fi
+unset QUADRATE_PATH
+cd - > /dev/null
+
 # Print summary
 echo ""
 echo "=========================================="

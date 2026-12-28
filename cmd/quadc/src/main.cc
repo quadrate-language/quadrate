@@ -13,6 +13,7 @@
 #include <filesystem>
 #include <functional>
 #include <iostream>
+#include <optional>
 #include <quadrate/cli/cli.h>
 #include <quadrate/cli/file_utils.h>
 #include <quadrate/llvmgen/generator.h>
@@ -391,78 +392,131 @@ static void reportUnresolvedModule(
 	}
 }
 
+// What is known about a `use` before its module is loaded
+struct PendingImport {
+	std::string package;   // The namespace its files are compiled into
+	std::string sourceDir; // Where the search for it starts
+	std::string importer;  // The file whose `use` named it first
+};
+
+// The modules a program uses, by the name their `use` wrote, as loading discovers them
+struct ImportQueue {
+	std::unordered_set<std::string> waiting;
+	std::unordered_set<std::string> processed;
+	std::unordered_map<std::string, PendingImport> imports;
+	std::unordered_set<std::string> packagesMergedIntoMain;
+};
+
+// Queues the module `name` that the file `importer` uses, unless it has been processed. Of several
+// files that use it before then, the first is its importer, and the last decides its package and
+// source directory. `inModuleDirectory` says that the importer is one of the files of a
+// `use module`, not a main source or a `use "file.qd"`.
+static void queueImport(ImportQueue& queue, const std::string& name, const ParsedModule& importer,
+		bool inModuleDirectory, const std::string& programDirectory) {
+	if (queue.processed.count(name)) {
+		return;
+	}
+	queue.waiting.insert(name);
+	PendingImport& import = queue.imports.try_emplace(name, PendingImport{"", "", importer.name}).first->second;
+	const bool fromMainSource = importer.ast != nullptr;
+
+	if (!isQdFile(name)) {
+		// A module is its own package. One that a loaded module uses is looked for in the program's
+		// directory whichever file uses it: a namespace is one module throughout a program
+		// (specification 9.2)
+		import.package = name;
+		import.sourceDir = fromMainSource ? importer.sourceDirectory : programDirectory;
+		return;
+	}
+
+	// A file is looked for beside the one that uses it
+	import.sourceDir = importer.sourceDirectory;
+	if (inModuleDirectory) {
+		// A module's own file belongs to the module
+		import.package = importer.package;
+		return;
+	}
+	// Any other file's package comes from its name (main.qd uses calculator.qd -> calculator::*). It
+	// is merged into the program when its importer is, so that nested file imports are accessible
+	// without a module prefix.
+	import.package = Qd::getPackageFromModuleName(name);
+	if (fromMainSource || importer.mergeIntoMain) {
+		queue.packagesMergedIntoMain.insert(import.package);
+	}
+}
+
+// Parses one file of the module `moduleName`, or takes it from the cache if the semantic validator
+// has parsed it. Nothing, with the problem reported, when it does not parse.
+static std::optional<ParsedModule> loadModuleFile(const Timer& timer, const std::string& moduleName,
+		const std::string& filePath, const std::string& package, bool mergeIntoMain) {
+	Qd::Ast* ast = nullptr;
+	std::string buffer;
+
+	const auto parseStart = std::chrono::steady_clock::now();
+	Qd::IAstNode* root = AstCache::instance().getOrParse(filePath, &ast, &buffer);
+	const auto parseEnd = std::chrono::steady_clock::now();
+	if (timer.enabled()) {
+		auto parseMs = std::chrono::duration_cast<std::chrono::milliseconds>(parseEnd - parseStart).count();
+		std::cerr << "[TIMING] moduleLoop parse " << moduleName << ": " << parseMs << "ms" << std::endl;
+	}
+	if (!root) {
+		printError("failed to parse module: " + moduleName);
+		// Print stored parse errors if available (deduplicated)
+		if (ast) {
+			printDeduplicatedErrors(filePath, ast->getErrors());
+		}
+		return std::nullopt;
+	}
+
+	ParsedModule module;
+	module.name = filePath; // Store full file path for debug info
+	module.package = package;
+	module.sourceDirectory = std::filesystem::path(filePath).parent_path().string();
+	if (module.sourceDirectory.empty()) {
+		module.sourceDirectory = ".";
+	}
+	module.packageDirectory = packageDirectoryOf(module.sourceDirectory);
+	module.root = root;
+	module.source = std::move(buffer);
+	// Note: module.ast is nullptr - AST ownership is held by the global cache
+	module.importedModules = collectImportedModules(root);
+	module.hasFFIImports = hasFFIImportsInAST(root);
+	module.hasNativeStdlibModules = hasNativeStdlibImports(module.importedModules);
+	module.mergeIntoMain = mergeIntoMain;
+	return module;
+}
+
 // Loads every module the main sources use, and the modules those use, into `parsedModules`, and
 // validates them.
 // False, with the problem reported, when one does not compile.
 static bool loadImportedModules(const Options& opts, Timer& timer, std::vector<ParsedModule>& parsedModules) {
-	// Collect all imported modules from main sources
-	// Track which package each import belongs to (for .qd file imports)
-	std::unordered_set<std::string> allModules;
-	std::unordered_set<std::string> processedModules;
-	// Each file once per namespace: a module's own `use "helper.qd"` names a file the module
-	// already holds, and loading it twice generated its functions twice
-	std::set<std::pair<std::string, std::string>> loadedModuleFiles;
-	std::unordered_map<std::string, std::string> moduleToPackage;	// moduleName -> packageName
-	std::unordered_map<std::string, std::string> moduleToSourceDir; // moduleName -> sourceDirectory
-	std::unordered_map<std::string, std::string> moduleToImporter;	// moduleName -> the file whose `use` named it first
-	std::unordered_set<std::string> modulesToMergeIntoMain;			// modules that should merge into main
-	std::string sourceDirectory;
+	// Only the main sources are loaded yet. The first one's directory is the program's (they should
+	// all be the same for now)
+	const std::string programDirectory = parsedModules.empty() ? "" : parsedModules.front().sourceDirectory;
 	// Directories holding a main source file. Files there are directory-namespace siblings
 	// owned by the main-file validation pass; the module loop must not re-validate them.
 	std::unordered_set<std::string> mainFileDirs;
+	ImportQueue queue;
 	for (const auto& module : parsedModules) {
-		if (module.package == "main" && !module.sourceDirectory.empty()) {
-			mainFileDirs.insert(canonicalDir(module.sourceDirectory));
-		}
-	}
-	for (const auto& module : parsedModules) {
+		mainFileDirs.insert(canonicalDir(module.sourceDirectory));
 		for (const auto& importedModule : module.importedModules) {
-			allModules.insert(importedModule);
-			moduleToImporter.try_emplace(importedModule, module.name);
-
-			// Check if this is a .qd file import (direct file import)
-			if (isQdFile(importedModule)) {
-				// Only main sources are loaded yet, whatever their name: a program read from stdin is
-				// `<stdin>`. The file's package comes from its name (main.qd uses calculator.qd →
-				// calculator::*), and it is merged into the program.
-				std::string derivedPackage = Qd::getPackageFromModuleName(importedModule);
-				moduleToPackage[importedModule] = derivedPackage;
-				modulesToMergeIntoMain.insert(derivedPackage);
-				moduleToSourceDir[importedModule] = module.sourceDirectory;
-			} else {
-				// Regular module imports get their own package
-				moduleToPackage[importedModule] = importedModule;
-				moduleToSourceDir[importedModule] = module.sourceDirectory;
-			}
-		}
-		// Use source directory from first source (they should all be the same for now)
-		if (sourceDirectory.empty()) {
-			sourceDirectory = module.sourceDirectory;
+			queueImport(queue, importedModule, module, false, programDirectory);
 		}
 	}
 
-	// Transpile all imported modules (including transitive imports)
+	// Each file once per namespace: a module's own `use "helper.qd"` names a file the module
+	// already holds, and loading it twice generated its functions twice
+	std::set<std::pair<std::string, std::string>> loadedModuleFiles;
+
 	// Keep processing until no new modules are discovered
-	while (!allModules.empty()) {
-		// Get next unprocessed module
-		std::string moduleName = *allModules.begin();
-		allModules.erase(allModules.begin());
+	while (!queue.waiting.empty()) {
+		const std::string moduleName = *queue.waiting.begin();
+		queue.waiting.erase(queue.waiting.begin());
+		queue.processed.insert(moduleName);
 
-		// Skip if already processed
-		if (processedModules.count(moduleName)) {
-			continue;
-		}
-		processedModules.insert(moduleName);
-
-		// Get the package name and source directory for this module
-		std::string moduleSourceDir =
-				moduleToSourceDir.count(moduleName) ? moduleToSourceDir[moduleName] : sourceDirectory;
-		const ResolvedModule resolved = findModuleFiles(moduleName, moduleSourceDir);
-		std::string packageName =
-				moduleToPackage.count(moduleName) ? moduleToPackage[moduleName] : resolved.namespaceName;
-
-		const std::vector<std::string>& moduleFilePaths = resolved.files;
-		if (moduleFilePaths.empty()) {
+		const PendingImport import = queue.imports.at(moduleName);
+		const ResolvedModule resolved = findModuleFiles(moduleName, import.sourceDir);
+		if (resolved.files.empty()) {
 			// The validator reports a missing file's names as undefined where they are used
 			if (isQdFile(moduleName)) {
 				continue;
@@ -470,7 +524,7 @@ static bool loadImportedModules(const Options& opts, Timer& timer, std::vector<P
 			// It reports a missing module only for the main file's own `use`. Skipped here, one
 			// that another file uses, or needs for its $"...", reached code generation as calls
 			// of functions that nothing defines.
-			reportUnresolvedModule(moduleToImporter[moduleName], moduleName, resolved);
+			reportUnresolvedModule(import.importer, moduleName, resolved);
 			return false;
 		}
 		// A full-path import resolves, and the validator checks the program against it, but
@@ -481,99 +535,25 @@ static bool loadImportedModules(const Options& opts, Timer& timer, std::vector<P
 			return false;
 		}
 
-		// Process all files for this module
-		for (const auto& moduleFilePath : moduleFilePaths) {
+		for (const auto& filePath : resolved.files) {
 			std::error_code canonicalError;
-			const std::string canonicalFile =
-					std::filesystem::weakly_canonical(moduleFilePath, canonicalError).string();
-			if (!loadedModuleFiles.emplace(packageName, canonicalError ? moduleFilePath : canonicalFile).second) {
+			const std::string canonicalFile = std::filesystem::weakly_canonical(filePath, canonicalError).string();
+			if (!loadedModuleFiles.emplace(import.package, canonicalError ? filePath : canonicalFile).second) {
 				continue;
 			}
-
-			// Parse module file (uses cache if already parsed by semantic validator)
-			Qd::Ast* ast = nullptr;
-			std::string buffer;
-
-			auto parseStart = std::chrono::steady_clock::now();
-			Qd::IAstNode* root = AstCache::instance().getOrParse(moduleFilePath, &ast, &buffer);
-			auto parseEnd = std::chrono::steady_clock::now();
-			if (timer.enabled()) {
-				auto parseMs = std::chrono::duration_cast<std::chrono::milliseconds>(parseEnd - parseStart).count();
-				std::cerr << "[TIMING] moduleLoop parse " << moduleName << ": " << parseMs << "ms" << std::endl;
-			}
-			if (!root) {
-				printError("failed to parse module: " + moduleName);
-				// Print stored parse errors if available (deduplicated)
-				if (ast) {
-					printDeduplicatedErrors(moduleFilePath, ast->getErrors());
-				}
+			std::optional<ParsedModule> module = loadModuleFile(timer, moduleName, filePath, import.package,
+					queue.packagesMergedIntoMain.count(import.package) > 0);
+			if (!module) {
 				return false;
 			}
-
-			// Get module's source directory
-			std::filesystem::path moduleFilePathObj(moduleFilePath);
-			std::string moduleFileSourceDir = moduleFilePathObj.parent_path().string();
-			if (moduleFileSourceDir.empty()) {
-				moduleFileSourceDir = ".";
+			for (const auto& importedModule : module->importedModules) {
+				queueImport(queue, importedModule, *module, !isQdFile(moduleName), programDirectory);
 			}
-
-			const std::string packageDir = packageDirectoryOf(moduleFileSourceDir);
-
-			ParsedModule parsedMod;
-			parsedMod.name = moduleFilePath; // Store full file path for debug info
-			parsedMod.package = packageName;
-			parsedMod.sourceDirectory = moduleFileSourceDir;
-			parsedMod.packageDirectory = packageDir;
-			parsedMod.root = root;
-			parsedMod.source = std::move(buffer);
-			// Note: parsedMod.ast is nullptr - AST ownership is held by the global cache
-			parsedMod.importedModules = collectImportedModules(root);
-			parsedMod.hasFFIImports = hasFFIImportsInAST(root);
-			parsedMod.hasNativeStdlibModules = hasNativeStdlibImports(parsedMod.importedModules);
-			// Check if this module should be merged into main namespace (by package name)
-			parsedMod.mergeIntoMain = modulesToMergeIntoMain.count(packageName) > 0;
-
-			// Add any modules imported by this module to the set
-			for (const auto& transitiveModule : parsedMod.importedModules) {
-				if (!processedModules.count(transitiveModule)) {
-					allModules.insert(transitiveModule);
-					moduleToImporter.try_emplace(transitiveModule, moduleFilePath);
-
-					// Determine package for transitive imports
-					if (isQdFile(transitiveModule)) {
-						// Check if importing file is a module directory (doesn't end in .qd)
-						bool importerIsModuleDirectory = !isQdFile(moduleName);
-
-						if (importerIsModuleDirectory) {
-							// Intra-module import: use importer's package
-							moduleToPackage[transitiveModule] = packageName;
-						} else {
-							// Top-level import: derive package from filename
-							std::string derivedPackage = Qd::getPackageFromModuleName(transitiveModule);
-							moduleToPackage[transitiveModule] = derivedPackage;
-							// If the importing module is merged, also merge this transitive import
-							// This allows nested .qd file imports to be accessible without module prefix
-							if (parsedMod.mergeIntoMain) {
-								modulesToMergeIntoMain.insert(derivedPackage);
-							}
-						}
-						// File imports use the importing module's source directory
-						moduleToSourceDir[transitiveModule] = moduleFileSourceDir;
-					} else {
-						// Regular module imports get their own package, and are looked for in the
-						// program's directory whichever file uses them: a namespace is one module
-						// throughout a program (specification 9.2)
-						moduleToPackage[transitiveModule] = transitiveModule;
-						moduleToSourceDir[transitiveModule] = sourceDirectory;
-					}
-				}
-			}
-
-			parsedModules.push_back(std::move(parsedMod));
-		} // end for each file in module
+			parsedModules.push_back(std::move(*module));
+		}
 	}
 	// Checked before code generation sees them
-	return validateModules(opts, timer, parsedModules, sourceDirectory, mainFileDirs);
+	return validateModules(opts, timer, parsedModules, programDirectory, mainFileDirs);
 }
 
 // Everything that decides what quadc produces, for the build cache to key on
