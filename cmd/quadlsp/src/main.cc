@@ -2632,10 +2632,14 @@ void QuadrateLSP::handleCodeLens(const std::string& id, const std::string& uri) 
 		// Extract functions
 		std::vector<FunctionInfo> functions = extractFunctions(documentText);
 
+		// A document that is not open is not in documents_, so its own words are counted separately
+		const bool isOpen = documents_.count(uri) != 0;
+		const WordIndex unopenedIndex = isOpen ? WordIndex{} : lspIndexWords(documentText);
+
 		// For each function, count references and create code lens
 		for (const auto& func : functions) {
-			// Count references to this function in all open documents
-			size_t refCount = 0;
+			// Count references to this function in this document and all open ones
+			size_t refCount = isOpen ? 0 : lspCountWholeWord(documentText, unopenedIndex, func.name);
 			for (const auto& [docUri, docText] : documents_) {
 				refCount += lspCountWholeWord(docText, wordIndexFor(docUri, docText), func.name);
 			}

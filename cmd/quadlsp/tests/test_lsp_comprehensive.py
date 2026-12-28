@@ -696,9 +696,6 @@ fn caller( -- ) {
             self.session.open_document(uri, content)
             opened = ask()
             for (method, _), before, after in zip(requests, unopened, opened):
-                # Code lens counts references in open documents only, so its titles differ
-                if method == "textDocument/codeLens":
-                    before, after = len(before or []), len(after or [])
                 self.assert_test(before == after, f"{method} is the same before opening: {before} / {after}")
                 if method != "textDocument/linkedEditingRange":
                     self.assert_test(before and before != {"data": []}, f"{method} answers for an unopened file")
@@ -855,6 +852,27 @@ fn cl_two() {
         self.session.send_notification("textDocument/didClose", {"textDocument": {"uri": other}})
         self.assert_test(self.reference_titles(uri) == ["0 references", "0 references", "1 reference"],
                          "Counts drop a closed document")
+
+    def test_code_lens_counts_unopened(self):
+        """Test that a file that is not open counts its own calls and those in open documents"""
+        print("\n  [Code Lens Counts, Unopened]")
+        import tempfile
+
+        content = "fn ul_helper( -- ) {\n}\n\nfn ul_user( -- ) {\n    ul_helper\n}\n"
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "util.qd"
+            path.write_text(content)
+            uri = f"file://{path}"
+            self.assert_test(self.reference_titles(uri) == ["1 reference", "0 references"],
+                             "Counts an unopened file's own calls")
+
+            self.session.open_document(f"file://{root}/main.qd", "fn main() {\n    ul_helper ul_user\n}\n")
+            expected = ["2 references", "1 reference"]
+            self.assert_test(self.reference_titles(uri) == expected,
+                             "Counts calls to an unopened file in open documents")
+
+            self.session.open_document(uri, content)
+            self.assert_test(self.reference_titles(uri) == expected, "Counts are the same once opened")
 
     # ==========================================================================
     # Type Hierarchy Tests
@@ -1278,6 +1296,7 @@ fn main() {
             # Editor features
             self.test_code_lens()
             self.test_code_lens_counts()
+            self.test_code_lens_counts_unopened()
             self.test_on_type_formatting()
             self.test_linked_editing_range()
 
