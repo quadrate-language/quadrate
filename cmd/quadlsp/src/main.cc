@@ -2191,25 +2191,45 @@ static std::vector<std::string> splitLines(const std::string& text) {
 	return lines;
 }
 
-// The line with the closing brace of the function declared on `startLine`, whose `{` may be on a
-// later line. lines.size() if the function is not closed.
-static size_t functionEndLine(const std::vector<std::string>& lines, size_t startLine) {
-	int braceDepth = 0;
-	bool opened = false;
-	for (size_t i = startLine; i < lines.size(); i++) {
-		for (char ch : lines[i]) {
+// Where the body of a function lies: just after its `{`, and at the `}` that closes it
+struct BodySpan {
+	size_t startLine;
+	size_t startColumn;
+	size_t endLine;
+	size_t endColumn;
+};
+
+// The body of the function declared at `line` and `column`, whose `{` may be on a later line.
+// endLine is lines.size() if the function is not closed, and so is startLine if it is not opened.
+static BodySpan functionBody(const std::vector<std::string>& lines, size_t line, size_t column) {
+	BodySpan body = {lines.size(), 0, lines.size(), 0};
+	size_t braceDepth = 0;
+	for (size_t i = line; i < lines.size(); i++) {
+		for (size_t j = i == line ? column : 0; j < lines[i].size(); j++) {
+			const char ch = lines[i][j];
 			if (ch == '{') {
+				if (braceDepth == 0) {
+					body.startLine = i;
+					body.startColumn = j + 1;
+				}
 				braceDepth++;
-				opened = true;
-			} else if (ch == '}') {
+			} else if (ch == '}' && braceDepth > 0) {
 				braceDepth--;
-				if (opened && braceDepth == 0) {
-					return i;
+				if (braceDepth == 0) {
+					body.endLine = i;
+					body.endColumn = j;
+					return body;
 				}
 			}
 		}
 	}
-	return lines.size();
+	return body;
+}
+
+// The line with the closing brace of the function declared on `startLine`. lines.size() if the
+// function is not closed.
+static size_t functionEndLine(const std::vector<std::string>& lines, size_t startLine) {
+	return functionBody(lines, startLine, 0).endLine;
 }
 
 void QuadrateLSP::handleIncomingCalls(const std::string& id, const std::string& itemData) {
@@ -2230,34 +2250,35 @@ void QuadrateLSP::handleIncomingCalls(const std::string& id, const std::string& 
 			const std::vector<std::string> lines = splitLines(docText);
 
 			for (const auto& func : functions) {
-				// Skip the function itself
-				if (func.name == targetFunc) {
+				// Skip the function itself, and imported functions, which have no body here
+				if (func.name == targetFunc || func.name.find("::") != std::string::npos) {
 					continue;
 				}
 
-				// Search the lines after the signature for the name of targetFunc
-				const size_t endLine = functionEndLine(lines, func.line);
-				for (size_t lineNum = func.line + 1; lineNum <= endLine && lineNum < lines.size(); lineNum++) {
+				// Every place in the body where targetFunc is named
+				json_t* fromRanges = json_array();
+				const BodySpan body = functionBody(lines, func.line, func.nameColumn);
+				for (size_t lineNum = body.startLine; lineNum <= body.endLine && lineNum < lines.size(); lineNum++) {
 					const std::string& line = lines[lineNum];
-					size_t pos = 0;
-					while ((pos = line.find(targetFunc, pos)) != std::string::npos) {
+					const size_t end = lineNum == body.endLine ? body.endColumn : line.size();
+					size_t pos = lineNum == body.startLine ? body.startColumn : 0;
+					while ((pos = line.find(targetFunc, pos)) != std::string::npos && pos < end) {
 						if (nameAtOffset(line, pos, targetFunc)) {
-							// Found a call! Create incoming call item
-							json_t* call = json_object();
-
-							json_object_set_new(call, "from", lspMakeCallHierarchyItem(func, docUri));
-
-							// fromRanges - where the call appears
-							json_t* fromRanges = json_array();
 							json_array_append_new(
 									fromRanges, lspMakeRange(lineNum, pos, lineNum, pos + targetFunc.size()));
-							json_object_set_new(call, "fromRanges", fromRanges);
-
-							json_array_append_new(calls, call);
-							break; // One call per line is enough
 						}
 						pos++;
 					}
+				}
+
+				// One item for each caller, with all its calls
+				if (json_array_size(fromRanges) > 0) {
+					json_t* call = json_object();
+					json_object_set_new(call, "from", lspMakeCallHierarchyItem(func, docUri));
+					json_object_set_new(call, "fromRanges", fromRanges);
+					json_array_append_new(calls, call);
+				} else {
+					json_decref(fromRanges);
 				}
 			}
 		}

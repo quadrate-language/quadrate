@@ -554,6 +554,35 @@ fn none( -- ) {
             self.assert_test(outgoing == [("target", [expected])], f"Outgoing calls of {name}: {outgoing}")
         self.assert_test(calls("outgoingCalls", "none", 17) == [], "No outgoing calls from an empty function")
 
+    def test_incoming_calls_grouped(self):
+        """Each caller is one item with all its calls, also when it is written on one line"""
+        print("\n  [Incoming Calls Grouped]")
+
+        uri = "file:///quadlsp-tests/callhier_grouped_test.qd"
+        content = '''import "libx.a" as "x" {
+    fn ext( -- )
+}
+fn t( -- ) { }
+fn one( -- ) { t }
+fn param(t:i64 -- ) { drop }
+fn left( -- ) { } fn right( -- ) { t }
+fn many( -- ) {
+    t t
+    1 if { t }
+}
+'''
+        self.session.open_document(uri, content)
+
+        resp = self.session.send_request("callHierarchy/incomingCalls", {"item": {"data": f"{uri}|t|3"}})
+        incoming = [(call["from"]["name"],
+                     [(r["start"]["line"], r["start"]["character"], r["end"]["character"])
+                      for r in call["fromRanges"]])
+                    for call in (resp or {}).get("result") or []]
+        self.assert_test(incoming == [("one", [(4, 15, 16)]),
+                                      ("right", [(6, 35, 36)]),
+                                      ("many", [(8, 4, 5), (8, 6, 7), (9, 11, 12)])],
+                         f"One item per caller with every call: {incoming}")
+
     def test_unopened_document(self):
         """A file the client has not opened is read from disk, and answers as it does once opened"""
         print("\n  [Unopened Document]")
@@ -1174,6 +1203,7 @@ fn main() {
             self.test_call_hierarchy()
             self.test_call_hierarchy_ranges()
             self.test_call_hierarchy_function_end()
+            self.test_incoming_calls_grouped()
             self.test_unopened_document()
             self.test_selection_range()
             self.test_type_hierarchy()
