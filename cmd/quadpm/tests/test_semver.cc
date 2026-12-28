@@ -202,33 +202,6 @@ TEST(VersionRangeHyphenTest) {
 	ASSERT_FALSE(r.satisfies(parseSemVer("2.0.1")), "should not satisfy 2.0.1");
 }
 
-TEST(FindBestMatchTest) {
-	std::vector<SemVer> versions = {
-			parseSemVer("1.0.0"),
-			parseSemVer("1.1.0"),
-			parseSemVer("1.2.0"),
-			parseSemVer("2.0.0"),
-	};
-
-	VersionRange r = parseVersionRange("^1.0.0");
-	SemVer best = findBestMatch(r, versions);
-	ASSERT_TRUE(best.isValid(), "should find match");
-	ASSERT_EQ(1, best.major, "major");
-	ASSERT_EQ(2, best.minor, "minor (should be highest in ^1.x)");
-	ASSERT_EQ(0, best.patch, "patch");
-}
-
-TEST(FindBestMatchNoMatchTest) {
-	std::vector<SemVer> versions = {
-			parseSemVer("1.0.0"),
-			parseSemVer("1.1.0"),
-	};
-
-	VersionRange r = parseVersionRange("^2.0.0");
-	SemVer best = findBestMatch(r, versions);
-	ASSERT_FALSE(best.isValid(), "should not find match");
-}
-
 TEST(SemVerToStringBasicTest) {
 	SemVer v = parseSemVer("1.2.3");
 	ASSERT_STR_EQ("1.2.3", v.toString().c_str(), "toString");
@@ -310,11 +283,6 @@ TEST(VersionRangePrereleaseExcludedTest) {
 	VersionRange r = parseVersionRange("^1.0.0");
 	ASSERT_FALSE(r.satisfies(parseSemVer("1.2.0-beta")), "^1.0.0 should not satisfy a prerelease");
 	ASSERT_FALSE(parseVersionRange("*").satisfies(parseSemVer("1.0.0-rc.1")), "* should not satisfy a prerelease");
-
-	std::vector<SemVer> versions = {parseSemVer("v1.1.0"), parseSemVer("v1.2.0-beta")};
-	SemVer best = findBestMatch(r, versions);
-	ASSERT_EQ(1, best.minor, "stable 1.1.0 preferred over 1.2.0-beta");
-	ASSERT_TRUE(best.prerelease.empty(), "resolved version is not a prerelease");
 }
 
 TEST(VersionRangePrereleaseSameTupleTest) {

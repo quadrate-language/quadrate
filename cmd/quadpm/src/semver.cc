@@ -551,10 +551,6 @@ VersionRange parseVersionRange(const std::string& range) {
 	return result;
 }
 
-void sortVersionsDesc(std::vector<SemVer>& versions) {
-	std::sort(versions.begin(), versions.end(), [](const SemVer& a, const SemVer& b) { return a > b; });
-}
-
 bool rangesHaveCommonVersion(const std::vector<VersionRange>& ranges) {
 	if (ranges.empty()) {
 		return true;
@@ -621,22 +617,4 @@ bool rangesHaveCommonVersion(const std::vector<VersionRange>& ranges) {
 		}
 	}
 	return false;
-}
-
-SemVer findBestMatch(const VersionRange& range, const std::vector<SemVer>& versions) {
-	// Make a sorted copy (newest first)
-	std::vector<SemVer> sorted = versions;
-	sortVersionsDesc(sorted);
-
-	// Return first matching version (highest that satisfies)
-	for (const auto& v : sorted) {
-		if (range.satisfies(v)) {
-			return v;
-		}
-	}
-
-	// No match
-	SemVer invalid;
-	invalid.major = -1;
-	return invalid;
 }

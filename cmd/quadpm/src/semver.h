@@ -98,13 +98,6 @@ struct VersionRange {
 //           1.2.x, 1.x, *, 1.2.0 - 2.0.0, >=1.0.0 <2.0.0, 1.0.0 || 2.0.0
 VersionRange parseVersionRange(const std::string& range);
 
-// Find the best matching version from a list of versions
-// Returns empty SemVer if no match found
-SemVer findBestMatch(const VersionRange& range, const std::vector<SemVer>& versions);
-
-// Sort versions in descending order (newest first)
-void sortVersionsDesc(std::vector<SemVer>& versions);
-
 // Check whether a set of version ranges has any common satisfying version.
 // Returns true if there exists at least one SemVer that satisfies every
 // range, false if the ranges are mutually unsatisfiable. Uses a candidate
