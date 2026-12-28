@@ -1165,6 +1165,34 @@ namespace Qd {
 		return funcNameStr;
 	}
 
+	void LlvmGenerator::Impl::beginFunctionDebugScope(llvm::Function* fn, AstNodeFunctionDeclaration* funcNode,
+			const std::string& linkageName, llvm::DIFile* file) {
+		if (!debugInfoEnabled || !debugBuilder) {
+			return;
+		}
+		auto line = static_cast<unsigned>(funcNode->line());
+		auto funcType = debugBuilder->createSubroutineType(debugBuilder->getOrCreateTypeArray({}));
+		auto subprogram = debugBuilder->createFunction(compileUnit, funcNode->name(), linkageName, file, line, funcType,
+				line, llvm::DINode::FlagPrototyped, llvm::DISubprogram::SPFlagDefinition);
+		fn->setSubprogram(subprogram);
+		debugScopeStack.push_back(subprogram);
+		builder->SetCurrentDebugLocation(llvm::DILocation::get(*context, line, 0, subprogram));
+	}
+
+	void LlvmGenerator::Impl::declareContextDebugVariable(
+			llvm::AllocaInst* ctxAlloca, AstNodeFunctionDeclaration* funcNode, llvm::DIFile* file) {
+		if (!debugInfoEnabled || !debugBuilder || debugScopeStack.empty() || !contextDebugType) {
+			return;
+		}
+		auto line = static_cast<unsigned>(funcNode->line());
+		auto scope = debugScopeStack.back();
+		// A local variable, not a parameter: LLVM then does not track the parameter's value flow
+		auto localVar = debugBuilder->createAutoVariable(scope, "ctx", file, line, contextDebugType, true);
+		// The variable lives in the alloca and its type is already qd_context*, so no deref is needed
+		debugBuilder->insertDeclare(ctxAlloca, localVar, debugBuilder->createExpression(),
+				llvm::DILocation::get(*context, line, 0, scope), builder->GetInsertBlock());
+	}
+
 	bool LlvmGenerator::Impl::generateFunction(
 			AstNodeFunctionDeclaration* funcNode, bool isMain, const std::string& namePrefix) {
 		resetFunctionState();
@@ -1223,24 +1251,7 @@ namespace Qd {
 			}
 		}
 
-		// Add debug info for user function
-		if (debugInfoEnabled && debugBuilder) {
-			auto funcType = debugBuilder->createSubroutineType(debugBuilder->getOrCreateTypeArray({}));
-			auto subprogram = debugBuilder->createFunction(compileUnit, // Scope
-					funcNode->name(),									// Name
-					fnName.c_str(),										// Linkage name
-					funcDebugFile,										// File
-					static_cast<unsigned>(funcNode->line()),			// Line number
-					funcType,											// Type
-					static_cast<unsigned>(funcNode->line()),			// Scope line
-					llvm::DINode::FlagPrototyped, llvm::DISubprogram::SPFlagDefinition);
-			fn->setSubprogram(subprogram);
-			debugScopeStack.push_back(subprogram);
-
-			// Emit function start location
-			auto loc = llvm::DILocation::get(*context, static_cast<unsigned>(funcNode->line()), 0, subprogram);
-			builder->SetCurrentDebugLocation(loc);
-		}
+		beginFunctionDebugScope(fn, funcNode, fnName, funcDebugFile);
 
 		// Register the function with appropriate scope
 		// For methods, register with mangled name: module::ReceiverType::methodName
@@ -1288,30 +1299,7 @@ namespace Qd {
 		llvm::AllocaInst* ctxAlloca = builder->CreateAlloca(ctx->getType(), nullptr, "ctx.addr");
 		builder->CreateStore(ctx, ctxAlloca);
 
-		// Add debug info for ctx parameter (treat as local variable, not parameter)
-		if (debugInfoEnabled && debugBuilder && !debugScopeStack.empty() && contextDebugType) {
-			// contextDebugType is already qd_context* (pointer), so use it directly
-			auto ctxPtrType = contextDebugType;
-
-			// Create local variable for ctx (not a parameter variable)
-			// This prevents LLVM from tracking the parameter value flow
-			auto localVar = debugBuilder->createAutoVariable(debugScopeStack.back(), // Scope (current function)
-					"ctx",															 // Name
-					funcDebugFile,													 // File
-					static_cast<unsigned>(funcNode->line()),						 // Line
-					ctxPtrType,														 // Type
-					true															 // Always preserve
-			);
-
-			// Insert declare on the alloca so debugger can always find it
-			// Use DW_OP_deref since the alloca is a pointer to where the value is stored
-			// No deref needed - ctxAlloca stores the pointer value directly
-			debugBuilder->insertDeclare(ctxAlloca,	  // Storage (the alloca)
-					localVar,						  // Variable
-					debugBuilder->createExpression(), // Empty expression (no deref)
-					llvm::DILocation::get(*context, static_cast<unsigned>(funcNode->line()), 0, debugScopeStack.back()),
-					builder->GetInsertBlock());
-		}
+		declareContextDebugVariable(ctxAlloca, funcNode, funcDebugFile);
 
 		// Set the return target for this function
 		currentFunctionReturnBlock = returnBB;
@@ -1333,24 +1321,7 @@ namespace Qd {
 		auto mainFnTy = llvm::FunctionType::get(int32Ty, {int32Ty, ptrTy}, false);
 		llvm::Function* fn = llvm::Function::Create(mainFnTy, llvm::Function::ExternalLinkage, "main", *module);
 
-		// Add debug info for main function
-		if (debugInfoEnabled && debugBuilder) {
-			auto funcType = debugBuilder->createSubroutineType(debugBuilder->getOrCreateTypeArray({}));
-			auto subprogram = debugBuilder->createFunction(compileUnit, // Scope
-					funcNode->name(),									// Name
-					"main",												// Linkage name
-					funcDebugFile,										// File
-					static_cast<unsigned>(funcNode->line()),			// Line number
-					funcType,											// Type
-					static_cast<unsigned>(funcNode->line()),			// Scope line
-					llvm::DINode::FlagPrototyped, llvm::DISubprogram::SPFlagDefinition);
-			fn->setSubprogram(subprogram);
-			debugScopeStack.push_back(subprogram);
-
-			// Emit function start location
-			auto loc = llvm::DILocation::get(*context, static_cast<unsigned>(funcNode->line()), 0, subprogram);
-			builder->SetCurrentDebugLocation(loc);
-		}
+		beginFunctionDebugScope(fn, funcNode, "main", funcDebugFile);
 
 		// Create entry basic block
 		auto entryBB = llvm::BasicBlock::Create(*context, "entry", fn);
@@ -1378,27 +1349,7 @@ namespace Qd {
 		auto argvPtr = builder->CreateStructGEP(contextStructTy, ctx, 4, "argv.ptr");
 		builder->CreateStore(argvArg, argvPtr);
 
-		// Add debug info for ctx local variable in main
-		if (debugInfoEnabled && debugBuilder && !debugScopeStack.empty() && contextDebugType) {
-			// contextDebugType is already qd_context* (pointer), so use it directly
-			auto ctxPtrType = contextDebugType;
-
-			// Create local variable for ctx
-			auto localVar = debugBuilder->createAutoVariable(debugScopeStack.back(), // Scope (main function)
-					"ctx",															 // Name
-					funcDebugFile,													 // File
-					static_cast<unsigned>(funcNode->line()),						 // Line
-					ctxPtrType,														 // Type
-					true															 // Always preserve
-			);
-
-			// Insert declare to make it visible in debugger (use alloca, not SSA value)
-			debugBuilder->insertDeclare(ctxAlloca,	  // Storage (alloca, not SSA)
-					localVar,						  // Variable
-					debugBuilder->createExpression(), // Expression
-					llvm::DILocation::get(*context, static_cast<unsigned>(funcNode->line()), 0, debugScopeStack.back()),
-					builder->GetInsertBlock());
-		}
+		declareContextDebugVariable(ctxAlloca, funcNode, funcDebugFile);
 
 		// Push "main::main" onto call stack for debugging
 		emitPushCallFrame(ctx, namePrefix + "::" + funcNode->name(), namePrefix, funcNode->line());

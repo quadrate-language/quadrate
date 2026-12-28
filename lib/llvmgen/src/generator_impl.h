@@ -513,6 +513,12 @@ namespace Qd {
 		std::string returnStructType(AstNodeFunctionDeclaration* funcNode);
 		bool generateMainEntry(
 				AstNodeFunctionDeclaration* funcNode, const std::string& namePrefix, llvm::DIFile* funcDebugFile);
+		/// Creates the function's subprogram and enters its debug scope; does nothing without debug info
+		void beginFunctionDebugScope(llvm::Function* fn, AstNodeFunctionDeclaration* funcNode,
+				const std::string& linkageName, llvm::DIFile* file);
+		/// Makes `ctx` visible to the debugger through its alloca; does nothing without debug info
+		void declareContextDebugVariable(
+				llvm::AllocaInst* ctxAlloca, AstNodeFunctionDeclaration* funcNode, llvm::DIFile* file);
 		bool isIntegerOnlyFunction(AstNodeFunctionDeclaration* funcNode);
 		llvm::Function* settledNativeVersion(AstNodeFunctionDeclaration* funcNode, const std::string& registerName);
 		/// False when the body cannot be native after all: the native version then forwards to
