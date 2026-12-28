@@ -27,7 +27,7 @@ This page documents all Quadrate keywords and built-in instructions.
 | [`until`](#until) | Inside a loop: takes a flag and leaves the innermost loop when it is true (non-zero). |
 | [`break`](#break) | Exits the innermost loop immediately. |
 | [`continue`](#continue) | Skips to the next iteration of the innermost loop. |
-| [`return`](#return) | Exits the current function immediately. |
+| [`return`](#return) | Exits the current function immediately. The stack must hold exactly the declared outputs, as at the end of the body. |
 | [`defer`](#defer) | Schedules a block to run when the function exits, in LIFO order. |
 | [`switch`](#switch) | Branches based on matching the top of stack against case values. |
 | [`_`](#_) | Provides a fallback block when no switch case matches. |

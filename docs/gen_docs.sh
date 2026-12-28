@@ -850,8 +850,8 @@ generate_reference() {
 
     echo "Generating language reference..."
 
-    local -a keywords=()      # "name|description|examples"
-    local -a builtins=()      # "name|signature|description|category|examples"
+    local -a keywords=()      # "name|description|examples|details"
+    local -a builtins=()      # "name|signature|description|category|examples|details"
     local current_category=""
     local -a doc_buffer=()
 
@@ -899,14 +899,16 @@ generate_reference() {
             local kw_name="${BASH_REMATCH[1]}"
             local kw_desc="${BASH_REMATCH[2]}"
 
-            local examples=""
+            local examples="" details=""
             for doc in "${doc_buffer[@]}"; do
                 if [[ "$doc" =~ ^@example[[:space:]]+(.*) ]]; then
                     examples+="${BASH_REMATCH[1]}$EXSEP"
+                elif [[ "$doc" =~ ^@detail([[:space:]](.*))?$ ]]; then
+                    details+="${BASH_REMATCH[2]}$EXSEP"
                 fi
             done
 
-            keywords+=("$kw_name$SEP$kw_desc$SEP$examples")
+            keywords+=("$kw_name$SEP$kw_desc$SEP$examples$SEP$details")
             doc_buffer=()
             continue
         fi
@@ -917,14 +919,16 @@ generate_reference() {
             local bi_sig="${BASH_REMATCH[2]}"
             local bi_desc="${BASH_REMATCH[3]}"
 
-            local examples=""
+            local examples="" details=""
             for doc in "${doc_buffer[@]}"; do
                 if [[ "$doc" =~ ^@example[[:space:]]+(.*) ]]; then
                     examples+="${BASH_REMATCH[1]}$EXSEP"
+                elif [[ "$doc" =~ ^@detail([[:space:]](.*))?$ ]]; then
+                    details+="${BASH_REMATCH[2]}$EXSEP"
                 fi
             done
 
-            builtins+=("$bi_name$SEP$bi_sig$SEP$bi_desc$SEP$current_category$SEP$examples")
+            builtins+=("$bi_name$SEP$bi_sig$SEP$bi_desc$SEP$current_category$SEP$examples$SEP$details")
             doc_buffer=()
             continue
         fi
@@ -947,7 +951,7 @@ generate_reference() {
         output+="| Keyword | Description |"$'\n'
         output+="|---------|-------------|"$'\n'
         for kw in "${keywords[@]}"; do
-            IFS=$'\x1f' read -r kw_name kw_desc kw_examples <<< "$kw"
+            IFS=$'\x1f' read -r kw_name kw_desc kw_examples kw_details <<< "$kw"
             local anchor="${kw_name//->/arrow}"
             anchor="${anchor//=>/case-arrow}"
             output+="| [\`$kw_name\`](#$anchor) | $kw_desc |"$'\n'
@@ -955,7 +959,7 @@ generate_reference() {
         output+=$'\n'
 
         for kw in "${keywords[@]}"; do
-            IFS=$'\x1f' read -r kw_name kw_desc kw_examples <<< "$kw"
+            IFS=$'\x1f' read -r kw_name kw_desc kw_examples kw_details <<< "$kw"
             output+="### $kw_name"$'\n\n'
             output+="$kw_desc"$'\n\n'
             if [[ -n "$kw_examples" ]]; then
@@ -968,6 +972,7 @@ generate_reference() {
                 done
                 output+="\`\`\`"$'\n\n'
             fi
+            [[ -n "$kw_details" ]] && output+="${kw_details//$EXSEP/$'\n'}"$'\n'
             output+=$'\n'"---"$'\n\n'
         done
     fi
@@ -977,7 +982,7 @@ generate_reference() {
 
     declare -A categories
     for bi in "${builtins[@]}"; do
-        IFS=$'\x1f' read -r bi_name bi_sig bi_desc bi_cat bi_examples <<< "$bi"
+        IFS=$'\x1f' read -r bi_name bi_sig bi_desc bi_cat bi_examples bi_details <<< "$bi"
         [[ -z "$bi_cat" ]] && bi_cat="Other"
         categories["$bi_cat"]+="$bi"$'\n'
     done
@@ -989,7 +994,7 @@ generate_reference() {
 
         while IFS= read -r bi; do
             [[ -z "$bi" ]] && continue
-            IFS=$'\x1f' read -r bi_name bi_sig bi_desc bi_cat bi_examples <<< "$bi"
+            IFS=$'\x1f' read -r bi_name bi_sig bi_desc bi_cat bi_examples bi_details <<< "$bi"
             local sig_display="-"
             [[ -n "$bi_sig" ]] && sig_display="\`$bi_sig\`"
             local anchor="${bi_name//+/plus}"
@@ -1007,7 +1012,7 @@ generate_reference() {
 
         while IFS= read -r bi; do
             [[ -z "$bi" ]] && continue
-            IFS=$'\x1f' read -r bi_name bi_sig bi_desc bi_cat bi_examples <<< "$bi"
+            IFS=$'\x1f' read -r bi_name bi_sig bi_desc bi_cat bi_examples bi_details <<< "$bi"
             output+="#### $bi_name"$'\n\n'
             output+="$bi_desc"$'\n\n'
             if [[ -n "$bi_sig" ]]; then
@@ -1023,6 +1028,7 @@ generate_reference() {
                 done
                 output+="\`\`\`"$'\n\n'
             fi
+            [[ -n "$bi_details" ]] && output+="${bi_details//$EXSEP/$'\n'}"$'\n'
             output+=$'\n'"---"$'\n\n'
         done <<< "${categories[$cat]}"
     done
