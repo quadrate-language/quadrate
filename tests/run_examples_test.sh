@@ -72,6 +72,16 @@ for example in $EXAMPLES; do
 done
 cd "$WORK_DIR"
 
+# The first launch of a new executable can take longer than check() allows (macOS seems to scan
+# it); later ones are quick. donut runs until it is stopped, so its own check waits for it
+PIDS=""
+for example in $EXAMPLES; do
+    [ "$example" != donut ] || continue
+    timeout 60 "./$example" --help < /dev/null > /dev/null 2>&1 &
+    PIDS="$PIDS $!"
+done
+for pid in $PIDS; do wait "$pid" || true; done
+
 echo "=== sha256sum ==="
 ABC=ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
 printf 'abc' > abc
@@ -176,10 +186,11 @@ $TRY"                                              "9p"          ./dc --expr=1p
 
 echo "=== donut ==="
 # Ctrl+C must end it through the code that shows the cursor again. The wait for the first
-# frame is what shows that the signal is trapped by then
+# frame is what shows that the signal is trapped by then. It is long because this is the
+# first launch of donut
 ./donut > donut.out &
 DONUT_PID=$!
-for _ in $(seq 1 100); do
+for _ in $(seq 1 600); do
     [ ! -s donut.out ] || break
     sleep 0.1
 done
