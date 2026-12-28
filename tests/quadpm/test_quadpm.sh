@@ -1963,6 +1963,113 @@ fi
 unset QUADRATE_PATH
 cd - > /dev/null
 
+echo ""
+echo "Test 60: update with a name updates only the module it names"
+export QUADRATE_PATH="$REG/upd_modules"
+for module in one two; do
+    mkdir -p "$REG/upd/$module"
+    echo "fn f() {}" > "$REG/upd/$module/module.qd"
+    printf '{"name": "%s"}\n' "$module" > "$REG/upd/$module/qd.json"
+    make_repo "$REG/upd/$module"
+    git -C "$REG/upd/$module" branch dev
+    "$QUADPM" get "file://$REG/upd/$module@main" > /dev/null 2>&1
+    "$QUADPM" get "file://$REG/upd/$module@dev" > /dev/null 2>&1
+done
+upd_advance() { # commit to every branch of both upstreams
+    local module branch
+    for module in one two; do
+        for branch in main dev; do
+            git -C "$REG/upd/$module" checkout -q "$branch"
+            echo "// more" >> "$REG/upd/$module/module.qd"
+            commit_all "$REG/upd/$module" "more on $branch"
+        done
+    done
+}
+upd_current() { # print the installed modules that are at their upstream's commit
+    local module branch current=""
+    for module in one two; do
+        for branch in main dev; do
+            if [ "$(git -C "$QUADRATE_PATH/local$REG/upd/$module@$branch" rev-parse HEAD 2>&1)" = \
+                "$(git -C "$REG/upd/$module" rev-parse "$branch")" ]; then
+                current="$current $module@$branch"
+            fi
+        done
+    done
+    echo "${current# }"
+}
+upd_check() { # upd_check <update argument> <modules expected to move>
+    local output status before after
+    upd_advance
+    before=$(upd_current)
+    output=$("$QUADPM" update "$1" 2>&1)
+    status=$?
+    after=$(upd_current)
+    if [ $status -eq 0 ] && [ -z "$before" ] && [ "$after" = "$2" ]; then
+        pass "update $1 moves only $2"
+    else
+        fail "update $1 should move only $2" "exit $status, current before: '$before', after: '$after' / $output"
+    fi
+}
+if [ "$(upd_current)" = "one@main one@dev two@main two@dev" ]; then
+    pass "both versions of both modules are installed"
+else
+    fail "the modules to update were not installed" "$(find "$QUADRATE_PATH" -name '*@*' 2>&1)"
+fi
+upd_check one "one@main one@dev"
+upd_check two@dev "two@dev"
+upd_advance
+for unknown in three one@nope; do
+    output=$("$QUADPM" update "$unknown" 2>&1)
+    status=$?
+    if [ $status -ne 0 ] && echo "$output" | grep -q "module '$unknown' not found" && [ -z "$(upd_current)" ]; then
+        pass "update $unknown fails and updates nothing"
+    else
+        fail "update $unknown should fail and update nothing" "exit $status, current: '$(upd_current)' / $output"
+    fi
+done
+unset QUADRATE_PATH
+
+echo ""
+echo "Test 61: remove finds a module by host path, namespace or manifest name"
+export QUADRATE_PATH="$REG/sel_modules"
+# The directory, manifest name and namespace of each module all differ, so each
+# target can match in one way only.
+for module in red blue; do
+    mkdir -p "$REG/sel/${module}dir"
+    echo "fn f() {}" > "$REG/sel/${module}dir/module.qd"
+    printf '{"name": "%sname", "namespace": "%sns"}\n' "$module" "$module" > "$REG/sel/${module}dir/qd.json"
+    make_repo "$REG/sel/${module}dir"
+done
+sel_installed() { # sel_installed <red|blue>: its directory is there and its namespace leads to it
+    [ -f "$QUADRATE_PATH/local$REG/sel/${1}dir@main/qd.json" ] &&
+        [ "$QUADRATE_PATH/_namespaces/${1}ns/qd.json" -ef "$QUADRATE_PATH/local$REG/sel/${1}dir@main/qd.json" ]
+}
+sel_check() { # sel_check <kind of target> <target> <module to remove> <module to keep>
+    local output status
+    "$QUADPM" get "file://$REG/sel/${3}dir@main" > /dev/null 2>&1
+    "$QUADPM" get "file://$REG/sel/${4}dir@main" > /dev/null 2>&1
+    if ! sel_installed "$3" || ! sel_installed "$4"; then
+        fail "the modules to remove by $1 were not installed" "$(find "$QUADRATE_PATH" -name '*dir@*' -o -name '*ns' 2>&1)"
+        return
+    fi
+    output=$("$QUADPM" remove "$2" 2>&1)
+    status=$?
+    if [ $status -eq 0 ] && [ ! -e "$QUADRATE_PATH/local$REG/sel/${3}dir@main" ] &&
+        [ ! -L "$QUADRATE_PATH/_namespaces/${3}ns" ] && sel_installed "$4"; then
+        pass "remove by $1 removes ${3}dir and its namespace only"
+    else
+        fail "remove by $1 should remove ${3}dir and its namespace only" "exit $status / $output"
+    fi
+}
+# Each module takes a turn, so that removing whichever is found first cannot pass.
+for pair in "red blue" "blue red"; do
+    read -r gone kept <<< "$pair"
+    sel_check "host path" "local$REG/sel/${gone}dir" "$gone" "$kept"
+    sel_check "namespace" "${gone}ns" "$gone" "$kept"
+    sel_check "manifest name" "${gone}name" "$gone" "$kept"
+done
+unset QUADRATE_PATH
+
 # Print summary
 echo ""
 echo "=========================================="
