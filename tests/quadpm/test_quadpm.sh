@@ -1565,6 +1565,30 @@ else
 fi
 
 echo ""
+echo "Test 49c2: a shipped .deps file is removed when the module has nothing to put in it"
+echo "-levil" > "$REG/staledeps_victim"
+for kind in file symlink; do
+    root="$REG/staledeps_$kind"
+    deps="$root/lib/libstaledeps_static.deps"
+    mkdir -p "$root/src" "$root/lib"
+    echo 'int f(void) { return 1; }' > "$root/src/a.c"
+    printf '{"name": "staledeps"}\n' > "$root/qd.json"
+    case $kind in
+        file) echo "-levil" > "$deps" ;;
+        symlink) ln -s "$REG/staledeps_victim" "$deps" ;;
+    esac
+    output=$(cd "$root" && "$QUADPM" build 2>&1)
+    status=$?
+    # -L as well as -e: -e is false for a symlink whose target is gone
+    if [ $status -eq 0 ] && [ -f "$root/lib/libstaledeps_static.a" ] && [ ! -e "$deps" ] && [ ! -L "$deps" ] &&
+        [ "$(cat "$REG/staledeps_victim" 2>/dev/null)" = "-levil" ]; then
+        pass "a shipped .deps is removed when there is nothing to write ($kind)"
+    else
+        fail "a shipped .deps was kept, or its target changed ($kind)" "$output"
+    fi
+done
+
+echo ""
 echo "Test 49d: only library names and module libraries are taken from a dependency's .deps"
 mkdir -p "$REG/tdeps/helper/lib" "$REG/tdeps/other/lib" "$REG/tdeps/user/src"
 printf '{"name": "helper"}\n' > "$REG/tdeps/helper/qd.json"
