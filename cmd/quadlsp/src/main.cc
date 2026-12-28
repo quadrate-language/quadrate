@@ -2482,12 +2482,14 @@ void QuadrateLSP::handleSelectionRange(
 		const std::vector<std::string> lines = splitLines(documentText);
 		const std::vector<std::string> codeLines = splitCodeLines(documentText);
 
-		// Find function boundaries (line -> {startLine, endLine})
+		// The first and last line of each function. One that is not closed is left out, as its end is not known.
 		std::vector<std::pair<size_t, size_t>> functionBounds;
 		std::vector<FunctionInfo> functions = extractFunctions(documentText);
 		for (const auto& func : functions) {
 			const size_t endLine = functionEndLine(codeLines, func.line);
-			functionBounds.push_back({func.line, endLine < lines.size() ? endLine : func.line});
+			if (endLine < lines.size()) {
+				functionBounds.push_back({func.line, endLine});
+			}
 		}
 
 		// Process each requested position
@@ -2515,11 +2517,11 @@ void QuadrateLSP::handleSelectionRange(
 					makeSelectionRange(lspMakeRange(funcStartLine, 0, funcEndLine, lines[funcEndLine].size()), nullptr);
 
 			if (const std::optional<BodySpan> block = enclosingBlock(codeLines, posLine, posChar)) {
-				// The braces are part of the range. A block that is not closed ends where the position's line starts.
-				const bool closed = block->endLine < codeLines.size();
-				selection = makeSelectionRange(
-						lspMakeRange(block->startLine, block->startColumn - 1, closed ? block->endLine : posLine,
-								closed ? block->endColumn + 1 : 0),
+				// The braces are part of the range. A block that is not closed runs to the end of the document.
+				const bool closed = block->endLine < lines.size();
+				selection = makeSelectionRange(lspMakeRange(block->startLine, block->startColumn - 1,
+													   closed ? block->endLine : lines.size() - 1,
+													   closed ? block->endColumn + 1 : lines.back().size()),
 						selection);
 			}
 

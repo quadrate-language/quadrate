@@ -731,6 +731,18 @@ fn many( -- ) {
         innermost = (selections or [None])[0] or {}
         self.assert_test(innermost.get("range") == word(3, 4), f"Innermost selection is the word: {selections}")
 
+        def position(place):
+            return place["line"], place["character"]
+
+        child, parents = innermost, 0
+        while child.get("parent"):
+            inner, outer = child["range"], child["parent"]["range"]
+            self.assert_test(position(outer["start"]) <= position(inner["start"])
+                             and position(inner["end"]) <= position(outer["end"]),
+                             f"The parent range {outer} contains {inner}")
+            child, parents = child["parent"], parents + 1
+        self.assert_test(parents == 3, f"Line, block and document are around the word: {selections}")
+
         # An unclosed function is no scope, so the whole document is
         linked = ask("textDocument/linkedEditingRange", {"position": {"line": 3, "character": 5}}) or {}
         self.assert_test(linked.get("ranges") == [word(0, 3), word(3, 4)], f"Linked ranges: {linked}")
@@ -877,12 +889,18 @@ fn f( -- ) {
             found = ranges(nested, line, character)
             self.assert_test(found == expected, f"Position {what}: {found}")
 
-        # A block that is not closed ends at the start of the position's line
+        # A block that is not closed runs to the end of the document, and so does what is around it
         unclosed = "file:///quadlsp-tests/selrange_unclosed.qd"
-        self.session.open_document(unclosed, "fn f( -- ) {\n    1 if {\n        aa\n")
-        found = ranges(unclosed, 2, 9)
-        self.assert_test(found == [(2, 8, 2, 10), (2, 8, 2, 10), (1, 9, 2, 0), (0, 0, 2, 10)],
-                         f"Position in an unclosed block: {found}")
+        self.session.open_document(unclosed, "fn f( -- ) {\n    1 if {\n        aa\n    bb\n")
+        document = (0, 0, 3, 6)
+        for what, line, character, expected in (
+            ("in an unclosed block", 2, 9, [(2, 8, 2, 10), (2, 8, 2, 10), (1, 9, 3, 6), document]),
+            ("just after an unclosed brace", 1, 10, [(1, 10, 1, 10), (1, 4, 1, 10), (1, 9, 3, 6), document]),
+            ("on the first line of an unclosed function", 0, 12,
+             [(0, 12, 0, 12), (0, 0, 0, 12), (0, 11, 3, 6), document]),
+        ):
+            found = ranges(unclosed, line, character)
+            self.assert_test(found == expected, f"Position {what}: {found}")
 
     # ==========================================================================
     # Code Lens Tests
