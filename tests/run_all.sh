@@ -30,7 +30,8 @@ QUADRATE_ROOT_DEFAULT="$PROJECT_ROOT/$DIST_DATADIR/quadrate"
 QUADRATE_LIBDIR_DEFAULT="$PROJECT_ROOT/dist/lib"
 FAILED_TESTS_FILE="$PROJECT_ROOT/.failed_tests"
 TEMP_DIR="${QUADRATE_TEST_TMPDIR:-/tmp}/quadrate_tests_$$"
-PARALLEL_JOBS="${PARALLEL_JOBS:-$(nproc 2>/dev/null || echo 4)}"
+# macOS has no nproc
+PARALLEL_JOBS="${PARALLEL_JOBS:-$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)}"
 
 # Note: Don't export QUADRATE_ROOT/LIBDIR globally - only for qd tests
 # C++ unit tests expect these to not be set

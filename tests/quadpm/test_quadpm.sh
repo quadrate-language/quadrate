@@ -1721,6 +1721,40 @@ unset QUADRATE_PATH
 cd - > /dev/null
 
 echo ""
+echo "Test 54b: update of a package whose ref contains a slash"
+mkdir -p "$REG/slashlib/src" "$REG/slash_proj"
+echo "fn f() {}" > "$REG/slashlib/slashlib.qd"
+printf '{"name": "slashlib"}\n' > "$REG/slashlib/qd.json"
+echo "int usr_slashlib_one(void* ctx) { (void)ctx; return 0; }" > "$REG/slashlib/src/slashlib.c"
+make_repo "$REG/slashlib"
+git -C "$REG/slashlib" checkout -q -b feature/x
+export QUADRATE_PATH="$REG/slash_modules"
+cd "$REG/slash_proj"
+# The default branch is installed too: the lock entry must not be moved to it
+"$QUADPM" get "file://$REG/slashlib" > /dev/null 2>&1
+printf '{"name": "slashp", "dependencies": {"slashlib": "file://%s@feature/x"}}\n' "$REG/slashlib" > qd.json
+"$QUADPM" install > /dev/null 2>&1
+echo "int usr_slashlib_two(void* ctx) { (void)ctx; return 0; }" >> "$REG/slashlib/src/slashlib.c"
+commit_all "$REG/slashlib" two
+output=$("$QUADPM" update slashlib@feature/x 2>&1)
+status=$?
+slash_lib=$(find "$QUADRATE_PATH" -path "*/slashlib@feature/x/lib" -type d)
+if [ $status -eq 0 ] && grep -q usr_slashlib_two "$slash_lib/libqdslashlib_static.a" &&
+        [ ! -e "$slash_lib/libx_static.a" ]; then
+    pass "update rebuilds the library under the package's name"
+else
+    fail "update did not rebuild libqdslashlib_static.a" "$(ls "$slash_lib") / $output"
+fi
+if grep -q '"ref": "feature/x"' qd.lock &&
+        grep -q "\"resolved\": \"$(git -C "$REG/slashlib" rev-parse feature/x)\"" qd.lock; then
+    pass "qd.lock keeps the ref and records its new commit"
+else
+    fail "qd.lock has the wrong ref or commit" "$(cat qd.lock)"
+fi
+unset QUADRATE_PATH
+cd - > /dev/null
+
+echo ""
 echo "Test 55: a pinned commit is checked against an existing install"
 mkdir -p "$REG/pin"
 echo "fn f() {}" > "$REG/pin/pin.qd"

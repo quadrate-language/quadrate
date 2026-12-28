@@ -229,7 +229,7 @@ bool scriptsEnabled();
 void listModules();
 
 // Update a single module (semver re-resolution or git pull); newRef receives the ref now installed
-bool updateModule(const std::string& moduleDir, const Dependency* dep, std::string* newRef);
+bool updateModule(const InstalledPackage& package, const Dependency* dep, std::string* newRef);
 
 // Build a module in the current directory
 int buildModule();

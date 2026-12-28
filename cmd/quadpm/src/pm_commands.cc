@@ -772,18 +772,11 @@ void listModules() {
 // Update a single module by running git pull
 // Update a module using semver resolution when a version constraint is available.
 // Falls back to git pull for branch-based dependencies.
-bool updateModule(const std::string& moduleDir, const Dependency* dep, std::string* newRef) {
+bool updateModule(const InstalledPackage& package, const Dependency* dep, std::string* newRef) {
 	std::string modulesDir = getModulesDir();
-	std::string name = fs::path(moduleDir).filename().string();
-
-	// Parse module@version format
-	std::string moduleName = name;
-	std::string currentVersion;
-	size_t atPos = name.find('@');
-	if (atPos != std::string::npos) {
-		moduleName = name.substr(0, atPos);
-		currentVersion = name.substr(atPos + 1);
-	}
+	const std::string& moduleDir = package.path;
+	const std::string& moduleName = package.name;
+	const std::string& currentVersion = package.version;
 
 	if (newRef) {
 		*newRef = currentVersion;
@@ -1610,9 +1603,9 @@ int updateModules(const std::string& targetModuleName) {
 
 	bool found = false;
 	int failures = 0;
-	std::vector<std::string> moduleDirs;
+	std::vector<InstalledPackage> packages;
 
-	for (const auto& package : listInstalledPackages(modulesDir)) {
+	for (auto& package : listInstalledPackages(modulesDir)) {
 		// Only a git checkout can be updated
 		if (!fs::exists(package.path + "/.git")) {
 			continue;
@@ -1626,21 +1619,19 @@ int updateModules(const std::string& targetModuleName) {
 		}
 
 		found = true;
-		moduleDirs.push_back(fs::path(package.path).lexically_normal().string());
+		package.path = fs::path(package.path).lexically_normal().string();
+		packages.push_back(package);
 	}
 
 	std::map<std::string, std::string> updatedRefs;
-	for (const auto& moduleDir : moduleDirs) {
+	for (const auto& package : packages) {
 		// Find matching dependency constraint
-		std::string name = fs::path(moduleDir).filename().string();
-		size_t atPos = name.find('@');
-		std::string moduleName = (atPos != std::string::npos) ? name.substr(0, atPos) : name;
-		auto depIt = depsByName.find(moduleName);
+		auto depIt = depsByName.find(package.name);
 		const Dependency* dep = (depIt != depsByName.end()) ? &depIt->second : nullptr;
 
 		std::string newRef;
-		if (updateModule(moduleDir, dep, &newRef)) {
-			updatedRefs[moduleDir] = newRef;
+		if (updateModule(package, dep, &newRef)) {
+			updatedRefs[package.path] = newRef;
 		} else {
 			failures++;
 		}
