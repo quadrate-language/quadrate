@@ -33,6 +33,7 @@
 #include <quadrate/qc/ast_node_struct_field.h>
 #include <quadrate/qc/ast_node_type_alias.h>
 #include <quadrate/qc/ast_node_use.h>
+#include <quadrate/qc/reference.h>
 #include <sstream>
 
 static bool isIdentifierChar(char c) {
@@ -1032,12 +1033,18 @@ Qd::AstNodeLocal* QuadrateLSP::findLocalDeclaration(
 	return nullptr;
 }
 
+Qd::IAstNode* QuadrateLSP::parseFile(const std::string& path, SourceAst& ast, std::string& text) {
+	text = getDocumentText(lspPathToUri(path));
+	Qd::IAstNode* root = ast.generate(text.c_str(), false, nullptr);
+	return root && root->type() == Qd::IAstNode::Type::PROGRAM ? root : nullptr;
+}
+
 json_t* QuadrateLSP::findDefinitionInModule(
 		const std::string& modulePath, const std::string& symbolName, const std::string& symbolType) {
 	for (const auto& searchPath : lspModuleFiles(modulePath)) {
 		std::string moduleText;
 		SourceAst ast;
-		Qd::IAstNode* root = lspParseModuleFile(searchPath, ast, &moduleText);
+		Qd::IAstNode* root = parseFile(searchPath, ast, moduleText);
 		if (!root) {
 			continue;
 		}
@@ -1102,7 +1109,7 @@ json_t* QuadrateLSP::findMethodInModule(const std::string& modulePath, const std
 	for (const auto& file : lspModuleFiles(modulePath)) {
 		std::string moduleText;
 		SourceAst ast;
-		Qd::IAstNode* root = lspParseModuleFile(file, ast, &moduleText);
+		Qd::IAstNode* root = parseFile(file, ast, moduleText);
 		if (!root) {
 			continue;
 		}
@@ -1244,40 +1251,239 @@ std::string QuadrateLSP::findStructTypeOfVariable(Qd::IAstNode* root, const std:
 	return structType;
 }
 
-// The name just before a node in its block, or "": the variable that a `<<field` reads, as the
-// field node itself carries only the field name
-static std::string precedingIdentifierName(Qd::IAstNode* node) {
-	Qd::IAstNode* parent = node ? node->parent() : nullptr;
-	if (!parent) {
-		return "";
+// What a builtin does to the stack, read from its signature. std::nullopt where that depends on a
+// function value it runs.
+static std::optional<StackEffect> builtinStackEffect(const std::string& name) {
+	const Qd::ReferenceEntry* entry = Qd::findReference(name);
+	if (!entry || !entry->signature) {
+		return std::nullopt;
 	}
-	for (size_t i = 1; i < parent->childCount(); i++) {
-		if (parent->child(i) == node) {
-			Qd::IAstNode* prev = parent->child(i - 1);
-			if (prev && prev->type() == Qd::IAstNode::Type::IDENTIFIER) {
-				return static_cast<Qd::AstNodeIdentifier*>(prev)->name();
-			}
-			return "";
+	std::vector<std::string> inputs;
+	std::vector<std::string> outputs;
+	bool afterSeparator = false;
+	std::istringstream signature(entry->signature);
+	for (std::string token; signature >> token;) {
+		if (token == "--") {
+			afterSeparator = true;
+		} else if (token != "(" && token != ")") {
+			(afterSeparator ? outputs : inputs).push_back(token);
 		}
 	}
-	return "";
+	// `( ..a n q -- ..a )` leaves what is under its operands as it was
+	if (!inputs.empty() && inputs.front() == "..a" && outputs == std::vector<std::string>{"..a"}) {
+		inputs.erase(inputs.begin());
+		outputs.clear();
+	}
+	for (const auto* values : {&inputs, &outputs}) {
+		if (std::any_of(values->begin(), values->end(),
+					[](const std::string& value) { return value.compare(0, 2, "..") == 0; })) {
+			return std::nullopt;
+		}
+	}
+
+	StackEffect effect{inputs.size(), outputs.size(), {}};
+	for (size_t depth = 0; depth < outputs.size(); depth++) {
+		// An output named as an input is that input
+		const auto input = std::find(inputs.rbegin(), inputs.rend(), outputs[outputs.size() - 1 - depth]);
+		if (input != inputs.rend()) {
+			effect.copies[depth] = static_cast<size_t>(input - inputs.rbegin());
+		}
+	}
+	return effect;
 }
 
-// The struct variable of a store `v value >>field`, when the value is a single literal or name
-static std::string storedStructName(Qd::IAstNode* node) {
-	Qd::IAstNode* parent = node ? node->parent() : nullptr;
+// Adds what a use of `name`, a function, method or struct declared in the file, does to the stack
+static void addDeclaredEffects(Qd::IAstNode* root, const std::string& name, std::vector<StackEffect>& effects) {
+	for (Qd::IAstNode* child : root->children()) {
+		if (!child) {
+			continue;
+		}
+		if (child->type() == Qd::IAstNode::Type::FUNCTION_DECLARATION) {
+			const auto* func = static_cast<Qd::AstNodeFunctionDeclaration*>(child);
+			if (func->name() == name) {
+				effects.push_back({func->inputParameters().size() + (func->hasReceiver() ? 1 : 0),
+						func->outputParameters().size(), {}, func->throws()});
+			}
+		} else if (child->type() == Qd::IAstNode::Type::STRUCT_DECLARATION) {
+			// `1 2 P` constructs a P of two fields
+			const auto* structNode = static_cast<Qd::AstNodeStructDeclaration*>(child);
+			if (structNode->name() == name) {
+				effects.push_back({structNode->fields().size(), 1, {}});
+			}
+		} else if (child->type() == Qd::IAstNode::Type::IMPORT_STATEMENT) {
+			const auto* importNode = static_cast<Qd::AstNodeImport*>(child);
+			for (const auto& func : importNode->functions()) {
+				if (func->name == name || importNode->namespaceName() + "::" + func->name == name) {
+					effects.push_back({func->inputParameters.size(), func->outputParameters.size(), {}, func->throws});
+				}
+			}
+		}
+	}
+}
+
+std::optional<StackEffect> QuadrateLSP::nameStackEffect(
+		const std::string& uri, Qd::IAstNode* root, const std::string& name, bool handlesError) {
+	const std::string filePath = lspUriToPath(uri);
+	const std::string sourceDir = std::filesystem::path(filePath).parent_path().string();
+	std::vector<StackEffect> effects;
+	auto addFrom = [&](const std::vector<std::string>& files, const std::string& declared) {
+		for (const auto& file : files) {
+			std::string text;
+			SourceAst ast;
+			if (Qd::IAstNode* fileRoot = parseFile(file, ast, text)) {
+				addDeclaredEffects(fileRoot, declared, effects);
+			}
+		}
+	};
+
+	addDeclaredEffects(root, name, effects);
+	if (effects.empty()) {
+		addFrom(qdcli::getSiblingQdFiles(filePath, qdcli::SiblingPaths::AS_WRITTEN, getDocumentText(uri)), name);
+	}
+	const size_t colonPos = name.find("::");
+	if (effects.empty() && colonPos != std::string::npos) {
+		const std::string modulePath = resolveModulePath(name.substr(0, colonPos), sourceDir);
+		if (!modulePath.empty()) {
+			addFrom(lspModuleFiles(modulePath), name.substr(colonPos + 2));
+		} else if (std::any_of(root->children().begin(), root->children().end(), [&](Qd::IAstNode* child) {
+					   return child && child->type() == Qd::IAstNode::Type::USE_STATEMENT &&
+							  static_cast<Qd::AstNodeUse*>(child)->module() == name.substr(0, colonPos);
+				   })) {
+			return std::nullopt; // A function of a module that is not there may do anything
+		}
+	} else if (effects.empty()) {
+		// A method of an imported module's struct is called without the module's name
+		for (Qd::IAstNode* child : root->children()) {
+			if (child && child->type() == Qd::IAstNode::Type::USE_STATEMENT) {
+				const std::string modulePath =
+						resolveModulePath(static_cast<Qd::AstNodeUse*>(child)->module(), sourceDir);
+				if (!modulePath.empty()) {
+					addFrom(lspModuleFiles(modulePath), name);
+				}
+			}
+		}
+	}
+
+	if (effects.empty()) {
+		return StackEffect{0, 1, {}}; // A constant, a global or an enum's value
+	}
+	// Structs may have methods of one name, and which one is called depends on the types
+	StackEffect effect = effects.front();
+	if (std::any_of(effects.begin(), effects.end(), [&](const StackEffect& other) {
+			return other.inputs != effect.inputs || other.outputs != effect.outputs || other.throws != effect.throws;
+		})) {
+		return std::nullopt;
+	}
+	// Without a `!` or `?`, a fallible call leaves its status on top
+	if (effect.throws && !handlesError) {
+		effect.outputs++;
+	}
+	return effect;
+}
+
+std::optional<StackEffect> QuadrateLSP::nodeStackEffect(
+		const std::string& uri, Qd::IAstNode* root, Qd::IAstNode* node) {
+	auto isLocal = [&](const std::string& name) {
+		const std::vector<std::vector<Qd::IAstNode*>> groups = nameGroups(root, name);
+		return std::any_of(groups.begin() + 1, groups.end(),
+				[&](const auto& group) { return std::find(group.begin(), group.end(), node) != group.end(); });
+	};
+
+	switch (node->type()) {
+	case Qd::IAstNode::Type::COMMENT:
+		return StackEffect{0, 0, {}};
+	case Qd::IAstNode::Type::LITERAL:
+	case Qd::IAstNode::Type::ARRAY_LITERAL:
+	case Qd::IAstNode::Type::STRUCT_CONSTRUCTION:
+	case Qd::IAstNode::Type::ANONYMOUS_FUNCTION:
+	case Qd::IAstNode::Type::FUNCTION_POINTER_REFERENCE:
+	case Qd::IAstNode::Type::STRING_INTERPOLATION:
+		return StackEffect{0, 1, {}};
+	case Qd::IAstNode::Type::LOCAL:
+		return StackEffect{static_cast<Qd::AstNodeLocal*>(node)->names().size(), 0, {}};
+	case Qd::IAstNode::Type::FIELD_ACCESS:
+		return StackEffect{1, 1, {}};
+	case Qd::IAstNode::Type::FIELD_SET:
+		return StackEffect{2, 1, {{0, 1}}}; // Leaves the struct, which was under the value
+	case Qd::IAstNode::Type::INSTRUCTION: {
+		// The parser makes an instruction of a builtin's name, also where a variable has it
+		const std::string& name = static_cast<Qd::AstNodeInstruction*>(node)->name();
+		return isLocal(name) ? StackEffect{0, 1, {}} : builtinStackEffect(name);
+	}
+	case Qd::IAstNode::Type::IDENTIFIER: {
+		const auto* identifier = static_cast<Qd::AstNodeIdentifier*>(node);
+		if (isLocal(identifier->name())) {
+			return StackEffect{0, 1, {}};
+		}
+		return nameStackEffect(
+				uri, root, identifier->name(), identifier->abortOnError() || identifier->propagateOnError());
+	}
+	case Qd::IAstNode::Type::SCOPED_IDENTIFIER: {
+		const auto* scoped = static_cast<Qd::AstNodeScopedIdentifier*>(node);
+		// What the parser makes of a `$"..."`, which must not depend on finding the module
+		if (scoped->scope() == "sb") {
+			if (scoped->name() == "new") {
+				return StackEffect{0, 1, {}};
+			}
+			if (scoped->name() == "append" || scoped->name() == "append_any") {
+				return StackEffect{2, 1, {}};
+			}
+			if (scoped->name() == "finish") {
+				return StackEffect{1, 1, {}};
+			}
+		}
+		return nameStackEffect(uri, root, scoped->scope() + "::" + scoped->name(),
+				scoped->abortOnError() || scoped->propagateOnError());
+	}
+	default:
+		return std::nullopt;
+	}
+}
+
+// The type of the struct that a `<<field` or `>>field` works on, or "". Follows the operand's place on
+// the stack back through the nodes before it, to the one that put it there.
+std::string QuadrateLSP::fieldOperandType(const std::string& uri, Qd::IAstNode* root, Qd::IAstNode* fieldNode) {
+	Qd::IAstNode* parent = fieldNode->parent();
 	if (!parent) {
 		return "";
 	}
-	for (size_t i = 2; i < parent->childCount(); i++) {
-		if (parent->child(i) == node) {
-			Qd::IAstNode* value = parent->child(i - 1);
-			if (value &&
-					(value->type() == Qd::IAstNode::Type::LITERAL || value->type() == Qd::IAstNode::Type::IDENTIFIER)) {
-				return precedingIdentifierName(value);
-			}
+	size_t index = 0;
+	while (index < parent->childCount() && parent->child(index) != fieldNode) {
+		index++;
+	}
+	if (index == parent->childCount()) {
+		return "";
+	}
+
+	// How many values are above the operand; for a store, the value stored is
+	size_t depth = fieldNode->type() == Qd::IAstNode::Type::FIELD_SET ? 1 : 0;
+	while (index > 0) {
+		Qd::IAstNode* node = parent->child(--index);
+		const std::optional<StackEffect> effect = node ? nodeStackEffect(uri, root, node) : std::nullopt;
+		if (!effect) {
 			return "";
 		}
+		if (depth >= effect->outputs) {
+			depth = depth - effect->outputs + effect->inputs;
+			continue;
+		}
+		const auto copied = effect->copies.find(depth);
+		if (copied != effect->copies.end()) {
+			depth = copied->second;
+			continue;
+		}
+
+		const size_t line = fieldNode->line() > 0 ? fieldNode->line() - 1 : 0;
+		if (node->type() == Qd::IAstNode::Type::IDENTIFIER) {
+			return findStructTypeOfVariable(root, static_cast<Qd::AstNodeIdentifier*>(node)->name(), line);
+		}
+		if (node->type() == Qd::IAstNode::Type::INSTRUCTION) {
+			return findStructTypeOfVariable(root, static_cast<Qd::AstNodeInstruction*>(node)->name(), line);
+		}
+		if (node->type() == Qd::IAstNode::Type::STRUCT_CONSTRUCTION) {
+			return static_cast<Qd::AstNodeStructConstruction*>(node)->structName();
+		}
+		return "";
 	}
 	return "";
 }
@@ -1302,146 +1508,78 @@ static Qd::IAstNode* findStructField(Qd::IAstNode* root, const std::string& stru
 	return nullptr;
 }
 
-json_t* QuadrateLSP::handleFieldAccessDefinition(
-		Qd::IAstNode* root, const std::string& uri, size_t line, bool cursorOnVariable) {
-	// Find the field access or field set node at the target line
-	// Both <<field (FIELD_ACCESS) and >>field (FIELD_SET) should navigate to field definition
-	std::string foundVarName;
-	std::string foundFieldName;
-	Qd::IAstNode* foundNode = nullptr;
-
-	std::function<void(Qd::IAstNode*)> searchFieldNode = [&](Qd::IAstNode* node) {
-		if (!node || foundNode) {
-			return;
+// On the field name of an access (`v <<x`) or store (`v 1 >>x`): the field in its struct. The variable
+// is found as any other is.
+json_t* QuadrateLSP::findFieldDefinitionAt(const std::string& uri, const std::string& text, Qd::IAstNode* root,
+		const std::string& word, size_t line, size_t character) {
+	Qd::IAstNode* fieldNode = nullptr;
+	const std::vector<Qd::IAstNode*> uses = nameGroups(root, word)[0];
+	for (Qd::IAstNode* node : uses) {
+		if (node->type() != Qd::IAstNode::Type::FIELD_ACCESS && node->type() != Qd::IAstNode::Type::FIELD_SET) {
+			continue;
 		}
-
-		if (node->type() == Qd::IAstNode::Type::FIELD_ACCESS) {
-			Qd::AstNodeFieldAccess* faNode = static_cast<Qd::AstNodeFieldAccess*>(node);
-			size_t nodeLine = (faNode->line() > 0) ? faNode->line() - 1 : 0;
-			if (nodeLine == line) {
-				foundVarName = precedingIdentifierName(node);
-				foundFieldName = faNode->fieldName();
-				foundNode = node;
-				return;
-			}
-		} else if (node->type() == Qd::IAstNode::Type::FIELD_SET) {
-			Qd::AstNodeFieldSet* fsNode = static_cast<Qd::AstNodeFieldSet*>(node);
-			size_t nodeLine = (fsNode->line() > 0) ? fsNode->line() - 1 : 0;
-			if (nodeLine == line) {
-				// The name just before `>>` is the value stored, not the struct
-				foundVarName = cursorOnVariable ? precedingIdentifierName(node) : storedStructName(node);
-				foundFieldName = fsNode->fieldName();
-				foundNode = node;
-				return;
-			}
+		const std::vector<NameOccurrence> occurrences = nameOccurrences(text, {node}, word, false);
+		if (std::any_of(occurrences.begin(), occurrences.end(), [&](const NameOccurrence& occurrence) {
+				return occurrenceContains(occurrence, line, character);
+			})) {
+			fieldNode = node;
+			break;
 		}
-
-		// Recursively search children
-		for (size_t i = 0; i < node->childCount(); i++) {
-			searchFieldNode(node->child(i));
-			if (foundNode) {
-				return;
-			}
-		}
-	};
-
-	searchFieldNode(root);
-
-	if (!foundNode) {
+	}
+	if (!fieldNode) {
 		return json_null();
 	}
 
-	if (cursorOnVariable) {
-		// User clicked on the variable name - find the local variable declaration
-		Qd::AstNodeLocal* localNode = findLocalDeclaration(foundNode, foundVarName, line);
-
-		if (localNode) {
-			// Found the local variable declaration
-			json_t* location = makeNameLocation(uri, getDocumentText(uri), localNode, foundVarName);
-			return location;
-		}
-	} else {
-		// User clicked on the field name - find the struct field definition
-		// Find the struct type of this variable
-		std::string structType = findStructTypeOfVariable(root, foundVarName, line);
-		if (structType.empty()) {
-			return json_null();
-		}
-
-		// Now find the struct declaration
-		// First check if it's a scoped struct (module::StructName)
-		size_t colonPos = structType.find("::");
-		if (colonPos != std::string::npos) {
-			// This is a module struct
-			std::string moduleName = structType.substr(0, colonPos);
-			std::string structName = structType.substr(colonPos + 2);
-
-			// Get source directory from the current document URI
-			std::string sourceDir;
-			std::string filePath = lspUriToPath(uri);
-			if (!filePath.empty()) {
-				size_t lastSlash = filePath.find_last_of('/');
-				if (lastSlash != std::string::npos) {
-					sourceDir = filePath.substr(0, lastSlash);
-				}
-			}
-
-			// Resolve module path
-			std::string modulePath = resolveModulePath(moduleName, sourceDir);
-			if (!modulePath.empty()) {
-				for (const auto& file : lspModuleFiles(modulePath)) {
-					std::string moduleContent;
-					SourceAst moduleAst;
-					Qd::IAstNode* moduleRoot = lspParseModuleFile(file, moduleAst, &moduleContent);
-					if (!moduleRoot) {
-						continue;
-					}
-					if (Qd::IAstNode* field = findStructField(moduleRoot, structName, foundFieldName)) {
-						return makeNameLocation(lspPathToUri(file), moduleContent, field, foundFieldName);
-					}
-				}
-			}
-		} else {
-			// This is a local struct - search in current file first, then same directory
-			// (directory-based namespace)
-
-			if (Qd::IAstNode* field = findStructField(root, structType, foundFieldName)) {
-				return makeNameLocation(uri, getDocumentText(uri), field, foundFieldName);
-			}
-
-			// If not found, search other .qd files in the same directory
-			// (directory-based namespace)
-			std::string sourceDir;
-			std::string filePath = lspUriToPath(uri);
-			if (!filePath.empty()) {
-				size_t lastSlash = filePath.find_last_of('/');
-				if (lastSlash != std::string::npos) {
-					sourceDir = filePath.substr(0, lastSlash);
-				}
-			}
-
-			if (!sourceDir.empty()) {
-				try {
-					for (const auto& entry : std::filesystem::directory_iterator(sourceDir)) {
-						if (entry.path().extension() == ".qd" &&
-								entry.path().string() != lspUriToPath(uri)) { // Skip current file
-							SourceAst fileAst;
-							Qd::IAstNode* fileRoot = lspParseModuleFile(entry.path().string(), fileAst);
-							if (fileRoot) {
-								std::string fileUri = lspPathToUri(entry.path().string());
-								if (Qd::IAstNode* field = findStructField(fileRoot, structType, foundFieldName)) {
-									return makeNameLocation(fileUri, getDocumentText(fileUri), field, foundFieldName);
-								}
-							}
-						}
-					}
-				} catch (...) {
-					// Ignore filesystem errors
-				}
-			}
-		}
+	const std::string structType = fieldOperandType(uri, root, fieldNode);
+	if (structType.empty()) {
+		return json_null();
 	}
 
+	auto findInFile = [&](const std::string& path, const std::string& structName) {
+		std::string fileText;
+		SourceAst ast;
+		Qd::IAstNode* fileRoot = parseFile(path, ast, fileText);
+		Qd::IAstNode* field = fileRoot ? findStructField(fileRoot, structName, word) : nullptr;
+		return field ? makeNameLocation(lspPathToUri(path), fileText, field, word) : json_null();
+	};
+	const std::string filePath = lspUriToPath(uri);
+	const std::string sourceDir = std::filesystem::path(filePath).parent_path().string();
+
+	const size_t colonPos = structType.find("::");
+	if (colonPos != std::string::npos) {
+		const std::string modulePath = resolveModulePath(structType.substr(0, colonPos), sourceDir);
+		if (modulePath.empty()) {
+			return json_null();
+		}
+		for (const auto& file : lspModuleFiles(modulePath)) {
+			json_t* location = findInFile(file, structType.substr(colonPos + 2));
+			if (!json_is_null(location)) {
+				return location;
+			}
+		}
+		return json_null();
+	}
+
+	if (Qd::IAstNode* field = findStructField(root, structType, word)) {
+		return makeNameLocation(uri, text, field, word);
+	}
+
+	// The other files in the directory share its namespace
+	if (!sourceDir.empty()) {
+		try {
+			for (const auto& entry : std::filesystem::directory_iterator(sourceDir)) {
+				if (entry.path().extension() != ".qd" || entry.path().string() == filePath) {
+					continue;
+				}
+				json_t* location = findInFile(entry.path().string(), structType);
+				if (!json_is_null(location)) {
+					return location;
+				}
+			}
+		} catch (const std::filesystem::filesystem_error&) {
+			// An unreadable directory has nothing to offer
+		}
+	}
 	return json_null();
 }
 
@@ -1465,26 +1603,6 @@ json_t* QuadrateLSP::findUseDefinition(const std::string& uri, const std::string
 	json_object_set_new(location, "uri", json_string(lspPathToUri(modulePath).c_str()));
 	json_object_set_new(location, "range", lspMakeRange(0, 0, 0, 0));
 	return location;
-}
-
-// In a field access (`v <<x`) or store (`v >>x`): the variable, or the field in its struct
-json_t* QuadrateLSP::findFieldDefinitionAt(const std::string& uri, const std::string& text, Qd::IAstNode* root,
-		const std::string& word, size_t line, size_t character) {
-	const std::string targetLine = lineAt(text, line);
-	for (size_t i = 0; i + 2 < targetLine.length(); i++) {
-		const bool isOperator = (targetLine[i] == '<' && targetLine[i + 1] == '<') ||
-								(targetLine[i] == '>' && targetLine[i + 1] == '>');
-		const unsigned char next = static_cast<unsigned char>(targetLine[i + 2]);
-		if (!isOperator || (!std::isalpha(next) && next != '_')) {
-			continue;
-		}
-		// The variable is before the operator, the field after it
-		const bool cursorOnVariable = i >= character;
-		if (cursorOnVariable ? i - character <= word.length() : character - i <= word.length() + 2) {
-			return handleFieldAccessDefinition(root, uri, line, cursorOnVariable);
-		}
-	}
-	return json_null();
 }
 
 // A function, struct, enum or imported function declared in the document

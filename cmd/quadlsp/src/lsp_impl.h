@@ -140,6 +140,15 @@ struct NameOccurrence {
 	bool declaration = false;
 };
 
+// What a node does to the stack: how many values it takes and leaves
+struct StackEffect {
+	size_t inputs = 0;
+	size_t outputs = 0;
+	// For an output that is one of the inputs, its depth from the top after and before
+	std::map<size_t, size_t> copies;
+	bool throws = false;
+};
+
 // LSP Server using jansson for JSON handling
 class QuadrateLSP {
 public:
@@ -387,7 +396,14 @@ private:
 			const std::string& modulePath, const std::string& symbolName, const std::string& symbolType);
 	json_t* findMethodInModule(const std::string& modulePath, const std::string& methodName);
 	std::string findStructTypeOfVariable(Qd::IAstNode* root, const std::string& varName, size_t requestLine);
-	json_t* handleFieldAccessDefinition(Qd::IAstNode* root, const std::string& uri, size_t line, bool cursorOnVariable);
+	std::string fieldOperandType(const std::string& uri, Qd::IAstNode* root, Qd::IAstNode* fieldNode);
+	// What a node, or a use of a name that is no local's, does to the stack. std::nullopt if unknown.
+	std::optional<StackEffect> nodeStackEffect(const std::string& uri, Qd::IAstNode* root, Qd::IAstNode* node);
+	std::optional<StackEffect> nameStackEffect(
+			const std::string& uri, Qd::IAstNode* root, const std::string& name, bool handlesError);
+	// Parse a file for a position in it: the text the editor has open for it, or else the file on disk.
+	// `text` is what was parsed. Errors are no reason to give up, as an open file may be half written.
+	Qd::IAstNode* parseFile(const std::string& path, SourceAst& ast, std::string& text);
 
 	// Utility functions
 	std::string getBuiltInDocumentation(const std::string& word);

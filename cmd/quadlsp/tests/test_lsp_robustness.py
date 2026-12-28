@@ -511,6 +511,30 @@ class Runner:
                 self.check("definition on a field %s finds the struct in a sibling file" % what,
                            (response or {}).get("result") == expected, "got %r" % (response,))
 
+        # The location is in the text the editor has open for the other file, not in the file on disk
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, text in (("types.qd", "struct P {\n  foo:i64\n}\nfn helper( -- ) { }\n"),
+                               ("lib/lib.qd", "pub struct Q {\n  bar:i64\n}\npub fn assist( -- ) { }\n")):
+                (Path(tmp) / name).parent.mkdir(exist_ok=True)
+                (Path(tmp) / name).write_text(text)
+                main_uri = "file://" + os.path.join(tmp, "main.qd")
+                other_uri = "file://" + os.path.join(tmp, name)
+                main_text = ("use lib\ndef f(p:P q:lib::Q -- ) {\n  p <<foo drop\n  q <<bar drop\n"
+                             "  helper\n  lib::assist\n}\nfn main() { }\n")
+                for word, line, start in ((("foo", 3, 2), ("helper", 5, 3)) if name == "types.qd" else
+                                          (("bar", 3, 2), ("assist", 5, 7))):
+                    at = main_text[:main_text.index(word)]
+                    for what, opened in (("moved", "\n\n" + text), ("half-written", "\n\n" + text + "fn g( -- ) {")):
+                        response = self.answer([did_open(uri=main_uri, text=main_text),
+                                                did_open(uri=other_uri, text=opened),
+                                                self.request(2, "textDocument/definition", self.at(
+                                                    main_uri, at.count("\n"), len(at) - at.rfind("\n") - 1))], 2)
+                        expected = {"uri": other_uri, "range": {
+                            "start": {"line": line, "character": start},
+                            "end": {"line": line, "character": start + len(word)}}}
+                        self.check("definition of %s is where the open, %s %s has it" % (word, what, name),
+                                   (response or {}).get("result") == expected, "got %r" % (response,))
+
         # A workspace opened through a symlink: siblings keep the opened path, and the text the
         # editor has open for one is used rather than the file on disk
         with tempfile.TemporaryDirectory() as tmp:
@@ -901,7 +925,22 @@ class Runner:
                 "fn main() { 1 -> foo 0 3 1 for @foo { ^foo drop } }\n",
                 "test \"t\" { 1 def(@foo:i64 -- ) { ^foo drop } call }\n",
                 "struct P { x:i64 }\ndef f(p:P -- ) { p def(@foo:P -- ) { ^foo <<x drop } call }\n",
-                "struct P { @foo:i64 }\ndef f(foo:P -- ) { foo <<^foo drop }\n"):
+                "struct P { @foo:i64 }\ndef f(foo:P -- ) { foo <<^foo drop }\n",
+                "struct P { foo:i64 }\nstruct Q { @foo:i64 }\ndef f(p:P q:Q -- ) { p <<foo q <<^foo drop drop }\n",
+                "struct P { x:i64 @foo:i64 }\nstruct Q { foo:i64 }\ndef f(p:P q:Q -- ) { p <<^foo q <<foo drop drop }\n",
+                "struct P { x:i64 @foo:i64 }\nstruct Q { foo:i64 }\ndef f(p:P q:Q -- ) { q <<foo drop p 1 >>^foo drop }\n",
+                "struct P { x:i64 @foo:i64 }\nstruct Q { foo:i64 }\ndef f(p:P q:Q -- ) { q p 1 2 + >>^foo drop drop }\n",
+                "struct P { x:i64 @foo:i64 }\nstruct Q { foo:i64 }\ndef f(p:P q:Q -- ) { p 1 >>x q <<foo >>^foo drop }\n",
+                "struct P { x:i64 @foo:i64 }\nstruct Q { foo:i64 }\ndef f(p:P q:Q -- ) { q p dup <<x 1 + >>^foo drop drop }\n",
+                "struct P { x:i64 @foo:i64 }\nstruct Q { foo:i64 }\ndef f(p:P q:Q -- ) { p q swap 1 >>^foo drop drop }\n",
+                "struct P { x:i64 @foo:i64 }\nstruct Q { foo:i64 }\nfn add(a:i64 b:i64 -- c:i64) { + }\ndef f(p:P q:Q -- ) { p q <<foo 2 add >>^foo drop }\n",
+                "struct P { x:i64 @foo:i64 }\nstruct Q { foo:i64 }\nfn g( -- c:i64)! { 1 }\ndef f(p:P q:Q -- ) { q p g! >>^foo drop drop }\n",
+                "struct P { x:i64 @foo:i64 }\nstruct Q { foo:i64 }\ndef (q:Q) get( -- c:i64) { 1 }\ndef f(p:P q:Q -- ) { p q get >>^foo drop }\n",
+                "struct P { x:i64 @foo:i64 }\nstruct Q { foo:i64 }\ndef f(p:P len:i64 -- ) { p len >>^foo drop }\n",
+                "struct P { x:i64 @foo:i64 }\nstruct Q { foo:i64 }\ndef f(p:P s:str -- ) { p $\"a {s} b\" len >>^foo drop }\n",
+                "struct P { x:i64 @foo:i64 }\nstruct Q { foo:i64 }\ndef f(p:P -- ) { p 1 >>x 2 >>^foo drop }\n",
+                "struct P { x:i64 @foo:i64 }\nstruct Q { foo:i64 }\ndef f(p:P -- ) {\n  p\n    1 >>x // one\n    2 3 * >>^foo\n  drop\n}\n",
+                "struct P { x:i64 @foo:i64 }\nstruct Q { foo:i64 }\nfn main() { P { x = 1 foo = 2 } 3 >>^foo drop }\n"):
             def position(mark, other):
                 before = marked.replace(other, "").split(mark)[0]
                 return before.count("\n"), len(before) - before.rfind("\n") - 1
