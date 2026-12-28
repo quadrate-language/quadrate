@@ -554,6 +554,53 @@ fn none( -- ) {
             self.assert_test(outgoing == [("target", [expected])], f"Outgoing calls of {name}: {outgoing}")
         self.assert_test(calls("outgoingCalls", "none", 17) == [], "No outgoing calls from an empty function")
 
+    def test_function_end_ignores_comments_and_strings(self):
+        """A brace in a comment or string neither closes a function's body nor keeps it open"""
+        print("\n  [Function End Ignores Comments And Strings]")
+
+        bodies = {
+            "line comment, closing": ["// closes the block }"],
+            "line comment, opening": ["// opens a block {"],
+            "block comment": ["/* } /* } */", "} */"],
+            "string, closing": ['"}" print'],
+            "string, opening": ['"{" print'],
+            "escaped quote": ['"\\"}" print'],
+            "escaped backslash": ['"{\\\\" print'],
+            "comment marker in a string": ['"// {" print'],
+        }
+        for number, (what, body) in enumerate(bodies.items()):
+            uri = f"file:///quadlsp-tests/function_end_{number}.qd"
+            lines = ["fn helper( -- ) { }", "fn other( -- ) { }", "fn f( -- ) {", "    1 -> x", *body,
+                     "    helper x drop", "}", "fn g( -- ) { other 2 -> x x drop }", ""]
+            call = 4 + len(body)
+            self.session.open_document(uri, "\n".join(lines))
+
+            def ask(method, params):
+                resp = self.session.send_request(method, {"textDocument": {"uri": uri}, **params})
+                return (resp or {}).get("result") or []
+
+            outgoing = [c["to"]["name"] for c in
+                        ask("callHierarchy/outgoingCalls", {"item": {"data": f"{uri}|f|2"}})]
+            self.assert_test(outgoing == ["helper"], f"{what}: outgoing calls {outgoing}")
+            incoming = [c["from"]["name"] for c in
+                        ask("callHierarchy/incomingCalls", {"item": {"data": f"{uri}|helper|0"}})
+                        if c["from"]["uri"] == uri]  # The other documents are still open
+            self.assert_test(incoming == ["f"], f"{what}: incoming calls {incoming}")
+
+            # Word, line, block, function
+            selection = (ask("textDocument/selectionRange", {"positions": [{"line": call, "character": 6}]})
+                         or [None])[0]
+            ends = []
+            while selection:
+                ends.append((selection["range"]["start"]["line"], selection["range"]["end"]["line"]))
+                selection = selection.get("parent")
+            self.assert_test(ends == [(call, call), (call, call), (2, call + 1), (2, call + 1)],
+                             f"{what}: selection ranges {ends}")
+
+            linked = ask("textDocument/linkedEditingRange", {"position": {"line": call, "character": 11}})
+            found = [r["start"]["line"] for r in linked["ranges"]] if linked else []
+            self.assert_test(found == [3, call], f"{what}: linked ranges {found}")
+
     def test_calls_in_body(self):
         """Calls are those in the body, also when functions share a line, and each caller is one item"""
         print("\n  [Calls In Body]")
@@ -1222,6 +1269,7 @@ fn main() {
             self.test_call_hierarchy()
             self.test_call_hierarchy_ranges()
             self.test_call_hierarchy_function_end()
+            self.test_function_end_ignores_comments_and_strings()
             self.test_calls_in_body()
             self.test_unopened_document()
             self.test_selection_range()

@@ -63,9 +63,9 @@ static void positionOfOffset(const std::string& text, size_t offset, size_t& lin
 	column = offset - lineStart;
 }
 
-// `text` with its comments blanked out, every other byte where it was. The searches below step from a
-// declaration's type back to its name, and a comment may stand anywhere between the two.
-static std::string withoutComments(const std::string& text) {
+// The searches below step from a declaration's type back to its name, and a comment may stand anywhere
+// between the two.
+std::string withoutComments(const std::string& text, bool blankStrings) {
 	std::string blanked = text;
 	size_t depth = 0; // of nested block comments
 	bool inString = false;
@@ -76,11 +76,15 @@ static std::string withoutComments(const std::string& text) {
 		} else if (inLineComment) {
 			blanked[i] = ' ';
 		} else if (inString) {
-			if (text[i] == '\\') {
-				i++;
-			} else if (text[i] == '"') {
+			if (text[i] == '"') {
 				inString = false;
+				continue;
 			}
+			const size_t last = text[i] == '\\' ? std::min(i + 1, text.size() - 1) : i;
+			for (; blankStrings && i <= last; i++) {
+				blanked[i] = text[i] == '\n' ? '\n' : ' ';
+			}
+			i = last;
 		} else if (text.compare(i, 2, "/*") == 0 || (depth > 0 && text.compare(i, 2, "*/") == 0)) {
 			depth = text[i] == '/' ? depth + 1 : depth - 1;
 			blanked[i] = blanked[i + 1] = ' ';

@@ -2199,7 +2199,13 @@ struct BodySpan {
 	size_t endColumn;
 };
 
+// The lines of `text` as functionBody takes them: a brace in a comment or string is not one of the code's
+static std::vector<std::string> splitCodeLines(const std::string& text) {
+	return splitLines(withoutComments(text, true));
+}
+
 // The body of the function declared at `line` and `column`, whose `{` may be on a later line.
+// `lines` are from splitCodeLines.
 // endLine is lines.size() if the function is not closed, and so is startLine if it is not opened.
 static BodySpan functionBody(const std::vector<std::string>& lines, size_t line, size_t column) {
 	BodySpan body = {lines.size(), 0, lines.size(), 0};
@@ -2227,7 +2233,7 @@ static BodySpan functionBody(const std::vector<std::string>& lines, size_t line,
 }
 
 // The line with the closing brace of the function declared on `startLine`. lines.size() if the
-// function is not closed.
+// function is not closed. `lines` are from splitCodeLines.
 static size_t functionEndLine(const std::vector<std::string>& lines, size_t startLine) {
 	return functionBody(lines, startLine, 0).endLine;
 }
@@ -2266,6 +2272,7 @@ void QuadrateLSP::handleIncomingCalls(const std::string& id, const std::string& 
 		for (const auto& [docUri, docText] : documents_) {
 			std::vector<FunctionInfo> functions = extractFunctions(docText);
 			const std::vector<std::string> lines = splitLines(docText);
+			const std::vector<std::string> codeLines = splitCodeLines(docText);
 
 			for (const auto& func : functions) {
 				// Skip the function itself, and imported functions, which have no body here
@@ -2275,7 +2282,7 @@ void QuadrateLSP::handleIncomingCalls(const std::string& id, const std::string& 
 
 				// Every place in the body where targetFunc is named
 				json_t* fromRanges = json_array();
-				const BodySpan body = functionBody(lines, func.line, func.nameColumn);
+				const BodySpan body = functionBody(codeLines, func.line, func.nameColumn);
 				for (const auto& [callLine, callCol] : namesInBody(lines, body, targetFunc)) {
 					json_array_append_new(
 							fromRanges, lspMakeRange(callLine, callCol, callLine, callCol + targetFunc.size()));
@@ -2333,6 +2340,7 @@ void QuadrateLSP::handleOutgoingCalls(const std::string& id, const std::string& 
 			std::map<std::string, std::vector<std::pair<size_t, size_t>>> callSites; // funcName -> [(line, col)]
 
 			const std::vector<std::string> lines = splitLines(docText);
+			const std::vector<std::string> codeLines = splitCodeLines(docText);
 
 			// The function the item is for. The line tells apart functions of one name; after an edit it
 			// may be out of date, and then the name alone decides.
@@ -2345,7 +2353,7 @@ void QuadrateLSP::handleOutgoingCalls(const std::string& id, const std::string& 
 
 			// An imported function has no body here
 			if (source && sourceFuncName.find("::") == std::string::npos) {
-				const BodySpan body = functionBody(lines, source->line, source->nameColumn);
+				const BodySpan body = functionBody(codeLines, source->line, source->nameColumn);
 				for (const auto& funcName : knownFuncs) {
 					if (funcName == sourceFuncName) {
 						continue; // Skip self
@@ -2397,12 +2405,13 @@ void QuadrateLSP::handleSelectionRange(
 
 	if (!documentText.empty()) {
 		const std::vector<std::string> lines = splitLines(documentText);
+		const std::vector<std::string> codeLines = splitCodeLines(documentText);
 
 		// Find function boundaries (line -> {startLine, endLine})
 		std::vector<std::pair<size_t, size_t>> functionBounds;
 		std::vector<FunctionInfo> functions = extractFunctions(documentText);
 		for (const auto& func : functions) {
-			const size_t endLine = functionEndLine(lines, func.line);
+			const size_t endLine = functionEndLine(codeLines, func.line);
 			functionBounds.push_back({func.line, endLine < lines.size() ? endLine : func.line});
 		}
 
@@ -2455,7 +2464,7 @@ void QuadrateLSP::handleSelectionRange(
 			// Search backwards for opening brace
 			int depth = 0;
 			for (size_t i = posLine + 1; i > 0; i--) {
-				const std::string& searchLine = lines[i - 1];
+				const std::string& searchLine = codeLines[i - 1];
 				size_t startIdx = (i - 1 == posLine) ? posChar : searchLine.size();
 				for (size_t j = startIdx; j > 0; j--) {
 					char ch = searchLine[j - 1];
@@ -2480,7 +2489,7 @@ void QuadrateLSP::handleSelectionRange(
 			if (foundBlock) {
 				depth = 1;
 				for (size_t i = blockStartLine; i < lines.size(); i++) {
-					const std::string& searchLine = lines[i];
+					const std::string& searchLine = codeLines[i];
 					size_t startIdx = (i == blockStartLine) ? blockStartChar + 1 : 0;
 					for (size_t j = startIdx; j < searchLine.size(); j++) {
 						char ch = searchLine[j];
@@ -2884,10 +2893,11 @@ void QuadrateLSP::handleLinkedEditingRange(
 			size_t funcEndLine = documentText.size();
 
 			const std::vector<std::string> lines = splitLines(documentText);
+			const std::vector<std::string> codeLines = splitCodeLines(documentText);
 
 			// Find enclosing function
 			for (const auto& func : functions) {
-				const size_t endLine = functionEndLine(lines, func.line);
+				const size_t endLine = functionEndLine(codeLines, func.line);
 				if (line >= func.line && line <= endLine && endLine < lines.size()) {
 					funcStartLine = func.line;
 					funcEndLine = endLine;
