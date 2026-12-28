@@ -73,6 +73,7 @@ def hash_key(key:str cap:i64 -- idx:i64) {
 
 // Internal: Find slot for key (for insertion or lookup)
 // Returns: slot index, and whether key was found (1) or empty slot (0)
+// Shared with Set (set.qd), which keeps its keys and states the same way.
 def find_slot(keys:ptr states:ptr cap:i64 key:str -- slot:i64 found:i64) {
 	key cap hash_key -> Start
 	Start -> Idx

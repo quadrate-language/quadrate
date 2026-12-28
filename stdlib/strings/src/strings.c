@@ -247,6 +247,68 @@ static int push_trimmed(qd_context* ctx, qd_string_t* s, int trim_left, int trim
 	return (int){0};
 }
 
+// The pad family: pops ( str:s len:i ch:s ) and pushes `str` padded to `len` characters.
+// `left_share` is how many halves of the padding go on the left: 0 none, 1 half (an odd one
+// goes on the right), 2 all.
+static int push_padded(qd_context* ctx, const char* op, int left_share) {
+	qd_string_t* s;
+	int64_t target_len;
+	qd_string_t* ch_s;
+	qd_args(ctx, op, "sis", &s, &target_len, &ch_s);
+
+	const char* str = qd_string_data(s);
+	const char* pad_ch = qd_string_data(ch_s);
+	const size_t str_len = strlen(str);
+
+	// Width is measured in characters, and the pad is one whole character. Both used to be
+	// bytes: an accented string was padded too little, and a non-ASCII pad character was
+	// emitted as `pad_ch[0]` -- its first byte on its own, which is not a character.
+	const int64_t str_chars = (int64_t)qd_string_char_length(s);
+	const size_t pad_bytes = pad_char_bytes(pad_ch);
+
+	if (str_chars >= target_len || pad_bytes == 0) {
+		qd_push_s_ref(ctx, s);
+		qd_string_release(s);
+		qd_string_release(ch_s);
+		return (int){0};
+	}
+
+	// At most INT64_MAX, so doubling it below cannot wrap
+	const size_t total_pad = (size_t)(target_len - str_chars);
+	const size_t left_pad = total_pad * (size_t)left_share / 2;
+	if (total_pad > (SIZE_MAX - str_len) / pad_bytes) {
+		qd_string_release(s);
+		qd_string_release(ch_s);
+		qd_fatal_raise(ctx, op, "Result size overflow");
+	}
+
+	const size_t result_len = total_pad * pad_bytes + str_len;
+	char* result = malloc(result_len);
+	if (!result) {
+		qd_string_release(s);
+		qd_string_release(ch_s);
+		qd_fatal_raise(ctx, op, "Out of memory");
+	}
+
+	char* dest = result;
+	for (size_t i = 0; i < left_pad; i++) {
+		memcpy(dest, pad_ch, pad_bytes);
+		dest += pad_bytes;
+	}
+	memcpy(dest, str, str_len);
+	dest += str_len;
+	for (size_t i = left_pad; i < total_pad; i++) {
+		memcpy(dest, pad_ch, pad_bytes);
+		dest += pad_bytes;
+	}
+
+	qd_string_release(s);
+	qd_string_release(ch_s);
+	qd_push_s_len(ctx, result, result_len);
+	free(result);
+	return (int){0};
+}
+
 // trim - remove leading and trailing whitespace ( str:s -- result:s )
 int usr_strings_trim(qd_context* ctx) {
 	qd_string_t* s;
@@ -961,135 +1023,17 @@ int usr_strings_equals_ignore_case(qd_context* ctx) {
 
 // pad_left - left-pad string to length ( str:s len:i ch:s -- result:s )
 int usr_strings_pad_left(qd_context* ctx) {
-	qd_string_t* s;
-	int64_t target_len;
-	qd_string_t* ch_s;
-	qd_args(ctx, "strings::pad_left", "sis", &s, &target_len, &ch_s);
-
-	const char* str = qd_string_data(s);
-	const char* pad_ch = qd_string_data(ch_s);
-	size_t str_len = strlen(str);
-
-	// Width is measured in characters, and the pad is one whole character. Both used to be
-	// bytes: an accented string was padded too little, and a non-ASCII pad character was
-	// emitted as `pad_ch[0]` -- its first byte on its own, which is not a character.
-	const int64_t str_chars = (int64_t)qd_string_char_length(s);
-	const size_t pad_bytes = pad_char_bytes(pad_ch);
-
-	if (str_chars >= target_len || pad_bytes == 0) {
-		qd_push_s_ref(ctx, s);
-		qd_string_release(s);
-		qd_string_release(ch_s);
-		return (int){0};
-	}
-
-	size_t pad_count = (size_t)(target_len - str_chars);
-	const size_t result_len = pad_count * pad_bytes + str_len;
-	char* result = malloc(result_len);
-	if (!result) {
-		qd_fatal_raise(ctx, "strings::pad_left", "Out of memory");
-	}
-
-	for (size_t i = 0; i < pad_count; i++) {
-		memcpy(result + i * pad_bytes, pad_ch, pad_bytes);
-	}
-	memcpy(result + pad_count * pad_bytes, str, str_len);
-
-	qd_string_release(s);
-	qd_string_release(ch_s);
-	qd_push_s_len(ctx, result, result_len);
-	free(result);
-	return (int){0};
+	return push_padded(ctx, "strings::pad_left", 2);
 }
 
 // pad_right - right-pad string to length ( str:s len:i ch:s -- result:s )
 int usr_strings_pad_right(qd_context* ctx) {
-	qd_string_t* s;
-	int64_t target_len;
-	qd_string_t* ch_s;
-	qd_args(ctx, "strings::pad_right", "sis", &s, &target_len, &ch_s);
-
-	const char* str = qd_string_data(s);
-	const char* pad_ch = qd_string_data(ch_s);
-	size_t str_len = strlen(str);
-
-	// Characters, not bytes -- see pad_left.
-	const int64_t str_chars = (int64_t)qd_string_char_length(s);
-	const size_t pad_bytes = pad_char_bytes(pad_ch);
-
-	if (str_chars >= target_len || pad_bytes == 0) {
-		qd_push_s_ref(ctx, s);
-		qd_string_release(s);
-		qd_string_release(ch_s);
-		return (int){0};
-	}
-
-	size_t pad_count = (size_t)(target_len - str_chars);
-	const size_t result_len = str_len + pad_count * pad_bytes;
-	char* result = malloc(result_len);
-	if (!result) {
-		qd_fatal_raise(ctx, "strings::pad_right", "Out of memory");
-	}
-
-	memcpy(result, str, str_len);
-	for (size_t i = 0; i < pad_count; i++) {
-		memcpy(result + str_len + i * pad_bytes, pad_ch, pad_bytes);
-	}
-
-	qd_string_release(s);
-	qd_string_release(ch_s);
-	qd_push_s_len(ctx, result, result_len);
-	free(result);
-	return (int){0};
+	return push_padded(ctx, "strings::pad_right", 0);
 }
 
 // center - center string with padding ( str:s len:i ch:s -- result:s )
 int usr_strings_center(qd_context* ctx) {
-	qd_string_t* s;
-	int64_t target_len;
-	qd_string_t* ch_s;
-	qd_args(ctx, "strings::center", "sis", &s, &target_len, &ch_s);
-
-	const char* str = qd_string_data(s);
-	const char* pad_ch = qd_string_data(ch_s);
-	size_t str_len = strlen(str);
-
-	// Characters, not bytes -- see pad_left.
-	const int64_t str_chars = (int64_t)qd_string_char_length(s);
-	const size_t pad_bytes = pad_char_bytes(pad_ch);
-
-	if (str_chars >= target_len || pad_bytes == 0) {
-		qd_push_s_ref(ctx, s);
-		qd_string_release(s);
-		qd_string_release(ch_s);
-		return (int){0};
-	}
-
-	size_t total_pad = (size_t)(target_len - str_chars);
-	size_t left_pad = total_pad / 2;
-	size_t right_pad = total_pad - left_pad;
-
-	char* result = malloc(total_pad * pad_bytes + str_len);
-	if (!result) {
-		qd_fatal_raise(ctx, "strings::center", "Out of memory");
-	}
-
-	size_t w = 0;
-	for (size_t i = 0; i < left_pad; i++) {
-		memcpy(result + w, pad_ch, pad_bytes);
-		w += pad_bytes;
-	}
-	memcpy(result + w, str, str_len);
-	w += str_len;
-	for (size_t i = 0; i < right_pad; i++) {
-		memcpy(result + w, pad_ch, pad_bytes);
-		w += pad_bytes;
-	}
-	qd_string_release(s);
-	qd_string_release(ch_s);
-	qd_push_s_len(ctx, result, w);
-	free(result);
-	return (int){0};
+	return push_padded(ctx, "strings::center", 1);
 }
 
 // capitalize - uppercase first char ( str:s -- result:s )

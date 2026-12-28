@@ -11,6 +11,7 @@
 #include <quadrate/rt/runtime.h>
 #include <quadrate/rt/stack.h>
 #include <quadrate/strings/strings.h>
+#include <setjmp.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unit-check/uc.h>
@@ -876,6 +877,34 @@ TEST(StrCenterTest) {
 
 	qd_string_release(elem.value.s);
 	destroy_test_context(ctx);
+}
+
+/* ---------- pad overflow ---------- */
+
+// A width whose padding does not fit in size_t raises rather than allocating a wrapped size
+static void pad_expect_overflow(int (*pad)(qd_context*), const char* op) {
+	qd_context* ctx = create_test_context();
+
+	qd_push_s(ctx, "hi");
+	qd_push_i(ctx, INT64_MAX);
+	qd_push_s(ctx, "\xF0\x9F\x98\x80"); // four bytes
+	if (setjmp(*qd_recovery_buf(ctx)) == 0) {
+		qd_recovery_arm(ctx);
+		pad(ctx);
+		qd_recovery_disarm(ctx);
+		ASSERT(0, "an overflowing width raises");
+	} else {
+		ASSERT(strstr(qd_error_message(ctx), "Result size overflow") != NULL, "it says why");
+		ASSERT(strstr(qd_error_message(ctx), op) != NULL, op);
+	}
+
+	destroy_test_context(ctx);
+}
+
+TEST(StrPadOverflowTest) {
+	pad_expect_overflow(usr_strings_pad_left, "strings::pad_left");
+	pad_expect_overflow(usr_strings_pad_right, "strings::pad_right");
+	pad_expect_overflow(usr_strings_center, "strings::center");
 }
 
 /* ---------- capitalize ---------- */

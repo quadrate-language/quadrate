@@ -592,6 +592,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`strings::is_blank` said a string of no-break spaces was not blank.** It stepped a byte at a time, so after decoding a multi-byte space it decoded that space's second byte on its own.
 - **`strings::split_n` left an extra value on the stack** when `n` was 0 or less or the delimiter was empty: a `1` between the parts and the status.
 - **`strings::pad_left`, `pad_right` and `center` could read past the end of the pad string.** A pad whose only byte was a stray UTF-8 lead byte was copied as the full sequence that byte promised.
+- **`strings::pad_left`, `pad_right` and `center` could write past their buffer for a huge width.** The size of the result wrapped around with a multi-byte pad character. They now raise `Result size overflow`, as `repeat` does.
 
 - **`pub inline struct` and `pub packed fn` compiled with the modifier dropped.** After `pub`, any declaration accepted `inline` and any accepted `packed`. Without `pub` they were already errors. Now `inline` must be followed by `fn` or `def` and `packed` by `struct` in both cases.
 - **An import block skipped anything that was not a function.** A typo such as `fm abs(...)` dropped the declaration without a word. It is now an error, reported once per run of stray tokens. A function with no name is reported as such instead of as "Expected 'fn' after 'pub'".
