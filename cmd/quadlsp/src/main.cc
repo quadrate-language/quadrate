@@ -2176,9 +2176,37 @@ struct BodySpan {
 	size_t endColumn;
 };
 
-// The lines of `text` as functionBody takes them: a brace in a comment or string is not one of the code's
+// The lines of `text` with what is in comments and strings blanked, so that a brace or name there is not
+// taken for one of the code's. The `name` of a `{name}` in a `$"..."` is code, and is kept without its braces.
 static std::vector<std::string> splitCodeLines(const std::string& text) {
-	return splitLines(withoutComments(text, true));
+	std::string code = withoutComments(text, true);
+	char previous = '\0'; // The last character before a string that is not a space
+	for (size_t i = 0; i < code.size(); i++) {
+		if (code[i] != '"') {
+			previous = std::isspace(static_cast<unsigned char>(code[i])) ? previous : code[i];
+			continue;
+		}
+		// What is in the string is blank, so the next quote is the one that closes it
+		const size_t close = std::min(code.find('"', i + 1), code.size());
+		for (size_t pos = i + 1; previous == '$' && pos < close; pos++) {
+			if (text[pos] == '\\') {
+				pos++;
+			} else if (text[pos] == '{') {
+				const size_t end = std::min(text.find('}', pos), close);
+				const std::string name = text.substr(pos + 1, end - pos - 1);
+				if (end < close &&
+						std::all_of(
+								name.begin(), name.end(),
+								[](unsigned char ch) { return std::isalnum(ch) || ch == '_' || ch == ':'; })) {
+					code.replace(pos + 1, name.size(), name);
+				}
+				pos = end;
+			}
+		}
+		i = close;
+		previous = '"';
+	}
+	return splitLines(code);
 }
 
 // The body of the function declared at `line` and `column`, whose `{` may be on a later line. Given
@@ -2216,7 +2244,7 @@ static size_t functionEndLine(const std::vector<std::string>& lines, size_t star
 	return functionBody(lines, startLine, 0).endLine;
 }
 
-// Every place in `body` where `name` stands, as (line, column)
+// Every place in `body` where `name` stands, as (line, column). `lines` are from splitCodeLines.
 static std::vector<std::pair<size_t, size_t>> namesInBody(
 		const std::vector<std::string>& lines, const BodySpan& body, const std::string& name) {
 	std::vector<std::pair<size_t, size_t>> places;
@@ -2238,18 +2266,18 @@ void QuadrateLSP::handleIncomingCalls(const std::string& id, const std::string& 
 	json_t* calls = json_array();
 
 	// Parse itemData: "uri|funcname|line"
+	std::string targetUri;
 	std::string targetFunc;
 	size_t firstPipe = itemData.find('|');
 	size_t secondPipe = itemData.find('|', firstPipe + 1);
 	if (firstPipe != std::string::npos && secondPipe != std::string::npos) {
+		targetUri = itemData.substr(0, firstPipe);
 		targetFunc = itemData.substr(firstPipe + 1, secondPipe - firstPipe - 1);
 	}
 
 	if (!targetFunc.empty()) {
-		// Search all open documents for calls to this function
-		for (const auto& [docUri, docText] : documents_) {
+		const auto addCallers = [&](const std::string& docUri, const std::string& docText) {
 			std::vector<FunctionInfo> functions = extractFunctions(docText);
-			const std::vector<std::string> lines = splitLines(docText);
 			const std::vector<std::string> codeLines = splitCodeLines(docText);
 
 			for (const auto& func : functions) {
@@ -2261,7 +2289,7 @@ void QuadrateLSP::handleIncomingCalls(const std::string& id, const std::string& 
 				// Every place in the body where targetFunc is named
 				json_t* fromRanges = json_array();
 				const BodySpan body = functionBody(codeLines, func.line, func.nameColumn);
-				for (const auto& [callLine, callCol] : namesInBody(lines, body, targetFunc)) {
+				for (const auto& [callLine, callCol] : namesInBody(codeLines, body, targetFunc)) {
 					json_array_append_new(
 							fromRanges, lspMakeRange(callLine, callCol, callLine, callCol + targetFunc.size()));
 				}
@@ -2276,6 +2304,14 @@ void QuadrateLSP::handleIncomingCalls(const std::string& id, const std::string& 
 					json_decref(fromRanges);
 				}
 			}
+		};
+
+		// Search the function's own file, which may not be open, and all open documents
+		if (documents_.count(targetUri) == 0) {
+			addCallers(targetUri, getDocumentText(targetUri));
+		}
+		for (const auto& [docUri, docText] : documents_) {
+			addCallers(docUri, docText);
 		}
 	}
 
@@ -2317,7 +2353,6 @@ void QuadrateLSP::handleOutgoingCalls(const std::string& id, const std::string& 
 
 			std::map<std::string, std::vector<std::pair<size_t, size_t>>> callSites; // funcName -> [(line, col)]
 
-			const std::vector<std::string> lines = splitLines(docText);
 			const std::vector<std::string> codeLines = splitCodeLines(docText);
 
 			// The function the item is for. The line tells apart functions of one name; after an edit it
@@ -2336,7 +2371,7 @@ void QuadrateLSP::handleOutgoingCalls(const std::string& id, const std::string& 
 					if (funcName == sourceFuncName) {
 						continue; // Skip self
 					}
-					auto sites = namesInBody(lines, body, funcName);
+					auto sites = namesInBody(codeLines, body, funcName);
 					if (!sites.empty()) {
 						callSites[funcName] = std::move(sites);
 					}

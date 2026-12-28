@@ -649,6 +649,57 @@ fn many( -- ) {
             found = outgoing(name, line)
             self.assert_test(found == expected, f"Outgoing calls of {name} are those in its body: {found}")
 
+    def test_calls_not_in_comments_or_strings(self):
+        """A name in a comment or string is no call, but one interpolated in a string is"""
+        print("\n  [Calls Not In Comments Or Strings]")
+
+        for number, (body, columns) in enumerate((
+            ("// see helper", []),
+            ("/* helper /* helper */ helper */ helper", [33]),
+            ('"helper" print', []),
+            ('"{helper}" print', []),
+            ('"\\"helper" print helper', [17]),
+            ('$"helper {helper} {helper}" print', [10, 19]),
+            ('$ "{helper}" print', [4]),
+            ('$"\\{helper} {{helper}" print', []),
+            ('$"{helper" print', []),
+            ('$"x" print "{helper}" print', []),
+            ('$"é {helper}" print', [5]),
+        )):
+            uri = f"file:///quadlsp-tests/callhier_text_{number}.qd"
+            self.session.open_document(uri, f"fn helper( -- s:str) {{ \"a\" }}\nfn f( -- ) {{\n{body}\n}}\n")
+            for method, key, data in (("outgoingCalls", "to", "f|1"), ("incomingCalls", "from", "helper|0")):
+                resp = self.session.send_request(f"callHierarchy/{method}",
+                                                 {"item": {"uri": uri, "data": f"{uri}|{data}"}})
+                found = [r["start"]["character"] for call in (resp or {}).get("result") or []
+                         if call[key]["uri"] == uri  # The other documents are still open
+                         for r in call["fromRanges"]]
+                self.assert_test(found == columns, f"{method} with {body}: {found}")
+
+    def test_incoming_calls_unopened(self):
+        """Callers are found in the function's own file when it is not open, and in open documents"""
+        print("\n  [Incoming Calls, Unopened]")
+        import tempfile
+
+        content = "fn ui_helper( -- ) {\n}\n\nfn ui_user( -- ) {\n    /* é */ ui_helper\n}\n"
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "util.qd"
+            path.write_text(content, encoding="utf-8")
+            uri = f"file://{path}"
+
+            def callers():
+                resp = self.session.send_request("callHierarchy/incomingCalls",
+                                                 {"item": {"data": f"{uri}|ui_helper|0"}})
+                return sorted((call["from"]["name"], call["fromRanges"][0]["start"]["character"])
+                              for call in (resp or {}).get("result") or [])
+
+            self.assert_test(callers() == [("ui_user", 12)], f"Callers in an unopened file: {callers()}")
+            self.session.open_document(f"file://{root}/main.qd", "fn main() {\n    ui_helper\n}\n")
+            expected = [("main", 4), ("ui_user", 12)]
+            self.assert_test(callers() == expected, f"Callers in open documents too: {callers()}")
+            self.session.open_document(uri, content)
+            self.assert_test(callers() == expected, f"Callers are the same once opened: {callers()}")
+
     def test_unclosed_function(self):
         """A function whose closing brace is not typed yet still gets answers"""
         print("\n  [Unclosed Function]")
@@ -1411,6 +1462,8 @@ fn main() {
             self.test_call_hierarchy_function_end()
             self.test_function_end_ignores_comments_and_strings()
             self.test_calls_in_body()
+            self.test_calls_not_in_comments_or_strings()
+            self.test_incoming_calls_unopened()
             self.test_unclosed_function()
             self.test_unopened_document()
             self.test_selection_range()
