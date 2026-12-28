@@ -77,20 +77,6 @@ int os_fs_is_file(const char* path) {
 	}
 }
 
-// Create a directory
-// Returns 0 on success, error code on failure
-int os_fs_mkdir(const char* path) {
-	try {
-		std::error_code ec;
-		if (fs::create_directory(path, ec)) {
-			return 0; // Success
-		}
-		return ec.value() ? ec.value() : 1; // Return error code or generic error
-	} catch (...) {
-		return EIO; // An errno value like the rest: 1 would read as EPERM
-	}
-}
-
 // Create a directory and all parent directories (mkdir -p)
 // Returns 0 on success, error code on failure
 int os_fs_mkdir_p(const char* path) {

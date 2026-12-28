@@ -22,10 +22,6 @@ int os_fs_is_dir(const char* path);
 // Returns 1 if regular file, 0 if not
 int os_fs_is_file(const char* path);
 
-// Create a directory
-// Returns 0 on success, error code on failure
-int os_fs_mkdir(const char* path);
-
 // Create a directory and all parent directories (mkdir -p)
 // Returns 0 on success, error code on failure
 int os_fs_mkdir_p(const char* path);
