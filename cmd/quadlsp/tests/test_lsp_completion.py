@@ -648,6 +648,18 @@ fn f(c:shapes::Circle -- ) {
             self.assert_test("LIMIT = 42" in str(ask("hover", 6, 14)), "Hover on a constant")
             self.assert_test("grow(n:i64 -- r:i64)" in str(ask("signatureHelp", 5, 19)), "Signature help")
 
+            reply = self.session.send_request("textDocument/semanticTokens/full", {"textDocument": {"uri": uri}})
+            data = ((reply or {}).get("result") or {}).get("data", [])
+            tokens = {}
+            line = col = 0
+            for delta_line, delta_col, length, kind, _ in zip(*[iter(data)] * 5):
+                col = delta_col + (col if delta_line == 0 else 0)
+                line += delta_line
+                tokens[(line, col)] = (length, kind)
+            # 1 is "type" in the legend; an unknown name after `::` would be 12, "function"
+            self.assert_test(tokens.get((2, 15)) == (len("Circle"), 1), "Semantic token of a struct",
+                             str(tokens.get((2, 15))))
+
     # ============================================================================
     # Field access completion tests
     # ============================================================================
