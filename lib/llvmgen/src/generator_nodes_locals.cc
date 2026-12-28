@@ -198,19 +198,9 @@ namespace Qd {
 		// values like structs and pointers.
 		llvm::Value* popResult = builder->CreateCall(stackPopFn, {stackPtr, slot});
 
-		// Check result for errors (0 = success, non-zero = error)
-		llvm::Value* popFailed = builder->CreateICmpNE(popResult, builder->getInt32(0), name + "_pop_failed");
-		llvm::Function* currentFn = builder->GetInsertBlock()->getParent();
-		llvm::BasicBlock* popErrorBB = llvm::BasicBlock::Create(*context, name + "_pop_error", currentFn);
-		llvm::BasicBlock* popOkBB = llvm::BasicBlock::Create(*context, name + "_pop_ok", currentFn);
-		builder->CreateCondBr(popFailed, popErrorBB, popOkBB);
-
-		// Error block: print error and abort
-		builder->SetInsertPoint(popErrorBB);
-		emitFatalError(ctx, "Fatal error: Stack underflow when assigning to local variable\n");
-
-		// Continue in success block
-		builder->SetInsertPoint(popOkBB);
+		// 0 = success, non-zero = error
+		emitRequire(builder->CreateICmpEQ(popResult, builder->getInt32(0), name + "_popped"), ctx, name + "_pop_error",
+				name + "_pop_ok", "Fatal error: Stack underflow when assigning to local variable\n");
 	}
 
 	void LlvmGenerator::Impl::generateLocalOne(

@@ -33,6 +33,17 @@ namespace Qd {
 		builder->CreateUnreachable();
 	}
 
+	void LlvmGenerator::Impl::emitRequire(llvm::Value* holds, llvm::Value* ctx, const std::string& failedName,
+			const std::string& okName, const std::string& message) {
+		llvm::Function* currentFn = builder->GetInsertBlock()->getParent();
+		llvm::BasicBlock* failedBB = llvm::BasicBlock::Create(*context, failedName, currentFn);
+		llvm::BasicBlock* okBB = llvm::BasicBlock::Create(*context, okName, currentFn);
+		builder->CreateCondBr(holds, okBB, failedBB);
+		builder->SetInsertPoint(failedBB);
+		emitFatalError(ctx, message.c_str());
+		builder->SetInsertPoint(okBB);
+	}
+
 	LlvmGenerator::Impl::StackAccess LlvmGenerator::Impl::getStackAccess(llvm::Value* ctx) {
 		StackAccess sa;
 		// Get ctx->st
@@ -104,19 +115,8 @@ namespace Qd {
 			llvm::Value* capacityPtr = builder->CreateStructGEP(stackStructTy, st, 1, "capacity_ptr");
 			llvm::Value* capacity = builder->CreateLoad(int64Ty, capacityPtr, "capacity");
 			llvm::Value* hasSpace = builder->CreateICmpULT(size, capacity, "has_space");
-
-			llvm::Function* currentFn = builder->GetInsertBlock()->getParent();
-			llvm::BasicBlock* overflowBB =
-					llvm::BasicBlock::Create(*context, std::string(label) + ".overflow", currentFn);
-			llvm::BasicBlock* pushBB = llvm::BasicBlock::Create(*context, std::string(label) + ".do", currentFn);
-			builder->CreateCondBr(hasSpace, pushBB, overflowBB);
-
-			// Generate overflow error
-			builder->SetInsertPoint(overflowBB);
-			emitFatalError(ctx, "Fatal error: Stack overflow (use -s to increase stack size)\n");
-
-			// Do the push
-			builder->SetInsertPoint(pushBB);
+			emitRequire(hasSpace, ctx, std::string(label) + ".overflow", std::string(label) + ".do",
+					"Fatal error: Stack overflow (use -s to increase stack size)\n");
 		}
 
 		llvm::Value* dataPtr = builder->CreateStructGEP(stackStructTy, st, 0, "data_ptr");
@@ -141,15 +141,9 @@ namespace Qd {
 	}
 
 	void LlvmGenerator::Impl::emitDivisorZeroCheck(llvm::Value* ctx, llvm::Value* divisor, const char* opName) {
-		llvm::Value* isZero = builder->CreateICmpEQ(divisor, builder->getInt64(0), "divisor_is_zero");
-		llvm::Function* currentFn = builder->GetInsertBlock()->getParent();
-		llvm::BasicBlock* zeroBB = llvm::BasicBlock::Create(*context, std::string(opName) + ".divzero", currentFn);
-		llvm::BasicBlock* okBB = llvm::BasicBlock::Create(*context, std::string(opName) + ".ok", currentFn);
-		builder->CreateCondBr(isZero, zeroBB, okBB);
-		builder->SetInsertPoint(zeroBB);
-		std::string msg = std::string("Fatal error in ") + opName + ": Division by zero\n";
-		emitFatalError(ctx, msg.c_str());
-		builder->SetInsertPoint(okBB);
+		const std::string op = opName;
+		emitRequire(builder->CreateICmpNE(divisor, builder->getInt64(0), "divisor_is_nonzero"), ctx, op + ".divzero",
+				op + ".ok", "Fatal error in " + op + ": Division by zero\n");
 	}
 
 	llvm::Value* LlvmGenerator::Impl::emitWrappingSDiv(llvm::Value* a, llvm::Value* b) {
@@ -171,15 +165,9 @@ namespace Qd {
 
 	llvm::Value* LlvmGenerator::Impl::emitCheckedShift(
 			llvm::Value* ctx, llvm::Value* value, llvm::Value* count, bool left, const char* opName) {
-		llvm::Value* inRange = builder->CreateICmpULT(count, builder->getInt64(64), "shift_count_ok");
-		llvm::Function* currentFn = builder->GetInsertBlock()->getParent();
-		llvm::BasicBlock* badBB = llvm::BasicBlock::Create(*context, std::string(opName) + ".badcount", currentFn);
-		llvm::BasicBlock* okBB = llvm::BasicBlock::Create(*context, std::string(opName) + ".ok", currentFn);
-		builder->CreateCondBr(inRange, okBB, badBB);
-		builder->SetInsertPoint(badBB);
-		std::string msg = std::string("Fatal error in ") + opName + ": Shift count out of range (must be 0-63)\n";
-		emitFatalError(ctx, msg.c_str());
-		builder->SetInsertPoint(okBB);
+		const std::string op = opName;
+		emitRequire(builder->CreateICmpULT(count, builder->getInt64(64), "shift_count_ok"), ctx, op + ".badcount",
+				op + ".ok", "Fatal error in " + op + ": Shift count out of range (must be 0-63)\n");
 		return left ? builder->CreateShl(value, count, "shl") : builder->CreateLShr(value, count, "shr");
 	}
 
@@ -207,19 +195,11 @@ namespace Qd {
 		// Guard against modulo-by-zero. The type-aware path diverts to the
 		// runtime qd_mod, which reports a clean error; in an integer-only
 		// function we emit the same fatal error inline rather than letting SRem
-		// trap with SIGFPE.
-		llvm::Value* isZero = builder->CreateICmpEQ(boc.value2, builder->getInt64(0), "divisor_is_zero");
-		llvm::Function* currentFn = builder->GetInsertBlock()->getParent();
-		llvm::BasicBlock* divZeroBB = llvm::BasicBlock::Create(*context, "mod.divzero", currentFn);
-		llvm::BasicBlock* modOkBB = llvm::BasicBlock::Create(*context, "mod.ok", currentFn);
-		builder->CreateCondBr(isZero, divZeroBB, modOkBB);
+		// trap with SIGFPE. Same wording as the runtime's QDRT_FATAL path
+		// (runtime_ops.c), so the message does not depend on whether this op was
+		// inlined.
+		emitDivisorZeroCheck(ctx, boc.value2, "mod");
 
-		builder->SetInsertPoint(divZeroBB);
-		// Same wording as the runtime's QDRT_FATAL path (runtime_ops.c), so the
-		// message does not depend on whether this op was inlined.
-		emitFatalError(ctx, "Fatal error in mod: Division by zero\n");
-
-		builder->SetInsertPoint(modOkBB);
 		llvm::Value* result = emitWrappingSRem(boc.value1, boc.value2);
 		finishBinaryOp(boc, result);
 	}
@@ -362,20 +342,13 @@ namespace Qd {
 	void LlvmGenerator::Impl::generateInlineSwap(llvm::Value* ctx) {
 		// Inline swap: swap top two stack elements
 		auto sa = getStackAccess(ctx);
-		llvm::Function* currentFn = builder->GetInsertBlock()->getParent();
 
 		// Check for stack underflow (need at least 2 elements)
 		llvm::Value* hasEnough = builder->CreateICmpUGE(sa.size, builder->getInt64(2), "has_enough");
-		llvm::BasicBlock* underflowBB = llvm::BasicBlock::Create(*context, "swap.underflow", currentFn);
-		llvm::BasicBlock* swapBB = llvm::BasicBlock::Create(*context, "swap.do", currentFn);
-		builder->CreateCondBr(hasEnough, swapBB, underflowBB);
-
-		// Generate underflow error
-		builder->SetInsertPoint(underflowBB);
-		emitFatalError(ctx, "Fatal error in swap: Stack underflow (requires 2 elements)\n");
+		emitRequire(hasEnough, ctx, "swap.underflow", "swap.do",
+				"Fatal error in swap: Stack underflow (requires 2 elements)\n");
 
 		// Do the swap
-		builder->SetInsertPoint(swapBB);
 		llvm::Value* idx1 = builder->CreateSub(sa.size, builder->getInt64(2), "idx1");
 		llvm::Value* elem1Ptr = builder->CreateGEP(stackElementTy, sa.data, idx1, "elem1_ptr");
 		llvm::Value* idx2 = builder->CreateSub(sa.size, builder->getInt64(1), "idx2");

@@ -101,26 +101,17 @@ namespace Qd {
 	// the type of: any other type's bits say nothing about truth, and a counted value popped as an
 	// integer would never be released.
 	llvm::Value* LlvmGenerator::Impl::popCondition(const std::string& word, llvm::Value* ctx) {
-		llvm::Function* currentFn = builder->GetInsertBlock()->getParent();
-		auto require = [&](llvm::Value* holds, const std::string& name, const std::string& message) {
-			llvm::BasicBlock* failedBB = llvm::BasicBlock::Create(*context, word + "." + name, currentFn);
-			llvm::BasicBlock* okBB = llvm::BasicBlock::Create(*context, word + "." + name + ".ok", currentFn);
-			builder->CreateCondBr(holds, okBB, failedBB);
-			builder->SetInsertPoint(failedBB);
-			emitFatalError(ctx, ("Fatal error in " + word + ": " + message + "\n").c_str());
-			builder->SetInsertPoint(okBB);
-		};
-
 		const StackAccess sa = getStackAccess(ctx);
-		require(builder->CreateICmpNE(sa.size, builder->getInt64(0), "has_condition"), "underflow",
-				"Stack underflow (requires 1 value for condition)");
+		emitRequire(builder->CreateICmpNE(sa.size, builder->getInt64(0), "has_condition"), ctx, word + ".underflow",
+				word + ".underflow.ok",
+				"Fatal error in " + word + ": Stack underflow (requires 1 value for condition)\n");
 
 		llvm::Value* topIdx = builder->CreateSub(sa.size, builder->getInt64(1), "top_idx");
 		llvm::Value* topElemPtr = builder->CreateGEP(stackElementTy, sa.data, topIdx, "top_elem");
 		llvm::Value* typePtr = builder->CreateStructGEP(stackElementTy, topElemPtr, 1, "type_ptr");
 		llvm::Value* type = builder->CreateLoad(int32Ty, typePtr, "type");
-		require(builder->CreateICmpEQ(type, builder->getInt32(0), "condition_is_int"), "type",
-				"Type error (expected an i64 condition)");
+		emitRequire(builder->CreateICmpEQ(type, builder->getInt32(0), "condition_is_int"), ctx, word + ".type",
+				word + ".type.ok", "Fatal error in " + word + ": Type error (expected an i64 condition)\n");
 
 		llvm::Value* valuePtr = builder->CreateStructGEP(stackElementTy, topElemPtr, 0, "value_ptr");
 		llvm::Value* value = builder->CreateLoad(int64Ty, valuePtr, "value64");
@@ -286,27 +277,22 @@ namespace Qd {
 
 	// A step of 0 would never reach the end, so it is a fatal error, whatever the range
 	void LlvmGenerator::Impl::emitStepZeroCheck(const ForBounds& bounds, llvm::Value* ctx) {
-		llvm::Value* isZero;
+		llvm::Value* isNonZero;
 		if (bounds.step->getType()->isDoubleTy()) {
-			isZero = builder->CreateFCmpOEQ(bounds.step, zeroOf(builder->getDoubleTy()), "step_is_zero");
+			isNonZero = builder->CreateFCmpUNE(bounds.step, zeroOf(builder->getDoubleTy()), "step_is_nonzero");
 		} else {
-			isZero = builder->CreateICmpEQ(bounds.step, builder->getInt64(0), "step_is_zero");
+			isNonZero = builder->CreateICmpNE(bounds.step, builder->getInt64(0), "step_is_nonzero");
 		}
 		if (bounds.isFloatLoop != nullptr) {
-			llvm::Value* isZeroFloat =
-					builder->CreateFCmpOEQ(bounds.stepFloat, zeroOf(builder->getDoubleTy()), "step_is_zero_f");
-			isZero = builder->CreateSelect(bounds.isFloatLoop, isZeroFloat, isZero, "step_is_zero_sel");
+			llvm::Value* isNonZeroFloat =
+					builder->CreateFCmpUNE(bounds.stepFloat, zeroOf(builder->getDoubleTy()), "step_is_nonzero_f");
+			isNonZero = builder->CreateSelect(bounds.isFloatLoop, isNonZeroFloat, isNonZero, "step_is_nonzero_sel");
 		}
-		if (auto* known = llvm::dyn_cast<llvm::ConstantInt>(isZero); known != nullptr && known->isZero()) {
+		if (auto* known = llvm::dyn_cast<llvm::ConstantInt>(isNonZero); known != nullptr && known->isOne()) {
 			return;
 		}
-		llvm::Function* currentFn = builder->GetInsertBlock()->getParent();
-		llvm::BasicBlock* zeroBB = llvm::BasicBlock::Create(*context, "for.stepzero", currentFn);
-		llvm::BasicBlock* okBB = llvm::BasicBlock::Create(*context, "for.stepok", currentFn);
-		builder->CreateCondBr(isZero, zeroBB, okBB);
-		builder->SetInsertPoint(zeroBB);
-		emitFatalError(ctx, "Fatal error in for: The step is 0, so the loop would never end\n");
-		builder->SetInsertPoint(okBB);
+		emitRequire(isNonZero, ctx, "for.stepzero", "for.stepok",
+				"Fatal error in for: The step is 0, so the loop would never end\n");
 	}
 
 	LlvmGenerator::Impl::ForStep LlvmGenerator::Impl::advanceIterator(llvm::Value* iterator, llvm::Value* step) {
@@ -346,17 +332,8 @@ namespace Qd {
 			bounds.start = generateInlinePopInt(ctx);
 		} else {
 			auto sa = getStackAccess(ctx);
-			llvm::Function* currentFn = builder->GetInsertBlock()->getParent();
-			auto require = [&](llvm::Value* holds, const std::string& name, const char* message) {
-				llvm::BasicBlock* failedBB = llvm::BasicBlock::Create(*context, "for." + name, currentFn);
-				llvm::BasicBlock* okBB = llvm::BasicBlock::Create(*context, "for." + name + ".ok", currentFn);
-				builder->CreateCondBr(holds, okBB, failedBB);
-				builder->SetInsertPoint(failedBB);
-				emitFatalError(ctx, message);
-				builder->SetInsertPoint(okBB);
-			};
-			require(builder->CreateICmpUGE(sa.size, builder->getInt64(3), "has_bounds"), "underflow",
-					"Fatal error in for: Stack underflow (requires a start, an end and a step)\n");
+			emitRequire(builder->CreateICmpUGE(sa.size, builder->getInt64(3), "has_bounds"), ctx, "for.underflow",
+					"for.underflow.ok", "Fatal error in for: Stack underflow (requires a start, an end and a step)\n");
 
 			// Slot layout: { value, i32 type, i8 tainted, i8 ptr_kind }, the value being the bits of
 			// an int or a double as the type says: 0=INT, 1=FLOAT
@@ -380,8 +357,8 @@ namespace Qd {
 			// Or'ed together, the types are 0 for three ints, 1 when there is a float among numbers,
 			// and more when anything else is there: a value of a type the checker did not know
 			llvm::Value* types = builder->CreateOr(builder->CreateOr(start.type, end.type), step.type, "bound_types");
-			require(builder->CreateICmpULE(types, builder->getInt32(1), "bounds_are_numbers"), "type",
-					"Fatal error in for: Type error (expected an i64 or f64 start, end and step)\n");
+			emitRequire(builder->CreateICmpULE(types, builder->getInt32(1), "bounds_are_numbers"), ctx, "for.type",
+					"for.type.ok", "Fatal error in for: Type error (expected an i64 or f64 start, end and step)\n");
 			builder->CreateStore(builder->CreateSub(sa.size, builder->getInt64(3), "new_size"), sa.sizePtr);
 
 			auto asFloat = [&](const Bound& bound, const std::string& name) {

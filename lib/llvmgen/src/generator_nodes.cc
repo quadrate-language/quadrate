@@ -1374,16 +1374,10 @@ namespace Qd {
 			return true;
 		}
 
-		llvm::Function* currentFn = builder->GetInsertBlock()->getParent();
-		llvm::BasicBlock* underflowBB = llvm::BasicBlock::Create(*context, "switch.underflow", currentFn);
-		llvm::BasicBlock* peekBB = llvm::BasicBlock::Create(*context, "switch.peek", currentFn);
-
 		auto sa = getStackAccess(ctx);
-		builder->CreateCondBr(builder->CreateICmpEQ(sa.size, builder->getInt64(0), "is_empty"), underflowBB, peekBB);
-		builder->SetInsertPoint(underflowBB);
-		emitFatalError(ctx, "Fatal error in switch: Stack underflow (requires 1 value to match)\n");
+		emitRequire(builder->CreateICmpNE(sa.size, builder->getInt64(0), "has_value"), ctx, "switch.underflow",
+				"switch.peek", "Fatal error in switch: Stack underflow (requires 1 value to match)\n");
 
-		builder->SetInsertPoint(peekBB);
 		llvm::Value* topIdx = builder->CreateSub(sa.size, builder->getInt64(1), "top_idx");
 		scrutinee.slot = builder->CreateGEP(stackElementTy, sa.data, topIdx, "switch_slot");
 		return true;

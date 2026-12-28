@@ -871,6 +871,9 @@ namespace Qd {
 
 		// Fatal error helper - emits write(2, msg, len), qd_print_stack_trace(ctx), _exit(1), unreachable
 		void emitFatalError(llvm::Value* ctx, const char* message);
+		// Branches on `holds`: the failure block ends in emitFatalError, and the insert point is left in the ok block
+		void emitRequire(llvm::Value* holds, llvm::Value* ctx, const std::string& failedName, const std::string& okName,
+				const std::string& message);
 		void emitDivisorZeroCheck(llvm::Value* ctx, llvm::Value* divisor, const char* opName);
 		llvm::Value* emitWrappingSDiv(llvm::Value* a, llvm::Value* b);
 		llvm::Value* emitWrappingSRem(llvm::Value* a, llvm::Value* b);
