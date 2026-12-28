@@ -450,7 +450,6 @@ namespace Qd {
 			std::string name;
 			std::vector<FieldInfo> fields;
 			size_t totalSize;
-			bool isPublic;
 			bool isPacked = false;
 		};
 

@@ -187,7 +187,6 @@ namespace Qd {
 		} else {
 			layout.name = structDecl->name();
 		}
-		layout.isPublic = structDecl->isPublic();
 		layout.isPacked = structDecl->isPacked();
 		layout.totalSize = 0;
 
