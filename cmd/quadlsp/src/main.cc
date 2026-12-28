@@ -2181,7 +2181,8 @@ static std::vector<std::string> splitCodeLines(const std::string& text) {
 	return splitLines(withoutComments(text, true));
 }
 
-// The body of the function declared at `line` and `column`, whose `{` may be on a later line.
+// The body of the function declared at `line` and `column`, whose `{` may be on a later line. Given
+// the place of a `{`, the inside of that block.
 // `lines` are from splitCodeLines.
 // endLine is lines.size() if the function is not closed, and so is startLine if it is not opened.
 static BodySpan functionBody(const std::vector<std::string>& lines, size_t line, size_t column) {
@@ -2374,6 +2375,68 @@ void QuadrateLSP::handleOutgoingCalls(const std::string& id, const std::string& 
 	sendResult(id, calls);
 }
 
+// The start and end column of the word around `character`. Empty if no word is there.
+static std::pair<size_t, size_t> wordBounds(const std::string& line, size_t character) {
+	const auto inWord = [&line](size_t column) {
+		return std::isalnum(static_cast<unsigned char>(line[column])) || line[column] == '_';
+	};
+	size_t start = character;
+	size_t end = character;
+	if (character < line.size()) {
+		while (start > 0 && inWord(start - 1)) {
+			start--;
+		}
+		while (end < line.size() && inWord(end)) {
+			end++;
+		}
+	}
+	return {start, end};
+}
+
+// The start and end column of `line` without the whitespace around it
+static std::pair<size_t, size_t> trimmedBounds(const std::string& line) {
+	size_t start = 0;
+	size_t end = line.size();
+	while (start < end && std::isspace(static_cast<unsigned char>(line[start]))) {
+		start++;
+	}
+	while (end > start && std::isspace(static_cast<unsigned char>(line[end - 1]))) {
+		end--;
+	}
+	return {start, end};
+}
+
+// The inside of the innermost block around a position, if there is one. `lines` are from splitCodeLines.
+// endLine is lines.size() if the block is not closed.
+static std::optional<BodySpan> enclosingBlock(const std::vector<std::string>& lines, size_t line, size_t character) {
+	size_t depth = 0;
+	for (size_t i = line + 1; i-- > 0;) {
+		const std::string& text = lines[i];
+		// The client may send a character past the end of the line
+		for (size_t j = i == line ? std::min(character, text.size()) : text.size(); j-- > 0;) {
+			if (text[j] == '}') {
+				depth++;
+			} else if (text[j] == '{') {
+				if (depth == 0) {
+					return functionBody(lines, i, j);
+				}
+				depth--;
+			}
+		}
+	}
+	return std::nullopt;
+}
+
+// A SelectionRange. Takes over both references; `parent` is null for the outermost range.
+static json_t* makeSelectionRange(json_t* range, json_t* parent) {
+	json_t* selection = json_object();
+	json_object_set_new(selection, "range", range);
+	if (parent) {
+		json_object_set_new(selection, "parent", parent);
+	}
+	return selection;
+}
+
 void QuadrateLSP::handleSelectionRange(
 		const std::string& id, const std::string& uri, const std::vector<std::pair<size_t, size_t>>& positions) {
 	json_t* results = json_array();
@@ -2401,95 +2464,9 @@ void QuadrateLSP::handleSelectionRange(
 
 			const std::string& line = lines[posLine];
 
-			// Build selection ranges from innermost to outermost
-			// Each range has a parent that is larger
-
-			// 1. Word range - find word boundaries at cursor
-			size_t wordStart = posChar;
-			size_t wordEnd = posChar;
-
-			if (posChar < line.size()) {
-				// Find start of word
-				while (wordStart > 0 &&
-						(std::isalnum(static_cast<unsigned char>(line[wordStart - 1])) || line[wordStart - 1] == '_')) {
-					wordStart--;
-				}
-				// Find end of word
-				while (wordEnd < line.size() &&
-						(std::isalnum(static_cast<unsigned char>(line[wordEnd])) || line[wordEnd] == '_')) {
-					wordEnd++;
-				}
-			}
-
-			// 2. Line range (excluding leading/trailing whitespace)
-			size_t lineStart = 0;
-			size_t lineEnd = line.size();
-			while (lineStart < line.size() && std::isspace(static_cast<unsigned char>(line[lineStart]))) {
-				lineStart++;
-			}
-			while (lineEnd > lineStart && std::isspace(static_cast<unsigned char>(line[lineEnd - 1]))) {
-				lineEnd--;
-			}
-
-			// 3. Block range - find enclosing braces
-			size_t blockStartLine = posLine;
-			size_t blockEndLine = posLine;
-			size_t blockStartChar = 0;
-			size_t blockEndChar = 0;
-			bool foundBlock = false;
-
-			// Search backwards for opening brace
-			int depth = 0;
-			for (size_t i = posLine + 1; i > 0; i--) {
-				const std::string& searchLine = codeLines[i - 1];
-				size_t startIdx = (i - 1 == posLine) ? posChar : searchLine.size();
-				for (size_t j = startIdx; j > 0; j--) {
-					char ch = searchLine[j - 1];
-					if (ch == '}') {
-						depth++;
-					} else if (ch == '{') {
-						if (depth == 0) {
-							blockStartLine = i - 1;
-							blockStartChar = j - 1;
-							foundBlock = true;
-							break;
-						}
-						depth--;
-					}
-				}
-				if (foundBlock) {
-					break;
-				}
-			}
-
-			// Search forwards for closing brace
-			if (foundBlock) {
-				depth = 1;
-				for (size_t i = blockStartLine; i < lines.size(); i++) {
-					const std::string& searchLine = codeLines[i];
-					size_t startIdx = (i == blockStartLine) ? blockStartChar + 1 : 0;
-					for (size_t j = startIdx; j < searchLine.size(); j++) {
-						char ch = searchLine[j];
-						if (ch == '{') {
-							depth++;
-						} else if (ch == '}') {
-							depth--;
-							if (depth == 0) {
-								blockEndLine = i;
-								blockEndChar = j + 1;
-								break;
-							}
-						}
-					}
-					if (depth == 0) {
-						break;
-					}
-				}
-			}
-
-			// 4. Function range
+			// The function around the position, or else the whole document
 			size_t funcStartLine = 0;
-			size_t funcEndLine = lines.size() > 0 ? lines.size() - 1 : 0;
+			size_t funcEndLine = lines.size() - 1;
 			for (const auto& [fStart, fEnd] : functionBounds) {
 				if (posLine >= fStart && posLine <= fEnd) {
 					funcStartLine = fStart;
@@ -2498,36 +2475,26 @@ void QuadrateLSP::handleSelectionRange(
 				}
 			}
 
-			// Build the nested SelectionRange structure (innermost first)
-			// Order: word -> line -> block -> function
+			// Each range is the parent of the next: function, block, line, word
+			json_t* selection =
+					makeSelectionRange(lspMakeRange(funcStartLine, 0, funcEndLine, lines[funcEndLine].size()), nullptr);
 
-			// Function range (outermost, no parent)
-			json_t* funcRange = json_object();
-			json_object_set_new(
-					funcRange, "range", lspMakeRange(funcStartLine, 0, funcEndLine, lines[funcEndLine].size()));
-
-			// Block range (parent is function)
-			json_t* blockRange = nullptr;
-			if (foundBlock) {
-				blockRange = json_object();
-				json_object_set_new(
-						blockRange, "range", lspMakeRange(blockStartLine, blockStartChar, blockEndLine, blockEndChar));
-				json_object_set_new(blockRange, "parent", funcRange);
-			} else {
-				blockRange = funcRange;
+			if (const std::optional<BodySpan> block = enclosingBlock(codeLines, posLine, posChar)) {
+				// The braces are part of the range. A block that is not closed ends where the position's line starts.
+				const bool closed = block->endLine < codeLines.size();
+				selection = makeSelectionRange(
+						lspMakeRange(block->startLine, block->startColumn - 1, closed ? block->endLine : posLine,
+								closed ? block->endColumn + 1 : 0),
+						selection);
 			}
 
-			// Line range (parent is block)
-			json_t* lineRange = json_object();
-			json_object_set_new(lineRange, "range", lspMakeRange(posLine, lineStart, posLine, lineEnd));
-			json_object_set_new(lineRange, "parent", blockRange);
+			const auto [lineStart, lineEnd] = trimmedBounds(line);
+			selection = makeSelectionRange(lspMakeRange(posLine, lineStart, posLine, lineEnd), selection);
 
-			// Word range (parent is line) - innermost
-			json_t* wordRange = json_object();
-			json_object_set_new(wordRange, "range", lspMakeRange(posLine, wordStart, posLine, wordEnd));
-			json_object_set_new(wordRange, "parent", lineRange);
+			const auto [wordStart, wordEnd] = wordBounds(line, posChar);
+			selection = makeSelectionRange(lspMakeRange(posLine, wordStart, posLine, wordEnd), selection);
 
-			json_array_append_new(results, wordRange);
+			json_array_append_new(results, selection);
 		}
 	}
 

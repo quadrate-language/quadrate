@@ -783,6 +783,56 @@ fn caller( -- ) {
                     current = current.get('parent')
                 self.assert_test(parent_count >= 2, "Selection range has nested parents")
 
+    def test_selection_range_blocks(self):
+        """The block is the innermost one around the position, between the line and the function"""
+        print("\n  [Selection Range Blocks]")
+
+        def ranges(uri, line, character):
+            """(start line, start column, end line, end column) of each range, innermost first"""
+            resp = self.session.send_request("textDocument/selectionRange", {
+                "textDocument": {"uri": uri}, "positions": [{"line": line, "character": character}]})
+            current = ((resp or {}).get("result") or [None])[0]
+            found = []
+            while current:
+                start, end = current["range"]["start"], current["range"]["end"]
+                found.append((start["line"], start["character"], end["line"], end["character"]))
+                current = current.get("parent")
+            return found
+
+        nested = "file:///quadlsp-tests/selrange_nested.qd"
+        self.session.open_document(nested, """use fmt
+fn f( -- ) {
+    1 if {
+        2 if { aa } else { bb }
+        cc
+    }
+    dd
+}
+""")
+        function = (1, 0, 7, 1)
+        body = (1, 11, 7, 1)
+        outer = (2, 9, 5, 5)
+        for what, line, character, expected in (
+            ("in the first inner block", 3, 16, [(3, 15, 3, 17), (3, 8, 3, 31), (3, 13, 3, 19), function]),
+            ("in the second inner block", 3, 28, [(3, 27, 3, 29), (3, 8, 3, 31), (3, 25, 3, 31), function]),
+            ("between the inner blocks", 3, 21, [(3, 20, 3, 24), (3, 8, 3, 31), outer, function]),
+            ("after the inner blocks", 4, 9, [(4, 8, 4, 10), (4, 8, 4, 10), outer, function]),
+            ("after the outer block", 6, 5, [(6, 4, 6, 6), (6, 4, 6, 6), body, function]),
+            ("just before a brace", 2, 9, [(2, 9, 2, 9), (2, 4, 2, 10), body, function]),
+            ("just after a brace", 2, 10, [(2, 10, 2, 10), (2, 4, 2, 10), outer, function]),
+            ("past the end of the line", 4, 1000, [(4, 1000, 4, 1000), (4, 8, 4, 10), outer, function]),
+            ("outside every block", 0, 5, [(0, 4, 0, 7), (0, 0, 0, 7), (0, 0, 7, 1)]),
+        ):
+            found = ranges(nested, line, character)
+            self.assert_test(found == expected, f"Position {what}: {found}")
+
+        # A block that is not closed ends at the start of the position's line
+        unclosed = "file:///quadlsp-tests/selrange_unclosed.qd"
+        self.session.open_document(unclosed, "fn f( -- ) {\n    1 if {\n        aa\n")
+        found = ranges(unclosed, 2, 9)
+        self.assert_test(found == [(2, 8, 2, 10), (2, 8, 2, 10), (1, 9, 2, 0), (0, 0, 2, 10)],
+                         f"Position in an unclosed block: {found}")
+
     # ==========================================================================
     # Code Lens Tests
     # ==========================================================================
@@ -1364,6 +1414,7 @@ fn main() {
             self.test_unclosed_function()
             self.test_unopened_document()
             self.test_selection_range()
+            self.test_selection_range_blocks()
             self.test_type_hierarchy()
             self.test_type_hierarchy_ranges()
 
