@@ -30,7 +30,7 @@ jobs:
             llvm-dev meson ninja-build pkg-config python3 \
             valgrind zlib1g-dev
 
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           fetch-depth: 0
 
@@ -50,7 +50,7 @@ jobs:
             clang curl git llvm meson ninja openssl pkgconf python \
             readline sqlite zlib
 
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           fetch-depth: 0
 
@@ -61,7 +61,7 @@ jobs:
     name: alpine/edge
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           fetch-depth: 0
 
