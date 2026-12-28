@@ -649,6 +649,41 @@ fn many( -- ) {
             found = outgoing(name, line)
             self.assert_test(found == expected, f"Outgoing calls of {name} are those in its body: {found}")
 
+    def test_unclosed_function(self):
+        """A function whose closing brace is not typed yet still gets answers"""
+        print("\n  [Unclosed Function]")
+
+        uri = "file:///quadlsp-tests/unclosed_test.qd"
+
+        def ask(method, params):
+            resp = self.session.send_request(method, {"textDocument": {"uri": uri}, **params})
+            return (resp or {}).get("result")
+
+        def calls(method, name, line):
+            key = "from" if method == "incomingCalls" else "to"
+            found = ask(f"callHierarchy/{method}", {"item": {"data": f"{uri}|{name}|{line}"}}) or []
+            return [(call[key]["name"], call["fromRanges"]) for call in found
+                    if call[key]["uri"] == uri]  # The other documents are still open
+
+        def word(line, column):
+            return {"start": {"line": line, "character": column},
+                    "end": {"line": line, "character": column + len("target")}}
+
+        # The body runs to the end of the document
+        self.session.open_document(uri, "fn target( -- ) {\n}\nfn open( -- ) {\n    target\n")
+        outgoing = calls("outgoingCalls", "open", 2)
+        self.assert_test(outgoing == [("target", [word(3, 4)])], f"Outgoing calls of an unclosed function: {outgoing}")
+        incoming = calls("incomingCalls", "target", 0)
+        self.assert_test(incoming == [("open", [word(3, 4)])], f"Incoming calls from an unclosed function: {incoming}")
+
+        selections = ask("textDocument/selectionRange", {"positions": [{"line": 3, "character": 5}]})
+        innermost = (selections or [None])[0] or {}
+        self.assert_test(innermost.get("range") == word(3, 4), f"Innermost selection is the word: {selections}")
+
+        # An unclosed function is no scope, so the whole document is
+        linked = ask("textDocument/linkedEditingRange", {"position": {"line": 3, "character": 5}}) or {}
+        self.assert_test(linked.get("ranges") == [word(0, 3), word(3, 4)], f"Linked ranges: {linked}")
+
     def test_unopened_document(self):
         """A file the client has not opened is read from disk, and answers as it does once opened"""
         print("\n  [Unopened Document]")
@@ -1287,6 +1322,7 @@ fn main() {
             self.test_call_hierarchy_function_end()
             self.test_function_end_ignores_comments_and_strings()
             self.test_calls_in_body()
+            self.test_unclosed_function()
             self.test_unopened_document()
             self.test_selection_range()
             self.test_type_hierarchy()
