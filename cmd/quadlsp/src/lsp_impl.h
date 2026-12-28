@@ -121,6 +121,13 @@ public:
 // The source text is stored in `text` when given, for mapping nodes back to positions.
 Qd::IAstNode* lspParseModuleFile(const std::string& path, SourceAst& ast, std::string* text = nullptr);
 
+// Every source file of the module that `modulePath` is a file of, that file first: a module is its
+// whole directory.
+std::vector<std::string> lspModuleFiles(const std::string& modulePath);
+
+// The text of a 0-based line, without its newline. "" past the last line.
+std::string lineAt(const std::string& text, size_t line);
+
 // Where a symbol's name is spelled in a document, as a byte range on one line
 struct NameOccurrence {
 	size_t line = 0;
@@ -359,6 +366,19 @@ private:
 			const std::string& uri, const std::string& text, size_t line, size_t column, const std::string& name);
 	Qd::AstNodeFunctionDeclaration* findContainingFunction(Qd::IAstNode* root, size_t line, size_t column);
 	Qd::AstNodeLocal* findLocalDeclaration(Qd::IAstNode* startNode, const std::string& varName, size_t requestLine);
+	// The lookups of go-to-definition, in the order findDefinition tries them. Each returns a location, or
+	// null if what is at the position is not its to find.
+	json_t* findDefinition(const std::string& uri, size_t line, size_t character);
+	json_t* findUseDefinition(const std::string& uri, const std::string& text, size_t line, size_t character);
+	json_t* findFieldDefinitionAt(const std::string& uri, const std::string& text, Qd::IAstNode* root,
+			const std::string& word, size_t line, size_t character);
+	json_t* findDeclarationInDocument(
+			const std::string& uri, const std::string& text, Qd::IAstNode* root, const std::string& word);
+	json_t* findLocalOrParameterDefinition(const std::string& uri, const std::string& text, Qd::IAstNode* root,
+			const std::string& word, size_t line, size_t character);
+	json_t* findDefinitionInImports(
+			const std::string& uri, const std::string& text, Qd::IAstNode* root, const std::string& word);
+	json_t* findScopedDefinition(const std::string& uri, const std::string& word);
 	json_t* findDefinitionInModule(
 			const std::string& modulePath, const std::string& symbolName, const std::string& symbolType);
 	json_t* findMethodInModule(const std::string& modulePath, const std::string& methodName);

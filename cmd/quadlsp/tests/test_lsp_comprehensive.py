@@ -513,6 +513,101 @@ fn plain( -- ) {
         if calls:
             check(calls[0]["to"], "callee", 0, 7)
 
+    def test_call_hierarchy_function_end(self):
+        """Calls are found up to the brace that closes the function, and not past it"""
+        print("\n  [Call Hierarchy Function End]")
+
+        uri = "file:///quadlsp-tests/callhier_end_test.qd"
+        content = '''fn target( -- ) {
+}
+
+fn nested( -- ) {
+    1 if {
+        2 print
+    }
+    target
+}
+
+fn late(
+    --
+)
+{
+    target
+}
+
+fn none( -- ) {
+}
+'''
+        self.session.open_document(uri, content)
+
+        def calls(method, name, line):
+            resp = self.session.send_request(f"callHierarchy/{method}", {"item": {"data": f"{uri}|{name}|{line}"}})
+            key = "from" if method == "incomingCalls" else "to"
+            return [(call[key]["name"], [r["start"]["line"] for r in call["fromRanges"]])
+                    for call in (resp or {}).get("result") or []]
+
+        incoming = calls("incomingCalls", "target", 0)
+        self.assert_test(incoming == [("nested", [7]), ("late", [14])],
+                         f"Incoming calls after a nested block and a late brace: {incoming}")
+        for name, line, expected in (("nested", 3, 7), ("late", 10, 14)):
+            outgoing = calls("outgoingCalls", name, line)
+            self.assert_test(outgoing == [("target", [expected])], f"Outgoing calls of {name}: {outgoing}")
+        self.assert_test(calls("outgoingCalls", "none", 17) == [], "No outgoing calls from an empty function")
+
+    def test_unopened_document(self):
+        """A file the client has not opened is read from disk, and answers as it does once opened"""
+        print("\n  [Unopened Document]")
+        import tempfile
+
+        content = '''use other
+
+struct Point {
+    x:i64
+}
+
+fn callee( -- ) {
+}
+
+fn caller( -- ) {
+      callee
+}
+'''
+        with tempfile.TemporaryDirectory() as root:
+            (Path(root) / "other").mkdir()
+            (Path(root) / "other" / "other.qd").write_text("pub fn f( -- ) {\n}\n")
+            path = Path(root) / "unopened.qd"
+            path.write_text(content)
+            uri = f"file://{path}"
+            options = {"tabSize": 4, "insertSpaces": False}
+            whole = {"start": {"line": 0, "character": 0}, "end": {"line": 11, "character": 0}}
+            requests = [
+                ("textDocument/semanticTokens/full", {}),
+                ("textDocument/documentLink", {}),
+                ("textDocument/codeLens", {}),
+                ("textDocument/formatting", {"options": options}),
+                ("textDocument/rangeFormatting", {"range": whole, "options": options}),
+                ("textDocument/prepareCallHierarchy", {"position": {"line": 9, "character": 4}}),
+                ("textDocument/prepareTypeHierarchy", {"position": {"line": 2, "character": 8}}),
+                ("textDocument/selectionRange", {"positions": [{"line": 10, "character": 7}]}),
+                ("textDocument/linkedEditingRange", {"position": {"line": 9, "character": 4}}),
+                ("callHierarchy/outgoingCalls", {"item": {"data": f"{uri}|caller|9"}}),
+            ]
+
+            def ask():
+                return [(self.session.send_request(method, {"textDocument": {"uri": uri}, **params}) or {}).get("result")
+                        for method, params in requests]
+
+            unopened = ask()
+            self.session.open_document(uri, content)
+            opened = ask()
+            for (method, _), before, after in zip(requests, unopened, opened):
+                # Code lens counts references in open documents only, so its titles differ
+                if method == "textDocument/codeLens":
+                    before, after = len(before or []), len(after or [])
+                self.assert_test(before == after, f"{method} is the same before opening: {before} / {after}")
+                if method != "textDocument/linkedEditingRange":
+                    self.assert_test(before and before != {"data": []}, f"{method} answers for an unopened file")
+
     # ==========================================================================
     # Selection Range Tests
     # ==========================================================================
@@ -1078,6 +1173,8 @@ fn main() {
             # Navigation features
             self.test_call_hierarchy()
             self.test_call_hierarchy_ranges()
+            self.test_call_hierarchy_function_end()
+            self.test_unopened_document()
             self.test_selection_range()
             self.test_type_hierarchy()
 

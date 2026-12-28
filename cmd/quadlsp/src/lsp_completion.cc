@@ -297,12 +297,12 @@ static Qd::AstNodeImport* findImport(Qd::IAstNode* root, const std::string& name
 	return nullptr;
 }
 
-// Every source file of the module whose entry file is `modulePath`: a module is its whole
-// directory. Just the entry file if the directory cannot be read.
-static std::vector<std::string> moduleFiles(const std::string& modulePath) {
-	std::vector<std::string> files = Qd::moduleFiles(std::filesystem::path(modulePath).parent_path().string());
-	if (files.empty()) {
-		files = {modulePath};
+std::vector<std::string> lspModuleFiles(const std::string& modulePath) {
+	std::vector<std::string> files = {modulePath};
+	for (const auto& file : Qd::moduleFiles(std::filesystem::path(modulePath).parent_path().string())) {
+		if (file != modulePath) {
+			files.push_back(file);
+		}
 	}
 	return files;
 }
@@ -364,7 +364,7 @@ void QuadrateLSP::addTypeCompletions(
 		if (modulePath.empty()) {
 			continue;
 		}
-		for (const auto& file : moduleFiles(modulePath)) {
+		for (const auto& file : lspModuleFiles(modulePath)) {
 			for (const auto& info : extractModuleStructs(file)) {
 				json_array_append_new(items, structTypeItem(info, module));
 			}
@@ -414,7 +414,7 @@ void QuadrateLSP::addModuleCompletions(
 	if (modulePath.empty()) {
 		return;
 	}
-	const std::vector<std::string> files = moduleFiles(modulePath);
+	const std::vector<std::string> files = lspModuleFiles(modulePath);
 	for (const auto& file : files) {
 		for (const auto& func : extractModuleFunctions(file)) {
 			json_array_append_new(items, functionItem(func, module));
@@ -609,10 +609,11 @@ std::vector<std::pair<std::string, std::string>> QuadrateLSP::findStructFields(
 
 		std::string modulePath = resolveModulePath(moduleName, sourceDir);
 		if (!modulePath.empty()) {
-			std::vector<StructInfo> structs = extractModuleStructs(modulePath);
-			for (const auto& s : structs) {
-				if (s.name == structName) {
-					return s.fields;
+			for (const auto& file : lspModuleFiles(modulePath)) {
+				for (const auto& s : extractModuleStructs(file)) {
+					if (s.name == structName) {
+						return s.fields;
+					}
 				}
 			}
 		}

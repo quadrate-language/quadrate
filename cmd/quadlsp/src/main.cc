@@ -447,7 +447,7 @@ static size_t byteOffsetOf(const std::string& text, size_t line, size_t byteColu
 	return std::min(lineStart + byteColumn, lineEnd);
 }
 
-static std::string lineAt(const std::string& text, size_t line) {
+std::string lineAt(const std::string& text, size_t line) {
 	size_t start = byteOffsetOf(text, line, 0);
 	size_t end = text.find('\n', start);
 	return text.substr(start, (end == std::string::npos ? text.size() : end) - start);
@@ -1364,14 +1364,7 @@ bool QuadrateLSP::formatDocument(const std::string& uri, const std::string& sour
 }
 
 void QuadrateLSP::handleFormatting(const std::string& id, const std::string& uri) {
-	// Get document content
-	auto it = documents_.find(uri);
-	if (it == documents_.end()) {
-		sendResult(id, json_array());
-		return;
-	}
-
-	const std::string& source = it->second;
+	const std::string source = getDocumentText(uri);
 
 	std::string formatted;
 	if (!formatDocument(uri, source, formatted)) {
@@ -1434,12 +1427,7 @@ void QuadrateLSP::handleCodeAction(const std::string& id, const std::string& uri
 
 	json_t* actions = json_array();
 
-	// Get document text
-	std::string documentText;
-	auto docIter = documents_.find(uri);
-	if (docIter != documents_.end()) {
-		documentText = docIter->second;
-	}
+	const std::string documentText = getDocumentText(uri);
 
 	// Process diagnostics to offer quick fixes
 	if (diagnostics && json_is_array(diagnostics)) {
@@ -1521,12 +1509,7 @@ static void addInferredEffectHints(Qd::IAstNode* node, size_t startLine, size_t 
 void QuadrateLSP::handleInlayHints(const std::string& id, const std::string& uri, size_t startLine, size_t endLine) {
 	json_t* hints = json_array();
 
-	// Get document text
-	std::string documentText;
-	auto docIter = documents_.find(uri);
-	if (docIter != documents_.end()) {
-		documentText = docIter->second;
-	}
+	const std::string documentText = getDocumentText(uri);
 
 	if (!documentText.empty()) {
 		// Parse the document to get AST
@@ -1855,21 +1838,8 @@ std::set<std::string> QuadrateLSP::collectStructTypeNames(const std::string& doc
 			std::string moduleName = importLine.substr(span->first, span->second - span->first);
 			std::string modulePath = resolveModulePath(moduleName, sourceDir);
 			if (!modulePath.empty()) {
-				// Get the module directory and scan ALL .qd files for structs
-				std::filesystem::path moduleDir = std::filesystem::path(modulePath).parent_path();
-				try {
-					for (const auto& entry : std::filesystem::directory_iterator(moduleDir)) {
-						if (entry.is_regular_file() && entry.path().extension() == ".qd") {
-							std::vector<StructInfo> moduleStructs = extractModuleStructs(entry.path().string());
-							for (const auto& s : moduleStructs) {
-								structTypeNames.insert(s.name);
-							}
-						}
-					}
-				} catch (...) {
-					// Fallback to single file if directory iteration fails
-					std::vector<StructInfo> moduleStructs = extractModuleStructs(modulePath);
-					for (const auto& s : moduleStructs) {
+				for (const auto& file : lspModuleFiles(modulePath)) {
+					for (const auto& s : extractModuleStructs(file)) {
 						structTypeNames.insert(s.name);
 					}
 				}
@@ -1883,12 +1853,7 @@ std::set<std::string> QuadrateLSP::collectStructTypeNames(const std::string& doc
 void QuadrateLSP::handleSemanticTokens(const std::string& id, const std::string& uri) {
 	std::vector<int> data; // Encoded token data
 
-	// Get document text
-	std::string documentText;
-	auto docIter = documents_.find(uri);
-	if (docIter != documents_.end()) {
-		documentText = docIter->second;
-	}
+	const std::string documentText = getDocumentText(uri);
 
 	if (!documentText.empty()) {
 		std::set<std::string> structTypeNames = collectStructTypeNames(documentText, uri);
@@ -2105,12 +2070,7 @@ void QuadrateLSP::handleSemanticTokens(const std::string& id, const std::string&
 void QuadrateLSP::handleDocumentLinks(const std::string& id, const std::string& uri) {
 	json_t* links = json_array();
 
-	// Get document text
-	std::string documentText;
-	auto docIter = documents_.find(uri);
-	if (docIter != documents_.end()) {
-		documentText = docIter->second;
-	}
+	const std::string documentText = getDocumentText(uri);
 
 	// Get source directory for module resolution
 	std::string sourceDir;
@@ -2175,12 +2135,7 @@ void QuadrateLSP::handlePrepareCallHierarchy(
 		const std::string& id, const std::string& uri, size_t line, size_t character) {
 	json_t* items = json_array();
 
-	// Get document text
-	std::string documentText;
-	auto docIter = documents_.find(uri);
-	if (docIter != documents_.end()) {
-		documentText = docIter->second;
-	}
+	const std::string documentText = getDocumentText(uri);
 
 	if (!documentText.empty()) {
 		// Get the word at the cursor position
@@ -2226,6 +2181,37 @@ void QuadrateLSP::handlePrepareCallHierarchy(
 	sendResult(id, items);
 }
 
+static std::vector<std::string> splitLines(const std::string& text) {
+	std::vector<std::string> lines;
+	std::istringstream stream(text);
+	std::string line;
+	while (std::getline(stream, line)) {
+		lines.push_back(line);
+	}
+	return lines;
+}
+
+// The line with the closing brace of the function declared on `startLine`, whose `{` may be on a
+// later line. lines.size() if the function is not closed.
+static size_t functionEndLine(const std::vector<std::string>& lines, size_t startLine) {
+	int braceDepth = 0;
+	bool opened = false;
+	for (size_t i = startLine; i < lines.size(); i++) {
+		for (char ch : lines[i]) {
+			if (ch == '{') {
+				braceDepth++;
+				opened = true;
+			} else if (ch == '}') {
+				braceDepth--;
+				if (opened && braceDepth == 0) {
+					return i;
+				}
+			}
+		}
+	}
+	return lines.size();
+}
+
 void QuadrateLSP::handleIncomingCalls(const std::string& id, const std::string& itemData) {
 	json_t* calls = json_array();
 
@@ -2241,6 +2227,7 @@ void QuadrateLSP::handleIncomingCalls(const std::string& id, const std::string& 
 		// Search all open documents for calls to this function
 		for (const auto& [docUri, docText] : documents_) {
 			std::vector<FunctionInfo> functions = extractFunctions(docText);
+			const std::vector<std::string> lines = splitLines(docText);
 
 			for (const auto& func : functions) {
 				// Skip the function itself
@@ -2248,47 +2235,29 @@ void QuadrateLSP::handleIncomingCalls(const std::string& id, const std::string& 
 					continue;
 				}
 
-				// Search the function body for calls to targetFunc
-				// Simple approach: look for the function name followed by whitespace or newline
-				std::istringstream iss(docText);
-				std::string line;
-				size_t lineNum = 0;
-				bool inFunction = false;
+				// Search the lines after the signature for the name of targetFunc
+				const size_t endLine = functionEndLine(lines, func.line);
+				for (size_t lineNum = func.line + 1; lineNum <= endLine && lineNum < lines.size(); lineNum++) {
+					const std::string& line = lines[lineNum];
+					size_t pos = 0;
+					while ((pos = line.find(targetFunc, pos)) != std::string::npos) {
+						if (nameAtOffset(line, pos, targetFunc)) {
+							// Found a call! Create incoming call item
+							json_t* call = json_object();
 
-				// Find the function's body range (rough estimate)
-				while (std::getline(iss, line)) {
-					if (lineNum == func.line) {
-						inFunction = true;
-					}
+							json_object_set_new(call, "from", lspMakeCallHierarchyItem(func, docUri));
 
-					if (inFunction) {
-						// Look for closing brace to mark end of function (simple heuristic)
-						if (line.find('}') != std::string::npos && lineNum > func.line) {
-							break;
+							// fromRanges - where the call appears
+							json_t* fromRanges = json_array();
+							json_array_append_new(
+									fromRanges, lspMakeRange(lineNum, pos, lineNum, pos + targetFunc.size()));
+							json_object_set_new(call, "fromRanges", fromRanges);
+
+							json_array_append_new(calls, call);
+							break; // One call per line is enough
 						}
-
-						// Look for calls to targetFunc
-						size_t pos = 0;
-						while ((pos = line.find(targetFunc, pos)) != std::string::npos) {
-							if (nameAtOffset(line, pos, targetFunc) && lineNum > func.line) {
-								// Found a call! Create incoming call item
-								json_t* call = json_object();
-
-								json_object_set_new(call, "from", lspMakeCallHierarchyItem(func, docUri));
-
-								// fromRanges - where the call appears
-								json_t* fromRanges = json_array();
-								json_array_append_new(
-										fromRanges, lspMakeRange(lineNum, pos, lineNum, pos + targetFunc.size()));
-								json_object_set_new(call, "fromRanges", fromRanges);
-
-								json_array_append_new(calls, call);
-								break; // One call per function is enough
-							}
-							pos++;
-						}
+						pos++;
 					}
-					lineNum++;
 				}
 			}
 		}
@@ -2320,9 +2289,8 @@ void QuadrateLSP::handleOutgoingCalls(const std::string& id, const std::string& 
 
 	if (!sourceFuncName.empty()) {
 		// Get the source document
-		auto docIter = documents_.find(sourceUri);
-		if (docIter != documents_.end()) {
-			const std::string& docText = docIter->second;
+		const std::string docText = getDocumentText(sourceUri);
+		if (!docText.empty()) {
 			std::vector<FunctionInfo> functions = extractFunctions(docText);
 
 			// Build a set of known function names for quick lookup
@@ -2331,51 +2299,25 @@ void QuadrateLSP::handleOutgoingCalls(const std::string& id, const std::string& 
 				knownFuncs.insert(f.name);
 			}
 
-			// Find the source function and scan its body
-			std::istringstream iss(docText);
-			std::string line;
-			size_t lineNum = 0;
-			bool inFunction = false;
-			int braceDepth = 0;
-
 			std::map<std::string, std::vector<std::pair<size_t, size_t>>> callSites; // funcName -> [(line, col)]
 
-			while (std::getline(iss, line)) {
-				if (lineNum == sourceLine) {
-					inFunction = true;
-				}
-
-				if (inFunction) {
-					// Track brace depth
-					for (char ch : line) {
-						if (ch == '{') {
-							braceDepth++;
-						}
-						if (ch == '}') {
-							braceDepth--;
-						}
+			const std::vector<std::string> lines = splitLines(docText);
+			const size_t endLine = functionEndLine(lines, sourceLine);
+			for (size_t lineNum = sourceLine; lineNum <= endLine && lineNum < lines.size(); lineNum++) {
+				const std::string& line = lines[lineNum];
+				for (const auto& funcName : knownFuncs) {
+					if (funcName == sourceFuncName) {
+						continue; // Skip self
 					}
 
-					if (braceDepth == 0 && lineNum > sourceLine) {
-						break; // End of function
-					}
-
-					// Look for function calls
-					for (const auto& funcName : knownFuncs) {
-						if (funcName == sourceFuncName) {
-							continue; // Skip self
+					size_t pos = 0;
+					while ((pos = line.find(funcName, pos)) != std::string::npos) {
+						if (nameAtOffset(line, pos, funcName)) {
+							callSites[funcName].push_back({lineNum, pos});
 						}
-
-						size_t pos = 0;
-						while ((pos = line.find(funcName, pos)) != std::string::npos) {
-							if (nameAtOffset(line, pos, funcName)) {
-								callSites[funcName].push_back({lineNum, pos});
-							}
-							pos++;
-						}
+						pos++;
 					}
 				}
-				lineNum++;
 			}
 
 			// Create outgoing call items
@@ -2414,48 +2356,17 @@ void QuadrateLSP::handleSelectionRange(
 		const std::string& id, const std::string& uri, const std::vector<std::pair<size_t, size_t>>& positions) {
 	json_t* results = json_array();
 
-	// Get document text
-	std::string documentText;
-	auto docIter = documents_.find(uri);
-	if (docIter != documents_.end()) {
-		documentText = docIter->second;
-	}
+	const std::string documentText = getDocumentText(uri);
 
 	if (!documentText.empty()) {
-		// Split into lines for easier processing
-		std::vector<std::string> lines;
-		std::istringstream iss(documentText);
-		std::string lineContent;
-		while (std::getline(iss, lineContent)) {
-			lines.push_back(lineContent);
-		}
+		const std::vector<std::string> lines = splitLines(documentText);
 
 		// Find function boundaries (line -> {startLine, endLine})
 		std::vector<std::pair<size_t, size_t>> functionBounds;
 		std::vector<FunctionInfo> functions = extractFunctions(documentText);
 		for (const auto& func : functions) {
-			// Find the closing brace of this function
-			int braceDepth = 0;
-			bool foundOpen = false;
-			size_t endLine = func.line;
-			for (size_t i = func.line; i < lines.size(); i++) {
-				for (char ch : lines[i]) {
-					if (ch == '{') {
-						braceDepth++;
-						foundOpen = true;
-					} else if (ch == '}') {
-						braceDepth--;
-						if (foundOpen && braceDepth == 0) {
-							endLine = i;
-							break;
-						}
-					}
-				}
-				if (foundOpen && braceDepth == 0) {
-					break;
-				}
-			}
-			functionBounds.push_back({func.line, endLine});
+			const size_t endLine = functionEndLine(lines, func.line);
+			functionBounds.push_back({func.line, endLine < lines.size() ? endLine : func.line});
 		}
 
 		// Process each requested position
@@ -2604,12 +2515,7 @@ void QuadrateLSP::handleRangeFormatting(const std::string& id, const std::string
 		size_t startChar, size_t endLine, size_t endChar) {
 	json_t* edits = json_array();
 
-	// Get document text
-	std::string documentText;
-	auto docIter = documents_.find(uri);
-	if (docIter != documents_.end()) {
-		documentText = docIter->second;
-	}
+	const std::string documentText = getDocumentText(uri);
 
 	std::string formattedText;
 	if (formatDocument(uri, documentText, formattedText) && formattedText != documentText) {
@@ -2674,12 +2580,7 @@ const WordIndex& QuadrateLSP::wordIndexFor(const std::string& uri, const std::st
 void QuadrateLSP::handleCodeLens(const std::string& id, const std::string& uri) {
 	json_t* lenses = json_array();
 
-	// Get document text
-	std::string documentText;
-	auto docIter = documents_.find(uri);
-	if (docIter != documents_.end()) {
-		documentText = docIter->second;
-	}
+	const std::string documentText = getDocumentText(uri);
 
 	if (!documentText.empty()) {
 		// Extract functions
@@ -2757,12 +2658,7 @@ void QuadrateLSP::handlePrepareTypeHierarchy(
 		const std::string& id, const std::string& uri, size_t line, size_t character) {
 	json_t* items = json_array();
 
-	// Get document text
-	std::string documentText;
-	auto docIter = documents_.find(uri);
-	if (docIter != documents_.end()) {
-		documentText = docIter->second;
-	}
+	const std::string documentText = getDocumentText(uri);
 
 	if (!documentText.empty()) {
 		// Get the word at cursor position
@@ -2851,12 +2747,7 @@ void QuadrateLSP::handleOnTypeFormatting(
 		const std::string& id, const std::string& uri, size_t line, size_t character, const std::string& ch) {
 	json_t* edits = json_array();
 
-	// Get document text
-	std::string documentText;
-	auto docIter = documents_.find(uri);
-	if (docIter != documents_.end()) {
-		documentText = docIter->second;
-	}
+	const std::string documentText = getDocumentText(uri);
 
 	if (!documentText.empty()) {
 		// Split into lines
@@ -2941,12 +2832,7 @@ void QuadrateLSP::handleOnTypeFormatting(
 
 void QuadrateLSP::handleLinkedEditingRange(
 		const std::string& id, const std::string& uri, size_t line, size_t character) {
-	// Get document text
-	std::string documentText;
-	auto docIter = documents_.find(uri);
-	if (docIter != documents_.end()) {
-		documentText = docIter->second;
-	}
+	const std::string documentText = getDocumentText(uri);
 
 	json_t* result = nullptr;
 
@@ -2960,40 +2846,14 @@ void QuadrateLSP::handleLinkedEditingRange(
 			size_t funcStartLine = 0;
 			size_t funcEndLine = documentText.size();
 
-			// Split into lines for processing
-			std::vector<std::string> lines;
-			std::istringstream iss(documentText);
-			std::string lineContent;
-			while (std::getline(iss, lineContent)) {
-				lines.push_back(lineContent);
-			}
+			const std::vector<std::string> lines = splitLines(documentText);
 
 			// Find enclosing function
 			for (const auto& func : functions) {
-				if (line >= func.line) {
-					// Find function end (closing brace)
-					int braceDepth = 0;
-					bool foundOpen = false;
-					for (size_t i = func.line; i < lines.size(); i++) {
-						for (char ch : lines[i]) {
-							if (ch == '{') {
-								braceDepth++;
-								foundOpen = true;
-							} else if (ch == '}') {
-								braceDepth--;
-								if (foundOpen && braceDepth == 0) {
-									if (line >= func.line && line <= i) {
-										funcStartLine = func.line;
-										funcEndLine = i;
-									}
-									break;
-								}
-							}
-						}
-						if (foundOpen && braceDepth == 0) {
-							break;
-						}
-					}
+				const size_t endLine = functionEndLine(lines, func.line);
+				if (line >= func.line && line <= endLine && endLine < lines.size()) {
+					funcStartLine = func.line;
+					funcEndLine = endLine;
 				}
 			}
 
@@ -3218,11 +3078,11 @@ static json_t* hoverForFunction(const FunctionInfo& func, const std::string& mod
 }
 
 // Hover for `moduleName::symbolName`: a function, constant or imported function declared in the
-// module file at `modulePath`. Returns nullptr if the module declares no such symbol.
-static json_t* hoverForModuleSymbol(
-		const std::string& modulePath, const std::string& moduleName, const std::string& symbolName) {
+// module's file at `path`. Returns nullptr if the file declares no such symbol.
+static json_t* hoverForSymbolInFile(
+		const std::string& path, const std::string& moduleName, const std::string& symbolName) {
 	SourceAst ast;
-	Qd::IAstNode* root = lspParseModuleFile(modulePath, ast);
+	Qd::IAstNode* root = lspParseModuleFile(path, ast);
 	if (!root) {
 		return nullptr;
 	}
@@ -3256,6 +3116,46 @@ static json_t* hoverForModuleSymbol(
 		}
 	}
 	return nullptr;
+}
+
+// The same for any file of the module whose entry file is `modulePath`
+static json_t* hoverForModuleSymbol(
+		const std::string& modulePath, const std::string& moduleName, const std::string& symbolName) {
+	for (const auto& file : lspModuleFiles(modulePath)) {
+		if (json_t* hover = hoverForSymbolInFile(file, moduleName, symbolName)) {
+			return hover;
+		}
+	}
+	return nullptr;
+}
+
+// The signature of a function, declared or imported, of the module whose entry file is
+// `modulePath`. "" if the module has no such function.
+static std::string moduleFunctionSignature(const std::string& modulePath, const std::string& name) {
+	for (const auto& file : lspModuleFiles(modulePath)) {
+		SourceAst ast;
+		Qd::IAstNode* root = lspParseModuleFile(file, ast);
+		if (!root) {
+			continue;
+		}
+		for (size_t i = 0; i < root->childCount(); i++) {
+			Qd::IAstNode* child = root->child(i);
+			if (child && child->type() == Qd::IAstNode::Type::FUNCTION_DECLARATION) {
+				const auto* funcNode = static_cast<Qd::AstNodeFunctionDeclaration*>(child);
+				if (funcNode->name() == name) {
+					return lspMakeFunctionInfo(funcNode).signature;
+				}
+			} else if (child && child->type() == Qd::IAstNode::Type::IMPORT_STATEMENT) {
+				const auto* importNode = static_cast<Qd::AstNodeImport*>(child);
+				for (const auto& importedFunc : importNode->functions()) {
+					if (importedFunc->name == name) {
+						return lspMakeImportedFunctionInfo(*importedFunc, "").signature;
+					}
+				}
+			}
+		}
+	}
+	return "";
 }
 
 void QuadrateLSP::handleHover(const std::string& id, const std::string& uri, size_t line, size_t character) {
@@ -3394,34 +3294,9 @@ void QuadrateLSP::handleSignatureHelp(const std::string& id, const std::string& 
 						std::string modulePath = resolveModulePath(moduleName, sourceDir);
 
 						if (!modulePath.empty()) {
-							SourceAst ast;
-							Qd::IAstNode* root = lspParseModuleFile(modulePath, ast);
-							if (root) {
-								for (size_t i = 0; i < root->childCount(); i++) {
-									Qd::IAstNode* child = root->child(i);
-
-									if (child && child->type() == Qd::IAstNode::Type::FUNCTION_DECLARATION) {
-										Qd::AstNodeFunctionDeclaration* funcNode =
-												static_cast<Qd::AstNodeFunctionDeclaration*>(child);
-										if (funcNode->name() == symbolName) {
-											signature = lspMakeFunctionInfo(funcNode).signature;
-											documentation = "From module: " + moduleName;
-											break;
-										}
-									} else if (child && child->type() == Qd::IAstNode::Type::IMPORT_STATEMENT) {
-										Qd::AstNodeImport* importNode = static_cast<Qd::AstNodeImport*>(child);
-										for (const auto& importedFunc : importNode->functions()) {
-											if (importedFunc->name == symbolName) {
-												signature = lspMakeImportedFunctionInfo(*importedFunc, "").signature;
-												documentation = "From module: " + moduleName;
-												break;
-											}
-										}
-										if (!signature.empty()) {
-											break;
-										}
-									}
-								}
+							signature = moduleFunctionSignature(modulePath, symbolName);
+							if (!signature.empty()) {
+								documentation = "From module: " + moduleName;
 							}
 						}
 					}

@@ -593,6 +593,61 @@ pub const SEARCH = env("PATH", "d")
             self.assert_test(len(docs) == 1 and '`SEARCH = env("PATH", "d")`' in docs[0],
                              "Completion shows a module's env() constant as written", str(docs))
 
+    def test_module_of_two_files(self):
+        """What a module declares outside its entry file is found by every lookup"""
+        print("\n=== Testing Module of Two Files ===")
+
+        circle = """pub struct Circle {
+    radius:i64
+}
+
+pub def (c:Circle) area( -- r:i64) {
+    1
+}
+
+pub fn grow(n:i64 -- r:i64) {
+    n
+}
+
+pub const LIMIT = 42
+"""
+        user = """use shapes
+
+fn f(c:shapes::Circle -- ) {
+    c <<radius print
+    c area print
+    1 shapes::grow print
+    shapes::LIMIT print
+    c <<
+}
+"""
+        with tempfile.TemporaryDirectory() as root:
+            module = os.path.join(root, "shapes")
+            os.makedirs(module)
+            for name, text in (("shapes.qd", "pub struct Square {\n    side:i64\n}\n"), ("circle.qd", circle)):
+                with open(os.path.join(module, name), "w") as f:
+                    f.write(text)
+            uri = f"file://{root}/user.qd"
+            self.open_document(uri, user)
+
+            labels = self.get_completion_labels(self.get_completions(uri, 7, 8))
+            self.assert_test("radius" in labels, "Field completion", str(labels))
+
+            def ask(method, line, character):
+                reply = self.session.send_request(f"textDocument/{method}", {
+                    "textDocument": {"uri": uri}, "position": {"line": line, "character": character}})
+                return (reply or {}).get("result")
+
+            for name, line, character, target in (
+                    ("field", 3, 10, 1), ("method", 4, 7, 4), ("function", 5, 16, 8), ("constant", 6, 14, 12)):
+                found = ask("definition", line, character) or {}
+                self.assert_test(found.get("uri") == f"file://{module}/circle.qd" and
+                                 found["range"]["start"]["line"] == target, f"Definition of a {name}", str(found))
+
+            self.assert_test("grow(n:i64 -- r:i64)" in str(ask("hover", 5, 16)), "Hover on a function")
+            self.assert_test("LIMIT = 42" in str(ask("hover", 6, 14)), "Hover on a constant")
+            self.assert_test("grow(n:i64 -- r:i64)" in str(ask("signatureHelp", 5, 19)), "Signature help")
+
     # ============================================================================
     # Field access completion tests
     # ============================================================================
@@ -728,6 +783,7 @@ fn main() {
             self.test_module_prefix_completion()
             self.test_imported_function_signatures()
             self.test_hover_text()
+            self.test_module_of_two_files()
 
             # Field access tests
             self.test_field_access_completion()
