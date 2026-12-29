@@ -425,6 +425,12 @@ namespace Qd {
 	// isCompileTimeStackInstruction lists.
 	bool LlvmGenerator::Impl::generateCompileTimeInstruction(AstNodeInstruction* inst, llvm::Value* ctx) {
 		const std::string& name = inst->name();
+		auto pop = [this]() {
+			llvm::Value* value = compileTimeStack.back();
+			compileTimeStack.pop_back();
+			return value;
+		};
+		auto push = [this](llvm::Value* value) { compileTimeStack.push_back(value); };
 
 		// Arithmetic: an i64 operand meeting an f64 one is promoted to f64
 		struct Arithmetic {
@@ -443,40 +449,40 @@ namespace Qd {
 			if (a->getType()->isDoubleTy()) {
 				switch (arith.op) {
 				case '+':
-					compileTimeStack.push_back(builder->CreateFAdd(a, b, "fadd"));
+					push(builder->CreateFAdd(a, b, "fadd"));
 					break;
 				case '-':
-					compileTimeStack.push_back(builder->CreateFSub(a, b, "fsub"));
+					push(builder->CreateFSub(a, b, "fsub"));
 					break;
 				case '*':
-					compileTimeStack.push_back(builder->CreateFMul(a, b, "fmul"));
+					push(builder->CreateFMul(a, b, "fmul"));
 					break;
 				case '/':
-					compileTimeStack.push_back(builder->CreateFDiv(a, b, "fdiv"));
+					push(builder->CreateFDiv(a, b, "fdiv"));
 					break;
 				default:
-					compileTimeStack.push_back(builder->CreateFRem(a, b, "fmod"));
+					push(builder->CreateFRem(a, b, "fmod"));
 					break;
 				}
 				return true;
 			}
 			switch (arith.op) {
 			case '+':
-				compileTimeStack.push_back(builder->CreateAdd(a, b, "add"));
+				push(builder->CreateAdd(a, b, "add"));
 				break;
 			case '-':
-				compileTimeStack.push_back(builder->CreateSub(a, b, "sub"));
+				push(builder->CreateSub(a, b, "sub"));
 				break;
 			case '*':
-				compileTimeStack.push_back(builder->CreateMul(a, b, "mul"));
+				push(builder->CreateMul(a, b, "mul"));
 				break;
 			case '/':
 				emitDivisorZeroCheck(ctx, b, "div");
-				compileTimeStack.push_back(emitWrappingSDiv(a, b));
+				push(emitWrappingSDiv(a, b));
 				break;
 			default:
 				emitDivisorZeroCheck(ctx, b, "mod");
-				compileTimeStack.push_back(emitWrappingSRem(a, b));
+				push(emitWrappingSRem(a, b));
 				break;
 			}
 			return true;
@@ -510,219 +516,105 @@ namespace Qd {
 			llvm::Value* result = a->getType()->isDoubleTy()
 										  ? builder->CreateFCmp(cmp.floatPredicate, a, b, "f" + label)
 										  : builder->CreateICmp(cmp.intPredicate, a, b, label);
-			compileTimeStack.push_back(builder->CreateZExt(result, int64Ty, label + "_i64"));
+			push(builder->CreateZExt(result, int64Ty, label + "_i64"));
 			return true;
 		}
 
 		// Logical operations: every non-zero value counts as true, so both operands are
 		// narrowed to 0/1 before combining. The bitwise forms are the __ ones below.
 		if (name == "and" || name == "or") {
-			llvm::Value* b = compileTimeStack.back();
-			compileTimeStack.pop_back();
-			llvm::Value* a = compileTimeStack.back();
-			compileTimeStack.pop_back();
+			llvm::Value* b = pop();
+			llvm::Value* a = pop();
 			llvm::Value* aTrue = builder->CreateICmpNE(a, builder->getInt64(0), "a_true");
 			llvm::Value* bTrue = builder->CreateICmpNE(b, builder->getInt64(0), "b_true");
 			llvm::Value* r =
 					name == "and" ? builder->CreateAnd(aTrue, bTrue, "land") : builder->CreateOr(aTrue, bTrue, "lor");
-			compileTimeStack.push_back(builder->CreateZExt(r, int64Ty, name.c_str()));
+			push(builder->CreateZExt(r, int64Ty, name.c_str()));
 			return true;
 		}
 		// `ok` is `not` on a status, which is 0 on success; `fail` is its inverse
 		if (name == "not" || name == "ok" || name == "fail") {
-			llvm::Value* a = compileTimeStack.back();
-			compileTimeStack.pop_back();
+			llvm::Value* a = pop();
 			llvm::Value* test = name == "fail" ? builder->CreateICmpNE(a, builder->getInt64(0), "is_nonzero")
 											   : builder->CreateICmpEQ(a, builder->getInt64(0), "is_zero");
-			compileTimeStack.push_back(builder->CreateZExt(test, int64Ty, name.c_str()));
+			push(builder->CreateZExt(test, int64Ty, name.c_str()));
 			return true;
 		}
 		// Bitwise operations (integer-only, no float changes needed)
 		if (name == "__and" || name == "__or" || name == "__xor") {
-			llvm::Value* b = compileTimeStack.back();
-			compileTimeStack.pop_back();
-			llvm::Value* a = compileTimeStack.back();
-			compileTimeStack.pop_back();
+			llvm::Value* b = pop();
+			llvm::Value* a = pop();
 			llvm::Value* r = name == "__and"  ? builder->CreateAnd(a, b, "and")
 							 : name == "__or" ? builder->CreateOr(a, b, "or")
 											  : builder->CreateXor(a, b, "xor");
-			compileTimeStack.push_back(r);
+			push(r);
 			return true;
 		}
 		if (name == "__not") {
-			llvm::Value* a = compileTimeStack.back();
-			compileTimeStack.pop_back();
-			compileTimeStack.push_back(builder->CreateNot(a, "not"));
+			llvm::Value* a = pop();
+			push(builder->CreateNot(a, "not"));
 			return true;
 		}
 		if (name == "__shl") {
-			llvm::Value* b = compileTimeStack.back();
-			compileTimeStack.pop_back();
-			llvm::Value* a = compileTimeStack.back();
-			compileTimeStack.pop_back();
-			compileTimeStack.push_back(emitCheckedShift(ctx, a, b, true, "bits::shl"));
+			llvm::Value* b = pop();
+			llvm::Value* a = pop();
+			push(emitCheckedShift(ctx, a, b, true, "bits::shl"));
 			return true;
 		}
 		if (name == "__shr") {
-			llvm::Value* b = compileTimeStack.back();
-			compileTimeStack.pop_back();
-			llvm::Value* a = compileTimeStack.back();
-			compileTimeStack.pop_back();
+			llvm::Value* b = pop();
+			llvm::Value* a = pop();
 			// Logical, not arithmetic. `shr` treats its operand as unsigned everywhere else
 			// -- generateInlineBitRshift uses CreateLShr, and both runtimes cast to uint64_t
 			// before shifting. Using CreateAShr here made the same `v shr n` expression yield
 			// a different result depending on whether it happened to be folded.
-			compileTimeStack.push_back(emitCheckedShift(ctx, a, b, false, "bits::shr"));
+			push(emitCheckedShift(ctx, a, b, false, "bits::shr"));
 			return true;
 		}
 		// Increment/decrement (type-aware)
 		if (name == "++") {
-			llvm::Value* a = compileTimeStack.back();
-			compileTimeStack.pop_back();
+			llvm::Value* a = pop();
 			if (a->getType()->isDoubleTy()) {
-				compileTimeStack.push_back(
-						builder->CreateFAdd(a, llvm::ConstantFP::get(builder->getDoubleTy(), 1.0), "finc"));
+				push(builder->CreateFAdd(a, llvm::ConstantFP::get(builder->getDoubleTy(), 1.0), "finc"));
 			} else {
-				compileTimeStack.push_back(builder->CreateAdd(a, builder->getInt64(1), "inc"));
+				push(builder->CreateAdd(a, builder->getInt64(1), "inc"));
 			}
 			return true;
 		}
 		if (name == "--") {
-			llvm::Value* a = compileTimeStack.back();
-			compileTimeStack.pop_back();
+			llvm::Value* a = pop();
 			if (a->getType()->isDoubleTy()) {
-				compileTimeStack.push_back(
-						builder->CreateFSub(a, llvm::ConstantFP::get(builder->getDoubleTy(), 1.0), "fdec"));
+				push(builder->CreateFSub(a, llvm::ConstantFP::get(builder->getDoubleTy(), 1.0), "fdec"));
 			} else {
-				compileTimeStack.push_back(builder->CreateSub(a, builder->getInt64(1), "dec"));
+				push(builder->CreateSub(a, builder->getInt64(1), "dec"));
 			}
 			return true;
 		}
 		if (name == "neg") {
-			llvm::Value* a = compileTimeStack.back();
-			compileTimeStack.pop_back();
+			llvm::Value* a = pop();
 			if (a->getType()->isDoubleTy()) {
-				compileTimeStack.push_back(builder->CreateFNeg(a, "fneg"));
+				push(builder->CreateFNeg(a, "fneg"));
 			} else {
-				compileTimeStack.push_back(builder->CreateNeg(a, "neg"));
+				push(builder->CreateNeg(a, "neg"));
 			}
-			return true;
-		}
-		// Stack operations
-		if (name == "dup") {
-			compileTimeStack.push_back(compileTimeStack.back());
-			return true;
-		}
-		if (name == "dup2") {
-			size_t sz = compileTimeStack.size();
-			compileTimeStack.push_back(compileTimeStack[sz - 2]);
-			compileTimeStack.push_back(compileTimeStack[sz - 1]);
-			return true;
-		}
-		if (name == "swap") {
-			size_t sz = compileTimeStack.size();
-			std::swap(compileTimeStack[sz - 1], compileTimeStack[sz - 2]);
-			return true;
-		}
-		if (name == "drop") {
-			compileTimeStack.pop_back();
-			return true;
-		}
-		if (name == "over") {
-			size_t sz = compileTimeStack.size();
-			compileTimeStack.push_back(compileTimeStack[sz - 2]);
 			return true;
 		}
 		if (name == "len" || name == "nth") {
-			// Of a string, the only pointer a native version that reads elements holds
-			llvm::Value* index = nullptr;
-			if (name == "nth") {
-				index = asNativeType(compileTimeStack.back(), NativeParamType::I64);
-				compileTimeStack.pop_back();
-			}
-			llvm::Value* s = builder->CreateIntToPtr(
-					asNativeType(compileTimeStack.back(), NativeParamType::I64), ptrTy, "native_str");
-			compileTimeStack.pop_back();
-			if (name == "len") {
-				llvm::FunctionCallee lenFn =
-						module->getOrInsertFunction("qd_string_len", llvm::FunctionType::get(int64Ty, {ptrTy}, false));
-				compileTimeStack.push_back(builder->CreateCall(lenFn, {s}, "str_len"));
-				return true;
-			}
-			// An ASCII string -- its character count, once known, is its byte count -- holds
-			// character i at byte i; anything else asks the runtime
-			llvm::Type* sizeTy = module->getDataLayout().getIntPtrType(*context);
-			llvm::StructType* stringTy =
-					llvm::StructType::get(*context, {ptrTy, sizeTy, sizeTy, sizeTy}); // qd_string_t
-			llvm::Function* fn = builder->GetInsertBlock()->getParent();
-			llvm::BasicBlock* entry = builder->GetInsertBlock();
-			llvm::BasicBlock* byteBlock = llvm::BasicBlock::Create(*context, "str_nth_byte", fn);
-			llvm::BasicBlock* slowBlock = llvm::BasicBlock::Create(*context, "str_nth_slow", fn);
-			llvm::BasicBlock* doneBlock = llvm::BasicBlock::Create(*context, "str_nth_done", fn);
-			llvm::Value* length = builder->CreateLoad(sizeTy, builder->CreateStructGEP(stringTy, s, 1), "str_len");
-			llvm::Value* chars = builder->CreateLoad(sizeTy, builder->CreateStructGEP(stringTy, s, 3), "str_chars");
-			llvm::Value* wide = builder->CreateZExtOrTrunc(index, sizeTy);
-			llvm::Value* ok = builder->CreateAnd(builder->CreateICmpEQ(chars, length),
-					builder->CreateAnd(
-							builder->CreateICmpSGE(index, builder->getInt64(0)), builder->CreateICmpULT(wide, length)));
-			builder->CreateCondBr(ok, byteBlock, slowBlock);
-			builder->SetInsertPoint(byteBlock);
-			llvm::Value* data = builder->CreateLoad(ptrTy, builder->CreateStructGEP(stringTy, s, 0), "str_data");
-			llvm::Value* byte =
-					builder->CreateLoad(builder->getInt8Ty(), builder->CreateGEP(builder->getInt8Ty(), data, wide));
-			llvm::Value* ascii = builder->CreateICmpSGE(byte, builder->getInt8(0));
-			llvm::Value* fastValue = builder->CreateZExt(byte, int64Ty);
-			llvm::BasicBlock* byteEnd = builder->GetInsertBlock();
-			builder->CreateCondBr(ascii, doneBlock, slowBlock);
-			builder->SetInsertPoint(slowBlock);
-			llvm::FunctionCallee nthFn = module->getOrInsertFunction(
-					"qd_string_nth", llvm::FunctionType::get(int64Ty, {contextPtrTy, ptrTy, int64Ty}, false));
-			llvm::Value* slowValue = builder->CreateCall(nthFn, {ctx, s, index}, "str_nth");
-			llvm::BasicBlock* slowEnd = builder->GetInsertBlock();
-			builder->CreateBr(doneBlock);
-			builder->SetInsertPoint(doneBlock);
-			llvm::PHINode* value = builder->CreatePHI(int64Ty, 2, "str_char");
-			value->addIncoming(fastValue, byteEnd);
-			value->addIncoming(slowValue, slowEnd);
-			(void)entry;
-			compileTimeStack.push_back(value);
+			generateCompileTimeStringRead(name, ctx);
 			return true;
 		}
 		if (name == "within") {
 			// ( x lo hi -- flag ): lo <= x <= hi, compared as f64 as the runtime's is
-			llvm::Value* hi = asNativeType(compileTimeStack.back(), NativeParamType::F64);
-			compileTimeStack.pop_back();
-			llvm::Value* lo = asNativeType(compileTimeStack.back(), NativeParamType::F64);
-			compileTimeStack.pop_back();
-			llvm::Value* x = asNativeType(compileTimeStack.back(), NativeParamType::F64);
-			compileTimeStack.pop_back();
+			llvm::Value* hi = asNativeType(pop(), NativeParamType::F64);
+			llvm::Value* lo = asNativeType(pop(), NativeParamType::F64);
+			llvm::Value* x = asNativeType(pop(), NativeParamType::F64);
 			llvm::Value* in = builder->CreateAnd(builder->CreateFCmpOGE(x, lo), builder->CreateFCmpOLE(x, hi));
-			compileTimeStack.push_back(builder->CreateZExt(in, int64Ty, "within"));
-			return true;
-		}
-		if (name == "rot") {
-			size_t sz = compileTimeStack.size();
-			llvm::Value* a = compileTimeStack[sz - 3];
-			compileTimeStack[sz - 3] = compileTimeStack[sz - 2];
-			compileTimeStack[sz - 2] = compileTimeStack[sz - 1];
-			compileTimeStack[sz - 1] = a;
-			return true;
-		}
-		if (name == "nip") {
-			size_t sz = compileTimeStack.size();
-			compileTimeStack[sz - 2] = compileTimeStack[sz - 1];
-			compileTimeStack.pop_back();
-			return true;
-		}
-		if (name == "pick") {
-			size_t sz = compileTimeStack.size();
-			compileTimeStack.push_back(compileTimeStack[sz - 3]);
+			push(builder->CreateZExt(in, int64Ty, "within"));
 			return true;
 		}
 		// print: materialize top value to runtime stack, call runtime print
 		if (name == "print") {
-			llvm::Value* val = compileTimeStack.back();
-			compileTimeStack.pop_back();
+			llvm::Value* val = pop();
 			if (val->getType()->isDoubleTy()) {
 				generateInlinePushFloatValue(ctx, val);
 			} else {
@@ -736,13 +628,102 @@ namespace Qd {
 			return true;
 		}
 
+		return shuffleCompileTimeStack(name) || generateMachineInstruction(name, pop, push);
+	}
+
+	// The words that only rearrange the compile-time stack and emit no code. False when `name`
+	// is none of them.
+	bool LlvmGenerator::Impl::shuffleCompileTimeStack(const std::string& name) {
+		const size_t sz = compileTimeStack.size();
+		if (name == "dup") {
+			compileTimeStack.push_back(compileTimeStack.back());
+			return true;
+		}
+		if (name == "dup2") {
+			compileTimeStack.push_back(compileTimeStack[sz - 2]);
+			compileTimeStack.push_back(compileTimeStack[sz - 1]);
+			return true;
+		}
+		if (name == "swap") {
+			std::swap(compileTimeStack[sz - 1], compileTimeStack[sz - 2]);
+			return true;
+		}
+		if (name == "drop") {
+			compileTimeStack.pop_back();
+			return true;
+		}
+		if (name == "over") {
+			compileTimeStack.push_back(compileTimeStack[sz - 2]);
+			return true;
+		}
+		if (name == "rot") {
+			llvm::Value* a = compileTimeStack[sz - 3];
+			compileTimeStack[sz - 3] = compileTimeStack[sz - 2];
+			compileTimeStack[sz - 2] = compileTimeStack[sz - 1];
+			compileTimeStack[sz - 1] = a;
+			return true;
+		}
+		if (name == "nip") {
+			compileTimeStack[sz - 2] = compileTimeStack[sz - 1];
+			compileTimeStack.pop_back();
+			return true;
+		}
+		if (name == "pick") {
+			compileTimeStack.push_back(compileTimeStack[sz - 3]);
+			return true;
+		}
+		return false;
+	}
+
+	// `len` or `nth` of a string, the only pointer a native version that reads elements holds
+	void LlvmGenerator::Impl::generateCompileTimeStringRead(const std::string& name, llvm::Value* ctx) {
 		auto pop = [this]() {
 			llvm::Value* value = compileTimeStack.back();
 			compileTimeStack.pop_back();
 			return value;
 		};
-		auto push = [this](llvm::Value* value) { compileTimeStack.push_back(value); };
-		return generateMachineInstruction(name, pop, push);
+		llvm::Value* index = name == "nth" ? asNativeType(pop(), NativeParamType::I64) : nullptr;
+		llvm::Value* s = builder->CreateIntToPtr(asNativeType(pop(), NativeParamType::I64), ptrTy, "native_str");
+		if (name == "len") {
+			llvm::FunctionCallee lenFn =
+					module->getOrInsertFunction("qd_string_len", llvm::FunctionType::get(int64Ty, {ptrTy}, false));
+			compileTimeStack.push_back(builder->CreateCall(lenFn, {s}, "str_len"));
+			return;
+		}
+		// An ASCII string -- its character count, once known, is its byte count -- holds
+		// character i at byte i; anything else asks the runtime
+		llvm::Type* sizeTy = module->getDataLayout().getIntPtrType(*context);
+		llvm::StructType* stringTy = llvm::StructType::get(*context, {ptrTy, sizeTy, sizeTy, sizeTy}); // qd_string_t
+		llvm::Function* fn = builder->GetInsertBlock()->getParent();
+		llvm::BasicBlock* byteBlock = llvm::BasicBlock::Create(*context, "str_nth_byte", fn);
+		llvm::BasicBlock* slowBlock = llvm::BasicBlock::Create(*context, "str_nth_slow", fn);
+		llvm::BasicBlock* doneBlock = llvm::BasicBlock::Create(*context, "str_nth_done", fn);
+		llvm::Value* length = builder->CreateLoad(sizeTy, builder->CreateStructGEP(stringTy, s, 1), "str_len");
+		llvm::Value* chars = builder->CreateLoad(sizeTy, builder->CreateStructGEP(stringTy, s, 3), "str_chars");
+		llvm::Value* wide = builder->CreateZExtOrTrunc(index, sizeTy);
+		llvm::Value* ok = builder->CreateAnd(builder->CreateICmpEQ(chars, length),
+				builder->CreateAnd(
+						builder->CreateICmpSGE(index, builder->getInt64(0)), builder->CreateICmpULT(wide, length)));
+		builder->CreateCondBr(ok, byteBlock, slowBlock);
+		builder->SetInsertPoint(byteBlock);
+		llvm::Value* data = builder->CreateLoad(ptrTy, builder->CreateStructGEP(stringTy, s, 0), "str_data");
+		llvm::Value* byte =
+				builder->CreateLoad(builder->getInt8Ty(), builder->CreateGEP(builder->getInt8Ty(), data, wide));
+		llvm::Value* ascii = builder->CreateICmpSGE(byte, builder->getInt8(0));
+		llvm::Value* fastValue = builder->CreateZExt(byte, int64Ty);
+		llvm::BasicBlock* byteEnd = builder->GetInsertBlock();
+		builder->CreateCondBr(ascii, doneBlock, slowBlock);
+		builder->SetInsertPoint(slowBlock);
+		llvm::FunctionCallee nthFn = module->getOrInsertFunction(
+				"qd_string_nth", llvm::FunctionType::get(int64Ty, {contextPtrTy, ptrTy, int64Ty}, false));
+		llvm::Value* slowValue = builder->CreateCall(nthFn, {ctx, s, index}, "str_nth");
+		llvm::BasicBlock* slowEnd = builder->GetInsertBlock();
+		builder->CreateBr(doneBlock);
+		builder->SetInsertPoint(doneBlock);
+		llvm::PHINode* value = builder->CreatePHI(int64Ty, 2, "str_char");
+		value->addIncoming(fastValue, byteEnd);
+		value->addIncoming(slowValue, slowEnd);
+		compileTimeStack.push_back(value);
 	}
 
 	// The top two compile-time values, a below b, with an i64 promoted to f64 when the other is one

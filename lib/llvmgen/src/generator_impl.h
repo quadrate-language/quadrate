@@ -555,6 +555,8 @@ namespace Qd {
 		void generateNode(IAstNode* node, llvm::Value* ctx);
 		void generateInstruction(AstNodeInstruction* inst, llvm::Value* ctx);
 		bool generateCompileTimeInstruction(AstNodeInstruction* inst, llvm::Value* ctx);
+		bool shuffleCompileTimeStack(const std::string& name);
+		void generateCompileTimeStringRead(const std::string& name, llvm::Value* ctx);
 		bool generateInstructionMethodCall(AstNodeInstruction* inst, llvm::Value* ctx);
 		void generateCast(AstNodeInstruction* inst, llvm::Value* ctx);
 		void generateClone(AstNodeInstruction* inst, llvm::Value* ctx);
