@@ -1,5 +1,6 @@
 #include "generator_impl.h"
 #include <algorithm>
+#include <cctype>
 #include <cerrno>
 #include <chrono>
 #include <cstring>
@@ -66,6 +67,18 @@ static std::string importedSymbol(
 	const bool quadrateLibrary =
 			(library.rfind("libqd", 0) == 0 && library.find(".a") != std::string::npos) || isStdlibImport(library);
 	return quadrateLibrary ? "usr_" + namespaceName + "_" + name : name;
+}
+
+// Symbol name of a test's function: test_<prefix>_<name>, with every non-alphanumeric character of
+// the test name replaced by '_'. The test runner looks tests up by this name.
+static std::string testFunctionName(const std::string& prefix, const std::string& testName) {
+	std::string sanitizedName = testName;
+	for (char& c : sanitizedName) {
+		if (!std::isalnum(static_cast<unsigned char>(c))) {
+			c = '_';
+		}
+	}
+	return "test_" + prefix + "_" + sanitizedName;
 }
 
 // The written types of a parameter list, in order
@@ -2162,14 +2175,7 @@ namespace Qd {
 
 		currentModulePrefix = namePrefix;
 
-		// Generate test function name: test_<sanitized_name>
-		std::string sanitizedName = testNode->name();
-		for (char& c : sanitizedName) {
-			if (!std::isalnum(c)) {
-				c = '_';
-			}
-		}
-		std::string funcName = "test_" + namePrefix + "_" + sanitizedName;
+		std::string funcName = testFunctionName(namePrefix, testNode->name());
 
 		// Create function type: int function(qd_context*)
 		auto fnTy = llvm::FunctionType::get(execResultTy, {contextPtrTy}, false);
@@ -3094,14 +3100,7 @@ namespace Qd {
 							inSeparateModule = false;
 							return false;
 						}
-						// Sanitize test name for function lookup
-						std::string sanitizedName = testNode->name();
-						for (char& c : sanitizedName) {
-							if (!std::isalnum(c)) {
-								c = '_';
-							}
-						}
-						std::string funcName = "test_" + moduleName + "_" + sanitizedName;
+						std::string funcName = testFunctionName(moduleName, testNode->name());
 						// Display name: module::test_name
 						std::string displayName = moduleName + "::" + testNode->name();
 						collectedTestNames.push_back({funcName, displayName});
@@ -3117,13 +3116,7 @@ namespace Qd {
 					if (!generateTest(testNode, mainModuleName)) {
 						return false;
 					}
-					std::string sanitizedName = testNode->name();
-					for (char& c : sanitizedName) {
-						if (!std::isalnum(c)) {
-							c = '_';
-						}
-					}
-					std::string funcName = "test_" + mainModuleName + "_" + sanitizedName;
+					std::string funcName = testFunctionName(mainModuleName, testNode->name());
 					// For main module, extract just the filename for display
 					std::string shortName = mainModuleName;
 					auto lastSlash = shortName.rfind('/');
