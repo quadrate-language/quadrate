@@ -83,14 +83,18 @@ server_ready() {
     esac
 }
 
+# How many seconds a program may take to start. The first launch of a newly built one has
+# taken over 13 on a loaded macOS machine, where the second took 2
+LAUNCH_LIMIT=60
+
 # start_server <readiness> <command...>
 start_server() {
-    local ready="$1" i
+    local ready="$1" deadline=$((SECONDS + LAUNCH_LIMIT))
     shift
     "$@" > "$WORK_DIR/server.log" 2>&1 &
     SERVER_PID=$!
 
-    for i in $(seq 1 100); do
+    while [ "$SECONDS" -lt "$deadline" ]; do
         if server_ready "$ready" && kill -0 "$SERVER_PID" 2>/dev/null; then
             return 0
         fi
@@ -102,7 +106,7 @@ start_server() {
         sleep 0.1
     done
 
-    echo -e "${RED}FAIL${NC}: server did not become ready"
+    echo -e "${RED}FAIL${NC}: server did not become ready in $LAUNCH_LIMIT seconds"
     cat "$WORK_DIR/server.log"
     exit 1
 }
@@ -354,6 +358,10 @@ echo "=== HTTP client integration ==="
     cat "$WORK_DIR/build.log"
     exit 1
 }
+
+# The client's first launch, which can be slow, so that the checks' shorter limit covers the
+# request only. It refuses this URL without connecting anywhere
+timeout "$LAUNCH_LIMIT" "$WORK_DIR/client" "ftp://127.0.0.1/" > /dev/null 2>&1 || true
 
 # client_check <name> <expected> <client-args...>
 client_check() {
