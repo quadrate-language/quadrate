@@ -1288,29 +1288,38 @@ static std::optional<StackEffect> builtinStackEffect(const std::string& name) {
 	return effect;
 }
 
-// Adds what a use of `name`, a function, method or struct declared in the file, does to the stack
-static void addDeclaredEffects(Qd::IAstNode* root, const std::string& name, std::vector<StackEffect>& effects) {
+// Adds what a use of `name`, a function, method or struct declared in the file, does to the stack.
+// std::nullopt where that depends on a function value it runs.
+static void addDeclaredEffects(
+		Qd::IAstNode* root, const std::string& name, std::vector<std::optional<StackEffect>>& effects) {
 	for (Qd::IAstNode* child : root->children()) {
 		if (!child) {
 			continue;
 		}
 		if (child->type() == Qd::IAstNode::Type::FUNCTION_DECLARATION) {
 			const auto* func = static_cast<Qd::AstNodeFunctionDeclaration*>(child);
-			if (func->name() == name) {
-				effects.push_back({func->inputParameters().size() + (func->hasReceiver() ? 1 : 0),
+			if (func->name() != name) {
+				continue;
+			}
+			// `( ..a n:i64 -- ..a )` leaves what is under its operands as it was, `( ..a -- ..b )` may not
+			if (func->inputStackVariable() != func->outputStackVariable()) {
+				effects.push_back(std::nullopt);
+			} else {
+				effects.push_back(StackEffect{func->inputParameters().size() + (func->hasReceiver() ? 1 : 0),
 						func->outputParameters().size(), {}, func->throws()});
 			}
 		} else if (child->type() == Qd::IAstNode::Type::STRUCT_DECLARATION) {
 			// `1 2 P` constructs a P of two fields
 			const auto* structNode = static_cast<Qd::AstNodeStructDeclaration*>(child);
 			if (structNode->name() == name) {
-				effects.push_back({structNode->fields().size(), 1, {}});
+				effects.push_back(StackEffect{structNode->fields().size(), 1, {}});
 			}
 		} else if (child->type() == Qd::IAstNode::Type::IMPORT_STATEMENT) {
 			const auto* importNode = static_cast<Qd::AstNodeImport*>(child);
 			for (const auto& func : importNode->functions()) {
 				if (func->name == name || importNode->namespaceName() + "::" + func->name == name) {
-					effects.push_back({func->inputParameters.size(), func->outputParameters.size(), {}, func->throws});
+					effects.push_back(
+							StackEffect{func->inputParameters.size(), func->outputParameters.size(), {}, func->throws});
 				}
 			}
 		}
@@ -1343,7 +1352,7 @@ const std::vector<std::string>& QuadrateLSP::moduleFilesOf(FieldLookup& lookup, 
 }
 
 std::optional<StackEffect> QuadrateLSP::declaredStackEffect(FieldLookup& lookup, const std::string& name) {
-	std::vector<StackEffect> effects;
+	std::vector<std::optional<StackEffect>> effects;
 	auto addFrom = [&](const std::vector<std::string>& files, const std::string& declared) {
 		for (const auto& path : files) {
 			if (Qd::IAstNode* fileRoot = parsedFileOf(lookup, path).root) {
@@ -1387,9 +1396,10 @@ std::optional<StackEffect> QuadrateLSP::declaredStackEffect(FieldLookup& lookup,
 		return StackEffect{0, 1, {}}; // A constant, a global or an enum's value
 	}
 	// Structs may have methods of one name, and which one is called depends on the types
-	const StackEffect& effect = effects.front();
-	if (std::any_of(effects.begin(), effects.end(), [&](const StackEffect& other) {
-			return other.inputs != effect.inputs || other.outputs != effect.outputs || other.throws != effect.throws;
+	const std::optional<StackEffect>& effect = effects.front();
+	if (std::any_of(effects.begin(), effects.end(), [&](const std::optional<StackEffect>& other) {
+			return !effect || !other || other->inputs != effect->inputs || other->outputs != effect->outputs ||
+				   other->throws != effect->throws;
 		})) {
 		return std::nullopt;
 	}

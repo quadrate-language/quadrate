@@ -538,7 +538,9 @@ class Runner:
         # handled, are declared in sibling and module files
         with tempfile.TemporaryDirectory() as tmp:
             for name, text in (("types.qd", "struct P {\n  foo:i64\n}\nstruct Q {\n  foo:i64\n}\n"),
-                               ("calls.qd", "fn inc(a:i64 -- b:i64) { 1 + }\nfn risky( -- a:i64)! { 1 }\n"),
+                               ("calls.qd", "fn inc(a:i64 -- b:i64) { 1 + }\nfn risky( -- a:i64)! { 1 }\n"
+                                           "fn run<..a, ..b>(..a f:fn(..a -- ..b) -- ..b) { call }\n"
+                                           "fn unchanged<..a>(..a f:fn(..a -- ..a) -- ..a) { call }\n"),
                                ("lib/lib.qd", "pub struct R {\n  bar:i64\n}\npub fn two( -- a:i64 b:i64) { 1 2 }\n"
                                               "pub fn (r:R) take(a:i64 -- ) { drop }\n")):
                 (Path(tmp) / name).parent.mkdir(exist_ok=True)
@@ -546,7 +548,8 @@ class Runner:
             main_uri = "file://" + os.path.join(tmp, "main.qd")
             for calls, line in (("1 inc inc inc drop", 1), ("lib::two drop inc drop lib::two drop drop", 1),
                                 ("risky! drop risky drop drop risky! drop", 1), ("risky drop risky! drop", None),
-                                ("r 1 take r 2 inc take", 1), ("drop lib::two inc drop drop", 4)):
+                                ("r 1 take r 2 inc take", 1), ("drop lib::two inc drop drop", 4),
+                                ("fn ( -- ) { } unchanged", 1), ("q fn (a:Q -- ) { drop } run", None)):
                 main_text = ("use lib\ndef f(q:Q p:P r:lib::R -- ) {\n  q p %s <<foo drop\n}\nfn main() { }\n" % calls)
                 (Path(tmp) / "main.qd").write_text(main_text)
                 response = self.answer([did_open(uri=main_uri, text=main_text),
