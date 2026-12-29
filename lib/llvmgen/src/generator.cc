@@ -1206,6 +1206,68 @@ namespace Qd {
 				llvm::DILocation::get(*context, line, 0, scope), builder->GetInsertBlock());
 	}
 
+	llvm::Function* LlvmGenerator::Impl::getOrCreateUserFunction(
+			AstNodeFunctionDeclaration* funcNode, const std::string& prefix, llvm::GlobalValue::LinkageTypes linkage) {
+		// User-defined function: int usr_<prefix>_<name>(qd_context* ctx)
+		// For methods: int usr_<prefix>_<ReceiverType>_<name>(qd_context* ctx)
+		std::string fnName = "usr_" + prefix + "_";
+		if (funcNode->hasReceiver()) {
+			fnName += funcNode->receiverType() + "_";
+		}
+		fnName += funcNode->name();
+
+		if (llvm::Function* existing = module->getFunction(fnName)) {
+			return existing;
+		}
+		auto fnTy = llvm::FunctionType::get(execResultTy, {contextPtrTy}, false);
+		auto fn = llvm::Function::Create(fnTy, linkage, fnName, *module);
+		fn->addParamAttr(0, llvm::Attribute::NonNull);
+		fn->addParamAttr(0, llvm::Attribute::NoAlias);
+		fn->addFnAttr(llvm::Attribute::NoUnwind);
+		if (funcNode->isInline()) {
+			fn->addFnAttr(llvm::Attribute::AlwaysInline);
+		}
+		return fn;
+	}
+
+	std::string LlvmGenerator::Impl::registerUserFunction(
+			AstNodeFunctionDeclaration* funcNode, const std::string& prefix, llvm::Function* fn) {
+		auto registerAs = [&](const std::string& name) {
+			userFunctions[name] = fn;
+			fallibleFunctions[name] = funcNode->throws();
+			if (funcNode->hasReceiver()) {
+				// Receiver position (number of non-receiver args) for fallback method resolution
+				methodReceiverPosition[name] = funcNode->inputParameters().size();
+			}
+		};
+
+		std::string registerName;
+		if (funcNode->hasReceiver()) {
+			// For methods, register with mangled name: module::ReceiverType::methodName
+			std::string qualifiedReceiverType = funcNode->receiverType();
+			if (prefix != "main" && qualifiedReceiverType.find("::") == std::string::npos) {
+				qualifiedReceiverType = prefix + "::" + qualifiedReceiverType;
+			}
+			registerName = qualifiedReceiverType + "::" + funcNode->name();
+
+			// Also register with unqualified struct type, in the program and its merged files: another
+			// module's struct of that name is not the program's
+			if (!inSeparateModule) {
+				registerAs(funcNode->receiverType() + "::" + funcNode->name());
+			}
+		} else {
+			registerName = (prefix == "main") ? funcNode->name() : (prefix + "::" + funcNode->name());
+
+			// For merged modules (local file imports), also register with unqualified name
+			// This allows calling functions without the module prefix
+			if (prefix != "main" && mergedModules.count(prefix) > 0) {
+				registerAs(funcNode->name());
+			}
+		}
+		registerAs(registerName);
+		return registerName;
+	}
+
 	bool LlvmGenerator::Impl::generateFunction(
 			AstNodeFunctionDeclaration* funcNode, bool isMain, const std::string& namePrefix) {
 		resetFunctionState();
@@ -1240,62 +1302,15 @@ namespace Qd {
 			return generateMainEntry(funcNode, namePrefix, funcDebugFile);
 		}
 
-		// User-defined function: int usr_<prefix>_<name>(qd_context* ctx)
-		// For methods: int usr_<prefix>_<ReceiverType>_<name>(qd_context* ctx)
-		std::string fnName;
-		if (funcNode->hasReceiver()) {
-			fnName = "usr_" + namePrefix + "_" + funcNode->receiverType() + "_" + funcNode->name();
-		} else {
-			fnName = "usr_" + namePrefix + "_" + funcNode->name();
-		}
-		// Check if function was already declared in pre-pass (for forward references)
-		llvm::Function* fn = module->getFunction(fnName);
-		if (!fn) {
-			auto fnTy = llvm::FunctionType::get(execResultTy, {contextPtrTy}, false);
-			// Use InternalLinkage for user functions unless in export mode (shared library compilation)
-			// InternalLinkage allows LLVM to eliminate unused functions via GlobalDCE
-			auto linkage = exportMode ? llvm::Function::ExternalLinkage : llvm::Function::InternalLinkage;
-			fn = llvm::Function::Create(fnTy, linkage, fnName, *module);
-			fn->addParamAttr(0, llvm::Attribute::NonNull);
-			fn->addParamAttr(0, llvm::Attribute::NoAlias);
-			fn->addFnAttr(llvm::Attribute::NoUnwind);
-			if (funcNode->isInline()) {
-				fn->addFnAttr(llvm::Attribute::AlwaysInline);
-			}
-		}
+		// Usually declared in the pre-pass already (for forward references)
+		// Use InternalLinkage for user functions unless in export mode (shared library compilation)
+		// InternalLinkage allows LLVM to eliminate unused functions via GlobalDCE
+		auto linkage = exportMode ? llvm::Function::ExternalLinkage : llvm::Function::InternalLinkage;
+		llvm::Function* fn = getOrCreateUserFunction(funcNode, namePrefix, linkage);
 
-		beginFunctionDebugScope(fn, funcNode, fnName, funcDebugFile);
+		beginFunctionDebugScope(fn, funcNode, fn->getName().str(), funcDebugFile);
 
-		// Register the function with appropriate scope
-		// For methods, register with mangled name: module::ReceiverType::methodName
-		std::string registerName;
-		if (funcNode->hasReceiver()) {
-			// Qualify struct type with module prefix for methods from modules
-			std::string qualifiedReceiverType = funcNode->receiverType();
-			if (namePrefix != "main" && qualifiedReceiverType.find("::") == std::string::npos) {
-				qualifiedReceiverType = namePrefix + "::" + qualifiedReceiverType;
-			}
-			registerName = qualifiedReceiverType + "::" + funcNode->name();
-
-			// Also register with unqualified struct type, in the program and its merged files: another
-			// module's struct of that name is not the program's
-			std::string unqualifiedRegisterName = funcNode->receiverType() + "::" + funcNode->name();
-			if (unqualifiedRegisterName != registerName && !inSeparateModule) {
-				userFunctions[unqualifiedRegisterName] = fn;
-				fallibleFunctions[unqualifiedRegisterName] = funcNode->throws();
-			}
-		} else {
-			registerName = (namePrefix == "main") ? funcNode->name() : (namePrefix + "::" + funcNode->name());
-
-			// For merged modules (local file imports), also register with unqualified name
-			// This allows calling functions without the module prefix
-			if (namePrefix != "main" && mergedModules.count(namePrefix) > 0) {
-				userFunctions[funcNode->name()] = fn;
-				fallibleFunctions[funcNode->name()] = funcNode->throws();
-			}
-		}
-		userFunctions[registerName] = fn;
-		fallibleFunctions[registerName] = funcNode->throws();
+		const std::string registerName = registerUserFunction(funcNode, namePrefix, fn);
 
 		// Create basic blocks
 		auto entryBB = llvm::BasicBlock::Create(*context, "entry", fn);
@@ -2101,63 +2116,12 @@ namespace Qd {
 		// Create LLVM function declaration and register in userFunctions
 		// This is a pre-pass to ensure all functions are known before generating bodies
 
-		std::string fnName;
-		if (funcNode->hasReceiver()) {
-			fnName = "usr_" + namePrefix + "_" + funcNode->receiverType() + "_" + funcNode->name();
-		} else {
-			fnName = "usr_" + namePrefix + "_" + funcNode->name();
-		}
-
-		// Check if function was already declared
-		llvm::Function* fn = module->getFunction(fnName);
-		if (!fn) {
-			auto fnTy = llvm::FunctionType::get(execResultTy, {contextPtrTy}, false);
-			auto linkage = exportMode ? llvm::Function::ExternalLinkage : llvm::Function::InternalLinkage;
-			fn = llvm::Function::Create(fnTy, linkage, fnName, *module);
-			fn->addParamAttr(0, llvm::Attribute::NonNull);
-			fn->addParamAttr(0, llvm::Attribute::NoAlias);
-			fn->addFnAttr(llvm::Attribute::NoUnwind);
-			if (funcNode->isInline()) {
-				fn->addFnAttr(llvm::Attribute::AlwaysInline);
-			}
-		}
-
-		// Register the function with appropriate scope
-		std::string registerName;
-		if (funcNode->hasReceiver()) {
-			std::string qualifiedReceiverType = funcNode->receiverType();
-			if (namePrefix != "main" && qualifiedReceiverType.find("::") == std::string::npos) {
-				qualifiedReceiverType = namePrefix + "::" + qualifiedReceiverType;
-			}
-			registerName = qualifiedReceiverType + "::" + funcNode->name();
-
-			// Also register with unqualified struct type, in the program and its merged files: another
-			// module's struct of that name is not the program's
-			std::string unqualifiedRegisterName = funcNode->receiverType() + "::" + funcNode->name();
-			if (unqualifiedRegisterName != registerName && !inSeparateModule) {
-				userFunctions[unqualifiedRegisterName] = fn;
-				fallibleFunctions[unqualifiedRegisterName] = funcNode->throws();
-				methodReceiverPosition[unqualifiedRegisterName] = funcNode->inputParameters().size();
-			}
-
-			// Store receiver position (number of non-receiver args) for fallback method resolution
-			methodReceiverPosition[registerName] = funcNode->inputParameters().size();
-		} else {
-			registerName = (namePrefix == "main") ? funcNode->name() : (namePrefix + "::" + funcNode->name());
-
-			// For merged modules (local file imports), also register with unqualified name
-			// This allows calling functions without the module prefix
-			if (namePrefix != "main" && mergedModules.count(namePrefix) > 0) {
-				userFunctions[funcNode->name()] = fn;
-				fallibleFunctions[funcNode->name()] = funcNode->throws();
-			}
-		}
-		userFunctions[registerName] = fn;
-		fallibleFunctions[registerName] = funcNode->throws();
+		auto linkage = exportMode ? llvm::Function::ExternalLinkage : llvm::Function::InternalLinkage;
+		llvm::Function* fn = getOrCreateUserFunction(funcNode, namePrefix, linkage);
+		const std::string registerName = registerUserFunction(funcNode, namePrefix, fn);
 
 		NativeFuncInfo info;
-		auto linkage = exportMode ? llvm::Function::ExternalLinkage : llvm::Function::InternalLinkage;
-		if (llvm::Function* nativeFn = declareNativeVersion(funcNode, fnName, linkage, info)) {
+		if (llvm::Function* nativeFn = declareNativeVersion(funcNode, fn->getName().str(), linkage, info)) {
 			// Under every name the stack-based version is registered with
 			nativeFunctions[registerName] = nativeFn;
 			nativeFuncInfo[registerName] = info;
@@ -2918,31 +2882,18 @@ namespace Qd {
 				if (generateCMain && isEntryFunction(funcNode, "main")) {
 					continue;
 				}
-				// Create function declaration with proper module prefix
-				// For methods, use mangled name: ReceiverType_methodName
-				std::string fnName;
-				std::string registerName;
+				// The program's functions go by their unqualified names: name, or ReceiverType::name
+				std::string registerName = funcNode->name();
 				if (funcNode->hasReceiver()) {
-					fnName = "usr_" + mainModuleName + "_" + funcNode->receiverType() + "_" + funcNode->name();
-					registerName = funcNode->receiverType() + "::" + funcNode->name();
-				} else {
-					fnName = "usr_" + mainModuleName + "_" + funcNode->name();
-					registerName = funcNode->name();
+					registerName = funcNode->receiverType() + "::" + registerName;
 				}
-				auto fnTy = llvm::FunctionType::get(execResultTy, {contextPtrTy}, false);
 				// Use InternalLinkage for user functions unless in export mode (shared library compilation)
 				// InternalLinkage allows LLVM to eliminate unused functions via GlobalDCE
 				// ExternalLinkage for export mode and for pub functions in freestanding mode
 				// (pub freestanding functions may be called from assembly/C)
 				bool needsExternal = exportMode || (freestandingMode && funcNode->isPublic());
 				auto linkage = needsExternal ? llvm::Function::ExternalLinkage : llvm::Function::InternalLinkage;
-				auto fn = llvm::Function::Create(fnTy, linkage, fnName, *module);
-				fn->addParamAttr(0, llvm::Attribute::NonNull);
-				fn->addParamAttr(0, llvm::Attribute::NoAlias);
-				fn->addFnAttr(llvm::Attribute::NoUnwind);
-				if (funcNode->isInline()) {
-					fn->addFnAttr(llvm::Attribute::AlwaysInline);
-				}
+				llvm::Function* fn = getOrCreateUserFunction(funcNode, mainModuleName, linkage);
 				// Register the function for forward reference lookup
 				userFunctions[registerName] = fn;
 				fallibleFunctions[registerName] = funcNode->throws();
@@ -2951,7 +2902,7 @@ namespace Qd {
 				}
 
 				NativeFuncInfo info;
-				if (llvm::Function* nativeFn = declareNativeVersion(funcNode, fnName, linkage, info)) {
+				if (llvm::Function* nativeFn = declareNativeVersion(funcNode, fn->getName().str(), linkage, info)) {
 					nativeFunctions[registerName] = nativeFn;
 					nativeFuncInfo[registerName] = info;
 					// generateFunction registers the program's functions as mainModuleName::name

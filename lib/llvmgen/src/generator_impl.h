@@ -508,6 +508,12 @@ namespace Qd {
 		bool generateProgram(IAstNode* root);
 		bool generateFunction(
 				AstNodeFunctionDeclaration* funcNode, bool isMain, const std::string& namePrefix = "main");
+		// The LLVM function usr_<prefix>_[<ReceiverType>_]<name>, created with `linkage` if not declared yet
+		llvm::Function* getOrCreateUserFunction(AstNodeFunctionDeclaration* funcNode, const std::string& prefix,
+				llvm::GlobalValue::LinkageTypes linkage);
+		// Register `fn` under every name calls reach it by; returns the qualified one
+		std::string registerUserFunction(
+				AstNodeFunctionDeclaration* funcNode, const std::string& prefix, llvm::Function* fn);
 		// Declare a function (create LLVM function and register in userFunctions, but don't generate body)
 		bool declareFunction(AstNodeFunctionDeclaration* funcNode, const std::string& namePrefix);
 		std::string returnStructType(AstNodeFunctionDeclaration* funcNode);
