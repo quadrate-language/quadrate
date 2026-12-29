@@ -111,8 +111,12 @@ endif
 if get_option('build_tests')
 		valgrind = find_program('valgrind', required: false)
 		if valgrind.found()
+				# Valgrind runs one thread at a time. Without fair-sched a busy thread can keep
+				# the others from running for seconds, and tests of timeouts then fail. 'try'
+				# does without where the platform has no support for it.
 				add_test_setup('valgrind',
 						exe_wrapper: [valgrind,
+								'--fair-sched=try',
 								'--leak-check=full',
 								'--show-leak-kinds=definite,indirect,possible',
 								'--track-fds=yes',

@@ -1606,6 +1606,9 @@ static int stalled_request(const char* scheme, const char* identity, stall_t sta
 	int result = ms >= timeout_ms * 3 / 4 && ms < 3000 ? (int)elem.value.i : STALLED_WRONG_TIME;
 	if (!server.stalled) {
 		result = STALLED_EARLY;
+	} else if (result == STALLED_WRONG_TIME) {
+		fprintf(stderr, "a request with a timeout of %d ms took %ld ms and returned %d\n", timeout_ms, ms,
+				(int)elem.value.i);
 	}
 	if (elem.value.i == HTTP_OK) {
 		usr_http_close(ctx);
