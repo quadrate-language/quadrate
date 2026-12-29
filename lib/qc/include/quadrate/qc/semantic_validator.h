@@ -707,6 +707,13 @@ namespace Qd {
 				const std::map<std::string, std::string>& typeBindings,
 				const std::vector<std::string>& consumedStructTypes, std::vector<StackValueType>& typeStack,
 				std::vector<std::string>& structTypeStack);
+		using RequiredFieldsByStruct =
+				std::unordered_map<std::string, const std::unordered_map<std::string, StackValueType>*>;
+		RequiredFieldsByStruct requiredFieldsByStruct(const FunctionSignature& sig) const;
+		bool structArgumentMatches(
+				const FunctionSignature& sig, const std::string& expected, const std::string& actual) const;
+		void checkRequiredFields(const IAstNode* site, const std::string& name, const std::string& structType,
+				const std::unordered_map<std::string, StackValueType>& requiredFields);
 		void checkParameterFields(const IAstNode* site, const FunctionSignature& sig, const std::string& name,
 				const std::vector<StackValueType>& typeStack, const std::vector<std::string>& structTypeStack);
 		// Checks an anonymous function's body the way a named function's body is checked: on its

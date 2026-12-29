@@ -2380,6 +2380,76 @@ namespace Qd {
 		return {structTypeStack.end() - static_cast<std::ptrdiff_t>(count), structTypeStack.end()};
 	}
 
+	// The fields the function's body reads, by the struct type they are read from. The accesses are
+	// recorded by parameter name and the struct types by position, so the two are paired by fields:
+	// a struct type takes the first set of accesses it has every field of.
+	SemanticValidator::RequiredFieldsByStruct SemanticValidator::requiredFieldsByStruct(
+			const FunctionSignature& sig) const {
+		RequiredFieldsByStruct result;
+		for (const auto& [paramName, accessedFields] : sig.parameterFieldAccess) {
+			if (accessedFields.empty()) {
+				continue;
+			}
+			for (const auto& [paramIndex, structType] : sig.parameterStructTypes) {
+				const auto* availableFields = lookupStructFieldTypes(structType);
+				if (availableFields == nullptr) {
+					continue;
+				}
+				const bool hasAllFields = std::all_of(accessedFields.begin(), accessedFields.end(),
+						[&](const auto& field) { return availableFields->count(field.first) != 0; });
+				if (hasAllFields) {
+					result.emplace(structType, &accessedFields); // Keeps the first
+				}
+			}
+		}
+		return result;
+	}
+
+	// Whether an argument's struct type fits the declared one. The declared type may hold type
+	// parameters, `Box<T>`, which any argument fits here: whether the arguments agree on what T is
+	// belongs to bindCallTypeParams, and so does a `Box` with none. Unifying lets a `Box<i64>` pass
+	// as a `Box`, so the count is compared on its own.
+	bool SemanticValidator::structArgumentMatches(
+			const FunctionSignature& sig, const std::string& expected, const std::string& actual) const {
+		if (actual == expected || lacksTypeArgs(expected, actual)) {
+			return true;
+		}
+		if (typeArgsOf(actual).size() != typeArgsOf(expected).size()) {
+			return false;
+		}
+		std::map<std::string, std::string> scratch;
+		std::string why;
+		auto canon = [this](const std::string& n) { return canonicalStructName(n); };
+		return unifyTypeName(expected, actual, sig.typeParams, scratch, mMergedModules, canon, why, true);
+	}
+
+	// Reports each required field that the struct type lacks or has with an incompatible type
+	void SemanticValidator::checkRequiredFields(const IAstNode* site, const std::string& name,
+			const std::string& structType, const std::unordered_map<std::string, StackValueType>& requiredFields) {
+		const auto* availableFields = lookupStructFieldTypes(structType);
+		if (availableFields == nullptr) {
+			return;
+		}
+		for (const auto& [field, expectedType] : requiredFields) {
+			auto fieldIt = availableFields->find(field);
+			if (fieldIt == availableFields->end()) {
+				std::string errorMsg = "Type error in function call '" + name + "': Struct '" + structType +
+									   "' is missing required field '" + field + "'";
+				reportError(site, errorMsg.c_str());
+				continue;
+			}
+			const StackValueType actualType = fieldIt->second;
+			if (actualType == expectedType || expectedType == StackValueType::UNKNOWN ||
+					actualType == StackValueType::UNKNOWN || isImplicitCastAllowed(actualType, expectedType)) {
+				continue;
+			}
+			std::string errorMsg = "Type error in function call '" + name + "': Field '" + field + "' in struct '" +
+								   structType + "' has type " + stackValueTypeToString(actualType) +
+								   ", but function expects " + stackValueTypeToString(expectedType);
+			reportError(site, errorMsg.c_str());
+		}
+	}
+
 	// A struct argument against what the function reads of it: the struct it declares, and
 	// the fields its body reads with their types
 	void SemanticValidator::checkParameterFields(const IAstNode* site, const FunctionSignature& sig,
@@ -2388,129 +2458,30 @@ namespace Qd {
 		if (sig.parameterFieldAccess.empty()) {
 			return;
 		}
-		// Build a mapping from struct type name to required fields
-		// by matching parameterStructTypes to parameterFieldAccess
-		std::unordered_map<std::string, const std::unordered_map<std::string, StackValueType>*>
-				structTypeToRequiredFields;
-		for (const auto& paramField : sig.parameterFieldAccess) {
-			// Find the struct type for this parameter by scanning parameterStructTypes
-			for (const auto& pst : sig.parameterStructTypes) {
-				// We need to match by name somehow - check if the parameter name matches
-				// Since we don't have direct name->index, we'll use struct type matching
-				const std::string& expectedStructType = pst.second;
-				// If this struct type hasn't been assigned required fields yet, assign them
-				if (structTypeToRequiredFields.find(expectedStructType) == structTypeToRequiredFields.end()) {
-					// Check if this param's field accesses match this struct type's fields
-					const auto* structFieldPtr = lookupStructFieldTypes(expectedStructType);
-					if (structFieldPtr != nullptr) {
-						const auto& availableFields = *structFieldPtr;
-						bool allFieldsMatch = true;
-						for (const auto& reqField : paramField.second) {
-							if (availableFields.find(reqField.first) == availableFields.end()) {
-								allFieldsMatch = false;
-								break;
-							}
-						}
-						if (allFieldsMatch && !paramField.second.empty()) {
-							structTypeToRequiredFields[expectedStructType] = &paramField.second;
-						}
-					}
-				}
-			}
-		}
+		const RequiredFieldsByStruct requiredFields = requiredFieldsByStruct(sig);
 
-		// Validate each PTR parameter on the stack
 		for (size_t j = 0; j < sig.consumes.size(); j++) {
-			if (sig.consumes[j] == StackValueType::PTR) {
-				size_t stackIdx = typeStack.size() - sig.consumes.size() + j;
-				std::string actualStructType = "";
-				if (stackIdx < structTypeStack.size()) {
-					actualStructType = structTypeStack[stackIdx];
-				}
+			if (sig.consumes[j] != StackValueType::PTR) {
+				continue;
+			}
+			const size_t stackIdx = typeStack.size() - sig.consumes.size() + j;
+			if (stackIdx >= structTypeStack.size() || structTypeStack[stackIdx].empty()) {
+				continue; // Not known to be a struct
+			}
+			const std::string& actual = structTypeStack[stackIdx];
 
-				// Get expected struct type for this parameter index
-				std::string expectedStructType = "";
-				auto pstIt = sig.parameterStructTypes.find(j);
-				if (pstIt != sig.parameterStructTypes.end()) {
-					expectedStructType = pstIt->second;
-				}
+			auto expectedIt = sig.parameterStructTypes.find(j);
+			if (expectedIt != sig.parameterStructTypes.end() && !expectedIt->second.empty() &&
+					!structArgumentMatches(sig, expectedIt->second, actual)) {
+				std::string errorMsg = "Type error in function call '" + name + "': Parameter " +
+									   std::to_string(j + 1) + " expects struct '" + expectedIt->second +
+									   "', but got '" + actual + "'";
+				reportError(site, errorMsg.c_str());
+			}
 
-				// Validate struct type matches expectation. The declared type may hold type parameters,
-				// `Box<T>`, which any argument fits here: whether the arguments agree on what T is
-				// belongs to bindCallTypeParams, and so does a `Box` with none. Unifying lets a
-				// `Box<i64>` pass as a `Box`, so the count is compared on its own.
-				auto matches = [&]() {
-					if (actualStructType == expectedStructType || lacksTypeArgs(expectedStructType, actualStructType)) {
-						return true;
-					}
-					if (typeArgsOf(actualStructType).size() != typeArgsOf(expectedStructType).size()) {
-						return false;
-					}
-					std::map<std::string, std::string> scratch;
-					std::string why;
-					auto canon = [this](const std::string& n) { return canonicalStructName(n); };
-					return unifyTypeName(expectedStructType, actualStructType, sig.typeParams, scratch, mMergedModules,
-							canon, why, true);
-				};
-				if (!expectedStructType.empty() && !actualStructType.empty() && !matches()) {
-					std::string errorMsg = "Type error in function call '";
-					errorMsg += name;
-					errorMsg += "': Parameter ";
-					errorMsg += std::to_string(j + 1);
-					errorMsg += " expects struct '";
-					errorMsg += expectedStructType;
-					errorMsg += "', but got '";
-					errorMsg += actualStructType;
-					errorMsg += "'";
-					reportError(site, errorMsg.c_str());
-				}
-
-				// Validate field requirements for this specific struct type
-				if (!actualStructType.empty()) {
-					auto reqFieldsIt = structTypeToRequiredFields.find(actualStructType);
-					if (reqFieldsIt != structTypeToRequiredFields.end()) {
-						const auto& requiredFields = *reqFieldsIt->second;
-						const auto* structFieldPtr = lookupStructFieldTypes(actualStructType);
-						if (structFieldPtr != nullptr) {
-							const auto& availableFields = *structFieldPtr;
-
-							for (const auto& requiredFieldEntry : requiredFields) {
-								const std::string& requiredField = requiredFieldEntry.first;
-								StackValueType expectedType = requiredFieldEntry.second;
-
-								auto fieldIt = availableFields.find(requiredField);
-								if (fieldIt == availableFields.end()) {
-									std::string errorMsg = "Type error in function call '";
-									errorMsg += name;
-									errorMsg += "': Struct '";
-									errorMsg += actualStructType;
-									errorMsg += "' is missing required field '";
-									errorMsg += requiredField;
-									errorMsg += "'";
-									reportError(site, errorMsg.c_str());
-								} else {
-									StackValueType actualType = fieldIt->second;
-									if (actualType != expectedType && expectedType != StackValueType::UNKNOWN &&
-											actualType != StackValueType::UNKNOWN) {
-										if (!isImplicitCastAllowed(actualType, expectedType)) {
-											std::string errorMsg = "Type error in function call '";
-											errorMsg += name;
-											errorMsg += "': Field '";
-											errorMsg += requiredField;
-											errorMsg += "' in struct '";
-											errorMsg += actualStructType;
-											errorMsg += "' has type ";
-											errorMsg += stackValueTypeToString(actualType);
-											errorMsg += ", but function expects ";
-											errorMsg += stackValueTypeToString(expectedType);
-											reportError(site, errorMsg.c_str());
-										}
-									}
-								}
-							}
-						}
-					}
-				}
+			auto requiredIt = requiredFields.find(actual);
+			if (requiredIt != requiredFields.end()) {
+				checkRequiredFields(site, name, actual, *requiredIt->second);
 			}
 		}
 	}
