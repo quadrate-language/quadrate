@@ -922,16 +922,12 @@ nav a { color: #b8b8ff; margin-left: 1.5rem; }
 h2 { border-bottom: 2px solid #ddd; padding-bottom: 0.3rem; margin: 2rem 0 1rem; color: #333; }
 h3 { margin: 1.5rem 0 0.5rem; color: #444; }
 .desc { color: #555; margin-bottom: 1rem; }
-.sig { font-family: 'SF Mono', Consolas, monospace; background: #f0f0f5; padding: 0.5rem 0.8rem; border-radius: 4px; display: block; margin: 0.3rem 0; font-size: 0.9rem; border-left: 3px solid #5b5ea6; }
-.fallible .sig { border-left-color: #d9534f; }
 table { border-collapse: collapse; width: 100%; margin: 0.5rem 0; }
 th, td { border: 1px solid #ddd; padding: 0.4rem 0.8rem; text-align: left; font-size: 0.9rem; }
 th { background: #f5f5f5; font-weight: 500; }
 code { font-family: 'SF Mono', Consolas, monospace; background: #f0f0f5; padding: 0.1rem 0.3rem; border-radius: 3px; font-size: 0.85rem; }
 pre { background: #2d2d3f; color: #e8e8e8; padding: 0.8rem 1rem; border-radius: 4px; overflow-x: auto; margin: 0.5rem 0; }
 pre code { background: none; padding: 0; color: inherit; }
-.tag { font-size: 0.75rem; padding: 0.1rem 0.4rem; border-radius: 3px; font-weight: 500; }
-.tag-fallible { background: #fce4e4; color: #a93226; }
 .module-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1rem; }
 .module-card { background: white; border: 1px solid #ddd; border-radius: 6px; padding: 1rem; }
 .module-card h3 { margin: 0 0 0.3rem; }
