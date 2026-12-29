@@ -24,10 +24,11 @@ pip-compile --generate-hashes --allow-unsafe --strip-extras -o requirements.lock
 pip-compile --generate-hashes --allow-unsafe --strip-extras --upgrade -o requirements.lock requirements.in  # take new releases
 ```
 
-`make docsaudit` from the repository root looks the pinned packages up in public
-vulnerability databases. It needs `pip-audit` (`pipx install pip-audit`). CI runs it
-weekly and on pull requests that change the lock, with `pip-audit` and its
-dependencies installed from `audit-requirements.lock`. To upgrade those, edit
+`make docsaudit` from the repository root looks the packages pinned in both locks up
+in public vulnerability databases. It installs `pip-audit` and its dependencies from
+`audit-requirements.lock` into `build/docsaudit-venv`, so only Python 3 and network
+access are needed. CI runs it weekly and on pull requests that change either lock. To
+upgrade `pip-audit` and its dependencies, edit
 `audit-requirements.in` and regenerate that lock with the same Python version as the
 workflow:
 

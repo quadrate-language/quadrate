@@ -27,13 +27,7 @@ jobs:
           # Matches the Python audit-requirements.lock was compiled with.
           python-version: '3.14'
 
-      # audit-requirements.lock pins pip-audit and its transitive dependencies
-      # with hashes, so the job runs reviewed versions only.
-      - name: Install pip-audit
-        run: |
-          python -m venv "$RUNNER_TEMP/pip-audit"
-          "$RUNNER_TEMP/pip-audit/bin/pip" install --require-hashes -r docs/audit-requirements.lock
-          echo "$RUNNER_TEMP/pip-audit/bin" >> "$GITHUB_PATH"
-
+      # Installs pip-audit from audit-requirements.lock, which pins it and its
+      # transitive dependencies with hashes, so the job runs reviewed versions only.
       - name: Look up pinned Python packages
         run: make docsaudit

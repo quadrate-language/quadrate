@@ -259,11 +259,23 @@ docscheck: debug
 wrapaudit:
 	python3 tools/check_wrap_vulns.py
 
-# Look up the Python packages pinned for the docs build in public vulnerability databases.
-# Needs network access and pip-audit (pipx install pip-audit).
-docsaudit:
-	@if ! command -v pip-audit >/dev/null 2>&1; then echo "Error: pip-audit required: pipx install pip-audit"; exit 1; fi
-	pip-audit --disable-pip --require-hashes -r docs/requirements.lock
+# Look up the Python packages pinned for the docs build, and for this audit itself, in public
+# vulnerability databases. Needs network access. pip-audit need not be installed: the version
+# pinned in docs/audit-requirements.lock goes into a virtual environment under build/.
+DOCSAUDIT_VENV := build/docsaudit-venv
+DOCSAUDIT_LOCKS := docs/requirements.lock docs/audit-requirements.lock
+
+docsaudit: $(DOCSAUDIT_VENV)/.installed
+	@# One run per lock: pip-audit rejects a package pinned in two files it is given together
+	@status=0; for lock in $(DOCSAUDIT_LOCKS); do \
+		echo "Auditing $$lock"; \
+		$(DOCSAUDIT_VENV)/bin/pip-audit --disable-pip --require-hashes -r $$lock || status=1; \
+	done; exit $$status
+
+$(DOCSAUDIT_VENV)/.installed: docs/audit-requirements.lock
+	python3 -m venv --clear $(DOCSAUDIT_VENV)
+	$(DOCSAUDIT_VENV)/bin/pip install --quiet --disable-pip-version-check --require-hashes -r docs/audit-requirements.lock
+	@touch $@
 
 # Look up the playground's Go code, standard library included, in the Go vulnerability database.
 # Needs network access and govulncheck (go install golang.org/x/vuln/cmd/govulncheck@latest).
