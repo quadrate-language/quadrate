@@ -4,6 +4,7 @@
 #ifndef QDCLI_FILE_UTILS_H
 #define QDCLI_FILE_UTILS_H
 
+#include <filesystem>
 #include <functional>
 #include <optional>
 #include <string>
@@ -19,7 +20,9 @@ namespace qdcli {
 	// Collect all .qd files from a path (file or directory)
 	// If path is a directory, recursively finds all .qd files
 	// If path is a file, returns a vector with just that file
-	std::vector<std::string> collectFiles(const std::string& path);
+	// A directory below path for which skipDirectory returns true is not entered
+	std::vector<std::string> collectFiles(
+			const std::string& path, const std::function<bool(const std::filesystem::path&)>& skipDirectory = nullptr);
 
 	// Report any path that does not exist, and return false if one did.
 	// collectFiles() passes an unknown path straight through to the caller, which

@@ -5,6 +5,7 @@
 #include <fstream>
 #include <iostream>
 #include <quadrate/cli/cli.h>
+#include <quadrate/cli/file_utils.h>
 #include <quadrate/cli/help.h>
 #include <quadrate/cli/quadc_args.h>
 #include <quadrate/qc/colors.h>
@@ -281,29 +282,16 @@ bool shouldSkipDir(const fs::path& path) {
 	return false;
 }
 
+// Whether a path is named as a test file: test_*.qd or *_test.qd
+static bool isTestFileName(const fs::path& path) {
+	const std::string stem = path.stem().string();
+	return path.extension() == ".qd" && (stem.starts_with("test_") || stem.ends_with("_test"));
+}
+
 // Find test files recursively in a directory
-std::vector<std::string> findTestFilesRecursive(const fs::path& dir) {
-	std::vector<std::string> files;
-	try {
-		for (auto it = fs::recursive_directory_iterator(dir); it != fs::recursive_directory_iterator(); ++it) {
-			const auto& entry = *it;
-			// Skip certain directories
-			if (entry.is_directory() && shouldSkipDir(entry.path())) {
-				it.disable_recursion_pending();
-				continue;
-			}
-			if (entry.path().extension() == ".qd") {
-				std::string filename = entry.path().stem().string();
-				if (filename.find("test_") == 0 ||
-						(filename.length() >= 5 && filename.rfind("_test") == filename.length() - 5)) {
-					files.push_back(entry.path().string());
-				}
-			}
-		}
-	} catch (const fs::filesystem_error&) {
-		// Ignore permission errors etc.
-	}
-	std::sort(files.begin(), files.end());
+static std::vector<std::string> findTestFilesRecursive(const fs::path& dir) {
+	std::vector<std::string> files = qdcli::collectFiles(dir.string(), shouldSkipDir);
+	std::erase_if(files, [](const std::string& file) { return !isTestFileName(file); });
 	return files;
 }
 
@@ -335,12 +323,8 @@ static int handleTest(const std::vector<std::string>& args) {
 		} else {
 			// Search only current directory
 			for (const auto& entry : fs::directory_iterator(fs::current_path())) {
-				if (entry.path().extension() == ".qd") {
-					std::string filename = entry.path().stem().string();
-					if (filename.find("test_") == 0 ||
-							(filename.length() >= 5 && filename.rfind("_test") == filename.length() - 5)) {
-						testFiles.push_back(entry.path().string());
-					}
+				if (isTestFileName(entry.path())) {
+					testFiles.push_back(entry.path().string());
 				}
 			}
 		}

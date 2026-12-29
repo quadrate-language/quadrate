@@ -22,7 +22,8 @@ namespace fs = std::filesystem;
 
 namespace qdcli {
 
-	std::vector<std::string> collectFiles(const std::string& path) {
+	std::vector<std::string> collectFiles(
+			const std::string& path, const std::function<bool(const fs::path&)>& skipDirectory) {
 		std::vector<std::string> files;
 
 		// Every filesystem call here takes the error_code overload. The throwing
@@ -48,6 +49,8 @@ namespace qdcli {
 			std::error_code entryEc;
 			if (entry.is_regular_file(entryEc) && !entryEc && entry.path().extension() == ".qd") {
 				files.push_back(entry.path().string());
+			} else if (skipDirectory && entry.is_directory(entryEc) && !entryEc && skipDirectory(entry.path())) {
+				it.disable_recursion_pending();
 			}
 			// increment(ec) keeps walking past an unreadable subtree; operator++
 			// would throw out of the loop and take the process with it.

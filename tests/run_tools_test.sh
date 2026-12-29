@@ -769,6 +769,25 @@ printf 'test "one" {\n\t1 1 testing::assert_eq\n}\n' > "$WORK_DIR/quadtest/one_t
 printf 'use testing\n\n' | cat - "$WORK_DIR/quadtest/one_test.qd" > "$WORK_DIR/quadtest/t" && mv "$WORK_DIR/quadtest/t" "$WORK_DIR/quadtest/one_test.qd"
 expect_rc "quad test -s <size> discovers test files" 0 sh -c "cd '$WORK_DIR/quadtest' && '$QUAD' test -s 4096 < /dev/null"
 
+# An unreadable directory used to end the walk, silently dropping the test files not yet
+# visited. Directory order is up to the filesystem, so several of each are mixed.
+for i in 1 2 3 4; do
+    mkdir -p "$WORK_DIR/quadwalk/open$i" "$WORK_DIR/quadwalk/locked$i"
+    printf 'use testing\n\ntest "walk%s" {\n\t1 1 testing::assert_eq\n}\n' "$i" > "$WORK_DIR/quadwalk/open$i/w${i}_test.qd"
+    chmod 000 "$WORK_DIR/quadwalk/locked$i"
+done
+mkdir -p "$WORK_DIR/quadwalk/build"
+printf 'use testing\n\ntest "skipped" {\n\t1 1 testing::assert_eq\n}\n' > "$WORK_DIR/quadwalk/build/skipped_test.qd"
+rc=0
+out=$(cd "$WORK_DIR/quadwalk" && "$QUAD" test ./... 2>&1 < /dev/null) || rc=$?
+chmod 755 "$WORK_DIR"/quadwalk/locked*
+walked=$(echo "$out" | grep -o 'walk[1-4]' | sort -u | wc -l | tr -d ' ')
+if [ "$rc" = "0" ] && [ "$walked" = "4" ]; then pass "quad test ./... walks past unreadable directories"; else
+    fail "quad test ./... walks past unreadable directories" "rc=$rc, ran $walked of 4: $(echo "$out" | head -5)"; fi
+if echo "$out" | grep -q 'skipped'; then
+    fail "quad test ./... does not enter build/" "$(echo "$out" | grep skipped | head -1)"; else
+    pass "quad test ./... does not enter build/"; fi
+
 mkdir -p "$WORK_DIR/quadclean"
 printf 'fn main() {\n\t1 print nl\n}\n' > "$WORK_DIR/quadclean/app.qd"
 printf 'notes\n' > "$WORK_DIR/quadclean/README"

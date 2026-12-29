@@ -240,6 +240,20 @@ TEST(CollectFiles_Sorted) {
 	ASSERT(files[2].find("z.qd") != std::string::npos, "third should be z.qd");
 }
 
+TEST(CollectFiles_SkipDirectory) {
+	TempDir dir;
+
+	fs::create_directories(dir.path() / "keep");
+	fs::create_directories(dir.path() / "skip" / "nested");
+	qdcli::writeFile(dir.pathStr() + "/keep/a.qd", "fn a() { }");
+	qdcli::writeFile(dir.pathStr() + "/skip/b.qd", "fn b() { }");
+	qdcli::writeFile(dir.pathStr() + "/skip/nested/c.qd", "fn c() { }");
+
+	auto files = qdcli::collectFiles(dir.pathStr(), [](const fs::path& path) { return path.filename() == "skip"; });
+	ASSERT_EQ(1, static_cast<int>(files.size()), "should have 1 file");
+	ASSERT(files[0].find("a.qd") != std::string::npos, "should be the file outside the skipped directory");
+}
+
 // ============================================================================
 // getSiblingQdFiles tests
 // ============================================================================
