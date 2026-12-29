@@ -998,7 +998,12 @@ class Runner:
                 "struct P { x:i64 @foo:i64 }\nstruct Q { foo:i64 }\ndef f(p:P s:str -- ) { p $\"a {s} b\" len >>^foo drop }\n",
                 "struct P { x:i64 @foo:i64 }\nstruct Q { foo:i64 }\ndef f(p:P -- ) { p 1 >>x 2 >>^foo drop }\n",
                 "struct P { x:i64 @foo:i64 }\nstruct Q { foo:i64 }\ndef f(p:P -- ) {\n  p\n    1 >>x // one\n    2 3 * >>^foo\n  drop\n}\n",
-                "struct P { x:i64 @foo:i64 }\nstruct Q { foo:i64 }\nfn main() { P { x = 1 foo = 2 } 3 >>^foo drop }\n"):
+                "struct P { x:i64 @foo:i64 }\nstruct Q { foo:i64 }\nfn main() { P { x = 1 foo = 2 } 3 >>^foo drop }\n",
+                # A combinator that leaves the stack under its operands as it was
+                "struct P { x:i64 @foo:i64 }\nstruct Q { foo:i64 }\ndef f(p:P q:Q -- ) { q p 5 1 fn { } when >>^foo drop drop }\n",
+                "struct P { x:i64 @foo:i64 }\nstruct Q { foo:i64 }\ndef f(p:P q:Q -- ) { q p 5 1 fn { } unless >>^foo drop drop }\n",
+                "struct P { x:i64 @foo:i64 }\nstruct Q { foo:i64 }\ndef f(p:P q:Q -- ) { q p 5 3 fn { } times >>^foo drop drop }\n",
+                "struct P { x:i64 @foo:i64 }\nstruct Q { foo:i64 }\ndef f(p:P q:Q -- ) { q p 5 [1 2] fn { drop } each >>^foo drop drop }\n"):
             def position(mark, other):
                 before = marked.replace(other, "").split(mark)[0]
                 return before.count("\n"), len(before) - before.rfind("\n") - 1
@@ -1010,6 +1015,17 @@ class Runner:
                        ((response or {}).get("result") or {}).get("range") ==
                        {"start": {"line": to_line, "character": start},
                         "end": {"line": to_line, "character": start + 3}}, "got %r" % (response,))
+
+        # What these combinators leave depends on the function they run, so no struct is guessed
+        for body in ("p fn { } dip <<^foo drop", "q p fn { drop 1 } dip <<^foo drop drop",
+                     "p fn { drop } keep <<^foo drop", "p fn { } fn { } bi <<^foo drop drop"):
+            marked = "struct P { x:i64 foo:i64 }\nstruct Q { foo:i64 }\ndef f(p:P q:Q -- ) { %s }\n" % body
+            response = self.answer([did_open(uri=uri, text=marked.replace("^", "")),
+                                    self.request(2, "textDocument/definition",
+                                                 self.at(uri, 2, marked.split("\n")[2].index("^") + 1))], 2)
+            self.check("definition of a field finds nothing past the combinator in %r" % body,
+                       response is not None and "error" not in response and response.get("result") is None,
+                       "got %r" % (response,))
 
         # A `->` to a global is a store: from each `^` definition goes to the `@`, in any file of the program
         for files in (
