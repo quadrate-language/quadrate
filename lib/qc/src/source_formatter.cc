@@ -1159,217 +1159,225 @@ namespace Qd {
 			return result;
 		}
 
+		// The `}` matching the `{` at `open`, skipping braces inside strings, or npos if there
+		// is none before `end`.
+		static size_t findClosingBrace(const std::string& text, size_t open, size_t end) {
+			int depth = 0;
+			bool inStr = false;
+			for (size_t i = open; i < end; i++) {
+				if (quoteToggles(text, i, inStr)) {
+					inStr = !inStr;
+				}
+				if (inStr) {
+					continue;
+				}
+				if (text[i] == '{') {
+					depth++;
+				} else if (text[i] == '}') {
+					depth--;
+					if (depth == 0) {
+						return i;
+					}
+				}
+			}
+			return std::string::npos;
+		}
+
+		// Normalize the text between a signature's parentheses to single spaces around `--`
+		static std::string normalizeSignature(const std::string& sig) {
+			size_t dashPos = sig.find("--");
+			if (dashPos == std::string::npos) {
+				return trim(sig);
+			}
+			std::string before = trim(sig.substr(0, dashPos));
+			std::string after = trim(sig.substr(dashPos + 2));
+			if (before.empty() && after.empty()) {
+				return "";
+			}
+			if (before.empty()) {
+				return " -- " + after;
+			}
+			if (after.empty()) {
+				return before + " -- ";
+			}
+			return before + " -- " + after;
+		}
+
+		// Put a space before each arithmetic operator outside a string that lacks one
+		static std::string spaceOperators(const std::string& body) {
+			std::string result;
+			bool inStr = false;
+			for (size_t i = 0; i < body.length(); i++) {
+				char c = body[i];
+				if (quoteToggles(body, i, inStr)) {
+					inStr = !inStr;
+				}
+				if (inStr) {
+					result += c;
+					continue;
+				}
+				if ((c == '*' || c == '/' || c == '+' || c == '-' || c == '%') && i > 0) {
+					if (!std::isspace(static_cast<unsigned char>(body[i - 1]))) {
+						result += ' ';
+					}
+				}
+				result += c;
+			}
+			return result;
+		}
+
 		// Normalize anonymous function signatures: fn(sig){body}->var → fn (sig) { body } -> var, and
 		// fn{body} → fn { body }
 		static std::string normalizeAnonymousFunction(const std::string& line) {
 			// Look for fn( or fn ( patterns that indicate anonymous functions
 			std::string result = line;
-			{
-				size_t pos = 0;
-				while (pos < result.length()) {
-					// Find "fn" or "def" followed by optional space then "("
-					size_t fnPos = result.find("fn", pos);
-					const size_t defPos = result.find("def", pos);
-					const bool isDef = defPos != std::string::npos && (fnPos == std::string::npos || defPos < fnPos);
-					if (isDef) {
-						fnPos = defPos;
-					}
-					const size_t kwLen = isDef ? 3 : 2;
-					if (fnPos == std::string::npos) {
-						break;
+			size_t pos = 0;
+			while (pos < result.length()) {
+				// Find "fn" or "def" followed by optional space then "("
+				size_t fnPos = result.find("fn", pos);
+				const size_t defPos = result.find("def", pos);
+				const bool isDef = defPos != std::string::npos && (fnPos == std::string::npos || defPos < fnPos);
+				if (isDef) {
+					fnPos = defPos;
+				}
+				const size_t kwLen = isDef ? 3 : 2;
+				if (fnPos == std::string::npos) {
+					break;
+				}
+
+				// Make sure it's a word boundary
+				if (fnPos > 0 &&
+						(std::isalnum(static_cast<unsigned char>(result[fnPos - 1])) || result[fnPos - 1] == '_')) {
+					pos = fnPos + kwLen;
+					continue;
+				}
+
+				// A `:` before it makes this a function-pointer type, not an anonymous
+				// function: `g:fn(i64 -- i64)`. The rewrite below puts a space after the
+				// `fn`, which is fine for a value but not for a type -- the parser only
+				// reads `fn` as a type when the `(` is glued to it, so `g:fn (i64 -- i64)`
+				// no longer parses. Leave type annotations alone.
+				if (fnPos > 0 && result[fnPos - 1] == ':') {
+					pos = fnPos + kwLen;
+					continue;
+				}
+
+				size_t afterFn = fnPos + kwLen;
+				// Skip spaces
+				while (afterFn < result.length() && result[afterFn] == ' ') {
+					afterFn++;
+				}
+
+				// Must be followed by '(', '[' (captures), or '{' (`fn { }`, no signature)
+				if (afterFn >= result.length() ||
+						(result[afterFn] != '(' && result[afterFn] != '[' && result[afterFn] != '{')) {
+					pos = fnPos + kwLen;
+					continue;
+				}
+				const bool hasSig = result[afterFn] != '{';
+				std::string captures;
+				std::string normSig;
+				size_t afterParen = afterFn;
+				if (hasSig) {
+					// Check for captures [...]
+					if (result[afterFn] == '[') {
+						size_t closeB = result.find(']', afterFn);
+						if (closeB == std::string::npos) {
+							pos = fnPos + kwLen;
+							continue;
+						}
+						captures = result.substr(afterFn, closeB - afterFn + 1);
+						afterFn = closeB + 1;
+						while (afterFn < result.length() && result[afterFn] == ' ') {
+							afterFn++;
+						}
+						if (afterFn >= result.length() || result[afterFn] != '(') {
+							pos = fnPos + kwLen;
+							continue;
+						}
 					}
 
-					// Make sure it's a word boundary
-					if (fnPos > 0 &&
-							(std::isalnum(static_cast<unsigned char>(result[fnPos - 1])) || result[fnPos - 1] == '_')) {
-						pos = fnPos + kwLen;
-						continue;
-					}
-
-					// A `:` before it makes this a function-pointer type, not an anonymous
-					// function: `g:fn(i64 -- i64)`. The rewrite below puts a space after the
-					// `fn`, which is fine for a value but not for a type -- the parser only
-					// reads `fn` as a type when the `(` is glued to it, so `g:fn (i64 -- i64)`
-					// no longer parses. Leave type annotations alone.
-					if (fnPos > 0 && result[fnPos - 1] == ':') {
-						pos = fnPos + kwLen;
-						continue;
-					}
-
-					size_t afterFn = fnPos + kwLen;
-					// Skip spaces
-					while (afterFn < result.length() && result[afterFn] == ' ') {
-						afterFn++;
-					}
-
-					// Must be followed by '(', '[' (captures), or '{' (`fn { }`, no signature)
-					if (afterFn >= result.length() ||
-							(result[afterFn] != '(' && result[afterFn] != '[' && result[afterFn] != '{')) {
-						pos = fnPos + kwLen;
-						continue;
-					}
-					const bool hasSig = result[afterFn] != '{';
-					std::string captures;
-					std::string normSig;
-					size_t afterParen = afterFn;
+					// Find matching )
+					size_t parenStart = afterFn;
 					int depth = 0;
-					if (hasSig) {
-						// Check for captures [...]
-						if (result[afterFn] == '[') {
-							size_t closeB = result.find(']', afterFn);
-							if (closeB == std::string::npos) {
-								pos = fnPos + kwLen;
-								continue;
-							}
-							captures = result.substr(afterFn, closeB - afterFn + 1);
-							afterFn = closeB + 1;
-							while (afterFn < result.length() && result[afterFn] == ' ') {
-								afterFn++;
-							}
-							if (afterFn >= result.length() || result[afterFn] != '(') {
-								pos = fnPos + kwLen;
-								continue;
-							}
-						}
-
-						// Find matching )
-						size_t parenStart = afterFn;
-						depth = 0;
-						size_t parenEnd = std::string::npos;
-						for (size_t j = parenStart; j < result.length(); j++) {
-							if (result[j] == '(') {
-								depth++;
-							} else if (result[j] == ')') {
-								depth--;
-								if (depth == 0) {
-									parenEnd = j;
-									break;
-								}
-							}
-						}
-						if (parenEnd == std::string::npos) {
-							pos = fnPos + kwLen;
-							continue;
-						}
-
-						// Extract signature content
-						std::string sig = result.substr(parenStart + 1, parenEnd - parenStart - 1);
-
-						// Normalize -- separator in signature
-						size_t dashPos = sig.find("--");
-						if (dashPos != std::string::npos) {
-							std::string before = trim(sig.substr(0, dashPos));
-							std::string after = trim(sig.substr(dashPos + 2));
-							if (before.empty() && after.empty()) {
-								normSig = "";
-							} else if (before.empty()) {
-								normSig = " -- " + after;
-							} else if (after.empty()) {
-								normSig = before + " -- ";
-							} else {
-								normSig = before + " -- " + after;
-							}
-						} else {
-							normSig = trim(sig);
-						}
-
-						// Look for { body } after )
-						afterParen = parenEnd + 1;
-						while (afterParen < result.length() && result[afterParen] == ' ') {
-							afterParen++;
-						}
-						if (afterParen >= result.length() || result[afterParen] != '{') {
-							pos = fnPos + kwLen;
-							continue;
-						}
-					}
-
-					// Find matching }
-					size_t braceStart = afterParen;
-					depth = 0;
-					size_t braceEnd = std::string::npos;
-					bool bInStr = false;
-					for (size_t j = braceStart; j < result.length(); j++) {
-						if (quoteToggles(result, j, bInStr)) {
-							bInStr = !bInStr;
-						}
-						if (bInStr) {
-							continue;
-						}
-						if (result[j] == '{') {
+					size_t parenEnd = std::string::npos;
+					for (size_t j = parenStart; j < result.length(); j++) {
+						if (result[j] == '(') {
 							depth++;
-						} else if (result[j] == '}') {
+						} else if (result[j] == ')') {
 							depth--;
 							if (depth == 0) {
-								braceEnd = j;
+								parenEnd = j;
 								break;
 							}
 						}
 					}
-					if (braceEnd == std::string::npos) {
+					if (parenEnd == std::string::npos) {
 						pos = fnPos + kwLen;
 						continue;
 					}
 
-					std::string body = trim(result.substr(braceStart + 1, braceEnd - braceStart - 1));
+					normSig = normalizeSignature(result.substr(parenStart + 1, parenEnd - parenStart - 1));
 
-					// Get everything after the closing }
-					std::string after = result.substr(braceEnd + 1);
+					// Look for { body } after )
+					afterParen = parenEnd + 1;
+					while (afterParen < result.length() && result[afterParen] == ' ') {
+						afterParen++;
+					}
+					if (afterParen >= result.length() || result[afterParen] != '{') {
+						pos = fnPos + kwLen;
+						continue;
+					}
+				}
 
-					// Rebuild: fn [captures] (sig) { body } + after
-					std::string rebuilt = result.substr(0, fnPos) + (isDef ? "def " : "fn ");
-					if (!captures.empty()) {
-						rebuilt += captures + " ";
-					}
-					// Normalize body: add spaces around standalone operators
-					std::string normBody;
-					bool nInStr = false;
-					for (size_t b = 0; b < body.length(); b++) {
-						char bc = body[b];
-						if (quoteToggles(body, b, nInStr)) {
-							nInStr = !nInStr;
-						}
-						if (nInStr) {
-							normBody += bc;
-							continue;
-						}
-						if ((bc == '*' || bc == '/' || bc == '+' || bc == '-' || bc == '%') && b > 0) {
-							if (!std::isspace(static_cast<unsigned char>(body[b - 1]))) {
-								normBody += ' ';
-							}
-						}
-						normBody += bc;
-					}
-					// Normalize after: "->var" becomes " -> var". With no name after the arrow
-					// the space would trail the line, which the next pass trims away, so the
-					// formatter would never reach a fixed point.
-					std::string normAfter = after;
-					std::string varName;
-					bool hasArrow = false;
-					if (normAfter.length() >= 2 && normAfter[0] == '-' && normAfter[1] == '>') {
-						varName = trim(normAfter.substr(2));
-						hasArrow = true;
-					} else if (normAfter.length() >= 3 && normAfter[0] == ' ' && normAfter[1] == '-' &&
-							   normAfter[2] == '>') {
-						varName = trim(normAfter.substr(3));
-						hasArrow = true;
-					}
-					if (hasArrow) {
-						normAfter = varName.empty() ? " ->" : " -> " + varName;
-					}
-					if (hasSig) {
-						rebuilt += "(" + normSig + ") ";
-					}
-					const std::string trimmedBody = trim(normBody);
-					rebuilt += trimmedBody.empty() ? "{ }" + normAfter : "{ " + trimmedBody + " }" + normAfter;
-
-					result = rebuilt;
-					// Resume just past this `fn`, so a lambda inside the body is normalised on this
-					// pass too, as is a second `fn(){}` later on the line -- resuming past what
-					// was rebuilt left both for the pass after.
+				// Find matching }
+				size_t braceStart = afterParen;
+				size_t braceEnd = findClosingBrace(result, braceStart, result.length());
+				if (braceEnd == std::string::npos) {
 					pos = fnPos + kwLen;
 					continue;
 				}
+
+				std::string body = trim(result.substr(braceStart + 1, braceEnd - braceStart - 1));
+
+				// Get everything after the closing }
+				std::string after = result.substr(braceEnd + 1);
+
+				// Rebuild: fn [captures] (sig) { body } + after
+				std::string rebuilt = result.substr(0, fnPos) + (isDef ? "def " : "fn ");
+				if (!captures.empty()) {
+					rebuilt += captures + " ";
+				}
+				// Normalize after: "->var" becomes " -> var". With no name after the arrow
+				// the space would trail the line, which the next pass trims away, so the
+				// formatter would never reach a fixed point.
+				std::string normAfter = after;
+				std::string varName;
+				bool hasArrow = false;
+				if (normAfter.length() >= 2 && normAfter[0] == '-' && normAfter[1] == '>') {
+					varName = trim(normAfter.substr(2));
+					hasArrow = true;
+				} else if (normAfter.length() >= 3 && normAfter[0] == ' ' && normAfter[1] == '-' &&
+						   normAfter[2] == '>') {
+					varName = trim(normAfter.substr(3));
+					hasArrow = true;
+				}
+				if (hasArrow) {
+					normAfter = varName.empty() ? " ->" : " -> " + varName;
+				}
+				if (hasSig) {
+					rebuilt += "(" + normSig + ") ";
+				}
+				// Normalize body: add spaces around standalone operators
+				const std::string normBody = trim(spaceOperators(body));
+				rebuilt += normBody.empty() ? "{ }" + normAfter : "{ " + normBody + " }" + normAfter;
+
+				result = rebuilt;
+				// Resume just past this `fn`, so a lambda inside the body is normalised on this
+				// pass too, as is a second `fn(){}` later on the line -- resuming past what
+				// was rebuilt left both for the pass after.
+				pos = fnPos + kwLen;
+				continue;
 			}
 			return result;
 		}
@@ -1397,6 +1405,27 @@ namespace Qd {
 			return std::string::npos;
 		}
 
+		// Where the possibly scoped type name before the `{` at `brace` starts, or npos if what
+		// precedes the brace is not a name whose last component is uppercase.
+		static size_t constructedTypeNameStart(const std::string& text, size_t brace) {
+			size_t nameEnd = brace;
+			while (nameEnd > 0 && text[nameEnd - 1] == ' ') {
+				nameEnd--;
+			}
+			size_t nameStart = nameEnd;
+			while (nameStart > 0 && (std::isalnum(static_cast<unsigned char>(text[nameStart - 1])) ||
+											text[nameStart - 1] == '_' || text[nameStart - 1] == ':')) {
+				nameStart--;
+			}
+			std::string name = text.substr(nameStart, nameEnd - nameStart);
+			size_t lastColon = name.rfind("::");
+			std::string lastComponent = (lastColon != std::string::npos) ? name.substr(lastColon + 2) : name;
+			if (lastComponent.empty() || !std::isupper(static_cast<unsigned char>(lastComponent[0]))) {
+				return std::string::npos;
+			}
+			return nameStart;
+		}
+
 		// Check if line contains a struct construction that should be expanded to multiline
 		// Returns the struct construction string to expand, or empty if none
 		static bool isStructConstruction(const std::string& line) {
@@ -1415,54 +1444,13 @@ namespace Qd {
 				}
 
 				if (line[i] == '{' && i > 0) {
-					// Check if preceded by an uppercase identifier (possibly scoped)
-					size_t nameEnd = i;
-					while (nameEnd > 0 && line[nameEnd - 1] == ' ') {
-						nameEnd--;
-					}
-					if (nameEnd == 0) {
-						continue;
-					}
-					size_t nameStart = nameEnd;
-					while (nameStart > 0 && (std::isalnum(static_cast<unsigned char>(line[nameStart - 1])) ||
-													line[nameStart - 1] == '_' || line[nameStart - 1] == ':')) {
-						nameStart--;
-					}
-					if (nameStart >= nameEnd) {
-						continue;
-					}
-					// Find the last component after ::
-					std::string name = line.substr(nameStart, nameEnd - nameStart);
-					size_t lastColon = name.rfind("::");
-					std::string lastComponent = (lastColon != std::string::npos) ? name.substr(lastColon + 2) : name;
-					if (lastComponent.empty() || !std::isupper(static_cast<unsigned char>(lastComponent[0]))) {
-						continue;
-					}
 					// Only expand if the struct construction starts at the beginning of the line.
 					// Inline constructions embedded in larger expressions stay compact.
-					if (nameStart > 0) {
+					if (constructedTypeNameStart(line, i) != 0) {
 						continue;
 					}
 					// Check it has "field = value" pattern inside
-					size_t braceEnd = std::string::npos;
-					int depth = 0;
-					for (size_t j = i; j < line.length(); j++) {
-						if (quoteToggles(line, j, inStr)) {
-							inStr = !inStr;
-						}
-						if (inStr) {
-							continue;
-						}
-						if (line[j] == '{') {
-							depth++;
-						} else if (line[j] == '}') {
-							depth--;
-							if (depth == 0) {
-								braceEnd = j;
-								break;
-							}
-						}
-					}
+					size_t braceEnd = findClosingBrace(line, i, line.length());
 					if (braceEnd == std::string::npos) {
 						continue;
 					}
@@ -1516,6 +1504,77 @@ namespace Qd {
 			return depth == 0 && !inStr;
 		}
 
+		// Parse the fields of a construction: "field = value field2 = value2". Empty if any of the
+		// content is left over, since rebuilding from the fields would drop it.
+		static std::vector<std::pair<std::string, std::string>> parseFieldInits(const std::string& content) {
+			std::vector<std::pair<std::string, std::string>> fields;
+			std::string remaining = content;
+			while (!remaining.empty()) {
+				size_t eqPos = findFieldAssignEquals(remaining);
+				if (eqPos == std::string::npos) {
+					return {};
+				}
+				std::string fieldName = trim(remaining.substr(0, eqPos));
+				remaining = trim(remaining.substr(eqPos + 1));
+
+				// Find value: everything up to next "identifier =" or end
+				std::string fieldValue;
+				size_t nextField = std::string::npos;
+				bool inStr = false;
+				int braceDepth = 0;
+				for (size_t k = 0; k < remaining.length(); k++) {
+					if (quoteToggles(remaining, k, inStr)) {
+						inStr = !inStr;
+					}
+					if (inStr) {
+						continue;
+					}
+					if (remaining[k] == '{') {
+						braceDepth++;
+					}
+					if (remaining[k] == '}') {
+						braceDepth--;
+					}
+					if (braceDepth == 0 && std::isspace(static_cast<unsigned char>(remaining[k]))) {
+						// Look ahead for identifier followed by =
+						size_t ahead = k + 1;
+						while (ahead < remaining.length() &&
+								std::isspace(static_cast<unsigned char>(remaining[ahead]))) {
+							ahead++;
+						}
+						if (ahead < remaining.length() && std::isalpha(static_cast<unsigned char>(remaining[ahead]))) {
+							size_t idEnd = ahead;
+							while (idEnd < remaining.length() &&
+									(std::isalnum(static_cast<unsigned char>(remaining[idEnd])) ||
+											remaining[idEnd] == '_')) {
+								idEnd++;
+							}
+							size_t afterId = idEnd;
+							while (afterId < remaining.length() &&
+									std::isspace(static_cast<unsigned char>(remaining[afterId]))) {
+								afterId++;
+							}
+							if (afterId < remaining.length() && remaining[afterId] == '=' &&
+									findFieldAssignEquals(remaining, afterId) == afterId) {
+								nextField = ahead;
+								break;
+							}
+						}
+					}
+				}
+
+				if (nextField != std::string::npos) {
+					fieldValue = trim(remaining.substr(0, nextField));
+					remaining = trim(remaining.substr(nextField));
+				} else {
+					fieldValue = trim(remaining);
+					remaining.clear();
+				}
+				fields.push_back({fieldName, fieldValue});
+			}
+			return fields;
+		}
+
 		std::vector<std::string> expandStructConstruction(const std::string& line, int baseIndent) {
 			std::vector<std::string> result;
 			std::string trimmed = trim(line);
@@ -1560,46 +1619,11 @@ namespace Qd {
 				}
 
 				if (trimmed[i] == '{' && i > 0) {
-					size_t nameEnd = i;
-					while (nameEnd > 0 && trimmed[nameEnd - 1] == ' ') {
-						nameEnd--;
-					}
-					if (nameEnd == 0) {
-						continue;
-					}
-					size_t nameStart = nameEnd;
-					while (nameStart > 0 && (std::isalnum(static_cast<unsigned char>(trimmed[nameStart - 1])) ||
-													trimmed[nameStart - 1] == '_' || trimmed[nameStart - 1] == ':')) {
-						nameStart--;
-					}
-					std::string name = trimmed.substr(nameStart, nameEnd - nameStart);
-					size_t lastColon = name.rfind("::");
-					std::string lastComponent = (lastColon != std::string::npos) ? name.substr(lastColon + 2) : name;
-					if (lastComponent.empty() || !std::isupper(static_cast<unsigned char>(lastComponent[0]))) {
+					if (constructedTypeNameStart(trimmed, i) == std::string::npos) {
 						continue;
 					}
 
-					// Find matching }
-					size_t braceEnd = std::string::npos;
-					int depth = 0;
-					bool bInStr = false;
-					for (size_t j = i; j < codeEnd; j++) {
-						if (quoteToggles(trimmed, j, bInStr)) {
-							bInStr = !bInStr;
-						}
-						if (bInStr) {
-							continue;
-						}
-						if (trimmed[j] == '{') {
-							depth++;
-						} else if (trimmed[j] == '}') {
-							depth--;
-							if (depth == 0) {
-								braceEnd = j;
-								break;
-							}
-						}
-					}
+					size_t braceEnd = findClosingBrace(trimmed, i, codeEnd);
 					if (braceEnd == std::string::npos) {
 						continue;
 					}
@@ -1609,76 +1633,11 @@ namespace Qd {
 						continue;
 					}
 
-					std::string prefix = trimmed.substr(0, nameStart);
+					// Whatever precedes the brace, type name included
+					std::string head = trim(trimmed.substr(0, i));
 					std::string afterBrace = trim(trimmed.substr(braceEnd + 1));
 
-					// Parse fields: "field = value field2 = value2"
-					std::vector<std::pair<std::string, std::string>> fields;
-					std::string remaining = content;
-					while (!remaining.empty()) {
-						size_t eqPos = findFieldAssignEquals(remaining);
-						if (eqPos == std::string::npos) {
-							break;
-						}
-						std::string fieldName = trim(remaining.substr(0, eqPos));
-						remaining = trim(remaining.substr(eqPos + 1));
-
-						// Find value: everything up to next "identifier =" or end
-						std::string fieldValue;
-						size_t nextField = std::string::npos;
-						bool fInStr = false;
-						int fBraceDepth = 0;
-						for (size_t k = 0; k < remaining.length(); k++) {
-							if (quoteToggles(remaining, k, fInStr)) {
-								fInStr = !fInStr;
-							}
-							if (fInStr) {
-								continue;
-							}
-							if (remaining[k] == '{') {
-								fBraceDepth++;
-							}
-							if (remaining[k] == '}') {
-								fBraceDepth--;
-							}
-							if (fBraceDepth == 0 && std::isspace(static_cast<unsigned char>(remaining[k]))) {
-								// Look ahead for identifier followed by =
-								size_t ahead = k + 1;
-								while (ahead < remaining.length() &&
-										std::isspace(static_cast<unsigned char>(remaining[ahead]))) {
-									ahead++;
-								}
-								if (ahead < remaining.length() &&
-										std::isalpha(static_cast<unsigned char>(remaining[ahead]))) {
-									size_t idEnd = ahead;
-									while (idEnd < remaining.length() &&
-											(std::isalnum(static_cast<unsigned char>(remaining[idEnd])) ||
-													remaining[idEnd] == '_')) {
-										idEnd++;
-									}
-									size_t afterId = idEnd;
-									while (afterId < remaining.length() &&
-											std::isspace(static_cast<unsigned char>(remaining[afterId]))) {
-										afterId++;
-									}
-									if (afterId < remaining.length() && remaining[afterId] == '=' &&
-											findFieldAssignEquals(remaining, afterId) == afterId) {
-										nextField = ahead;
-										break;
-									}
-								}
-							}
-						}
-
-						if (nextField != std::string::npos) {
-							fieldValue = trim(remaining.substr(0, nextField));
-							remaining = trim(remaining.substr(nextField));
-						} else {
-							fieldValue = trim(remaining);
-							remaining.clear();
-						}
-						fields.push_back({fieldName, fieldValue});
-					}
+					const auto fields = parseFieldInits(content);
 
 					// The expansion puts each field on a line of its own, so it can only be
 					// applied to fields that survive being separated. A name that is not an
@@ -1686,15 +1645,15 @@ namespace Qd {
 					// into `r{ = 0` and `y = }` -- leaves the following lines at a brace depth
 					// the next pass reads differently, so the formatter never reaches a fixed
 					// point; an empty name or value came back as `\t = `, whose trailing space
-					// the next pass trims; and anything left in `remaining` would be dropped
-					// outright. Leave such a line alone.
+					// the next pass trims; and content `parseFieldInits` cannot split would be
+					// dropped outright. Leave such a line alone.
 					// What follows the construction on the line has to leave the line's brace
 					// accounting alone too: `fn t(){f{\nP{x=0}}}` put `} }` on one line, and
 					// the re-indenter reads two leading closes there where the expansion meant
 					// one, so the line dedented further on every pass.
 					std::string afterBraceCode =
 							codeEnd > braceEnd + 1 ? trimmed.substr(braceEnd + 1, codeEnd - braceEnd - 1) : "";
-					bool expandable = !fields.empty() && remaining.empty() && bracesBalanced(afterBraceCode);
+					bool expandable = !fields.empty() && bracesBalanced(afterBraceCode);
 					for (const auto& field : fields) {
 						if (!isPlainIdentifier(field.first) || field.second.empty() || !bracesBalanced(field.second)) {
 							expandable = false;
@@ -1715,7 +1674,7 @@ namespace Qd {
 						innerIndent += '\t';
 					}
 
-					result.push_back(indentStr + prefix + name + " {");
+					result.push_back(indentStr + head + " {");
 					for (const auto& field : fields) {
 						result.push_back(innerIndent + field.first + " = " + field.second);
 					}
