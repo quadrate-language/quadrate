@@ -150,6 +150,26 @@ else
     fail "quad test runs tests" "got: $output"
 fi
 
+# Names that differ only in punctuation are separate tests: the runner called the last one for each
+cat > "$TEST_DIR/punctuation_test.qd" <<'EOF'
+use testing
+
+test "a b" {
+    1 2 testing::assert_eq
+}
+
+test "a-b" {
+    1 1 testing::assert_eq
+}
+EOF
+
+output=$(NO_COLOR=1 "$QUAD" test "$TEST_DIR/punctuation_test.qd" 2>/dev/null)
+if echo "$output" | grep -q "1 passed, 1 failed"; then
+    pass "quad test runs each of two tests whose names differ in punctuation"
+else
+    fail "quad test runs each of two tests whose names differ in punctuation" "got: $output"
+fi
+
 # ---- Format command ----
 
 cat > "$TEST_DIR/unformatted.qd" <<'EOF'

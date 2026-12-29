@@ -70,7 +70,8 @@ static std::string importedSymbol(
 }
 
 // Symbol name of a test's function: test_<prefix>_<name>, with every non-alphanumeric character of
-// the test name replaced by '_'. The test runner looks tests up by this name.
+// the test name replaced by '_'. Two tests can get the same name ("a b" and "a-b"); LLVM then adds a
+// suffix to the second, so a test is known by its llvm::Function, not by this name.
 static std::string testFunctionName(const std::string& prefix, const std::string& testName) {
 	std::string sanitizedName = testName;
 	for (char& c : sanitizedName) {
@@ -2134,7 +2135,7 @@ namespace Qd {
 		return true;
 	}
 
-	bool LlvmGenerator::Impl::generateTest(AstNodeTest* testNode, const std::string& namePrefix) {
+	llvm::Function* LlvmGenerator::Impl::generateTest(AstNodeTest* testNode, const std::string& namePrefix) {
 		resetFunctionState();
 
 		currentModulePrefix = namePrefix;
@@ -2144,9 +2145,6 @@ namespace Qd {
 		// Create function type: int function(qd_context*)
 		auto fnTy = llvm::FunctionType::get(execResultTy, {contextPtrTy}, false);
 		auto fn = llvm::Function::Create(fnTy, llvm::Function::InternalLinkage, funcName, *module);
-
-		// Track the test function
-		userFunctions[funcName] = fn;
 
 		// Create entry block
 		auto entryBB = llvm::BasicBlock::Create(*context, "entry", fn);
@@ -2216,11 +2214,10 @@ namespace Qd {
 		currentFunctionReturnBlock = nullptr;
 		testErrorAlloca = nullptr; // Clear test context
 
-		return true;
+		return fn;
 	}
 
-	bool LlvmGenerator::Impl::generateTestRunner(
-			const std::vector<std::pair<std::string, std::string>>& testNamesWithDisplay) {
+	bool LlvmGenerator::Impl::generateTestRunner(const std::vector<std::pair<llvm::Function*, std::string>>& tests) {
 		// Create main function: i32 @main(i32 %argc, i8** %argv)
 		auto mainFnTy = llvm::FunctionType::get(int32Ty, {int32Ty, ptrTy}, false);
 		auto mainFn = llvm::Function::Create(mainFnTy, llvm::Function::ExternalLinkage, "main", *module);
@@ -2264,12 +2261,12 @@ namespace Qd {
 		builder->CreateStore(builder->getInt32(0), failedCountAlloca);
 
 		// Print header using printf directly
-		auto headerStr = builder->CreateGlobalString(
-				"Running " + std::to_string(testNamesWithDisplay.size()) + " tests...\n", "test_header");
+		auto headerStr =
+				builder->CreateGlobalString("Running " + std::to_string(tests.size()) + " tests...\n", "test_header");
 		builder->CreateCall(printfFn, {headerStr});
 
 		// Run each test
-		for (const auto& [funcName, testName] : testNamesWithDisplay) {
+		for (const auto& [testFn, testName] : tests) {
 			// The line goes to printf as its format, so a '%' in the name has to be doubled:
 			// "keeps a long %s whole" printed "(null)" for the %s, and could crash
 			std::string displayName;
@@ -2278,11 +2275,6 @@ namespace Qd {
 				if (c == '%') {
 					displayName += '%';
 				}
-			}
-			// Get the test function
-			auto testFn = userFunctions[funcName];
-			if (!testFn) {
-				continue;
 			}
 
 			// Call the test function
@@ -3030,7 +3022,7 @@ namespace Qd {
 	bool LlvmGenerator::Impl::generateTests(IAstNode* root) {
 		// Third pass: generate test functions (in test mode)
 		if (testMode) {
-			collectedTestNames.clear();
+			collectedTests.clear();
 
 			// Generate test functions from imported modules (not the main module)
 			for (const auto& modulePair : moduleASTs) {
@@ -3047,14 +3039,10 @@ namespace Qd {
 				inSeparateModule = mergedModules.count(moduleName) == 0;
 				for (auto* child : moduleRoot->children()) {
 					if (auto testNode = dynamic_cast<AstNodeTest*>(child)) {
-						if (!generateTest(testNode, moduleName)) {
-							inSeparateModule = false;
-							return false;
-						}
-						std::string funcName = testFunctionName(moduleName, testNode->name());
+						llvm::Function* testFn = generateTest(testNode, moduleName);
 						// Display name: module::test_name
 						std::string displayName = moduleName + "::" + testNode->name();
-						collectedTestNames.push_back({funcName, displayName});
+						collectedTests.push_back({testFn, displayName});
 					}
 				}
 			}
@@ -3064,10 +3052,7 @@ namespace Qd {
 			// Generate test functions from main file
 			for (auto* child : root->children()) {
 				if (auto testNode = dynamic_cast<AstNodeTest*>(child)) {
-					if (!generateTest(testNode, mainModuleName)) {
-						return false;
-					}
-					std::string funcName = testFunctionName(mainModuleName, testNode->name());
+					llvm::Function* testFn = generateTest(testNode, mainModuleName);
 					// For main module, extract just the filename for display
 					std::string shortName = mainModuleName;
 					auto lastSlash = shortName.rfind('/');
@@ -3075,12 +3060,12 @@ namespace Qd {
 						shortName = shortName.substr(lastSlash + 1);
 					}
 					std::string displayName = shortName + "::" + testNode->name();
-					collectedTestNames.push_back({funcName, displayName});
+					collectedTests.push_back({testFn, displayName});
 				}
 			}
 
 			// Generate test runner
-			if (!generateTestRunner(collectedTestNames)) {
+			if (!generateTestRunner(collectedTests)) {
 				return false;
 			}
 		}

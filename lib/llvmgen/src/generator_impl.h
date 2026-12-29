@@ -461,7 +461,7 @@ namespace Qd {
 
 		// Test mode
 		bool testMode = false;
-		std::vector<std::pair<std::string, std::string>> collectedTestNames;
+		std::vector<std::pair<llvm::Function*, std::string>> collectedTests;
 		llvm::Value* testErrorAlloca = nullptr;
 
 		// Coverage mode (only meaningful when testMode is also true).
@@ -554,8 +554,8 @@ namespace Qd {
 		bool generateEntryPoints(IAstNode* root, bool generateCMain);
 		bool isReachable(AstNodeFunctionDeclaration* funcNode, const std::string& moduleName,
 				const std::string& qualifiedName) const;
-		bool generateTest(AstNodeTest* testNode, const std::string& namePrefix = "main");
-		bool generateTestRunner(const std::vector<std::pair<std::string, std::string>>& testNamesWithDisplay);
+		llvm::Function* generateTest(AstNodeTest* testNode, const std::string& namePrefix = "main");
+		bool generateTestRunner(const std::vector<std::pair<llvm::Function*, std::string>>& tests);
 
 		// Node generation
 		void generateNode(IAstNode* node, llvm::Value* ctx);
