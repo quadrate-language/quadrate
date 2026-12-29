@@ -1124,7 +1124,6 @@ InstallResult installSingleDependency(const Dependency& dep, const std::string& 
 		const std::map<std::string, LockedDependency>& lockedByName, bool frozen) {
 	InstallResult result;
 	result.success = false;
-	result.alreadyInstalled = false;
 
 	if (!isSafeModuleName(dep.name)) {
 		pmError("invalid dependency name: " + dep.name);
@@ -1245,7 +1244,6 @@ InstallResult installSingleDependency(const Dependency& dep, const std::string& 
 
 			result.modulePath = installedDir;
 			result.commitHash = currentCommit;
-			result.alreadyInstalled = true;
 			result.success = true;
 			return result;
 		}

@@ -77,7 +77,6 @@ struct InstallResult {
 	std::string modulePath; // Path to installed module
 	std::string actualRef;	// Actual ref installed (may differ from requested)
 	std::string commitHash; // Git commit hash
-	bool alreadyInstalled;	// Was already installed
 	bool success;
 };
 
