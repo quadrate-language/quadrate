@@ -267,8 +267,11 @@ docsaudit:
 
 # Look up the playground's Go code, standard library included, in the Go vulnerability database.
 # Needs network access and govulncheck (go install golang.org/x/vuln/cmd/govulncheck@latest).
+# Also looks where `go install` puts it, which is often not on PATH.
 playgroundaudit:
-	@if ! command -v govulncheck >/dev/null 2>&1; then echo "Error: govulncheck required: go install golang.org/x/vuln/cmd/govulncheck@latest (and put \$$(go env GOPATH)/bin on PATH)"; exit 1; fi
+	@if ! command -v go >/dev/null 2>&1; then echo "Error: Go required for playgroundaudit"; exit 1; fi
+	@gobin="$$(go env GOBIN)"; PATH="$$PATH:$${gobin:-$$(go env GOPATH)/bin}"; \
+	if ! command -v govulncheck >/dev/null 2>&1; then echo "Error: govulncheck required: go install golang.org/x/vuln/cmd/govulncheck@latest"; exit 1; fi; \
 	cd tools/playground && govulncheck ./...
 
 # Build playground (web-based REPL) - requires Go and Docker
