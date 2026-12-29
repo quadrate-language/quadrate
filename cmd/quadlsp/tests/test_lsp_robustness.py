@@ -535,12 +535,16 @@ class Runner:
                            (response or {}).get("result") == expected, "got %r" % (response,))
 
         # The calls between the operand and the field, some to one function with and without its error
-        # handled, are declared in sibling and module files
+        # handled, are declared in sibling and module files. What a function of a missing module does is
+        # not known, nor which of the methods of one name is called where their effects differ
         with tempfile.TemporaryDirectory() as tmp:
             for name, text in (("types.qd", "struct P {\n  foo:i64\n}\nstruct Q {\n  foo:i64\n}\n"),
                                ("calls.qd", "fn inc(a:i64 -- b:i64) { 1 + }\nfn risky( -- a:i64)! { 1 }\n"
                                            "fn run<..a, ..b>(..a f:fn(..a -- ..b) -- ..b) { call }\n"
-                                           "fn unchanged<..a>(..a f:fn(..a -- ..a) -- ..a) { call }\n"),
+                                           "fn unchanged<..a>(..a f:fn(..a -- ..a) -- ..a) { call }\n"
+                                           "def (v:P) same( -- a:i64) { 1 }\ndef (v:Q) same( -- a:i64) { 1 }\n"
+                                           "def (v:P) get( -- a:i64) { 1 }\ndef (v:Q) get( -- a:i64 b:i64) { 1 2 }\n"
+                                           "def (v:P) try( -- a:i64) { 1 }\ndef (v:Q) try( -- a:i64)! { 1 }\n"),
                                ("lib/lib.qd", "pub struct R {\n  bar:i64\n}\npub fn two( -- a:i64 b:i64) { 1 2 }\n"
                                               "pub fn (r:R) take(a:i64 -- ) { drop }\n")):
                 (Path(tmp) / name).parent.mkdir(exist_ok=True)
@@ -549,8 +553,11 @@ class Runner:
             for calls, line in (("1 inc inc inc drop", 1), ("lib::two drop inc drop lib::two drop drop", 1),
                                 ("risky! drop risky drop drop risky! drop", 1), ("risky drop risky! drop", None),
                                 ("r 1 take r 2 inc take", 1), ("drop lib::two inc drop drop", 4),
-                                ("fn ( -- ) { } unchanged", 1), ("q fn (a:Q -- ) { drop } run", None)):
-                main_text = ("use lib\ndef f(q:Q p:P r:lib::R -- ) {\n  q p %s <<foo drop\n}\nfn main() { }\n" % calls)
+                                ("fn ( -- ) { } unchanged", 1), ("q fn (a:Q -- ) { drop } run", None),
+                                ("gone::f drop", None), ("same drop", 4), ("get drop", None),
+                                ("get drop drop", None), ("try drop", None)):
+                main_text = ("use lib use gone\ndef f(q:Q p:P r:lib::R -- ) {\n  q p %s <<foo drop\n}\n"
+                             "fn main() { }\n" % calls)
                 (Path(tmp) / "main.qd").write_text(main_text)
                 response = self.answer([did_open(uri=main_uri, text=main_text),
                                         self.request(2, "textDocument/definition", self.at(
