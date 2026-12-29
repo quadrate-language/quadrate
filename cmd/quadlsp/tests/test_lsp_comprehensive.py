@@ -230,22 +230,48 @@ class LSPComprehensiveTester:
             "documentRangeFormattingProvider capability registered"
         )
 
+        options = {"tabSize": 4, "insertSpaces": False}
+
+        def format_range(uri, end_line, end_character):
+            resp = self.session.send_request("textDocument/rangeFormatting", {
+                "textDocument": {"uri": uri},
+                "range": {
+                    "start": {"line": 0, "character": 0},
+                    "end": {"line": end_line, "character": end_character}
+                },
+                "options": options
+            })
+            return resp.get('result') if resp else None
+
+        # Formatting changes both bodies but keeps the line count
         uri = "file:///quadlsp-tests/range_format_test.qd"
-        content = 'def   add(a:i64   b:i64  --  result:i64)  {\na   b  +\n}\n\nfn main() {\n5 3 add print nl\n}'
-        self.session.open_document(uri, content)
+        self.session.open_document(uri, 'fn a() {\n1 drop\n}\n\nfn b() {\n2 drop\n}\n')
 
-        # Request range formatting for first function
-        resp = self.session.send_request("textDocument/rangeFormatting", {
+        edits = format_range(uri, 2, 1)
+        self.assert_test(edits == [{
+            "range": {"start": {"line": 0, "character": 0}, "end": {"line": 2, "character": 1}},
+            "newText": 'fn a() {\n\t1 drop\n}'
+        }], f"Only the lines in the range are formatted (got {edits})")
+
+        edits = format_range(uri, 0, 8)
+        self.assert_test(edits == [], f"An already formatted range gives no edits (got {edits})")
+
+        # Formatting removes blank lines, so lines cannot be matched up and the whole document is replaced
+        uri = "file:///quadlsp-tests/range_format_line_count_test.qd"
+        self.session.open_document(uri, 'fn a() {\n1 drop\n}\n\n\n\n\nfn b() {\n2 drop\n}\n')
+
+        edits = format_range(uri, 2, 1)
+        self.assert_test(edits == [{
+            "range": {"start": {"line": 0, "character": 0}, "end": {"line": 10, "character": 0}},
+            "newText": 'fn a() {\n\t1 drop\n}\n\nfn b() {\n\t2 drop\n}\n'
+        }], f"A changed line count gives one whole-document edit (got {edits})")
+
+        resp = self.session.send_request("textDocument/formatting", {
             "textDocument": {"uri": uri},
-            "range": {
-                "start": {"line": 0, "character": 0},
-                "end": {"line": 2, "character": 1}
-            },
-            "options": {"tabSize": 4, "insertSpaces": False}
+            "options": options
         })
-
-        self.assert_test(resp is not None, "Range formatting request returns response")
-        self.assert_test('result' in resp, "Response has result field")
+        self.assert_test(resp is not None and resp.get('result') == edits,
+                         "The whole-document edit equals the formatting result")
 
     # ==========================================================================
     # Semantic Tokens Tests
