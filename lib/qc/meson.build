@@ -13,6 +13,7 @@ qc_sources = files(
 		'src/colors.cc',
 		'src/error_reporter.cc',
 		'src/source_formatter.cc',
+		'src/source_text.cc',
 		'src/semantic_validator.cc',
 		'src/semantic_validator_aliases.cc',
 		'src/semantic_validator_type_args.cc',

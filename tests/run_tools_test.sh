@@ -504,6 +504,12 @@ out=$(repl 'struct Point { x:i64 y:i64 }\nfn (p:Point) sum( -- r:i64) { p <<x p 
 if [ "$(echo "$out" | tail -1)" = "7" ]; then pass "a method declaration is kept"; else
     fail "a method declaration is kept" "$(echo "$out" | tr '\n' ' ')"; fi
 
+# The braces that keep the REPL reading are the code's own. Each input is followed by a line that
+# is only run if the function before it was taken as complete.
+repl_last "a // in a string does not hide the closing brace" 7 'fn f() { "http://x" print }\n7 print\n'
+repl_last "an escaped backslash ends a string" 7 'fn f() { "\\\\" print }\n7 print\n'
+repl_last "a brace in a nested block comment is not counted" 7 '/* a /* b */ { */ fn f() { }\n7 print\n'
+
 echo ""
 echo "=== quadrepl :doc ==="
 

@@ -304,6 +304,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`quadc` repeated the warnings of a `use "dir/file.qd"`**, once with the main file and once as a module. Each is reported once.
 - **`quadrepl` repeated a definition's warnings after every later line.** They are reported once, when it is defined.
 - **`quadlsp` took a brace in a comment or string for one of the code's** when it looked for the end of a function, so call hierarchy, selection ranges and linked editing stopped short of it or ran into the next function.
+- **`quadlsp` completion took a brace in a nested block comment, or after the string `"\\"`, for one of the code's**, and offered top-level keywords inside a body or the reverse.
+- **`quadrepl` kept waiting for a `}` it had been given** when a string before it contained `//` or `/*`, as in `fn f() { "http://x" print }`, and counted braces in nested block comments.
 - **`quadlsp` gave a selection range that ended before the cursor inside a block that is not closed yet.** The block now runs to the end of the document, so expanding the selection grows it at each step.
 - **`quadlsp`'s "Rename to '_x'" quick fix was never offered**: it looked for a message `quadlint` does not write. It is now offered for an unused local or parameter, and edits the name rather than the `->` or the type the warning points at.
 - **A `clone` of a `ct::Vec` could use freed memory.** The two shared one buffer that each reallocated and freed as its own. They still share it, counted, until one of them is written to, and the writer then takes a copy; releasing one leaves the other its elements.

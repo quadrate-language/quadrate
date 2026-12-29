@@ -2,6 +2,7 @@
 // Split from main.cc for maintainability
 
 #include "lsp_impl.h"
+#include <algorithm>
 #include <cctype>
 #include <cstring>
 #include <filesystem>
@@ -16,78 +17,18 @@
 #include <quadrate/qc/ast_node_use.h>
 #include <quadrate/qc/module_resolver.h>
 #include <quadrate/qc/reference.h>
+#include <quadrate/qc/source_text.h>
 #include <quadrate/qc/type_names.h>
 #include <sstream>
 
 // Check if cursor is at top level (not inside a function body)
 // by counting brace depth up to the cursor position
 static bool isAtTopLevel(const std::string& text, size_t line, size_t character) {
-	int braceDepth = 0;
-	size_t currentLine = 0;
-	size_t currentCol = 0;
-	bool inString = false;
-	bool inLineComment = false;
-	bool inBlockComment = false;
-
-	for (size_t i = 0; i < text.size(); i++) {
-		char c = text[i];
-		char next = (i + 1 < text.size()) ? text[i + 1] : '\0';
-
-		// Check if we've reached the cursor position
-		if (currentLine == line && currentCol >= character) {
-			break;
-		}
-		if (currentLine > line) {
-			break;
-		}
-
-		// Handle newlines
-		if (c == '\n') {
-			currentLine++;
-			currentCol = 0;
-			inLineComment = false;
-			continue;
-		}
-
-		// Handle comments
-		if (!inString && !inBlockComment && c == '/' && next == '/') {
-			inLineComment = true;
-		}
-		if (!inString && !inLineComment && c == '/' && next == '*') {
-			inBlockComment = true;
-			i++;
-			currentCol += 2;
-			continue;
-		}
-		if (inBlockComment && c == '*' && next == '/') {
-			inBlockComment = false;
-			i++;
-			currentCol += 2;
-			continue;
-		}
-
-		if (inLineComment || inBlockComment) {
-			currentCol++;
-			continue;
-		}
-
-		// Handle strings
-		if (c == '"' && (i == 0 || text[i - 1] != '\\')) {
-			inString = !inString;
-		}
-
-		if (!inString) {
-			if (c == '{') {
-				braceDepth++;
-			} else if (c == '}') {
-				braceDepth--;
-			}
-		}
-
-		currentCol++;
-	}
-
-	return braceDepth == 0;
+	// A column past the end of the line is the end of the line
+	const size_t lineEnd = text.find('\n', offsetOfPosition(text, line, 0));
+	const size_t cursor = std::min(offsetOfPosition(text, line, character), lineEnd);
+	const std::string code = Qd::blankComments(text.substr(0, cursor), true);
+	return std::count(code.begin(), code.end(), '{') == std::count(code.begin(), code.end(), '}');
 }
 
 // Check if cursor is in a type position (after : in function signature, struct field, or variable declaration)

@@ -72,9 +72,9 @@ size_t lspCountWholeWord(const std::string& text, const WordIndex& index, const 
 // a longer one. False for an empty name.
 bool nameAtOffset(const std::string& text, size_t offset, const std::string& name);
 
-// `text` with its comments blanked out, and with `blankStrings` what is between the quotes of its
-// strings too. Every other byte, and every newline, stays where it was.
-std::string withoutComments(const std::string& text, bool blankStrings = false);
+// The byte offset of a 0-based line and byte column. A column past the end of its line runs on into
+// the next one; the result is never past the end of the text.
+size_t offsetOfPosition(const std::string& text, size_t line, size_t column);
 
 // Find where a local or parameter is named, given the 0-based byte position its diagnostics point
 // at: the `->` of a local, the last token of a parameter's type. Moves the position to the name,

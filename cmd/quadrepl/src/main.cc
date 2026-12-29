@@ -14,6 +14,7 @@
 #include <quadrate/qc/module_resolver.h>
 #include <quadrate/qc/reference.h>
 #include <quadrate/qc/semantic_validator.h>
+#include <quadrate/qc/source_text.h>
 #include <quadrate/qc/type_names.h>
 #include <quadrate/qd/qd.h>
 #include <quadrate/rt/runtime.h>
@@ -570,78 +571,9 @@ public:
 
 	// Count unbalanced braces in input (returns > 0 if more { than })
 	int countUnbalancedBraces(const std::string& input) {
-		int depth = 0;
-		bool inString = false;
-		bool inLineComment = false;
-		bool inBlockComment = false;
-
-		for (size_t i = 0; i < input.length(); i++) {
-			char c = input[i];
-			char next = (i + 1 < input.length()) ? input[i + 1] : '\0';
-
-			// Handle newlines (reset line comment)
-			if (c == '\n') {
-				inLineComment = false;
-				continue;
-			}
-
-			// Skip if in line comment
-			if (inLineComment) {
-				continue;
-			}
-
-			// Check for block comment end
-			if (inBlockComment) {
-				if (c == '*' && next == '/') {
-					inBlockComment = false;
-					i++; // skip '/'
-				}
-				continue;
-			}
-
-			// Check for comment start
-			if (c == '/' && next == '/') {
-				inLineComment = true;
-				i++; // skip second '/'
-				continue;
-			}
-			if (c == '/' && next == '*') {
-				inBlockComment = true;
-				i++; // skip '*'
-				continue;
-			}
-
-			// Handle strings
-			if (c == '"' && !inString) {
-				inString = true;
-				continue;
-			}
-			if (c == '"' && inString) {
-				// Check for escape
-				size_t backslashes = 0;
-				for (size_t j = i; j > 0 && input[j - 1] == '\\'; j--) {
-					backslashes++;
-				}
-				if (backslashes % 2 == 0) {
-					inString = false;
-				}
-				continue;
-			}
-
-			// Skip string contents
-			if (inString) {
-				continue;
-			}
-
-			// Count braces
-			if (c == '{') {
-				depth++;
-			} else if (c == '}') {
-				depth--;
-			}
-		}
-
-		return depth > 0 ? depth : 0;
+		const std::string code = Qd::blankComments(input, true);
+		const auto depth = std::count(code.begin(), code.end(), '{') - std::count(code.begin(), code.end(), '}');
+		return depth > 0 ? static_cast<int>(depth) : 0;
 	}
 
 	// Read values from stdin and push onto stack, then run interactive REPL

@@ -34,9 +34,10 @@
 #include <quadrate/qc/ast_node_type_alias.h>
 #include <quadrate/qc/ast_node_use.h>
 #include <quadrate/qc/reference.h>
+#include <quadrate/qc/source_text.h>
 #include <sstream>
 
-static size_t offsetOfPosition(const std::string& text, size_t line, size_t column) {
+size_t offsetOfPosition(const std::string& text, size_t line, size_t column) {
 	size_t lineStart = 0;
 	for (size_t i = 0; i < line; i++) {
 		size_t newline = text.find('\n', lineStart);
@@ -58,44 +59,6 @@ static void positionOfOffset(const std::string& text, size_t offset, size_t& lin
 		}
 	}
 	column = offset - lineStart;
-}
-
-// The searches below step from a declaration's type back to its name, and a comment may stand anywhere
-// between the two.
-std::string withoutComments(const std::string& text, bool blankStrings) {
-	std::string blanked = text;
-	size_t depth = 0; // of nested block comments
-	bool inString = false;
-	bool inLineComment = false;
-	for (size_t i = 0; i < text.size(); i++) {
-		if (text[i] == '\n') {
-			inLineComment = false;
-		} else if (inLineComment) {
-			blanked[i] = ' ';
-		} else if (inString) {
-			if (text[i] == '"') {
-				inString = false;
-				continue;
-			}
-			const size_t last = text[i] == '\\' ? std::min(i + 1, text.size() - 1) : i;
-			for (; blankStrings && i <= last; i++) {
-				blanked[i] = text[i] == '\n' ? '\n' : ' ';
-			}
-			i = last;
-		} else if (text.compare(i, 2, "/*") == 0 || (depth > 0 && text.compare(i, 2, "*/") == 0)) {
-			depth = text[i] == '/' ? depth + 1 : depth - 1;
-			blanked[i] = blanked[i + 1] = ' ';
-			i++;
-		} else if (depth > 0) {
-			blanked[i] = ' ';
-		} else if (text.compare(i, 2, "//") == 0) {
-			inLineComment = true;
-			blanked[i] = ' ';
-		} else if (text[i] == '"') {
-			inString = true;
-		}
-	}
-	return blanked;
 }
 
 static size_t lineEndOfOffset(const std::string& text, size_t offset) {
@@ -149,7 +112,8 @@ static size_t findNameBeforeColon(const std::string& text, size_t typeOffset, co
 
 bool lspFindDeclaredName(const std::string& source, size_t& line, size_t& column, const std::string& name) {
 	constexpr const char* SPACE = " \t\r\n";
-	const std::string text = withoutComments(source);
+	// A comment may stand anywhere between a declaration's type and its name
+	const std::string text = Qd::blankComments(source);
 	const size_t start = offsetOfPosition(text, line, column);
 	if (start >= text.size()) {
 		return false;
@@ -472,7 +436,7 @@ static std::vector<std::pair<size_t, bool>> nodeNameOffsets(
 std::vector<NameOccurrence> QuadrateLSP::nameOccurrences(
 		const std::string& text, const std::vector<Qd::IAstNode*>& nodes, const std::string& name, bool local) {
 	std::map<size_t, bool> byOffset;
-	const std::string code = withoutComments(text);
+	const std::string code = Qd::blankComments(text);
 	for (Qd::IAstNode* node : nodes) {
 		for (const auto& [offset, declaration] : nodeNameOffsets(code, node, name, local)) {
 			byOffset[offset] = byOffset[offset] || declaration;
@@ -578,7 +542,7 @@ json_t* QuadrateLSP::makeNameLocation(
 	size_t line = (node && node->line() > 0) ? node->line() - 1 : 0;
 	size_t column = 0;
 	const bool local = node && node->type() == Qd::IAstNode::Type::VARIABLE_DECLARATION;
-	for (const auto& [offset, declaration] : nodeNameOffsets(withoutComments(text), node, name, local)) {
+	for (const auto& [offset, declaration] : nodeNameOffsets(Qd::blankComments(text), node, name, local)) {
 		if (declaration) {
 			positionOfOffset(text, offset, line, column);
 			break;

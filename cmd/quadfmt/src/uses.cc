@@ -20,6 +20,7 @@
 #include <quadrate/qc/ast_node_type_alias.h>
 #include <quadrate/qc/ast_node_use.h>
 #include <quadrate/qc/module_resolver.h>
+#include <quadrate/qc/source_text.h>
 #include <quadrate/qc/type_names.h>
 #include <set>
 #include <string>
@@ -167,39 +168,10 @@ static void collectReferences(const IAstNode* node, References& refs) {
 }
 
 static bool codeMentionsScope(const std::string& source, const std::string& scope) {
+	const std::string code = Qd::blankComments(source, true);
 	const std::string needle = scope + "::";
-	int blockDepth = 0;
-	bool inStr = false;
-	for (size_t i = 0; i < source.size(); i++) {
-		char c = source[i];
-		if (blockDepth > 0) {
-			if (source.compare(i, 2, "/*") == 0) {
-				blockDepth++;
-				i++;
-			} else if (source.compare(i, 2, "*/") == 0) {
-				blockDepth--;
-				i++;
-			}
-			continue;
-		}
-		if (inStr) {
-			if (c == '\\') {
-				i++;
-			} else if (c == '"') {
-				inStr = false;
-			}
-			continue;
-		}
-		if (c == '"') {
-			inStr = true;
-		} else if (source.compare(i, 2, "//") == 0) {
-			while (i < source.size() && source[i] != '\n') {
-				i++;
-			}
-		} else if (source.compare(i, 2, "/*") == 0) {
-			blockDepth = 1;
-			i++;
-		} else if (source.compare(i, needle.size(), needle) == 0 && (i == 0 || !isIdentChar(source[i - 1]))) {
+	for (size_t pos = code.find(needle); pos != std::string::npos; pos = code.find(needle, pos + 1)) {
+		if (pos == 0 || !isIdentChar(code[pos - 1])) {
 			return true;
 		}
 	}

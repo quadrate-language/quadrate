@@ -35,6 +35,7 @@
 #include <quadrate/qc/module_resolver.h>
 #include <quadrate/qc/reference.h>
 #include <quadrate/qc/semantic_validator.h>
+#include <quadrate/qc/source_text.h>
 #include <quadrate/qc/type_names.h>
 #include <set>
 #include <sstream>
@@ -2179,7 +2180,7 @@ struct BodySpan {
 // The lines of `text` with what is in comments and strings blanked, so that a brace or name there is not
 // taken for one of the code's. The `name` of a `{name}` in a `$"..."` is code, and is kept without its braces.
 static std::vector<std::string> splitCodeLines(const std::string& text) {
-	std::string code = withoutComments(text, true);
+	std::string code = Qd::blankComments(text, true);
 	char previous = '\0'; // The last character before a string that is not a space
 	for (size_t i = 0; i < code.size(); i++) {
 		if (code[i] != '"') {
@@ -2737,7 +2738,7 @@ void QuadrateLSP::handlePrepareTypeHierarchy(
 					json_object_set_new(item, "uri", json_string(uri.c_str()));
 
 					// Comments are blanked, as one before the declaration may spell the name too
-					const std::string declLine = lineAt(withoutComments(documentText), structInfo.line);
+					const std::string declLine = lineAt(Qd::blankComments(documentText), structInfo.line);
 					size_t column = declLine.find(word);
 					while (column != std::string::npos && !nameAtOffset(declLine, column, word)) {
 						column = declLine.find(word, column + 1);

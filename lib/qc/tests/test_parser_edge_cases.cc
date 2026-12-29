@@ -19,6 +19,7 @@
 #include <quadrate/qc/ast_node_use.h>
 #include <quadrate/qc/ast_printer.h>
 #include <quadrate/qc/numeric_literal.h>
+#include <quadrate/qc/source_text.h>
 #include <unit-check/uc.h>
 
 // Empty and Whitespace Inputs
@@ -1533,6 +1534,33 @@ TEST(DigitSeparatorsAreNotANumber) {
 	double value = 0.0;
 	ASSERT(Qd::readFloatLiteral("1_000.5", value) == std::errc::invalid_argument, "nor is 1_000.5 a float");
 	ASSERT(Qd::readFloatLiteral("1_0e1_0", value) == std::errc::invalid_argument, "nor 1_0e1_0");
+}
+
+TEST(BlankCommentsKeepsOffsets) {
+	struct Case {
+		const char* source;
+		const char* comments; // blanked
+		const char* strings;  // blanked as well
+	};
+
+	const Case cases[] = {
+			{"", "", ""},
+			{"a // {\nb", "a     \nb", "a     \nb"},
+			{"a /* { /* } */ { */ b", "a                   b", "a                   b"},
+			{"a /* {\n} */ b", "a     \n     b", "a     \n     b"},
+			{"\"http://x\" }", "\"http://x\" }", "\"        \" }"},
+			{"\"/* {\" }", "\"/* {\" }", "\"    \" }"},
+			{"\"\\\\\" { \"}\"", "\"\\\\\" { \"}\"", "\"  \" { \" \""},
+			{"\"\\\"{\" }", "\"\\\"{\" }", "\"   \" }"},
+			{"\"a\n{\" }", "\"a\n{\" }", "\" \n \" }"},
+			{"/* \" */ {", "        {", "        {"},
+			{"a /* {", "a     ", "a     "},
+			{"\"{\\", "\"{\\", "\"  "},
+	};
+	for (const Case& c : cases) {
+		ASSERT(Qd::blankComments(c.source) == c.comments, c.source);
+		ASSERT(Qd::blankComments(c.source, true) == c.strings, c.source);
+	}
 }
 
 int main() {

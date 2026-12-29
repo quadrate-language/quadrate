@@ -764,6 +764,33 @@ fn main() {
         # enum is a top-level keyword, should NOT appear inside function body
         self.assert_test("enum" not in labels, "Function body excludes 'enum' keyword")
 
+    def test_braces_in_comments_and_strings(self):
+        """Only the code's own braces decide whether the cursor is in a body"""
+        print("\n=== Testing Braces In Comments And Strings ===")
+
+        cases = [
+            ("url", '"http://x" print'),
+            ("backslash", '"\\\\" print'),
+            ("quote", '"\\"}" print'),
+            ("nested", "/* a /* b */ } */"),
+            ("line_comment", "// }"),
+        ]
+        for name, line in cases:
+            content = "fn main() {\n    " + line + "\n\n}\n\n"
+            uri = f"file:///quadlsp-tests/test_braces_{name}.qd"
+            self.open_document(uri, content)
+
+            labels = self.get_completion_labels(self.get_completions(uri, 2, 0))
+            self.assert_test("dup" in labels and "enum" not in labels, f"In the body after {line}")
+            labels = self.get_completion_labels(self.get_completions(uri, 4, 0))
+            self.assert_test("enum" in labels and "dup" not in labels, f"At top level after a body with {line}")
+
+        # A column past the end of a line is the end of that line
+        uri = "file:///quadlsp-tests/test_braces_past_end.qd"
+        self.open_document(uri, "\nfn main() {\n}\n")
+        labels = self.get_completion_labels(self.get_completions(uri, 0, 50))
+        self.assert_test("enum" in labels and "dup" not in labels, "Past the end of a top-level line")
+
     def run_all(self):
         """Run all completion tests"""
         print("\n" + "=" * 60)
@@ -807,6 +834,7 @@ fn main() {
             # Enum tests
             self.test_top_level_enum_keyword()
             self.test_enum_not_in_function_body()
+            self.test_braces_in_comments_and_strings()
 
         finally:
             self.teardown()
