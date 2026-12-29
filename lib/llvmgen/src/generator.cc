@@ -3300,19 +3300,18 @@ namespace Qd {
 
 	LlvmGenerator::~LlvmGenerator() = default;
 
-	void LlvmGenerator::setDebugInfo(bool enabled) {
+	LlvmGenerator::Impl& LlvmGenerator::ensureImpl(const std::string& moduleName) {
 		if (!mImpl) {
-			// Create implementation with a temporary module name - will be recreated in generate()
-			mImpl = std::make_unique<Impl>("temp");
+			mImpl = std::make_unique<Impl>(moduleName);
 		}
-		mImpl->debugInfoEnabled = enabled;
+		return *mImpl;
+	}
+
+	void LlvmGenerator::setDebugInfo(bool enabled) {
+		ensureImpl().debugInfoEnabled = enabled;
 	}
 
 	void LlvmGenerator::setOptimizationLevel(int level) {
-		if (!mImpl) {
-			// Create implementation with a temporary module name - will be recreated in generate()
-			mImpl = std::make_unique<Impl>("temp");
-		}
 		// Clamp level to 0-3
 		if (level < 0) {
 			level = 0;
@@ -3320,66 +3319,39 @@ namespace Qd {
 		if (level > 3) {
 			level = 3;
 		}
-		mImpl->optimizationLevel = level;
+		ensureImpl().optimizationLevel = level;
 	}
 
 	void LlvmGenerator::setExportMode(bool enabled) {
-		if (!mImpl) {
-			// Create implementation with a temporary module name - will be recreated in generate()
-			mImpl = std::make_unique<Impl>("temp");
-		}
-		mImpl->exportMode = enabled;
+		ensureImpl().exportMode = enabled;
 	}
 
 	void LlvmGenerator::addLibrarySearchPath(const std::string& path) {
-		if (!mImpl) {
-			// Create implementation with a temporary module name - will be recreated in generate()
-			mImpl = std::make_unique<Impl>("temp");
-		}
-		mImpl->librarySearchPaths.push_back(path);
+		ensureImpl().librarySearchPaths.push_back(path);
 	}
 
 	void LlvmGenerator::setStackSize(size_t size) {
-		if (!mImpl) {
-			// Create implementation with a temporary module name - will be recreated in generate()
-			mImpl = std::make_unique<Impl>("temp");
-		}
-		mImpl->stackSize = size;
+		ensureImpl().stackSize = size;
 	}
 
 	void LlvmGenerator::setTestMode(bool enabled) {
-		if (!mImpl) {
-			// Create implementation with a temporary module name - will be recreated in generate()
-			mImpl = std::make_unique<Impl>("temp");
-		}
-		mImpl->testMode = enabled;
+		ensureImpl().testMode = enabled;
 	}
 
 	void LlvmGenerator::setCoverageMode(bool enabled) {
-		if (!mImpl) {
-			mImpl = std::make_unique<Impl>("temp");
-		}
-		mImpl->coverageMode = enabled;
+		ensureImpl().coverageMode = enabled;
 	}
 
 	void LlvmGenerator::setFreestandingMode(bool enabled) {
-		if (!mImpl) {
-			mImpl = std::make_unique<Impl>("temp");
-		}
-		mImpl->freestandingMode = enabled;
+		ensureImpl().freestandingMode = enabled;
 	}
 
 	void LlvmGenerator::setTargetTriple(const std::string& triple) {
-		if (!mImpl) {
-			mImpl = std::make_unique<Impl>("temp");
-		}
-		mImpl->targetTriple = triple;
+		ensureImpl().targetTriple = triple;
 	}
 
 	bool LlvmGenerator::generate(IAstNode* root, const std::string& moduleName) {
-		if (!mImpl) {
-			mImpl = std::make_unique<Impl>(moduleName);
-		}
+		ensureImpl(moduleName);
 		// Store source filename for debug info
 		// If moduleName looks like a file path (contains / or ends with .qd), use it directly
 		// Otherwise append .qd extension
@@ -3419,9 +3391,7 @@ namespace Qd {
 
 	void LlvmGenerator::addModuleAST(const std::string& moduleName, IAstNode* moduleRoot,
 			const std::string& sourceFileName, bool mergeIntoMain) {
-		if (!mImpl) {
-			mImpl = std::make_unique<Impl>("quadrate_module");
-		}
+		ensureImpl("quadrate_module");
 		lowerCombinators(moduleRoot);
 		mImpl->moduleASTs.push_back({moduleName, moduleRoot});
 		if (!sourceFileName.empty()) {

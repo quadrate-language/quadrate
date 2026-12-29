@@ -311,6 +311,16 @@ namespace Qd {
 		 * Hides LLVM implementation details from the public interface.
 		 */
 		class Impl;
+
+		/**
+		 * @brief Return the implementation, creating it on first use
+		 *
+		 * The same object is kept from then on, so options set before generate() apply to it.
+		 *
+		 * @param moduleName LLVM module name, used only if the implementation is created by this call
+		 */
+		Impl& ensureImpl(const std::string& moduleName = "temp");
+
 		std::unique_ptr<Impl> mImpl; ///< Pointer to implementation
 	};
 
