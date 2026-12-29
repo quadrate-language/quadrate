@@ -484,38 +484,6 @@ static std::unordered_map<std::string, std::string> exportedSymbols(qd_module* m
 	return symbols;
 }
 
-// The static library `libPath` and, through the .deps file beside it, what it needs in
-// turn: a Quadrate library is linked and followed, anything else passed to the linker
-// as written. Mirrors processLibraryDeps in generator.cc.
-static void addLibraryDeps(
-		const std::string& libDir, const std::string& libPath, std::set<std::string>& seen, std::string& flags) {
-	if (!seen.insert(libPath).second) {
-		return;
-	}
-	std::string depsFile = libPath;
-	if (depsFile.size() > 2 && depsFile.compare(depsFile.size() - 2, 2, ".a") == 0) {
-		depsFile = depsFile.substr(0, depsFile.size() - 2) + ".deps";
-	}
-	std::ifstream deps(depsFile);
-	std::string line;
-	while (std::getline(deps, line)) {
-		line.erase(0, line.find_first_not_of(" \t\r\n"));
-		line.erase(line.find_last_not_of(" \t\r\n") + 1);
-		if (line.empty()) {
-			continue;
-		}
-		if (line.rfind("-l", 0) == 0 && line.size() > 2) {
-			const std::string depLib = findStaticLib(libDir, line.substr(2));
-			if (!depLib.empty()) {
-				flags += " " + depLib;
-				addLibraryDeps(libDir, depLib, seen, flags);
-				continue;
-			}
-		}
-		flags += " " + line;
-	}
-}
-
 // Links the object, the stubs, the runtime and the library of every module the script
 // loaded into mod->so_path
 static bool linkSharedLibrary(qd_module* mod, const fs::path& object, const std::vector<fs::path>& stubs,
@@ -532,8 +500,7 @@ static bool linkSharedLibrary(qd_module* mod, const fs::path& object, const std:
 	for (const auto& module : modules) {
 		libraries.insert(module.first);
 	}
-	std::set<std::string> seen;
-	std::string depsFlags;
+	Qd::StaticLibDeps deps;
 	for (const auto& library : libraries) {
 		const std::string libPath = findStaticLib(libDir, library);
 		if (!libPath.empty()) {
@@ -542,8 +509,12 @@ static bool linkSharedLibrary(qd_module* mod, const fs::path& object, const std:
 #else
 			command += " -Wl,--whole-archive " + shellQuote(libPath) + " -Wl,--no-whole-archive";
 #endif
-			addLibraryDeps(libDir, libPath, seen, depsFlags);
+			Qd::collectDeps(libPath, libDir, deps);
 		}
+	}
+	std::string depsFlags;
+	for (const auto& dep : deps.deps) {
+		depsFlags += " " + shellQuote(dep);
 	}
 	if (!depsFlags.empty()) {
 #ifdef __APPLE__

@@ -497,6 +497,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`mem::get_ptr` did not retain what it read back**, so dropping it could free a struct still in memory.
 - **A call to another module's word cost the caller its native version**: declaration order decided it.
 - **A store into a global or a struct field in a loop grew the machine stack** until it overflowed: csvcut crashed on long files.
+- **`qd_build` links when a library's `.deps` file names a `.a` path from another machine**, or when the library directory has a space in its path. It had its own reader of `.deps` files; it now uses the one `quadc` does, which looks such a library up by name and follows the `.deps` file beside it.
 - **`qd_build` reports a module it cannot find**, rather than failing to load on an undefined symbol.
 - **An `i64` passed to an `f64` parameter between two native functions was not converted**, and the call failed to compile.
 - **A module's call of its own function reached the program's function of the same name.** Names are resolved once, after validation.

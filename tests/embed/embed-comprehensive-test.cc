@@ -1,3 +1,4 @@
+#include <quadrate/llvmgen/lib_paths.h>
 #include <quadrate/qd/qd.h>
 #include <filesystem>
 #include <fstream>
@@ -443,6 +444,50 @@ void test_used_file_names_importer_struct() {
 	fs::remove_all(home);
 }
 
+// A .deps file may name a library by the path it had on another machine, and the library
+// directory may have a space in its path
+void test_library_deps() {
+	printf("--- Library dependencies ---\n");
+
+	namespace fs = std::filesystem;
+	const std::string libDir = Qd::findLibraryDir();
+	const std::string runtime = Qd::findStaticLib(libDir, "rt");
+	const std::string strings = Qd::findStaticLib(libDir, "strings");
+	check("runtime and strings libraries found", !runtime.empty() && !strings.empty());
+	if (runtime.empty() || strings.empty()) {
+		return;
+	}
+
+	const fs::path moved = fs::temp_directory_path() / ("qd embed libs " + std::to_string(getpid()));
+	fs::create_directories(moved / "quadrate");
+	fs::copy_file(runtime, moved / "quadrate" / "librt.a");
+	fs::copy_file(strings, moved / "quadrate" / "libother.a");
+	std::ofstream(moved / "quadrate" / "librt.deps") << "/nonexistent/build/libother.a\n-lother\n";
+	const char* oldLibDir = getenv("QUADRATE_LIBDIR");
+	const std::string savedLibDir = oldLibDir ? oldLibDir : "";
+	setenv("QUADRATE_LIBDIR", moved.c_str(), 1);
+
+	qd_context* ctx = qd_create_context(1024);
+	qd_module* app = qd_get_module(ctx, "moved");
+	qd_add_script(app, "fn go( -- n:i64) { 7 }");
+	qd_build(app);
+	check("module linked with a moved library compiled", qd_is_compiled(app));
+	if (qd_is_compiled(app)) {
+		qd_execute(ctx, "moved::go");
+		int64_t n = 0;
+		qd_pop_i(ctx, &n);
+		check("module linked with a moved library runs", n == 7);
+	}
+	qd_free_context(ctx);
+
+	if (oldLibDir) {
+		setenv("QUADRATE_LIBDIR", savedLibDir.c_str(), 1);
+	} else {
+		unsetenv("QUADRATE_LIBDIR");
+	}
+	fs::remove_all(moved);
+}
+
 // Building a module again builds what it holds now
 void test_rebuild() {
 	printf("--- Rebuilding a module ---\n");
@@ -486,6 +531,7 @@ int main(void) {
 	test_syntax_error_fails_build();
 	test_missing_module_fails_build();
 	test_used_file_names_importer_struct();
+	test_library_deps();
 	test_rebuild();
 
 	printf("\n=== Results: %d passed, %d failed ===\n", g_tests_passed, g_tests_failed);
