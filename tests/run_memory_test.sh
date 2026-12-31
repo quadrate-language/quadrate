@@ -344,6 +344,43 @@ fn main(--) {
 	acc print nl
 }' 20000 4096
 
+# A Map and a Set nobody releases: grown, with deleted slots, cloned, nested, and released by hand
+# before being dropped.
+check_flat "map_set_without_release" 'use ct
+use strconv
+
+struct Item {
+	n:     i64
+	label: str
+}
+
+fn round( -- n:i64) {
+	ct::Map<Item> {} -> m
+	ct::Set {} -> s
+	0 20 1 for i {
+		m i strconv::itoa Item { n = i label = i strconv::itoa } insert! drop
+		s i strconv::itoa add! drop
+	}
+	m "3" remove! drop
+	s "3" remove! drop
+	m clone -> copied
+	copied "4" remove! drop
+	copied "own" Item { n = 0 label = "own" } insert! drop
+	s clone "own" add! -> other
+	m clone -> shared
+	shared release
+	ct::Map<ct::Map<Item>> {} "in" copied insert! -> nested
+	m length s length + other length + nested "in" get! length +
+}
+
+fn main(--) {
+	0 -> acc
+	0 @N@ 1 for i {
+		round acc + -> acc
+	}
+	acc print nl
+}' 10000 4096
+
 # The places that hold a reference, one program each: an array, a closure's captured block, a
 # deferred block, a generic struct field and a plain string field overwritten in a loop.
 # Specification 11.2.2 states the contract they share; this is what checks they all keep it.

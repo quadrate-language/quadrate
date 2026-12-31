@@ -1,13 +1,11 @@
 /// Generic container types: Vec, Map, Set, Queue, Deque and Pair.
 ///
-/// An empty Vec is `ct::Vec<i64> {}`, and a Queue or a Deque is made the same way. A Map or a Set is
-/// created with a struct literal whose fields are all zero or null. The first insertion allocates. A
-/// method that changes a container returns it, and that result must be used: chain the next call on
-/// it (`10 push! 20 push!`) or re-bind it (`V 10 push! -> V`).
+/// An empty Vec is `ct::Vec<i64> {}`, and a Map, Set, Queue or Deque is made the same way. The first
+/// insertion allocates. A method that changes a container returns it, and that result must be used:
+/// chain the next call on it (`10 push! 20 push!`) or re-bind it (`V 10 push! -> V`).
 ///
-/// A Vec, Queue or Deque frees its memory, and gives back its elements, when the last reference to it
-/// goes; its `release` only does so sooner. Call `release` on a Map or Set when done: nothing else
-/// frees its memory.
+/// A container frees its memory, and gives back its elements, when the last reference to it goes; its
+/// `release` only does so sooner. A `clone` is a container of its own.
 ///
 /// Example:
 ///   use ct
@@ -16,15 +14,13 @@
 ///   	ct::Vec<i64> {} 10 push! 20 push!
 ///   	0 get! print nl                         // 10
 ///
-///   	ct::Map<i64> { keys = null values = null states = null len = 0 cap = 0 }
+///   	ct::Map<i64> {}
 ///   	"alice" 42 insert!
-///   	dup "alice" get! print nl               // 42
-///   	release
+///   	"alice" get! print nl                   // 42
 ///
-///   	ct::Set { keys = null states = null len = 0 cap = 0 }
+///   	ct::Set {}
 ///   	"alice" add!
-///   	dup "alice" contains print nl           // 1
-///   	release
+///   	"alice" contains print nl               // 1
 ///
 ///   	ct::Queue<i64> {}
 ///   	1 enqueue! 2 enqueue!
@@ -39,8 +35,8 @@
 ///   }
 /// doccheck: page-context
 /// doccheck: page-setup ct::Vec<i64> {} -> V
-/// doccheck: page-setup ct::Map<i64> { keys = null values = null states = null len = 0 cap = 0 } -> M
-/// doccheck: page-setup ct::Set { keys = null states = null len = 0 cap = 0 } -> S
+/// doccheck: page-setup ct::Map<i64> {} -> M
+/// doccheck: page-setup ct::Set {} -> S
 /// doccheck: page-setup ct::Queue<i64> {} -> Q
 /// doccheck: page-setup ct::Deque<i64> {} -> D
 /// doccheck: page-setup ct::Pair<i64, str> { first = 42 second = "hello" } -> P

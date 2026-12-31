@@ -1,6 +1,6 @@
 {
   "name": "ct",
-  "description": "Generic container types: Vec, Map, Set, Queue, Deque and Pair.  An empty Vec is `ct::Vec<i64> {}`, and a Queue or a Deque is made the same way. A Map or a Set is created with a struct literal whose fields are all zero or null. The first insertion allocates. A method that changes a container returns it, and that result must be used: chain the next call on it (`10 push! 20 push!`) or re-bind it (`V 10 push! -> V`).  A Vec, Queue or Deque frees its memory, and gives back its elements, when the last reference to it goes; its `release` only does so sooner. Call `release` on a Map or Set when done: nothing else frees its memory.  Example:   use ct    fn main() {   \tct::Vec<i64> {} 10 push! 20 push!   \t0 get! print nl                         // 10    \tct::Map<i64> { keys = null values = null states = null len = 0 cap = 0 }   \t\"alice\" 42 insert!   \tdup \"alice\" get! print nl               // 42   \trelease    \tct::Set { keys = null states = null len = 0 cap = 0 }   \t\"alice\" add!   \tdup \"alice\" contains print nl           // 1   \trelease    \tct::Queue<i64> {}   \t1 enqueue! 2 enqueue!   \tdequeue! drop print nl                  // 1    \tct::Deque<i64> {}   \t1 push_back! 0 push_front!   \tpeek_front! print nl                    // 0    \tct::Pair<i64, str> { first = 42 second = \"hello\" }   \tunpack swap print \" \" print print nl    // \"42 hello\"   }",
+  "description": "Generic container types: Vec, Map, Set, Queue, Deque and Pair.  An empty Vec is `ct::Vec<i64> {}`, and a Map, Set, Queue or Deque is made the same way. The first insertion allocates. A method that changes a container returns it, and that result must be used: chain the next call on it (`10 push! 20 push!`) or re-bind it (`V 10 push! -> V`).  A container frees its memory, and gives back its elements, when the last reference to it goes; its `release` only does so sooner. A `clone` is a container of its own.  Example:   use ct    fn main() {   \tct::Vec<i64> {} 10 push! 20 push!   \t0 get! print nl                         // 10    \tct::Map<i64> {}   \t\"alice\" 42 insert!   \t\"alice\" get! print nl                   // 42    \tct::Set {}   \t\"alice\" add!   \t\"alice\" contains print nl               // 1    \tct::Queue<i64> {}   \t1 enqueue! 2 enqueue!   \tdequeue! drop print nl                  // 1    \tct::Deque<i64> {}   \t1 push_back! 0 push_front!   \tpeek_front! print nl                    // 0    \tct::Pair<i64, str> { first = 42 second = \"hello\" }   \tunpack swap print \" \" print print nl    // \"42 hello\"   }",
   "constants": [
 
   ],
@@ -18,11 +18,11 @@
     },
     {
       "name": "Map",
-      "description": "Hash map with string keys and values of any type V -- i64, f64, str, ptr or a struct. A value lives in a tagged slot (mem::set_any), so it reads back as what was inserted, and the map holds a reference to a string or a struct for as long as the entry is in it.",
+      "description": "Hash map with string keys and values of any type V -- i64, f64, str, ptr or a struct. A value lives in a tagged slot (mem::set_any), so it reads back as what was inserted, and the map holds a reference to a string or a struct for as long as the entry is in it. `Map<V> {}` is an empty one.",
       "fields": [
-        {"name": "keys", "type": "ptr", "description": "Array of string key pointers"},
-        {"name": "values", "type": "ptr", "description": "Array of V values"},
-        {"name": "states", "type": "ptr", "description": "Array of slot states (0=empty, 1=occupied, 2=deleted)"},
+        {"name": "keys", "type": "?Slots", "description": "String keys (`mem::Slots`), null until the first insert"},
+        {"name": "values", "type": "?Slots", "description": "V values (`mem::Slots`), null until the first insert"},
+        {"name": "states", "type": "?Slots", "description": "Slot states (0=empty, 1=occupied, 2=deleted), null until the first insert"},
         {"name": "len", "type": "i64", "description": "Number of entries"},
         {"name": "cap", "type": "i64", "description": "Allocated capacity"},
         {"name": "used", "type": "i64", "description": "Number of slots not empty: occupied plus deleted"}
@@ -49,10 +49,10 @@
     },
     {
       "name": "Set",
-      "description": "Set of unique string elements.",
+      "description": "Set of unique string elements. `Set {}` is an empty one.",
       "fields": [
-        {"name": "keys", "type": "ptr", "description": "Array of string key pointers"},
-        {"name": "states", "type": "ptr", "description": "Array of slot states (0=empty, 1=occupied, 2=deleted)"},
+        {"name": "keys", "type": "?Slots", "description": "String elements (`mem::Slots`), null until the first add"},
+        {"name": "states", "type": "?Slots", "description": "Slot states (0=empty, 1=occupied, 2=deleted), null until the first add"},
         {"name": "len", "type": "i64", "description": "Number of elements"},
         {"name": "cap", "type": "i64", "description": "Allocated capacity"},
         {"name": "used", "type": "i64", "description": "Number of slots not empty: occupied plus deleted"}
@@ -373,7 +373,7 @@
       "name": "release",
       "signature": "(m:Map<V>) release<V>()",
       "failable": false,
-      "description": "Free the map's memory. IMPORTANT: Always call this when done with a map to prevent memory leaks. After calling release, the map should not be used.",
+      "description": "Free the map's memory now, leaving the map empty. Optional: the memory is freed anyway when the last reference to the map goes. Every name for this map sees it emptied; a `clone` keeps its entries. Releasing twice is harmless, and inserting into a released map starts it afresh.",
       "params": [],
       "returns": [],
       "errors": [],
@@ -393,7 +393,7 @@
       "name": "release",
       "signature": "(s:Set) release()",
       "failable": false,
-      "description": "Free the set's memory. IMPORTANT: Always call this when done with a set to prevent memory leaks.",
+      "description": "Free the set's memory now, leaving the set empty. Optional: the memory is freed anyway when the last reference to the set goes. Every name for this set sees it emptied; a `clone` keeps its elements. Releasing twice is harmless, and adding to a released set starts it afresh.",
       "params": [],
       "returns": [],
       "errors": [],

@@ -404,7 +404,7 @@ test "Queue length tracking" {
 }
 
 test "Set basic" {
-	Set { keys = 0 states = 0 len = 0 cap = 0 } -> s
+	Set {} -> s
 	s "alice" add! -> s
 	s "bob" add! -> s
 	s "alice" add! -> s  // duplicate
@@ -415,7 +415,7 @@ test "Set basic" {
 }
 
 test "Set operations" {
-	Set { keys = 0 states = 0 len = 0 cap = 0 } -> s
+	Set {} -> s
 	s "a" add! -> s
 	s "b" add! -> s
 	s "c" add! -> s
@@ -428,7 +428,7 @@ test "Set operations" {
 }
 
 test "Set empty" {
-	Set { keys = 0 states = 0 len = 0 cap = 0 } -> s
+	Set {} -> s
 	s is_empty testing::assert_true
 	s "x" add! -> s
 	s is_empty testing::assert_false
@@ -436,7 +436,7 @@ test "Set empty" {
 }
 
 test "Set length tracking" {
-	Set { keys = 0 states = 0 len = 0 cap = 0 } -> s
+	Set {} -> s
 	s length 0 testing::assert_eq
 	s "a" add! -> s
 	s length 1 testing::assert_eq
@@ -450,7 +450,7 @@ test "Set length tracking" {
 }
 
 test "Set growth" {
-	Set { keys = 0 states = 0 len = 0 cap = 0 } -> s
+	Set {} -> s
 	0 32 1 for i {
 		s "item_" i strconv::itoa strings::concat add! -> s
 	}
@@ -463,7 +463,7 @@ test "Set growth" {
 }
 
 test "Set tombstones" {
-	Set { keys = 0 states = 0 len = 0 cap = 0 } -> s
+	Set {} -> s
 	s "a" add! -> s
 	s "b" add! -> s
 	s "c" add! -> s
@@ -511,7 +511,7 @@ test "Pair unpack" {
 }
 
 fn empty_map(-- m:Map<i64>) {
-	Map<i64> { keys = 0 values = 0 states = 0 len = 0 cap = 0 }
+	Map<i64> {}
 }
 
 test "Map empty" {
@@ -1343,4 +1343,154 @@ test "Deque back operations leave a clone alone" {
 	k peek_back! "a" testing::assert_eq
 	c peek_front! "a" testing::assert_eq
 	c length 2 testing::assert_eq
+}
+
+test "Map clone is a map of its own" {
+	ct::Map<i64> {} "alice" 1 insert! -> m
+
+	// Removing, adding and growing in the clone leave the original alone
+	m clone -> n
+	n "alice" remove! drop
+	n "bob" 7 insert! drop
+	0 20 1 for i {
+		n i strconv::itoa i insert! drop
+	}
+	m length 1 testing::assert_eq
+	m "alice" get! 1 testing::assert_eq
+	m "bob" has testing::assert_false
+	n length 21 testing::assert_eq
+	n "alice" has testing::assert_false
+	n "bob" get! 7 testing::assert_eq
+	n "19" get! 19 testing::assert_eq
+
+	// So does replacing a value, and writing to the original leaves the clone alone
+	m clone -> o
+	o "alice" 2 insert! drop
+	m "alice" get! 1 testing::assert_eq
+	m clone -> p
+	m "alice" 5 insert! drop
+	m "carol" 6 insert! drop
+	p "alice" get! 1 testing::assert_eq
+	p length 1 testing::assert_eq
+	o "alice" get! 2 testing::assert_eq
+
+	// Releasing one keeps the other, in either order
+	m clone -> r
+	m release
+	r "alice" get! 5 testing::assert_eq
+	r "carol" get! 6 testing::assert_eq
+	r release
+	n release
+	r length 0 testing::assert_eq
+}
+
+test "Map clone of a map with deleted slots" {
+	ct::Map<str> {} -> m
+	0 40 1 for i {
+		m i strconv::itoa i strconv::itoa insert! drop
+	}
+	0 40 2 for i {
+		m i strconv::itoa remove! drop
+	}
+
+	// The copy leaves the deleted slots behind, so the key to remove moves
+	m clone -> n
+	1 40 4 for i {
+		n i strconv::itoa remove! drop
+	}
+	m length 20 testing::assert_eq
+	n length 10 testing::assert_eq
+	1 40 2 for i {
+		m i strconv::itoa get! i strconv::itoa testing::assert_eq
+		n i strconv::itoa has i 4 % 3 == testing::assert_eq
+	}
+	m "0" has testing::assert_false
+	n "0" has testing::assert_false
+}
+
+test "Map failed remove on a clone changes neither" {
+	ct::Map<i64> {} "a" 1 insert! -> m
+	m clone -> n
+	n "b" remove ok if {
+		drop
+		"remove of a missing key should fail" testing::fail
+	} else {
+		drop
+	}
+	n length 1 testing::assert_eq
+	m "a" get! 1 testing::assert_eq
+}
+
+test "Map entries outlive the map" {
+	ct::Map<VecItem> {} -> m
+	0 20 1 for i {
+		m i strconv::itoa VecItem { n = i label = i strconv::itoa } insert! drop
+	}
+	m "7" get! -> item
+	m clone -> n
+	m release
+	item <<label "7" testing::assert_eq
+	n "13" get! <<label "13" testing::assert_eq
+
+	// Released, it starts afresh
+	m "x" VecItem { n = 1 label = "x" } insert! drop
+	m length 1 testing::assert_eq
+	m release
+	m release
+}
+
+test "Set clone is a set of its own" {
+	ct::Set {} "alice" add! -> s
+
+	s clone -> t
+	t "alice" remove! drop
+	t "bob" add! drop
+	0 20 1 for i {
+		t i strconv::itoa add! drop
+	}
+	s length 1 testing::assert_eq
+	s "alice" contains testing::assert_true
+	s "bob" contains testing::assert_false
+	t length 21 testing::assert_eq
+	t "alice" contains testing::assert_false
+	t "19" contains testing::assert_true
+
+	// Writing to the original leaves the clone alone
+	s clone -> u
+	s "carol" add! drop
+	u "carol" contains testing::assert_false
+	u length 1 testing::assert_eq
+
+	// Releasing one keeps the other, in either order
+	s clone -> r
+	s release
+	r "alice" contains testing::assert_true
+	r "carol" contains testing::assert_true
+	r release
+	t release
+	r length 0 testing::assert_eq
+
+	// Released, it starts afresh
+	r "x" add! drop
+	r length 1 testing::assert_eq
+}
+
+test "Set clone of a set with deleted slots" {
+	ct::Set {} -> s
+	0 40 1 for i {
+		s i strconv::itoa add! drop
+	}
+	0 40 2 for i {
+		s i strconv::itoa remove! drop
+	}
+	s clone -> t
+	1 40 4 for i {
+		t i strconv::itoa remove! drop
+	}
+	s length 20 testing::assert_eq
+	t length 10 testing::assert_eq
+	1 40 2 for i {
+		s i strconv::itoa contains testing::assert_true
+		t i strconv::itoa contains i 4 % 3 == testing::assert_eq
+	}
 }

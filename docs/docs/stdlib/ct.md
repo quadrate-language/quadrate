@@ -4,9 +4,9 @@
 
 <!-- doccheck: page-setup ct::Vec<i64> {} -> V -->
 
-<!-- doccheck: page-setup ct::Map<i64> { keys = null values = null states = null len = 0 cap = 0 } -> M -->
+<!-- doccheck: page-setup ct::Map<i64> {} -> M -->
 
-<!-- doccheck: page-setup ct::Set { keys = null states = null len = 0 cap = 0 } -> S -->
+<!-- doccheck: page-setup ct::Set {} -> S -->
 
 <!-- doccheck: page-setup ct::Queue<i64> {} -> Q -->
 
@@ -16,14 +16,12 @@
 
 Generic container types: Vec, Map, Set, Queue, Deque and Pair.
 
-An empty Vec is `ct::Vec<i64> {}`, and a Queue or a Deque is made the same way. A Map or a Set is
-created with a struct literal whose fields are all zero or null. The first insertion allocates. A
-method that changes a container returns it, and that result must be used: chain the next call on
-it (`10 push! 20 push!`) or re-bind it (`V 10 push! -> V`).
+An empty Vec is `ct::Vec<i64> {}`, and a Map, Set, Queue or Deque is made the same way. The first
+insertion allocates. A method that changes a container returns it, and that result must be used:
+chain the next call on it (`10 push! 20 push!`) or re-bind it (`V 10 push! -> V`).
 
-A Vec, Queue or Deque frees its memory, and gives back its elements, when the last reference to it
-goes; its `release` only does so sooner. Call `release` on a Map or Set when done: nothing else
-frees its memory.
+A container frees its memory, and gives back its elements, when the last reference to it goes; its
+`release` only does so sooner. A `clone` is a container of its own.
 
 **Example:**
 
@@ -34,15 +32,13 @@ fn main() {
 	ct::Vec<i64> {} 10 push! 20 push!
 	0 get! print nl                         // 10
 
-	ct::Map<i64> { keys = null values = null states = null len = 0 cap = 0 }
+	ct::Map<i64> {}
 	"alice" 42 insert!
-	dup "alice" get! print nl               // 42
-	release
+	"alice" get! print nl                   // 42
 
-	ct::Set { keys = null states = null len = 0 cap = 0 }
+	ct::Set {}
 	"alice" add!
-	dup "alice" contains print nl           // 1
-	release
+	"alice" contains print nl               // 1
 
 	ct::Queue<i64> {}
 	1 enqueue! 2 enqueue!
@@ -199,15 +195,15 @@ D release
 
 ## Map
 
-Hash map with string keys and values of any type V -- i64, f64, str, ptr or a struct. A value lives in a tagged slot (mem::set_any), so it reads back as what was inserted, and the map holds a reference to a string or a struct for as long as the entry is in it.
+Hash map with string keys and values of any type V -- i64, f64, str, ptr or a struct. A value lives in a tagged slot (mem::set_any), so it reads back as what was inserted, and the map holds a reference to a string or a struct for as long as the entry is in it. `Map<V> {}` is an empty one.
 
 ### Struct
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `keys` | `ptr` | Array of string key pointers |
-| `values` | `ptr` | Array of V values |
-| `states` | `ptr` | Array of slot states (0=empty, 1=occupied, 2=deleted) |
+| `keys` | `?Slots` | String keys (`mem::Slots`), null until the first insert |
+| `values` | `?Slots` | V values (`mem::Slots`), null until the first insert |
+| `states` | `?Slots` | Slot states (0=empty, 1=occupied, 2=deleted), null until the first insert |
 | `len` | `i64` | Number of entries |
 | `cap` | `i64` | Allocated capacity |
 | `used` | `i64` | Number of slots not empty: occupied plus deleted |
@@ -286,7 +282,7 @@ M length  // N
 
 #### `fn` release
 
-Free the map's memory. IMPORTANT: Always call this when done with a map to prevent memory leaks. After calling release, the map should not be used.
+Free the map's memory now, leaving the map empty. Optional: the memory is freed anyway when the last reference to the map goes. Every name for this map sees it emptied; a `clone` keeps its entries. Releasing twice is harmless, and inserting into a released map starts it afresh.
 
 **Signature:** `(m:Map<V>) release<V>()`
 
@@ -463,14 +459,14 @@ Q release
 
 ## Set
 
-Set of unique string elements.
+Set of unique string elements. `Set {}` is an empty one.
 
 ### Struct
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `keys` | `ptr` | Array of string key pointers |
-| `states` | `ptr` | Array of slot states (0=empty, 1=occupied, 2=deleted) |
+| `keys` | `?Slots` | String elements (`mem::Slots`), null until the first add |
+| `states` | `?Slots` | Slot states (0=empty, 1=occupied, 2=deleted), null until the first add |
 | `len` | `i64` | Number of elements |
 | `cap` | `i64` | Allocated capacity |
 | `used` | `i64` | Number of slots not empty: occupied plus deleted |
@@ -535,7 +531,7 @@ S length  // N
 
 #### `fn` release
 
-Free the set's memory. IMPORTANT: Always call this when done with a set to prevent memory leaks.
+Free the set's memory now, leaving the set empty. Optional: the memory is freed anyway when the last reference to the set goes. Every name for this set sees it emptied; a `clone` keeps its elements. Releasing twice is harmless, and adding to a released set starts it afresh.
 
 **Signature:** `(s:Set) release()`
 

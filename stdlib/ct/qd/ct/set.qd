@@ -6,9 +6,9 @@
 //
 // ## Creating a Set
 //
-// Create an empty set:
+// Every field has a default, so an empty literal is the constructor:
 //
-//     Set { keys = 0 states = 0 len = 0 cap = 0 } -> S
+//     Set {} -> S
 //
 // ## Basic Operations
 //
@@ -26,61 +26,53 @@
 //
 // ## Memory Management
 //
-// Always call release when done to free memory:
+// The set's memory goes with the last reference to it, elements included. `release` frees it
+// sooner:
 //
 //     S release
+//
+// A second name for a set (`S -> T`) is the same set. `S clone` is a set of its own: the two
+// share storage until one is written to.
 
 use mem
-use strings
 
-/// Set of unique string elements.
-/// @field keys ptr Array of string key pointers
-/// @field states ptr Array of slot states (0=empty, 1=occupied, 2=deleted)
+/// Set of unique string elements. `Set {}` is an empty one.
+/// @field keys ?Slots String elements (`mem::Slots`), null until the first add
+/// @field states ?Slots Slot states (0=empty, 1=occupied, 2=deleted), null until the first add
 /// @field len i64 Number of elements
 /// @field cap i64 Allocated capacity
 /// @field used i64 Number of slots not empty: occupied plus deleted
 pub struct Set {
-	keys:   ptr
-	states: ptr
-	len:    i64
-	cap:    i64
+	keys:   ?mem::Slots = null
+	states: ?mem::Slots = null
+	len:    i64 = 0
+	cap:    i64 = 0
 	used:   i64 = 0
 }
 
-// Internal: Rehash all entries into new arrays of given capacity.
-def set_rehash(old_keys:ptr old_states:ptr old_cap:i64 new_cap:i64 -- new_keys:ptr new_states:ptr)! {
-	// An allocation that fails leaves through ?, and the array allocated before it goes back
-	0 -> Allocated
-	new_cap 8 * mem::alloc? -> NewKeys
-	defer { Allocated not if { NewKeys mem::free } }
-	new_cap 8 * mem::alloc? -> NewStates
-	1 -> Allocated
+// Storage of this set's own with new_cap slots, stored in the set -- see the same method in
+// hashmap.qd.
+def (s:Set) rehash(new_cap:i64 -- )! {
+	new_cap mem::new_slots? -> NewKeys
+	new_cap mem::new_slots? -> NewStates
 
-	NewStates new_cap 8 * mem::zero
-
-	old_cap 0 > if {
-		0 -> I
-		loop {
-			I old_cap >= if { break }
-
-			old_states I 8 * mem::get_i64 1 == if {
-				old_keys I 8 * mem::get_ptr -> KeyPtr
-
-				KeyPtr strings::from_ptr -> Key
-				NewKeys NewStates new_cap Key find_slot drop -> Slot
-
-				KeyPtr NewKeys Slot 8 * mem::set_ptr
-				1 NewStates Slot 8 * mem::set_i64
+	s <<cap -> Cap
+	Cap 0 > if {
+		s <<keys <<base -> Keys
+		s <<states <<base -> States
+		0 Cap 1 for i {
+			i mem::AnySize * -> From
+			States From mem::get_i64 1 == if {
+				Keys From mem::get_any -> Key
+				NewKeys <<base NewStates <<base new_cap Key find_slot drop mem::AnySize * -> To
+				Key NewKeys <<base To mem::set_any
+				1 NewStates <<base To mem::set_i64
 			}
-
-			I 1 + -> I
 		}
-
-		old_keys mem::free
-		old_states mem::free
 	}
 
-	NewKeys NewStates
+	// The old storage, and its references to the elements, go with the last holder of it
+	s NewKeys >>keys NewStates >>states new_cap >>cap s <<len >>used drop
 }
 
 /// Add an element to the set.
@@ -88,53 +80,47 @@ def set_rehash(old_keys:ptr old_states:ptr old_cap:i64 new_cap:i64 -- new_keys:p
 /// Returns the updated set which must be captured.
 /// @example S "alice" add! -> S  // re-bind the returned set
 pub def (s:Set) add(key:str -- s2:Set)! {
-	s <<keys -> Keys
-	s <<states -> States
-	s <<len -> Len
 	s <<cap -> Cap
 	s <<used -> Used
 
 	// Rehash at 70% load. Deleted slots count too: a probe only stops at an empty slot, so
 	// without them a table that keeps adding and removing keys runs out of empty slots.
-	Used 10 * Cap 7 * >= Cap 0 == or if {
+	Used 10 * Cap 7 * >= if {
 		8 -> NewCap
 		Cap 0 > if {
 			// Mostly deleted slots: the same capacity is enough once they are gone
-			Len 2 * Used < if { Cap } else { Cap 2 * } -> NewCap
+			s <<len 2 * Used < if { Cap } else { Cap 2 * } -> NewCap
 		}
-		Keys States Cap NewCap set_rehash? -> States -> Keys
-		NewCap -> Cap
-		Len -> Used
-		// The old arrays are freed, so the set has to hold the new ones before anything below
-		// can fail: the key copy is an allocation.
-		s Keys >>keys States >>states Cap >>cap Used >>used drop
+		s NewCap rehash?
+	} else {
+		// A `clone` holds the storage as well: write to a copy
+		s <<keys mem::slots_shared if {
+			s Cap rehash?
+		}
 	}
 
-	Keys States Cap key find_slot -> Found -> Slot
+	s <<keys <<base -> Keys
+	s <<states <<base -> States
+	Keys States s <<cap key find_slot -> Found -> Slot
 
 	Slot 0 < if {
 		"add: set is full" 1 panic
 	}
 
 	Found 0 == if {
-		// Bytes, not characters -- see the same case in hashmap.qd.
-		key strings::byte_len -> KLen
-		KLen 1 + mem::alloc? -> KeyBuf
-		key mem::from_string drop -> TmpBuf
-		KeyBuf TmpBuf KLen mem::copy
-		0 KeyBuf KLen mem::set_byte
-		TmpBuf mem::free
-		KeyBuf Keys Slot 8 * mem::set_ptr
+		Slot mem::AnySize * -> Offset
+		key Keys Offset mem::set_any
 		// A reused deleted slot is already counted
-		States Slot 8 * mem::get_i64 0 == if { Used 1 + -> Used }
-		1 States Slot 8 * mem::set_i64
-		Len 1 + -> Len
+		States Offset mem::get_i64 0 == if {
+			s s <<used 1 + >>used drop
+		}
+		1 States Offset mem::set_i64
+		s s <<len 1 + >>len drop
 	}
 
 	// Written through the receiver, and the receiver is what comes back: a container is a
-	// reference (3.2.1), and a fresh struct over the same buffer leaves every earlier copy
-	// live and pointing at a buffer the next grow reallocates and `release` frees.
-	s Len >>len Used >>used
+	// reference (3.2.1), and every name for this one has to see the change.
+	s
 }
 
 /// Check if an element exists in the set.
@@ -145,9 +131,7 @@ pub def (s:Set) contains(key:str -- exists:i64) {
 	Cap 0 == if {
 		0
 	} else {
-		s <<keys -> Keys
-		s <<states -> States
-		Keys States Cap key find_slot -> Found drop
+		s <<keys <<base s <<states <<base Cap key find_slot -> Found drop
 		Found
 	}
 }
@@ -157,25 +141,31 @@ pub def (s:Set) contains(key:str -- exists:i64) {
 /// Returns the updated set which must be captured.
 /// @example S "alice" remove! -> S  // re-bind the returned set
 pub def (s:Set) remove(key:str -- s2:Set)! {
-	s <<keys -> Keys
-	s <<states -> States
-	s <<len -> Len
 	s <<cap -> Cap
 
 	Cap 0 == if {
 		"remove: set is empty" 1 panic
 	}
 
-	Keys States Cap key find_slot -> Found -> Slot
+	s <<keys <<base s <<states <<base Cap key find_slot -> Found -> Slot
 
 	Found 0 == if {
 		"remove: element not found" 1 panic
 	}
 
-	Keys Slot 8 * mem::get_ptr mem::free
-	2 States Slot 8 * mem::set_i64
+	// A `clone` holds the storage as well: write to a copy, where the element may sit elsewhere
+	s <<keys mem::slots_shared if {
+		s Cap rehash?
+		s <<keys <<base s <<states <<base Cap key find_slot drop -> Slot
+	}
+	Slot mem::AnySize * -> Offset
 
-	s Len 1 - >>len
+	s <<keys <<base Offset mem::clear_any
+
+	// Mark as deleted (tombstone)
+	2 s <<states <<base Offset mem::set_i64
+
+	s s <<len 1 - >>len
 }
 
 /// Get the number of elements in the set.
@@ -190,32 +180,11 @@ pub fn (s:Set) is_empty( -- b:i64) {
 	s <<len 0 ==
 }
 
-/// Free the set's memory.
-/// IMPORTANT: Always call this when done with a set
-/// to prevent memory leaks.
+/// Free the set's memory now, leaving the set empty.
+/// Optional: the memory is freed anyway when the last reference to the set goes. Every name
+/// for this set sees it emptied; a `clone` keeps its elements. Releasing twice is harmless,
+/// and adding to a released set starts it afresh.
 /// @example S release
 pub fn (s:Set) release() {
-	s <<keys -> Keys
-	s <<states -> States
-	s <<cap -> Cap
-
-	Cap 0 > if {
-		0 -> I
-		loop {
-			I Cap >= if { break }
-
-			States I 8 * mem::get_i64 1 == if {
-				Keys I 8 * mem::get_ptr mem::free
-			}
-
-			I 1 + -> I
-		}
-	}
-
-	Keys 0 != if { Keys mem::free }
-	States 0 != if { States mem::free }
-
-	// Cleared so a second `release` is a no-op rather than a double free: nothing stops a
-	// caller holding two names for one container, and the freed buffer is what both hold.
 	s null >>keys null >>states 0 >>len 0 >>cap 0 >>used drop
 }

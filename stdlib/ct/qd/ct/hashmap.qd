@@ -6,9 +6,10 @@
 //
 // ## Creating a Map
 //
-// Create an empty map with a struct literal:
+// Every field has a default, so an empty literal is the constructor. It names the value type,
+// which nothing else about an empty map could give:
 //
-//     Map<i64> { keys = 0 values = 0 states = 0 len = 0 cap = 0 } -> M
+//     Map<i64> {} -> M
 //
 // ## Basic Operations
 //
@@ -30,28 +31,32 @@
 //
 // ## Memory Management
 //
-// Always call release when done to free memory:
+// The map's memory goes with the last reference to it, keys and values included. `release` frees
+// it sooner:
 //
 //     M release
+//
+// A second name for a map (`M -> N`) is the same map. `M clone` is a map of its own: the two
+// share storage until one is written to.
 
 use mem
-use strings
 
 /// Hash map with string keys and values of any type V -- i64, f64, str, ptr or a struct. A
 /// value lives in a tagged slot (mem::set_any), so it reads back as what was inserted, and the
-/// map holds a reference to a string or a struct for as long as the entry is in it.
-/// @field keys ptr Array of string key pointers
-/// @field values ptr Array of V values
-/// @field states ptr Array of slot states (0=empty, 1=occupied, 2=deleted)
+/// map holds a reference to a string or a struct for as long as the entry is in it. `Map<V> {}` is
+/// an empty one.
+/// @field keys ?Slots String keys (`mem::Slots`), null until the first insert
+/// @field values ?Slots V values (`mem::Slots`), null until the first insert
+/// @field states ?Slots Slot states (0=empty, 1=occupied, 2=deleted), null until the first insert
 /// @field len i64 Number of entries
 /// @field cap i64 Allocated capacity
 /// @field used i64 Number of slots not empty: occupied plus deleted
 pub struct Map<V> {
-	keys:   ptr
-	values: ptr
-	states: ptr
-	len:    i64
-	cap:    i64
+	keys:   ?mem::Slots = null
+	values: ?mem::Slots = null
+	states: ?mem::Slots = null
+	len:    i64 = 0
+	cap:    i64 = 0
 	used:   i64 = 0
 }
 
@@ -73,14 +78,16 @@ def hash_key(key:str cap:i64 -- idx:i64) {
 
 // Internal: Find slot for key (for insertion or lookup)
 // Returns: slot index, and whether key was found (1) or empty slot (0)
-// Shared with Set (set.qd), which keeps its keys and states the same way.
+// Shared with Set (set.qd), which keeps its keys and states the same way:
+// each is the base of a `mem::Slots`. A state is written with set_i64, which leaves the slot's tag
+// zeroed, so there is nothing in it to release.
 def find_slot(keys:ptr states:ptr cap:i64 key:str -- slot:i64 found:i64) {
 	key cap hash_key -> Start
 	Start -> Idx
 	-1 -> FirstDeleted
 
 	loop {
-		states Idx 8 * mem::get_i64 -> State
+		states Idx mem::AnySize * mem::get_i64 -> State
 
 		State 0 == if {
 			// Empty slot - key not found
@@ -99,7 +106,7 @@ def find_slot(keys:ptr states:ptr cap:i64 key:str -- slot:i64 found:i64) {
 			}
 		} else {
 			// Occupied slot - check key
-			keys Idx 8 * mem::get_ptr strings::from_ptr -> ExistingKey
+			keys Idx mem::AnySize * mem::get_any -> ExistingKey
 			ExistingKey key == if {
 				// Found the key
 				Idx 1
@@ -121,53 +128,33 @@ def find_slot(keys:ptr states:ptr cap:i64 key:str -- slot:i64 found:i64) {
 	}
 }
 
-// Internal: Rehash all entries into new arrays of given capacity.
-// Returns new_keys, new_values, new_states pointers.
-def rehash(old_keys:ptr old_values:ptr old_states:ptr old_cap:i64 new_cap:i64 -- new_keys:ptr new_values:ptr new_states:ptr)! {
-	// An allocation that fails leaves through ?, and the arrays allocated before it go back
-	0 -> Allocated
-	new_cap 8 * mem::alloc? -> NewKeys
-	defer { Allocated not if { NewKeys mem::free } }
-	new_cap mem::AnySize * mem::alloc? -> NewValues
-	defer { Allocated not if { NewValues mem::free } }
-	new_cap 8 * mem::alloc? -> NewStates
-	1 -> Allocated
+// Storage of this map's own with new_cap slots, stored in the map: a `clone` shares the storage
+// until one of the two writes, and the writer then takes a copy. Leaves the deleted slots behind.
+// All three are allocated before the map changes, so a failure leaves it as it was.
+def (m:Map<V>) rehash<V>(new_cap:i64 -- )! {
+	new_cap mem::new_slots? -> NewKeys
+	new_cap mem::new_slots? -> NewValues
+	new_cap mem::new_slots? -> NewStates
 
-	// Initialize states to 0 (empty), and the value slots with them: set_any reads the slot it
-	// is about to overwrite to release what was there, and a zeroed slot holds nothing.
-	NewStates new_cap 8 * mem::zero
-	NewValues new_cap mem::AnySize * mem::zero
-
-	// Rehash existing entries
-	old_cap 0 > if {
-		0 -> I
-		loop {
-			I old_cap >= if { break }
-
-			old_states I 8 * mem::get_i64 1 == if {
-				// Occupied slot - rehash
-				old_keys I 8 * mem::get_ptr -> KeyPtr
-				old_values I mem::AnySize * mem::get_any -> Value
-
-				KeyPtr strings::from_ptr -> Key
-				NewKeys NewStates new_cap Key find_slot drop -> Slot
-
-				KeyPtr NewKeys Slot 8 * mem::set_ptr
-				Value NewValues Slot mem::AnySize * mem::set_any
-				old_values I mem::AnySize * mem::clear_any
-				1 NewStates Slot 8 * mem::set_i64
+	m <<cap -> Cap
+	Cap 0 > if {
+		m <<keys <<base -> Keys
+		m <<values <<base -> Values
+		m <<states <<base -> States
+		0 Cap 1 for i {
+			i mem::AnySize * -> From
+			States From mem::get_i64 1 == if {
+				Keys From mem::get_any -> Key
+				NewKeys <<base NewStates <<base new_cap Key find_slot drop mem::AnySize * -> To
+				Key NewKeys <<base To mem::set_any
+				Values From mem::get_any NewValues <<base To mem::set_any
+				1 NewStates <<base To mem::set_i64
 			}
-
-			I 1 + -> I
 		}
-
-		// Free old arrays
-		old_keys mem::free
-		old_values mem::free
-		old_states mem::free
 	}
 
-	NewKeys NewValues NewStates
+	// The old storage, and its references to the entries, go with the last holder of it
+	m NewKeys >>keys NewValues >>values NewStates >>states new_cap >>cap m <<len >>used drop
 }
 
 /// Insert a key-value pair into the map.
@@ -175,82 +162,68 @@ def rehash(old_keys:ptr old_values:ptr old_states:ptr old_cap:i64 new_cap:i64 --
 /// Returns the updated map which must be captured.
 /// @example M "alice" 42 insert! -> M  // re-bind the returned map
 pub def (m:Map<V>) insert<V>(key:str value:V -- m2:Map<V>)! {
-	m <<keys -> Keys
-	m <<values -> Values
-	m <<states -> States
-	m <<len -> Len
 	m <<cap -> Cap
 	m <<used -> Used
 
 	// Rehash at 70% load. Deleted slots count too: a probe only stops at an empty slot, so
 	// without them a table that keeps adding and removing keys runs out of empty slots.
-	Used 10 * Cap 7 * >= Cap 0 == or if {
+	Used 10 * Cap 7 * >= if {
 		// Start at 8, then double
 		8 -> NewCap
 		Cap 0 > if {
 			// Mostly deleted slots: the same capacity is enough once they are gone
-			Len 2 * Used < if { Cap } else { Cap 2 * } -> NewCap
+			m <<len 2 * Used < if { Cap } else { Cap 2 * } -> NewCap
 		}
-		Keys Values States Cap NewCap rehash? -> States -> Values -> Keys
-		NewCap -> Cap
-		Len -> Used
-		// The old arrays are freed, so the map has to hold the new ones before anything below
-		// can fail: the key copy is an allocation.
-		m Keys >>keys Values >>values States >>states Cap >>cap Used >>used drop
+		m NewCap rehash?
+	} else {
+		// A `clone` holds the storage as well: write to a copy
+		m <<keys mem::slots_shared if {
+			m Cap rehash?
+		}
 	}
 
-	Keys States Cap key find_slot -> Found -> Slot
+	m <<keys <<base -> Keys
+	m <<states <<base -> States
+	Keys States m <<cap key find_slot -> Found -> Slot
 
 	Slot 0 < if {
 		"insert: hash table is full" 1 panic
 	}
+	Slot mem::AnySize * -> Offset
 
 	Found 0 == if {
-		// New key - allocate null-terminated copy and store
-		// Bytes, not characters: len counts codepoints, so a key with any non-ASCII
-		// character in it was copied short and truncated mid-character.
-		key strings::byte_len -> KLen
-		KLen 1 + mem::alloc? -> KeyBuf
-		key mem::from_string drop -> TmpBuf
-		KeyBuf TmpBuf KLen mem::copy
-		0 KeyBuf KLen mem::set_byte  // null terminate
-		TmpBuf mem::free
-		KeyBuf Keys Slot 8 * mem::set_ptr
-		Len 1 + -> Len
+		key Keys Offset mem::set_any
 		// A reused deleted slot is already counted
-		States Slot 8 * mem::get_i64 0 == if { Used 1 + -> Used }
+		States Offset mem::get_i64 0 == if {
+			m m <<used 1 + >>used drop
+		}
+		1 States Offset mem::set_i64
+		m m <<len 1 + >>len drop
 	}
-
-	// Store value and mark occupied
-	value Values Slot mem::AnySize * mem::set_any
-	1 States Slot 8 * mem::set_i64
+	value m <<values <<base Offset mem::set_any
 
 	// Written through the receiver, and the receiver is what comes back: a container is a
-	// reference (3.2.1), and a fresh struct over the same buffer leaves every earlier copy
-	// live and pointing at a buffer the next grow reallocates and `release` frees.
-	m Len >>len Used >>used
+	// reference (3.2.1), and every name for this one has to see the change.
+	m
 }
 
 /// Get the value for a key.
 /// Returns an error if the key is not found.
 /// @example M "alice" get! -> Age
 pub def (m:Map<V>) get<V>(key:str -- value:V)! {
-	m <<values -> Values
-	m <<keys -> Keys
-	m <<states -> States
 	m <<cap -> Cap
 
 	Cap 0 == if {
 		"get: map is empty" 1 panic
 	}
 
-	Keys States Cap key find_slot -> Found -> Slot
+	m <<keys <<base m <<states <<base Cap key find_slot -> Found -> Slot
 
 	Found 0 == if {
 		"get: key not found" 1 panic
 	}
 
-	Values Slot mem::AnySize * mem::get_any
+	m <<values <<base Slot mem::AnySize * mem::get_any
 }
 
 /// Check if a key exists in the map.
@@ -261,9 +234,7 @@ pub def (m:Map<V>) has<V>(key:str -- exists:i64) {
 	Cap 0 == if {
 		0
 	} else {
-		m <<keys -> Keys
-		m <<states -> States
-		Keys States Cap key find_slot -> Found drop
+		m <<keys <<base m <<states <<base Cap key find_slot -> Found drop
 		// Found indicates if key exists
 		Found
 	}
@@ -274,30 +245,32 @@ pub def (m:Map<V>) has<V>(key:str -- exists:i64) {
 /// Returns the updated map which must be captured.
 /// @example M "alice" remove! -> M  // re-bind the returned map
 pub def (m:Map<V>) remove<V>(key:str -- m2:Map<V>)! {
-	m <<keys -> Keys
-	m <<values -> Values
-	m <<states -> States
-	m <<len -> Len
 	m <<cap -> Cap
 
 	Cap 0 == if {
 		"remove: map is empty" 1 panic
 	}
 
-	Keys States Cap key find_slot -> Found -> Slot
+	m <<keys <<base m <<states <<base Cap key find_slot -> Found -> Slot
 
 	Found 0 == if {
 		"remove: key not found" 1 panic
 	}
 
-	// Free the key string and let go of the value
-	Keys Slot 8 * mem::get_ptr mem::free
-	Values Slot mem::AnySize * mem::clear_any
+	// A `clone` holds the storage as well: write to a copy, where the key may sit elsewhere
+	m <<keys mem::slots_shared if {
+		m Cap rehash?
+		m <<keys <<base m <<states <<base Cap key find_slot drop -> Slot
+	}
+	Slot mem::AnySize * -> Offset
+
+	m <<keys <<base Offset mem::clear_any
+	m <<values <<base Offset mem::clear_any
 
 	// Mark as deleted (tombstone)
-	2 States Slot 8 * mem::set_i64
+	2 m <<states <<base Offset mem::set_i64
 
-	m Len 1 - >>len
+	m m <<len 1 - >>len
 }
 
 /// Get the number of entries in the map.
@@ -312,38 +285,11 @@ pub fn (m:Map<V>) is_empty<V>( -- b:i64) {
 	m <<len 0 ==
 }
 
-/// Free the map's memory.
-/// IMPORTANT: Always call this when done with a map
-/// to prevent memory leaks. After calling release,
-/// the map should not be used.
+/// Free the map's memory now, leaving the map empty.
+/// Optional: the memory is freed anyway when the last reference to the map goes. Every name
+/// for this map sees it emptied; a `clone` keeps its entries. Releasing twice is harmless,
+/// and inserting into a released map starts it afresh.
 /// @example M release
 pub fn (m:Map<V>) release<V>() {
-	m <<keys -> Keys
-	m <<values -> Values
-	m <<states -> States
-	m <<cap -> Cap
-
-	// Free key strings
-	Cap 0 > if {
-		0 -> I
-		loop {
-			I Cap >= if { break }
-
-			States I 8 * mem::get_i64 1 == if {
-				Keys I 8 * mem::get_ptr mem::free
-				Values I mem::AnySize * mem::clear_any
-			}
-
-			I 1 + -> I
-		}
-	}
-
-	// Free arrays
-	Keys 0 != if { Keys mem::free }
-	Values 0 != if { Values mem::free }
-	States 0 != if { States mem::free }
-
-	// Cleared so a second `release` is a no-op rather than a double free: nothing stops a
-	// caller holding two names for one container, and the freed buffer is what both hold.
 	m null >>keys null >>values null >>states 0 >>len 0 >>cap 0 >>used drop
 }

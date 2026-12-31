@@ -2950,9 +2950,8 @@ The `decimal` module: IEEE 754-2008 decimal128 operations on `d128` beyond the o
 - `bits` - Bit manipulation utilities
 - `bytes` - Byte buffer operations
 - `crypto` - Cryptographic hashes (SHA-256, SHA-512, MD5, CRC32)
-- `ct` - Generic containers (Vec, Map, Set, Queue, Deque). A `Vec`, `Queue` or `Deque` MUST
-  release its elements and its memory with the last reference to it; a `Map` or `Set` needs an
-  explicit `release`
+- `ct` - Generic containers (Vec, Map, Set, Queue, Deque). Each MUST release its elements and
+  its memory with the last reference to it
 - `error` - Errors as values: the `Error` struct, holding a failure's message and code
 - `flag` - Command-line flag parsing
 - `fuzzy` - Fuzzy string matching (Levenshtein distance)
