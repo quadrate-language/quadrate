@@ -1,5 +1,6 @@
 // ct test
 use ct
+use mem
 use testing
 use strconv
 use strings
@@ -652,6 +653,37 @@ test "Set churn cleans up deleted slots" {
 	s "995" contains testing::assert_false
 	s release
 	s <<used 0 testing::assert_eq
+}
+
+// The most occupied slots in a row, which is what a linear probe has to walk
+def longest_run(states:ptr cap:i64 -- longest:i64) {
+	0 -> run
+	0 -> longest
+	0 cap 1 for i {
+		states i mem::AnySize * mem::get_i64 1 == if { run 1 + } else { 0 } -> run
+		run longest > if { run -> longest }
+	}
+	longest
+}
+
+// Keys that differ only in their last digits hashed to neighbouring slots: these 10,000 made a run
+// of 230 slots, and 200,000 of them took 20 s to insert and look up.
+test "Map spreads out similar keys" {
+	Map<i64> {} -> m
+	0 10000 1 for i { m i cast<str> i insert! drop }
+	m length 10000 testing::assert_eq
+	m <<states <<base m <<cap longest_run 100 < testing::assert_true
+	0 10000 1 for i { m i cast<str> get! i testing::assert_eq }
+	m "10000" has testing::assert_false
+}
+
+test "Set spreads out similar keys" {
+	Set {} -> s
+	0 10000 1 for i { s i cast<str> add! drop }
+	s length 10000 testing::assert_eq
+	s <<states <<base s <<cap longest_run 100 < testing::assert_true
+	0 10000 1 for i { s i cast<str> contains testing::assert_true }
+	s "10000" contains testing::assert_false
 }
 
 test "Map growth" {

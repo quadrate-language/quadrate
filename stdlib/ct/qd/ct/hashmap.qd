@@ -39,6 +39,7 @@
 // A second name for a map (`M -> N`) is the same map. `M clone` is a map of its own: the two
 // share storage until one is written to.
 
+use bits
 use mem
 
 /// Hash map with string keys and values of any type V -- i64, f64, str, ptr or a struct. A
@@ -60,7 +61,11 @@ pub struct Map<V> {
 	used:   i64 = 0
 }
 
-// Internal: DJB2 hash a string key to an index
+// Internal: Hash a string key to an index
+// DJB2 alone gives keys that differ in their last characters ("1000", "1001") neighbouring hashes,
+// and so neighbouring slots, which linear probing turns into long runs. The multiplication spreads
+// them out, and the index comes from the upper half of the product, which every bit of the hash
+// reaches once its own upper half is folded in.
 def hash_key(key:str cap:i64 -- idx:i64) {
 	key mem::from_string -> KLen -> Buf
 	5381 -> Hash
@@ -68,12 +73,7 @@ def hash_key(key:str cap:i64 -- idx:i64) {
 		Hash 33 * Buf i mem::get_byte + -> Hash
 	}
 	Buf mem::free
-	Hash cap % -> Idx
-	// Ensure positive index
-	Idx 0 < if {
-		Idx cap + -> Idx
-	}
-	Idx
+	Hash Hash 32 bits::shr bits::xor 0x4cf5ad432745937f * 32 bits::shr cap %
 }
 
 // Internal: Find slot for key (for insertion or lookup)
