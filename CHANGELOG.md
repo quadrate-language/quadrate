@@ -203,6 +203,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Closures over the same variable, used on several threads, corrupted the heap.** The count of closures sharing a captured variable was not atomic, so a program that spawned threads with `fn () { m lock! count 1 + -> count m unlock! }` could crash, print a wrong value or leak, its own locking being correct. The count is atomic now, as those of strings, structs and arrays are.
 - **`quad test` ran one of two tests whose names differ only in punctuation twice, and the other never.** With `test "a b"` and `test "a-b"`, the second ran for both, so a failing first test was reported as passed.
 - **Release tarballs carry every licence notice.** They held `LICENSE` only; they now also hold `LICENSE-EXCEPTION`, `LICENSE-STDLIB` and the new `THIRD-PARTY-NOTICES`, with the texts for mpdecimal and jansson. The AUR package installs the notices too. A compiled program contains mpdecimal, so include its notice when distributing one.
 - **A `return` in a `fn { }` that leaves another struct, array or function type than the body's end was accepted.** `fn { if { Q { y = "s" } return } P { x = 1 } }` compiled, and its result was taken for a `P`. The ways out are compared as `if` arms are now, so this is a compile error. Where one leaves a `Box` built without type arguments and another a `Box<i64>`, the result is a `Box`, and where one leaves an `any`, the result is checked when the program runs.

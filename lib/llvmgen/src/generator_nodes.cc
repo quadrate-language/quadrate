@@ -1131,12 +1131,13 @@ namespace Qd {
 		return elem;
 	}
 
-	// A captured variable's block is { refcount, slot }, the refcount the 8 bytes before the slot
+	// A captured variable's block is { refcount, slot }, the refcount the 8 bytes before the slot.
+	// Closures on other threads may share the block, so the count is atomic.
 	void LlvmGenerator::Impl::retainCaptureBlock(llvm::Value* slot, const std::string& name) {
 		llvm::Value* refCountPtr = builder->CreateGEP(
 				builder->getInt8Ty(), slot, builder->getInt64(static_cast<uint64_t>(-8)), name + "_refcount_ptr");
-		llvm::Value* refCount = builder->CreateLoad(int64Ty, refCountPtr, "refcount");
-		builder->CreateStore(builder->CreateAdd(refCount, builder->getInt64(1), "new_refcount"), refCountPtr);
+		builder->CreateAtomicRMW(llvm::AtomicRMWInst::Add, refCountPtr, builder->getInt64(1), llvm::MaybeAlign(8),
+				llvm::AtomicOrdering::Monotonic);
 	}
 
 	// A closure: a counted struct { function, environment, capture count }, made by the runtime

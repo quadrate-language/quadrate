@@ -1,0 +1,42 @@
+// Test: closures over the same variable made, run and dropped on several threads. The
+// variable's block is counted by all of them, so its count must be atomic.
+use thread
+
+fn shared_counter() {
+	0 1000 1 for round {
+		thread::mutex_new! -> m
+		0 -> count
+		[]thread::Thread -> ts
+		0 4 1 for i {
+			ts fn () { m lock! count 1 + -> count m unlock! } thread::spawn! append drop
+		}
+		ts fn { join! } each
+		count 4 != if { "WRONG " print round print " " print count print nl }
+		m release
+	}
+	"counter done" print nl
+}
+
+// Each thread makes closures of its own over a variable it captured itself
+fn nested_closures() {
+	0 20 1 for round {
+		"round" -> s
+		[]thread::Thread -> ts
+		0 4 1 for i {
+			ts fn () {
+				0 5000 1 for j {
+					fn ( -- n:i64) { s len } -> f
+					f call 5 != if { "WRONG length" print nl }
+				}
+			} thread::spawn! append drop
+		}
+		ts fn { join! } each
+		s "round" != if { "WRONG string" print nl }
+	}
+	"nested done" print nl
+}
+
+fn main() {
+	shared_counter
+	nested_closures
+}

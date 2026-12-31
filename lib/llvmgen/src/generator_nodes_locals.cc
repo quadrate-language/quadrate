@@ -553,12 +553,12 @@ namespace Qd {
 		builder->SetInsertPoint(haveBlock);
 		llvm::Value* refCountPtr = builder->CreateGEP(builder->getInt8Ty(), elemPtr,
 				builder->getInt64(static_cast<uint64_t>(-8)), name + "_cap_refcount_ptr");
-		llvm::Value* refCount = builder->CreateLoad(int64Ty, refCountPtr, "cap_refcount");
-		llvm::Value* newRefCount = builder->CreateSub(refCount, builder->getInt64(1), "cap_new_refcount");
-		builder->CreateStore(newRefCount, refCountPtr);
+		// Atomic, as closures on other threads may share the block. Gives the count before the release.
+		llvm::Value* oldRefCount = builder->CreateAtomicRMW(llvm::AtomicRMWInst::Sub, refCountPtr, builder->getInt64(1),
+				llvm::MaybeAlign(8), llvm::AtomicOrdering::AcquireRelease);
 
 		llvm::BasicBlock* freeCapBlock = llvm::BasicBlock::Create(*context, name + "_cap_free", currentFn);
-		llvm::Value* shouldFree = builder->CreateICmpEQ(newRefCount, builder->getInt64(0), name + "_cap_should_free");
+		llvm::Value* shouldFree = builder->CreateICmpEQ(oldRefCount, builder->getInt64(1), name + "_cap_should_free");
 		builder->CreateCondBr(shouldFree, freeCapBlock, doneBlock);
 
 		// Release the value the element held before the block goes away.

@@ -320,16 +320,13 @@ typedef struct {
 
 // The last reference to a closure gives back its captures: each is a block { refcount, slot }
 // with the count in the eight bytes before the slot, shared by every closure that captured it,
-// and the last one gives back what the slot holds as well
+// and the last one gives back what the slot holds as well. The closures may be on different
+// threads, so the count is atomic, here and in the code the compiler emits.
 static void closure_destroy(void* fields) {
 	qd_closure_t* closure = (qd_closure_t*)fields;
 	for (int64_t i = 0; i < closure->captures; i++) {
 		char* block = (char*)closure->env[i] - sizeof(int64_t);
-		int64_t refcount;
-		memcpy(&refcount, block, sizeof(refcount));
-		refcount--;
-		memcpy(block, &refcount, sizeof(refcount));
-		if (refcount == 0) {
+		if (__atomic_sub_fetch((int64_t*)(void*)block, 1, __ATOMIC_ACQ_REL) == 0) {
 			// The captured slot owns what it holds, a string or a struct as much as a number
 			qdrt_release_element((qd_stack_element_t*)(void*)closure->env[i]);
 			free(block);
