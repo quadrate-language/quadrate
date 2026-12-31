@@ -1319,7 +1319,11 @@ int installDependencies(bool frozen) {
 
 	// Check for lockfile
 	std::string lockfilePath = cwd + "/qd.lock";
-	std::vector<LockedDependency> lockedDeps = readLockfile(lockfilePath);
+	std::optional<std::vector<LockedDependency>> lockfile = readLockfile(lockfilePath);
+	if (!lockfile) {
+		return 1;
+	}
+	const std::vector<LockedDependency>& lockedDeps = *lockfile;
 	bool hasLockfile = !lockedDeps.empty();
 
 	if (frozen && !hasLockfile) {
@@ -1629,6 +1633,13 @@ int updateModules(const std::string& targetModuleName) {
 		return pmError("no modules installed");
 	}
 
+	// Read before any module is changed, since the new commits could not be recorded in a broken one
+	std::string lockfilePath = "qd.lock";
+	std::optional<std::vector<LockedDependency>> locked = readLockfile(lockfilePath);
+	if (!locked) {
+		return 1;
+	}
+
 	// Load dependency constraints from qd.json (if present) for semver resolution
 	std::map<std::string, Dependency> depsByName;
 	std::string manifestPath = "qd.json";
@@ -1675,11 +1686,8 @@ int updateModules(const std::string& targetModuleName) {
 		}
 	}
 
-	std::string lockfilePath = "qd.lock";
-	std::vector<LockedDependency> locked =
-			fs::exists(lockfilePath) ? readLockfile(lockfilePath) : std::vector<LockedDependency>();
 	bool lockChanged = false;
-	for (auto& entry : locked) {
+	for (auto& entry : *locked) {
 		if (entry.isPath || entry.url.empty()) {
 			continue;
 		}
@@ -1701,7 +1709,7 @@ int updateModules(const std::string& targetModuleName) {
 		lockChanged = true;
 	}
 	if (lockChanged) {
-		if (writeLockfile(lockfilePath, locked)) {
+		if (writeLockfile(lockfilePath, *locked)) {
 			std::cout << COLOR_GREEN << "✓ " << COLOR_RESET << "Updated qd.lock\n";
 		} else {
 			pmError("failed to write qd.lock");

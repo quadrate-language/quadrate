@@ -1750,6 +1750,54 @@ unset QUADRATE_PATH
 cd - > /dev/null
 
 echo ""
+echo "Test 54a: install and update fail on a qd.lock that cannot be read"
+mkdir -p "$REG/badlock" "$REG/badlock_proj"
+echo "fn f() {}" > "$REG/badlock/badlock.qd"
+printf '{"name": "badlock"}\n' > "$REG/badlock/qd.json"
+make_repo "$REG/badlock"
+cd "$REG/badlock_proj"
+export QUADRATE_PATH="$REG/badlock_modules"
+printf '{"name": "bp", "dependencies": {"badlock": "file://%s@main"}}\n' "$REG/badlock" > qd.json
+"$QUADPM" install > /dev/null 2>&1
+cp qd.lock qd.lock.good
+badlock_dir=$(dirname "$(find "$QUADRATE_PATH" -name badlock.qd)")
+badlock_commit=$(git -C "$badlock_dir" rev-parse HEAD)
+echo "// two" >> "$REG/badlock/badlock.qd"; commit_all "$REG/badlock" two
+check_bad_lock() { # what is wrong with qd.lock, expected message
+    cp qd.lock qd.lock.bad
+    for args in "update" "install" "install --frozen"; do
+        # update runs against the installed module, install against an empty module directory
+        modules="$QUADRATE_PATH"
+        [ "$args" = update ] || modules="$REG/badlock_empty"
+        output=$(QUADRATE_PATH="$modules" "$QUADPM" $args 2>&1)
+        status=$?
+        if [ $status -ne 0 ] && echo "$output" | grep -q "cannot read qd.lock: .*$2" &&
+                cmp -s qd.lock qd.lock.bad && [ ! -e "$REG/badlock_empty" ] &&
+                [ "$(git -C "$badlock_dir" rev-parse HEAD)" = "$badlock_commit" ]; then
+            pass "$args fails on a qd.lock with $1"
+        else
+            fail "$args did not stop on a qd.lock with $1" "$output"
+        fi
+        rm -rf "$REG/badlock_empty"
+        cp qd.lock.bad qd.lock
+    done
+}
+{ echo "<<<<<<< HEAD"; cat qd.lock.good; echo ">>>>>>> other"; } > qd.lock
+check_bad_lock "conflict markers" "line 1"
+: > qd.lock
+check_bad_lock "no content" "end of file"
+sed 's/"version": 1/"version": 2/' qd.lock.good > qd.lock
+check_bad_lock "another version" "lockfile version 2"
+echo '{"version": 1}' > qd.lock
+check_bad_lock "no packages" "no 'packages' array"
+echo '{"version": 1, "packages": [{"url": "x"}]}' > qd.lock
+check_bad_lock "a nameless entry" "entry 1 in 'packages' has no name"
+sed 's/"resolved": "[^"]*"/"resolved": 1/' qd.lock.good > qd.lock
+check_bad_lock "a commit that is not a string" "entry for 'badlock'"
+unset QUADRATE_PATH
+cd - > /dev/null
+
+echo ""
 echo "Test 54b: update of a package whose ref contains a slash"
 mkdir -p "$REG/slashlib/src" "$REG/slash_proj"
 echo "fn f() {}" > "$REG/slashlib/slashlib.qd"

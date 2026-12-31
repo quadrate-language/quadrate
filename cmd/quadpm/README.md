@@ -50,6 +50,10 @@ For a version range, `lock` pins the highest installed
 version that satisfies it. If a dependency, direct or transitive, is not
 installed, `lock` fails and leaves `qd.lock` as it was.
 
+If `qd.lock` exists but cannot be read (merge conflict markers, an unsupported
+lockfile version, a malformed entry), `install` and `update` fail without
+changing anything.
+
 ## Manifest
 
 ```json

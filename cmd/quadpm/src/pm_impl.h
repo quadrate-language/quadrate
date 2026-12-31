@@ -5,6 +5,7 @@
 #include "semver.h"
 #include <filesystem>
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -182,8 +183,9 @@ std::vector<InstalledPackage> listInstalledPackages(const std::filesystem::path&
 // Find which packages provide a given namespace, as paths relative to the modules directory
 std::vector<std::string> findPackagesWithNamespace(const std::string& namespaceName);
 
-// Read lockfile (qd.lock)
-std::vector<LockedDependency> readLockfile(const std::string& lockfilePath);
+// Read lockfile (qd.lock). A missing file is an empty list. One that is there but cannot be used is
+// reported, and gives nothing: its pins are unknown, so the caller must stop
+std::optional<std::vector<LockedDependency>> readLockfile(const std::string& lockfilePath);
 
 // Write lockfile (qd.lock)
 bool writeLockfile(const std::string& lockfilePath, const std::vector<LockedDependency>& locked);

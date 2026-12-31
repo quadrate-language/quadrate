@@ -370,77 +370,82 @@ std::vector<std::string> findPackagesWithNamespace(const std::string& namespaceN
 	return packages;
 }
 
-// Read lockfile (qd.lock)
-std::vector<LockedDependency> readLockfile(const std::string& lockfilePath) {
-	std::vector<LockedDependency> locked;
-
-	json_error_t error;
-	json_t* root = json_load_file(lockfilePath.c_str(), 0, &error);
-	if (!root) {
-		return locked;
+// Read an optional string field of a qd.lock entry. False if it is there but is not a string
+static bool readLockedString(json_t* pkg, const char* key, std::string& out) {
+	json_t* value = json_object_get(pkg, key);
+	if (!value) {
+		return true;
 	}
+	if (!json_is_string(value)) {
+		return false;
+	}
+	out = json_string_value(value);
+	return true;
+}
 
-	// Check version
+// Fill locked from the root of a parsed qd.lock. Returns what is wrong with it, or an empty string
+static std::string parseLockfile(json_t* root, std::vector<LockedDependency>& locked) {
 	json_t* version = json_object_get(root, "version");
-	if (!version || !json_is_integer(version) || json_integer_value(version) != LOCKFILE_VERSION) {
-		json_decref(root);
-		return locked;
+	if (!version || !json_is_integer(version)) {
+		return "it has no lockfile version";
+	}
+	if (json_integer_value(version) != LOCKFILE_VERSION) {
+		return "it has lockfile version " + std::to_string(json_integer_value(version)) +
+			   ", but this quadpm supports only version " + std::to_string(LOCKFILE_VERSION);
 	}
 
 	json_t* packages = json_object_get(root, "packages");
 	if (!packages || !json_is_array(packages)) {
-		json_decref(root);
-		return locked;
+		return "it has no 'packages' array";
 	}
 
+	// An entry that is skipped is a pin that is dropped, so a malformed one is an error too
 	size_t index;
 	json_t* pkg;
 	json_array_foreach(packages, index, pkg) {
-		if (!json_is_object(pkg)) {
-			continue;
-		}
-
 		LockedDependency dep;
-
-		json_t* name = json_object_get(pkg, "name");
-		if (name && json_is_string(name)) {
-			dep.name = json_string_value(name);
+		if (!readLockedString(pkg, "name", dep.name) || dep.name.empty()) {
+			return "entry " + std::to_string(index + 1) + " in 'packages' has no name";
 		}
-
-		json_t* url = json_object_get(pkg, "url");
-		if (url && json_is_string(url)) {
-			dep.url = json_string_value(url);
+		if (!readLockedString(pkg, "url", dep.url) || !readLockedString(pkg, "ref", dep.ref) ||
+				!readLockedString(pkg, "resolved", dep.resolvedRef) ||
+				!readLockedString(pkg, "integrity", dep.integrity) ||
+				!readLockedString(pkg, "resolvedPath", dep.resolvedPath)) {
+			return "the entry for '" + dep.name + "' has a field that should be a string but is not";
 		}
+		dep.isPath = json_is_true(json_object_get(pkg, "isPath"));
+		locked.push_back(dep);
+	}
+	return "";
+}
 
-		json_t* ref = json_object_get(pkg, "ref");
-		if (ref && json_is_string(ref)) {
-			dep.ref = json_string_value(ref);
-		}
+// Read lockfile (qd.lock)
+std::optional<std::vector<LockedDependency>> readLockfile(const std::string& lockfilePath) {
+	std::vector<LockedDependency> locked;
 
-		json_t* resolvedRef = json_object_get(pkg, "resolved");
-		if (resolvedRef && json_is_string(resolvedRef)) {
-			dep.resolvedRef = json_string_value(resolvedRef);
-		}
+	std::error_code ec;
+	if (fs::status(lockfilePath, ec).type() == fs::file_type::not_found) {
+		return locked;
+	}
 
-		json_t* integrity = json_object_get(pkg, "integrity");
-		if (integrity && json_is_string(integrity)) {
-			dep.integrity = json_string_value(integrity);
-		}
-
-		json_t* isPath = json_object_get(pkg, "isPath");
-		dep.isPath = isPath && json_is_true(isPath);
-
-		json_t* resolvedPath = json_object_get(pkg, "resolvedPath");
-		if (resolvedPath && json_is_string(resolvedPath)) {
-			dep.resolvedPath = json_string_value(resolvedPath);
-		}
-
-		if (!dep.name.empty()) {
-			locked.push_back(dep);
+	std::string problem;
+	json_error_t error;
+	json_t* root = json_load_file(lockfilePath.c_str(), 0, &error);
+	if (root) {
+		problem = parseLockfile(root, locked);
+		json_decref(root);
+	} else {
+		problem = error.text;
+		if (error.line > 0) {
+			problem = "line " + std::to_string(error.line) + ": " + problem;
 		}
 	}
 
-	json_decref(root);
+	if (!problem.empty()) {
+		pmError("cannot read qd.lock: " + problem);
+		std::cerr << "Repair or restore it. Deleting it drops its pins, and every dependency is resolved afresh.\n";
+		return std::nullopt;
+	}
 	return locked;
 }
 
