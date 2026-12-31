@@ -199,6 +199,7 @@ std::string getModuleCommitHash(const std::string& moduleDir);
 struct CloneOptions {
 	std::string expectedCommit;					// Fail unless the checkout is at this commit
 	std::string mismatchLabel;					// Headline printed when expectedCommit does not match
+	std::string mismatchHint;					// Advice printed after the two commits, if any
 	bool replaceExisting = false;				// Reinstall even if the module directory exists
 	std::string* registeredNamespace = nullptr; // Set to the namespace if it was registered
 };

@@ -30,9 +30,23 @@ Options: `--frozen` (with `install`), `--no-scripts`, and the usual `-h`, `-v`,
 
 ## Lockfile
 
-`qd.lock` pins exact commit hashes for reproducible builds. `install` creates and
-updates it, `install --frozen` uses it strictly (for CI), and `lock` regenerates
-it from what is installed. For a version range, `lock` pins the highest installed
+`qd.lock` pins exact commit hashes for reproducible builds.
+
+- `install` creates it, and afterwards installs the versions and commits it pins.
+  Only a dependency that is new, or whose URL, version or `commit` in `qd.json` no
+  longer matches its entry, is resolved afresh and recorded.
+- `install --frozen` never changes it, and fails if it does not cover `qd.json`
+  (for CI).
+- `update` moves installed modules to newer commits and records them.
+- `lock` regenerates it from what is installed.
+
+If a tag or branch no longer points at the pinned commit and that commit is not
+installed already, `install` fails before running or compiling anything from the
+module, and leaves `qd.lock` as it was. To accept the new commit, remove the
+module's entry from `qd.lock` and run `install` again. A dependency on a branch
+hits this whenever the branch advances, so prefer a tag.
+
+For a version range, `lock` pins the highest installed
 version that satisfies it. If a dependency, direct or transitive, is not
 installed, `lock` fails and leaves `qd.lock` as it was.
 

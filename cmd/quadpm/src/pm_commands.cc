@@ -216,6 +216,9 @@ std::string gitClone(const GitRef& gitRef, const CloneOptions& options) {
 			std::cerr << "  " << COLOR_RED << "✗ " << options.mismatchLabel << COLOR_RESET << "\n";
 			std::cerr << "    Expected: " << options.expectedCommit << "\n";
 			std::cerr << "    Got:      " << commitHash << "\n";
+			if (!options.mismatchHint.empty()) {
+				std::cerr << "    " << options.mismatchHint << "\n";
+			}
 			removeStaging(stagingDir);
 			return "";
 		}
@@ -1117,6 +1120,26 @@ std::string resolveSemVerRange(const std::string& gitUrl, const std::string& ran
 	return "";
 }
 
+// Whether a qd.lock entry still answers what the manifest asks for, so that install must keep its commit.
+// A commit pinned in qd.json overrides a lock entry that has another one
+static bool lockEntryMatches(const LockedDependency& locked, const Dependency& dep) {
+	if (locked.isPath || locked.resolvedRef.empty() || locked.url != dep.url) {
+		return false;
+	}
+	if (!dep.sha256.empty() && dep.sha256 != locked.resolvedRef) {
+		return false;
+	}
+	if (!dep.isSemVer) {
+		return locked.ref == dep.version;
+	}
+	if (!isSemVer(locked.ref)) {
+		return false;
+	}
+	SemVer version = parseSemVer(locked.ref);
+	VersionRange range = parseVersionRange(dep.version);
+	return version.isValid() && range.isValid() && range.satisfies(version);
+}
+
 // Install a single dependency (helper for installDependencies)
 // Returns the installed module path on success, empty string on failure
 // Sets installedRef to the actual ref that was installed
@@ -1162,9 +1185,10 @@ InstallResult installSingleDependency(const Dependency& dep, const std::string& 
 
 	std::string versionSpec = dep.version;
 	std::string expectedCommit;
+	auto lockedIt = lockedByName.find(dep.name);
+	bool useLock = !frozen && lockedIt != lockedByName.end() && lockEntryMatches(lockedIt->second, dep);
 
 	if (frozen) {
-		auto lockedIt = lockedByName.find(dep.name);
 		if (lockedIt == lockedByName.end() || lockedIt->second.isPath || lockedIt->second.resolvedRef.empty()) {
 			std::cout << COLOR_RED << "✗ No pinned commit in qd.lock (frozen)" << COLOR_RESET << "\n";
 			std::cout << "  Run 'quadpm install' to update the lockfile.\n";
@@ -1184,6 +1208,9 @@ InstallResult installSingleDependency(const Dependency& dep, const std::string& 
 			std::cout << "  qd.json:  " << dep.sha256 << "\n";
 			return result;
 		}
+	} else if (useLock) {
+		expectedCommit = lockedIt->second.resolvedRef;
+		gitRef.ref = lockedIt->second.ref;
 	} else if (dep.isSemVer) {
 		std::cout << "\n";
 		std::string resolvedTag = resolveSemVerRange(dep.url, versionSpec);
@@ -1200,6 +1227,12 @@ InstallResult installSingleDependency(const Dependency& dep, const std::string& 
 	if (frozen) {
 		cloneOptions.expectedCommit = expectedCommit;
 		cloneOptions.mismatchLabel = "Commit mismatch (frozen)";
+	} else if (useLock) {
+		cloneOptions.expectedCommit = expectedCommit;
+		cloneOptions.mismatchLabel = "Commit mismatch: " + (gitRef.ref.empty() ? "the default branch" : gitRef.ref) +
+									 " is not at the commit in qd.lock";
+		cloneOptions.mismatchHint =
+				"To accept the new commit, remove '" + dep.name + "' from qd.lock and run 'quadpm install' again.";
 	} else if (!dep.sha256.empty()) {
 		cloneOptions.expectedCommit = dep.sha256;
 		cloneOptions.mismatchLabel = "Pinned commit mismatch";
@@ -1228,8 +1261,9 @@ InstallResult installSingleDependency(const Dependency& dep, const std::string& 
 
 		if (!cloneOptions.expectedCommit.empty() && currentCommit != cloneOptions.expectedCommit) {
 			std::cout << COLOR_YELLOW << "installed @ "
-					  << (currentCommit.empty() ? "unknown" : currentCommit.substr(0, 8)) << " but qd.json pins "
-					  << cloneOptions.expectedCommit.substr(0, 8) << "; reinstalling" << COLOR_RESET << "\n";
+					  << (currentCommit.empty() ? "unknown" : currentCommit.substr(0, 8)) << " but "
+					  << (useLock ? "qd.lock" : "qd.json") << " pins " << cloneOptions.expectedCommit.substr(0, 8)
+					  << "; reinstalling" << COLOR_RESET << "\n";
 			cloneOptions.replaceExisting = true;
 		} else {
 			std::cout << COLOR_GREEN << "✓ " << COLOR_RESET << "already installed @ "

@@ -2189,6 +2189,111 @@ fi
 unset QUADRATE_PATH
 cd - > /dev/null
 
+echo ""
+echo "Test 63: install keeps to the commits in qd.lock"
+mkdir -p "$REG/mv" "$REG/mv_proj"
+echo "fn f() {}" > "$REG/mv/mv.qd"
+printf '{"name": "mv"}\n' > "$REG/mv/qd.json"
+make_repo "$REG/mv"
+git -C "$REG/mv" tag v1.0.0
+MV_OLD=$(git -C "$REG/mv" rev-parse HEAD)
+export QUADRATE_PATH="$REG/mv_modules"
+MV_MARKER="$REG/mv_marker"
+cd "$REG/mv_proj"
+mv_manifest() { # mv_manifest <version> [commit]
+    printf '{"name": "mvp", "dependencies": {"mv": {"url": "file://%s", "version": "%s"%s}}}\n' \
+        "$REG/mv" "$1" "${2:+, \"commit\": \"$2\"}" > qd.json
+}
+mv_locked() { # mv_locked <ref> <commit>
+    grep -q "\"ref\": \"$1\"" qd.lock && grep -q "\"resolved\": \"$2\"" qd.lock
+}
+mv_manifest "^1.0.0"
+"$QUADPM" install > /dev/null 2>&1
+cp qd.lock qd.lock.range
+mv_manifest main
+rm -f qd.lock
+"$QUADPM" install > /dev/null 2>&1
+cp qd.lock qd.lock.branch
+mv_manifest v1.0.0
+rm -f qd.lock
+"$QUADPM" install > /dev/null 2>&1
+cp qd.lock qd.lock.tag
+
+# A newer release does not move a range that is locked
+printf '{"name": "mv", "scripts": {"prebuild": "touch %s"}}\n' "$MV_MARKER" > "$REG/mv/qd.json"
+commit_all "$REG/mv" new
+MV_NEW=$(git -C "$REG/mv" rev-parse HEAD)
+git -C "$REG/mv" tag v1.1.0
+mv_manifest "^1.0.0"
+cp qd.lock.range qd.lock
+rm -rf "$QUADRATE_PATH"
+output=$("$QUADPM" install 2>&1)
+if [ $? -eq 0 ] && cmp -s qd.lock qd.lock.range && [ ! -e "$MV_MARKER" ]; then
+    pass "a locked range stays at its locked version"
+else
+    fail "a locked range moved to a newer version" "$output"
+fi
+
+git -C "$REG/mv" tag -f v1.0.0 > /dev/null 2>&1
+for kind in tag range branch; do
+    case $kind in
+        tag) mv_manifest v1.0.0 ;;
+        range) mv_manifest "^1.0.0" ;;
+        branch) mv_manifest main ;;
+    esac
+    cp "qd.lock.$kind" qd.lock
+    rm -rf "$QUADRATE_PATH" "$MV_MARKER"
+    output=$("$QUADPM" install 2>&1)
+    if [ $? -ne 0 ] && echo "$output" | grep -q "is not at the commit in qd.lock" && [ ! -e "$MV_MARKER" ] &&
+            cmp -s qd.lock "qd.lock.$kind" && [ -z "$(find "$QUADRATE_PATH" -name mv.qd)" ]; then
+        pass "a moved ref fails install, runs nothing and keeps qd.lock ($kind)"
+    else
+        fail "a moved ref was not refused ($kind)" "$output"
+    fi
+done
+
+# Installed at another commit than the locked one
+mv_manifest v1.0.0
+cp qd.lock.tag qd.lock
+"$QUADPM" get "file://$REG/mv@v1.0.0" > /dev/null 2>&1
+output=$("$QUADPM" install 2>&1)
+if [ $? -ne 0 ] && echo "$output" | grep -q "but qd.lock pins" && cmp -s qd.lock qd.lock.tag; then
+    pass "an installed module at another commit does not satisfy qd.lock"
+else
+    fail "an installed module at another commit was accepted" "$output"
+fi
+
+# What changed in qd.json is resolved afresh
+rm -rf "$QUADRATE_PATH"
+mv_manifest v1.0.0 "$MV_NEW"
+output=$("$QUADPM" install 2>&1)
+if [ $? -eq 0 ] && mv_locked v1.0.0 "$MV_NEW"; then
+    pass "a new commit in qd.json replaces the locked one"
+else
+    fail "a new commit in qd.json was not installed" "$output"
+fi
+cp qd.lock.tag qd.lock
+mv_manifest "^1.1.0"
+output=$("$QUADPM" install 2>&1)
+if [ $? -eq 0 ] && mv_locked v1.1.0 "$MV_NEW" && ! grep -q "$MV_OLD" qd.lock; then
+    pass "a changed version in qd.json is resolved and locked"
+else
+    fail "a changed version in qd.json was not installed" "$output"
+fi
+
+# The way out that the error names
+mv_manifest v1.0.0
+echo '{"version": 1, "packages": []}' > qd.lock
+rm -rf "$QUADRATE_PATH"
+output=$("$QUADPM" install 2>&1)
+if [ $? -eq 0 ] && mv_locked v1.0.0 "$MV_NEW"; then
+    pass "a dependency removed from qd.lock is resolved afresh"
+else
+    fail "a dependency removed from qd.lock was not installed" "$output"
+fi
+unset QUADRATE_PATH
+cd - > /dev/null
+
 # Print summary
 echo ""
 echo "=========================================="

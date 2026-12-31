@@ -338,6 +338,14 @@ comparisons such as `>=1.0.0, <2.0.0`, a hyphen range `1.0.0 - 2.0.0`, alternati
 with `||`, or `*`. `qd.lock` pins the exact commit of each module, transitive dependencies
 included, so a build can be reproduced.
 
+With a `qd.lock` present, `quadpm install` installs the versions and commits it pins, and
+resolves only dependencies that are new or whose entry no longer matches `qd.json`. If a tag
+or branch has moved off the pinned commit and that commit is not installed already, it fails
+before running or compiling anything from the module, and leaves `qd.lock` as it was. To
+accept the new commit, remove the module's entry from `qd.lock` and install again.
+`quadpm update` moves installed modules to newer commits and records them. `--frozen` also
+fails if `qd.lock` does not cover `qd.json`, and never writes it.
+
 Modules are installed in `$QUADRATE_PATH` if set, else `$XDG_DATA_HOME/quadrate/modules`,
 else `~/quadrate/modules`.
 
