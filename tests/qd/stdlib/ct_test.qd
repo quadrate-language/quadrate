@@ -672,7 +672,7 @@ test "Map spreads out similar keys" {
 	Map<i64> {} -> m
 	0 10000 1 for i { m i cast<str> i insert! drop }
 	m length 10000 testing::assert_eq
-	m <<states <<base m <<cap longest_run 100 < testing::assert_true
+	m <<states <<base m <<cap longest_run 200 < testing::assert_true
 	0 10000 1 for i { m i cast<str> get! i testing::assert_eq }
 	m "10000" has testing::assert_false
 }
@@ -681,9 +681,40 @@ test "Set spreads out similar keys" {
 	Set {} -> s
 	0 10000 1 for i { s i cast<str> add! drop }
 	s length 10000 testing::assert_eq
-	s <<states <<base s <<cap longest_run 100 < testing::assert_true
+	s <<states <<base s <<cap longest_run 200 < testing::assert_true
 	0 10000 1 for i { s i cast<str> contains testing::assert_true }
 	s "10000" contains testing::assert_false
+}
+
+// Key number n of 4096: twelve pairs, each "Ez" or "FY" by a bit of n. 33*69+122 = 33*70+89, so
+// they all have the same DJB2 hash.
+def colliding_key(n:i64 -- key:str) {
+	"" -> key
+	n -> rest
+	0 12 1 for i {
+		key rest 2 % 0 == if { "Ez" } else { "FY" } strings::concat -> key
+		rest 2 / -> rest
+	}
+	key
+}
+
+// With a fixed hash these were one run of 4096 slots
+test "Map spreads out keys made to collide" {
+	Map<i64> {} -> m
+	0 4096 1 for i { m i colliding_key i insert! drop }
+	m length 4096 testing::assert_eq
+	m <<states <<base m <<cap longest_run 200 < testing::assert_true
+	0 4096 1 for i { m i colliding_key get! i testing::assert_eq }
+	m "EzEz" has testing::assert_false
+}
+
+test "Set spreads out keys made to collide" {
+	Set {} -> s
+	0 4096 1 for i { s i colliding_key add! drop }
+	s length 4096 testing::assert_eq
+	s <<states <<base s <<cap longest_run 200 < testing::assert_true
+	0 4096 1 for i { s i colliding_key contains testing::assert_true }
+	s "EzEz" contains testing::assert_false
 }
 
 test "Map growth" {

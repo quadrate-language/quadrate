@@ -368,6 +368,38 @@ TEST(FromStringTest) {
 	destroy_test_context(ctx);
 }
 
+TEST(SipHashTest) {
+	// Key 00..0f and message 00..: the reference vectors' inputs, hashed with one and three rounds
+	unsigned char message[16];
+	for (size_t i = 0; i < sizeof(message); i++) {
+		message[i] = (unsigned char)i;
+	}
+	const uint64_t k0 = 0x0706050403020100u;
+	const uint64_t k1 = 0x0f0e0d0c0b0a0908u;
+	ASSERT(qd_mem_siphash13(message, 0, k0, k1) == 0xabac0158050fc4dcu, "empty message");
+	ASSERT(qd_mem_siphash13(message, 7, k0, k1) == 0xd3927d989bb11140u, "less than a word");
+	ASSERT(qd_mem_siphash13(message, 8, k0, k1) == 0x369095118d299a8eu, "one word");
+	ASSERT(qd_mem_siphash13(message, 15, k0, k1) == 0xd320d86d2a519956u, "a word and a tail");
+	ASSERT(qd_mem_siphash13("EzEz", 4, k0, k1) != qd_mem_siphash13("FYFY", 4, k0, k1), "DJB2 collision");
+	ASSERT(qd_mem_siphash13("EzEz", 4, k0, k1) != qd_mem_siphash13("EzEz", 4, k0, k1 + 1), "the key matters");
+}
+
+TEST(HashStringTest) {
+	qd_context* ctx = create_test_context();
+	int64_t hashes[2];
+	for (size_t i = 0; i < 2; i++) {
+		qd_push_s(ctx, "Test");
+		ASSERT_EQ(usr_mem_hash_string(ctx), 0, "hash_string should succeed");
+		qd_stack_element_t elem;
+		qd_stack_pop(ctx->st, &elem);
+		ASSERT_EQ(elem.type, QD_STACK_TYPE_INT, "hash should be int");
+		hashes[i] = elem.value.i;
+	}
+	ASSERT(hashes[0] == hashes[1], "equal strings hash equal");
+	ASSERT(hashes[0] >= 0, "a hash is not negative");
+	destroy_test_context(ctx);
+}
+
 TEST(ReallocTest) {
 	qd_context* ctx = create_test_context();
 

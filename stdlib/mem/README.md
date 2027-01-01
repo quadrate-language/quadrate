@@ -16,3 +16,4 @@ Direct memory allocation and manipulation for low-level programming.
 - `get_ptr`, `set_ptr` - Pointer access
 - `copy`, `zero`, `fill` - Bulk operations
 - `to_string`, `from_string` - Conversions
+- `hash_string` - String hash for hash tables, keyed at random per process

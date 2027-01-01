@@ -2925,6 +2925,7 @@ Low-level memory.
   reference to it (§11.2.2); the way to keep a struct, an array or a string in raw memory
 - `new_slots!`, `slots_shared` — tagged slots in a counted `Slots` struct, which MUST be cleared
   and freed when the last reference to it is released
+- `hash_string` — a non-negative hash of a string's bytes, keyed at random per process
 - `copy`, `zero`, `fill`
 
 ### 13.9 decimal

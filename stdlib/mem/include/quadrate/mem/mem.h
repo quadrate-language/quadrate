@@ -47,6 +47,12 @@ int usr_mem_fill(qd_context* ctx);
 int usr_mem_to_string(qd_context* ctx);
 int usr_mem_from_string(qd_context* ctx);
 
+// Hash of a string under a key drawn at random once per process
+int usr_mem_hash_string(qd_context* ctx);
+
+// The hash behind it, SipHash-1-3, under a given key
+uint64_t qd_mem_siphash13(const void* data, size_t length, uint64_t k0, uint64_t k1);
+
 /**
  * @brief Register this module's words on a context
  *

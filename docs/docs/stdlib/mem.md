@@ -366,6 +366,28 @@ Get an unsigned 8-bit integer at offset (zero-extended to i64).
 
 ---
 
+### `fn` hash_string
+
+Hash a string's bytes, for a hash table. Equal strings hash equal within one run of a program; the hash is keyed (SipHash-1-3) with a random key drawn once per process, so nobody can prepare strings that collide. Do not store it: the next run gives another.
+
+**Signature:** `(text:str -- hash:i64)`
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `text` | `str` | String to hash |
+
+| Output | Type | Description |
+|--------|------|-------------|
+| `hash` | `i64` | Hash, never negative |
+
+**Example:**
+
+```qd
+"hello" mem::hash_string 64 %  // Bucket
+```
+
+---
+
 ### `fn` is_not_null
 
 Check if pointer is not null.
