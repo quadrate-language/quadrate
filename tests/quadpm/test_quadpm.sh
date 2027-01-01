@@ -2311,6 +2311,20 @@ else
     fail "an installed module at another commit was accepted" "$output"
 fi
 
+# With the tag back at the locked commit, that installed module is replaced
+git -C "$REG/mv" tag -f v1.0.0 "$MV_OLD" > /dev/null 2>&1
+cp qd.lock.tag qd.lock
+output=$("$QUADPM" install 2>&1)
+status=$?
+mv_installed=$(find "$QUADRATE_PATH" -type d -name "mv@v1.0.0")
+if [ $status -eq 0 ] && echo "$output" | grep -q "but qd.lock pins" && [ -n "$mv_installed" ] &&
+        [ "$(git -C "$mv_installed" rev-parse HEAD 2>/dev/null)" = "$MV_OLD" ] && cmp -s qd.lock qd.lock.tag; then
+    pass "an installed module at another commit is replaced by the one in qd.lock"
+else
+    fail "an installed module at another commit was not replaced" "$output"
+fi
+git -C "$REG/mv" tag -f v1.0.0 "$MV_NEW" > /dev/null 2>&1
+
 # What changed in qd.json is resolved afresh
 rm -rf "$QUADRATE_PATH"
 mv_manifest v1.0.0 "$MV_NEW"
