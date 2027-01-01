@@ -133,6 +133,19 @@ expect_contains "keeps a quoted file use" "use helper.qd" "$QUADFMT" --uses "$WO
 printf 'fn main() {\n\t$"x {1}" print nl\n}\n' > "$WORK_DIR/interp.qd"
 expect_not_contains "no use sb for string interpolation" "use sb" "$QUADFMT" --uses "$WORK_DIR/interp.qd"
 
+# Interpolation lowers to sb:: calls, so --uses searches the source text to tell a real sb:: call from those.
+SB_BODY='fn main() {\n\tsb::new -> b\n\tb sb::release\n}\n'
+printf "use sb\n\n$SB_BODY" > "$WORK_DIR/sb_kept.qd"
+printf "$SB_BODY" > "$WORK_DIR/sb_missing.qd"
+printf 'fn main() {\n\t// sb::new\n\t"sb::new" print nl\n\t$"x {1}" print nl\n}\n' > "$WORK_DIR/sb_hidden.qd"
+printf 'fn main() {\n\tusb::f\n\t$"x {1}" print nl\n}\n' > "$WORK_DIR/sb_suffix.qd"
+printf 'fn main() {\n\tusb::f\n\tsb::new -> b\n\tb sb::release\n}\n' > "$WORK_DIR/sb_after_suffix.qd"
+expect_contains     "keeps use sb for a real sb:: call"            "use sb" "$QUADFMT" --uses "$WORK_DIR/sb_kept.qd"
+expect_contains     "adds use sb for a real sb:: call"             "use sb" "$QUADFMT" --uses "$WORK_DIR/sb_missing.qd"
+expect_not_contains "no use sb for sb:: in a comment or string"    "use sb" "$QUADFMT" --uses "$WORK_DIR/sb_hidden.qd"
+expect_not_contains "no use sb for a scope that only ends in sb"   "use sb" "$QUADFMT" --uses "$WORK_DIR/sb_suffix.qd"
+expect_contains     "adds use sb for a real call after usb::"      "use sb" "$QUADFMT" --uses "$WORK_DIR/sb_after_suffix.qd"
+
 printf 'use os // exits\nuse zeta\n\nfn main() {\n\t"a" "," strings::split -> _ -> p\n\t0 os::exit\n}\n' > "$WORK_DIR/trailing.qd"
 expect_contains "keeps a kept use's trailing comment" "use os // exits" "$QUADFMT" --uses "$WORK_DIR/trailing.qd"
 
