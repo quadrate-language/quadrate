@@ -118,6 +118,18 @@ namespace Qd {
 		return localAlloca;
 	}
 
+	// A slot for a local no closure captures, in the entry block. Its type is -1, which marks it as
+	// not yet holding anything: a declaration in a branch that is never taken leaves the cleanup
+	// nothing to release.
+	llvm::AllocaInst* LlvmGenerator::Impl::createLocalSlot(const std::string& name) {
+		llvm::Function* fn = builder->GetInsertBlock()->getParent();
+		llvm::IRBuilder<> entryBuilder(&fn->getEntryBlock(), fn->getEntryBlock().begin());
+		llvm::AllocaInst* slot = entryBuilder.CreateAlloca(stackElementTy, nullptr, name);
+		entryBuilder.CreateStore(entryBuilder.getInt32(static_cast<uint32_t>(-1)),
+				entryBuilder.CreateStructGEP(stackElementTy, slot, 1, name + "_init_type"));
+		return slot;
+	}
+
 	// A named parameter as a local. One a closure captures goes in a captured slot, as a
 	// captured `-> name` does: on the machine stack, a closure that outlived the call read a
 	// dead frame.
@@ -128,12 +140,7 @@ namespace Qd {
 			localVariables[name] = ref;
 			slot = builder->CreateLoad(ptrTy, ref, name + "_slot");
 		} else {
-			llvm::Function* fn = builder->GetInsertBlock()->getParent();
-			llvm::IRBuilder<> entryBuilder(&fn->getEntryBlock(), fn->getEntryBlock().begin());
-			llvm::AllocaInst* alloca = entryBuilder.CreateAlloca(stackElementTy, nullptr, name);
-			// -1 marks the slot as not yet holding anything
-			entryBuilder.CreateStore(entryBuilder.getInt32(static_cast<uint32_t>(-1)),
-					entryBuilder.CreateStructGEP(stackElementTy, alloca, 1, name + "_init_type"));
+			llvm::AllocaInst* alloca = createLocalSlot(name);
 			localVariables[name] = alloca;
 			slot = alloca;
 		}
@@ -203,102 +210,189 @@ namespace Qd {
 				name + "_pop_ok", "Fatal error: Stack underflow when assigning to local variable\n");
 	}
 
-	void LlvmGenerator::Impl::generateLocalOne(
-			const std::string& name, size_t lineNum, const std::string& pointee, llvm::Value* ctx) {
-		// `-> global` always stores to the LLVM global, regardless of which
-		// stack is active. Checked before the native / runtime paths so
-		// native functions also hit the global instead of a shadowing alloca.
-		// Stores are volatile to match the volatile-load convention over in
-		// generateIdentifier — together they prevent the optimizer from
-		// elide-and-forward across function-call boundaries.
-		{
-			if (const GlobalVar* global = findGlobalVar(name)) {
-				llvm::GlobalVariable* gv = global->gv;
+	// `-> global` stores to the LLVM global, whichever stack is active. Stores are volatile to
+	// match the volatile-load convention over in generateIdentifier -- together they prevent the
+	// optimizer from elide-and-forward across function-call boundaries.
+	void LlvmGenerator::Impl::storeToGlobal(
+			const GlobalVar& global, const std::string& name, const std::string& pointee, llvm::Value* ctx) {
+		llvm::GlobalVariable* gv = global.gv;
 
-				auto storeVolatile = [&](llvm::Value* v) {
-					auto* s = builder->CreateStore(v, gv);
-					s->setVolatile(true);
-				};
+		auto storeVolatile = [&](llvm::Value* v) {
+			auto* s = builder->CreateStore(v, gv);
+			s->setVolatile(true);
+		};
 
-				if (useCompileTimeStack) {
-					llvm::Value* v = compileTimeStack.back();
-					compileTimeStack.pop_back();
-					storeVolatile(v);
-					return;
-				}
-
-				const std::string& typeName = global->type;
-				llvm::Value* stackPtrPtr = builder->CreateStructGEP(contextStructTy, ctx, 0, "stack_ptr_for_g");
-				llvm::Value* stackPtr = builder->CreateLoad(ptrTy, stackPtrPtr, "stack_for_g");
-				llvm::AllocaInst* tmp = createEntryAlloca(stackElementTy, (name + "_g_tmp").c_str());
-				builder->CreateCall(stackPopFn, {stackPtr, tmp});
-				llvm::Value* valuePtr = builder->CreateStructGEP(stackElementTy, tmp, 0, name + "_g_vp");
-				if (typeName != "any") {
-					checkGlobalStore(tmp, name, typeName, pointee, ctx);
-				}
-
-				if (typeName == "any") {
-					// The whole slot, type tag included. What it held is released once the new
-					// value is in place, as below.
-					llvm::AllocaInst* old = createEntryAlloca(stackElementTy, (name + "_g_old").c_str());
-					auto* held = builder->CreateLoad(stackElementTy, gv, name + "_g_held");
-					held->setVolatile(true);
-					builder->CreateStore(held, old);
-					storeVolatile(builder->CreateLoad(stackElementTy, tmp, name + "_g_slot"));
-					emitSlotRelease(old, name + "_g_old");
-				} else if (typeName == "f64") {
-					llvm::Value* v = builder->CreateLoad(builder->getDoubleTy(), valuePtr, name + "_g_f");
-					storeVolatile(v);
-				} else if (typeName == "d128") {
-					storeVolatile(loadSlotValue(valuePtr, name + "_g_q"));
-				} else if (typeName == "str" || globalHoldsPointer(typeName)) {
-					// Struct, array and function-value globals store a pointer just like `ptr`/`str`.
-					llvm::Value* v = builder->CreateLoad(ptrTy, valuePtr, name + "_g_p");
-					// A global owns what it holds (specification 11.2.2), so the store has to
-					// hand back the reference the slot held before taking over the one the
-					// stack supplied. It did not, and the old value was leaked -- invisible
-					// while a `str` global started null and a struct global was usually
-					// assigned once, but `"a" -> s  "b" -> s` lost "a" every time.
-					llvm::Value* old = builder->CreateLoad(ptrTy, gv, name + "_g_old");
-					llvm::cast<llvm::LoadInst>(old)->setVolatile(true);
-					storeVolatile(v);
-					// Unconditionally, and after the store: `s -> s` reads through a retain and
-					// so arrives holding a second reference, which is exactly the one this
-					// hands back. Skipping the release when the pointer is unchanged would
-					// leak that one instead. Both release calls ignore a null old value.
-					releaseOfType(old, typeName);
-				} else {
-					llvm::Value* v = builder->CreateLoad(int64Ty, valuePtr, name + "_g_i");
-					storeVolatile(v);
-				}
-				return;
-			}
+		if (useCompileTimeStack) {
+			llvm::Value* v = compileTimeStack.back();
+			compileTimeStack.pop_back();
+			storeVolatile(v);
+			return;
 		}
 
-		// Compile-time stack path: store to an alloca of the value's type
+		const std::string& typeName = global.type;
+		llvm::Value* stackPtrPtr = builder->CreateStructGEP(contextStructTy, ctx, 0, "stack_ptr_for_g");
+		llvm::Value* stackPtr = builder->CreateLoad(ptrTy, stackPtrPtr, "stack_for_g");
+		llvm::AllocaInst* tmp = createEntryAlloca(stackElementTy, (name + "_g_tmp").c_str());
+		builder->CreateCall(stackPopFn, {stackPtr, tmp});
+		llvm::Value* valuePtr = builder->CreateStructGEP(stackElementTy, tmp, 0, name + "_g_vp");
+		if (typeName != "any") {
+			checkGlobalStore(tmp, name, typeName, pointee, ctx);
+		}
+
+		if (typeName == "any") {
+			// The whole slot, type tag included. What it held is released once the new
+			// value is in place, as below.
+			llvm::AllocaInst* old = createEntryAlloca(stackElementTy, (name + "_g_old").c_str());
+			auto* held = builder->CreateLoad(stackElementTy, gv, name + "_g_held");
+			held->setVolatile(true);
+			builder->CreateStore(held, old);
+			storeVolatile(builder->CreateLoad(stackElementTy, tmp, name + "_g_slot"));
+			emitSlotRelease(old, name + "_g_old");
+		} else if (typeName == "f64") {
+			llvm::Value* v = builder->CreateLoad(builder->getDoubleTy(), valuePtr, name + "_g_f");
+			storeVolatile(v);
+		} else if (typeName == "d128") {
+			storeVolatile(loadSlotValue(valuePtr, name + "_g_q"));
+		} else if (typeName == "str" || globalHoldsPointer(typeName)) {
+			// Struct, array and function-value globals store a pointer just like `ptr`/`str`.
+			llvm::Value* v = builder->CreateLoad(ptrTy, valuePtr, name + "_g_p");
+			// A global owns what it holds (specification 11.2.2), so the store has to
+			// hand back the reference the slot held before taking over the one the
+			// stack supplied. It did not, and the old value was leaked -- invisible
+			// while a `str` global started null and a struct global was usually
+			// assigned once, but `"a" -> s  "b" -> s` lost "a" every time.
+			llvm::Value* old = builder->CreateLoad(ptrTy, gv, name + "_g_old");
+			llvm::cast<llvm::LoadInst>(old)->setVolatile(true);
+			storeVolatile(v);
+			// Unconditionally, and after the store: `s -> s` reads through a retain and
+			// so arrives holding a second reference, which is exactly the one this
+			// hands back. Skipping the release when the pointer is unchanged would
+			// leak that one instead. Both release calls ignore a null old value.
+			releaseOfType(old, typeName);
+		} else {
+			llvm::Value* v = builder->CreateLoad(int64Ty, valuePtr, name + "_g_i");
+			storeVolatile(v);
+		}
+	}
+
+	// Compile-time stack path: store to an alloca of the value's type
+	void LlvmGenerator::Impl::storeToNativeLocal(const std::string& name) {
+		llvm::Value* val = compileTimeStack.back();
+		compileTimeStack.pop_back();
+
+		// Find or create alloca for this local
+		auto it = nativeLocalVariables.find(name);
+		const bool clash = it != nativeLocalVariables.end() && it->second->getAllocatedType() != val->getType();
+		// The body is dropped for it; a new alloca keeps the rest of it well typed until then
+		nativeTypeClash = nativeTypeClash || clash;
+		if (it == nativeLocalVariables.end() || clash) {
+			// Create alloca in entry block with the value's type (i64 or f64)
+			llvm::Function* currentFn = builder->GetInsertBlock()->getParent();
+			llvm::IRBuilder<> tmpBuilder(&currentFn->getEntryBlock(), currentFn->getEntryBlock().begin());
+			auto* alloca = tmpBuilder.CreateAlloca(val->getType(), nullptr, name);
+			nativeLocalVariables[name] = alloca;
+			it = nativeLocalVariables.find(name);
+		}
+		builder->CreateStore(val, it->second);
+	}
+
+	// The debug type of a local, from the type hints of the function's parameters or from what was
+	// last pushed. This allows the debugger to show the logical value (e.g., 42) instead of the full
+	// qd_stack_element_t struct, which is the type of a local nothing is known about.
+	llvm::DIType* LlvmGenerator::Impl::localDebugType(const std::string& name) {
+		auto typeHintIt = localVariableTypeHints.find(name);
+		if (typeHintIt != localVariableTypeHints.end()) {
+			const ValueKind kind = valueKind(typeHintIt->second);
+			if (kind == ValueKind::Int && int64DebugType) {
+				return int64DebugType;
+			}
+			if (kind == ValueKind::Float && floatDebugType) {
+				return floatDebugType;
+			}
+			if (kind == ValueKind::Str && stringDebugType) {
+				return stringDebugType;
+			}
+			// For struct types, keep using stackElementDebugType
+			return stackElementDebugType;
+		}
+		// For integer-only functions, default untyped locals to int64
+		if (currentFunctionIsIntegerOnly && int64DebugType) {
+			return int64DebugType;
+		}
+		// Infer type from the last pushed value (e.g., "42 -> x" means x is int)
+		if (lastPushedType == LastPushedType::INTEGER && int64DebugType) {
+			return int64DebugType;
+		}
+		if (lastPushedType == LastPushedType::FLOAT && floatDebugType) {
+			return floatDebugType;
+		}
+		// Strings are kept as structs because qd_string_t is a ref-counted struct, not a plain
+		// char*, so displaying as char* shows garbage
+		return stackElementDebugType;
+	}
+
+	// Makes a new local visible in the debugger. `slot` holds the value itself, or for a captured
+	// local a pointer to it.
+	void LlvmGenerator::Impl::declareLocalDebugVariable(
+			const std::string& name, llvm::AllocaInst* slot, size_t lineNum, bool isCaptured) {
+		if (!debugInfoEnabled || !debugBuilder || debugScopeStack.empty() || !stackElementDebugType) {
+			return;
+		}
+
+		// Get the file from the current scope (subprogram)
+		llvm::DIFile* localFile = debugFile; // Default
+		if (auto* subprog = llvm::dyn_cast<llvm::DISubprogram>(debugScopeStack.back())) {
+			localFile = subprog->getFile();
+		}
+
+		// Create local variable debug info
+		// The value union is at offset 0 of qd_stack_element_t, so for primitive types
+		// we can use the same location but with the primitive type for cleaner display
+		auto localVar = debugBuilder->createAutoVariable(debugScopeStack.back(), // Scope (current function)
+				name,															 // Variable name
+				localFile,														 // File
+				static_cast<unsigned>(lineNum),									 // Line number
+				localDebugType(name),											 // Type
+				true															 // Always preserve
+		);
+
+		// Create expression based on whether variable is captured
+		// For captured variables, the alloca holds a pointer to heap memory
+		// We need DW_OP_deref to follow the pointer to the actual value
+		llvm::DIExpression* expr;
+		if (isCaptured) {
+			// Captured variable: alloca -> heap pointer -> qd_stack_element_t -> value
+			// Use DW_OP_deref to dereference the pointer stored in the alloca
+			expr = debugBuilder->createExpression({llvm::dwarf::DW_OP_deref});
+		} else {
+			// Normal variable: alloca directly contains qd_stack_element_t
+			expr = debugBuilder->createExpression();
+		}
+
+		// Insert declare to make it visible in debugger
+		debugBuilder->insertDeclare(slot, // Storage (the alloca)
+				localVar,				  // Variable
+				expr,					  // Expression
+				llvm::DILocation::get(*context, static_cast<unsigned>(lineNum), 0, debugScopeStack.back()),
+				builder->GetInsertBlock());
+	}
+
+	void LlvmGenerator::Impl::generateLocalOne(
+			const std::string& name, size_t lineNum, const std::string& pointee, llvm::Value* ctx) {
+		// Checked before the native / runtime paths so native functions also hit the global
+		// instead of a shadowing alloca.
+		if (const GlobalVar* global = findGlobalVar(name)) {
+			storeToGlobal(*global, name, pointee, ctx);
+			return;
+		}
+
 		if (useCompileTimeStack) {
 			if (name == "_") {
 				// Discard
 				compileTimeStack.pop_back();
-				return;
+			} else {
+				storeToNativeLocal(name);
 			}
-			llvm::Value* val = compileTimeStack.back();
-			compileTimeStack.pop_back();
-
-			// Find or create alloca for this local
-			auto it = nativeLocalVariables.find(name);
-			const bool clash = it != nativeLocalVariables.end() && it->second->getAllocatedType() != val->getType();
-			// The body is dropped for it; a new alloca keeps the rest of it well typed until then
-			nativeTypeClash = nativeTypeClash || clash;
-			if (it == nativeLocalVariables.end() || clash) {
-				// Create alloca in entry block with the value's type (i64 or f64)
-				llvm::Function* currentFn = builder->GetInsertBlock()->getParent();
-				llvm::IRBuilder<> tmpBuilder(&currentFn->getEntryBlock(), currentFn->getEntryBlock().begin());
-				auto* alloca = tmpBuilder.CreateAlloca(val->getType(), nullptr, name);
-				nativeLocalVariables[name] = alloca;
-				it = nativeLocalVariables.find(name);
-			}
-			builder->CreateStore(val, it->second);
 			return;
 		}
 
@@ -330,102 +424,9 @@ namespace Qd {
 		bool isCaptured = heapAllocatedCaptures.find(name) != heapAllocatedCaptures.end();
 
 		if (isNewVariable) {
-			llvm::Function* currentFn = builder->GetInsertBlock()->getParent();
-			llvm::IRBuilder<> tmpBuilder(&currentFn->getEntryBlock(), currentFn->getEntryBlock().begin());
-
-			if (isCaptured) {
-				localAlloca = createCapturedSlot(name);
-			} else {
-				// Normal case: Create alloca for the stack element in the entry block
-				localAlloca = tmpBuilder.CreateAlloca(stackElementTy, nullptr, name);
-
-				// Initialize type field to 0xFFFFFFFF (uninitialized marker) to avoid cleanup issues
-				// when variable is declared in a conditional branch that isn't taken
-				llvm::Value* typePtr = tmpBuilder.CreateStructGEP(stackElementTy, localAlloca, 1, name + "_init_type");
-				tmpBuilder.CreateStore(tmpBuilder.getInt32(static_cast<uint32_t>(-1)), typePtr);
-			}
-
-			// Store in local variables map
+			localAlloca = isCaptured ? createCapturedSlot(name) : createLocalSlot(name);
 			localVariables[name] = localAlloca;
-
-			// Add debug info for the local variable
-			if (debugInfoEnabled && debugBuilder && !debugScopeStack.empty() && stackElementDebugType) {
-				// Get the file from the current scope (subprogram)
-				llvm::DIFile* localFile = debugFile; // Default
-				if (auto* subprog = llvm::dyn_cast<llvm::DISubprogram>(debugScopeStack.back())) {
-					localFile = subprog->getFile();
-				}
-
-				// Determine the debug type based on type hints from function parameters
-				// This allows the debugger to show the logical value (e.g., 42) instead of
-				// the full qd_stack_element_t struct
-				llvm::DIType* debugType = stackElementDebugType;
-				auto typeHintIt = localVariableTypeHints.find(name);
-				if (typeHintIt != localVariableTypeHints.end()) {
-					const ValueKind kind = valueKind(typeHintIt->second);
-					if (kind == ValueKind::Int && int64DebugType) {
-						debugType = int64DebugType;
-					} else if (kind == ValueKind::Float && floatDebugType) {
-						debugType = floatDebugType;
-					} else if (kind == ValueKind::Str && stringDebugType) {
-						debugType = stringDebugType;
-					}
-					// For struct types, keep using stackElementDebugType
-				} else if (currentFunctionIsIntegerOnly && int64DebugType) {
-					// For integer-only functions, default untyped locals to int64
-					debugType = int64DebugType;
-				} else if (lastPushedType != LastPushedType::UNKNOWN) {
-					// Infer type from the last pushed value (e.g., "42 -> x" means x is int)
-					// Note: Strings are kept as structs because qd_string_t is a ref-counted struct,
-					// not a plain char*, so displaying as char* shows garbage
-					switch (lastPushedType) {
-					case LastPushedType::INTEGER:
-						if (int64DebugType) {
-							debugType = int64DebugType;
-						}
-						break;
-					case LastPushedType::FLOAT:
-						if (floatDebugType) {
-							debugType = floatDebugType;
-						}
-						break;
-					// STRING intentionally not handled - keep as struct for accurate display
-					default:
-						break;
-					}
-				}
-
-				// Create local variable debug info
-				// The value union is at offset 0 of qd_stack_element_t, so for primitive types
-				// we can use the same location but with the primitive type for cleaner display
-				auto localVar = debugBuilder->createAutoVariable(debugScopeStack.back(), // Scope (current function)
-						name,															 // Variable name
-						localFile,														 // File
-						static_cast<unsigned>(lineNum),									 // Line number
-						debugType,														 // Type
-						true															 // Always preserve
-				);
-
-				// Create expression based on whether variable is captured
-				// For captured variables, the alloca holds a pointer to heap memory
-				// We need DW_OP_deref to follow the pointer to the actual value
-				llvm::DIExpression* expr;
-				if (isCaptured) {
-					// Captured variable: alloca -> heap pointer -> qd_stack_element_t -> value
-					// Use DW_OP_deref to dereference the pointer stored in the alloca
-					expr = debugBuilder->createExpression({llvm::dwarf::DW_OP_deref});
-				} else {
-					// Normal variable: alloca directly contains qd_stack_element_t
-					expr = debugBuilder->createExpression();
-				}
-
-				// Insert declare to make it visible in debugger
-				debugBuilder->insertDeclare(localAlloca, // Storage (the alloca)
-						localVar,						 // Variable
-						expr,							 // Expression
-						llvm::DILocation::get(*context, static_cast<unsigned>(lineNum), 0, debugScopeStack.back()),
-						builder->GetInsertBlock());
-			}
+			declareLocalDebugVariable(name, localAlloca, lineNum, isCaptured);
 		} else {
 			// Variable already exists, reuse it
 			localAlloca = it->second;
