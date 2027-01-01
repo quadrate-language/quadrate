@@ -1652,6 +1652,7 @@ run_tools_tests() {
 
     if [[ $exit_code -eq 0 ]]; then
         log_pass "$suite" "tools_test"
+        echo "$output" | grep -F "SKIP" || true
     else
         local error_msg=$(echo "$output" | grep -A 1 "✗" | head -20)
         log_fail "$suite" "tools_test" "test failed" "$error_msg"

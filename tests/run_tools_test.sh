@@ -18,6 +18,7 @@ PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 RED='\033[0;31m'
 GREEN='\033[0;32m'
+YELLOW='\033[0;33m'
 NC='\033[0m'
 
 WORK_DIR=$(mktemp -d)
@@ -50,6 +51,7 @@ done
 
 TESTS_RUN=0
 TESTS_FAILED=0
+TESTS_SKIPPED=0
 
 pass() { echo -e "  ${GREEN}✓${NC} $1"; TESTS_RUN=$((TESTS_RUN + 1)); }
 fail() {
@@ -58,6 +60,8 @@ fail() {
     TESTS_RUN=$((TESTS_RUN + 1))
     TESTS_FAILED=$((TESTS_FAILED + 1))
 }
+# run_all.sh repeats the lines marked SKIP, so that a check that did not run is seen there too
+skip() { echo -e "  ${YELLOW}SKIP${NC}  $1 ($2)"; TESTS_SKIPPED=$((TESTS_SKIPPED + 1)); }
 
 # expect_rc <name> <expected-rc> <command...>
 expect_rc() {
@@ -793,15 +797,42 @@ expect_rc "quad test -s <size> discovers test files" 0 sh -c "cd '$WORK_DIR/quad
 for i in 1 2 3 4; do
     mkdir -p "$WORK_DIR/quadwalk/open$i" "$WORK_DIR/quadwalk/locked$i"
     printf 'use testing\n\ntest "walk%s" {\n\t1 1 testing::assert_eq\n}\n' "$i" > "$WORK_DIR/quadwalk/open$i/w${i}_test.qd"
-    chmod 000 "$WORK_DIR/quadwalk/locked$i"
 done
 mkdir -p "$WORK_DIR/quadwalk/build"
 printf 'use testing\n\ntest "skipped" {\n\t1 1 testing::assert_eq\n}\n' > "$WORK_DIR/quadwalk/build/skipped_test.qd"
+# Root reads a directory whatever its mode, and the CI containers run as root, so there the
+# walk runs as an unprivileged user. python3 because su and setpriv differ between the images.
+walk_as() { "$@"; }
+if [ "$(id -u)" = 0 ]; then
+    walk_as() {
+        HOME="$WORK_DIR/quadwalk_home" XDG_CACHE_HOME="$WORK_DIR/quadwalk_home" TMPDIR="$WORK_DIR/quadwalk_home" \
+            python3 -c 'import os, sys
+os.setgroups([])
+os.setgid(65534)
+os.setuid(65534)
+os.execvp(sys.argv[1], sys.argv[1:])' "$@"
+    }
+    mkdir "$WORK_DIR/quadwalk_home"
+    chown 65534:65534 "$WORK_DIR/quadwalk_home"
+    chmod 711 "$WORK_DIR"
+    chmod -R a+rX "$WORK_DIR/quadwalk"
+fi
+chmod 000 "$WORK_DIR"/quadwalk/locked*
+walk_skip=""
+if ! walk_as ls "$WORK_DIR/quadwalk/open1" > /dev/null 2>&1 || ! walk_as test -x "$QUAD"; then
+    walk_skip="an unprivileged user cannot run quad here"
+    walk_as() { "$@"; }
+elif walk_as ls "$WORK_DIR/quadwalk/locked1" > /dev/null 2>&1; then
+    walk_skip="chmod 000 does not make a directory unreadable here"
+fi
 rc=0
-out=$(cd "$WORK_DIR/quadwalk" && "$QUAD" test ./... 2>&1 < /dev/null) || rc=$?
+out=$(cd "$WORK_DIR/quadwalk" && walk_as "$QUAD" test ./... 2>&1 < /dev/null) || rc=$?
 chmod 755 "$WORK_DIR"/quadwalk/locked*
 walked=$(echo "$out" | grep -o 'walk[1-4]' | sort -u | wc -l | tr -d ' ')
-if [ "$rc" = "0" ] && [ "$walked" = "4" ]; then pass "quad test ./... walks past unreadable directories"; else
+if [ "$rc" = "0" ] && [ "$walked" = "4" ]; then
+    if [ -n "$walk_skip" ]; then skip "quad test ./... walks past unreadable directories" "$walk_skip"; else
+        pass "quad test ./... walks past unreadable directories"; fi
+else
     fail "quad test ./... walks past unreadable directories" "rc=$rc, ran $walked of 4: $(echo "$out" | head -5)"; fi
 if echo "$out" | grep -q 'skipped'; then
     fail "quad test ./... does not enter build/" "$(echo "$out" | grep skipped | head -1)"; else
@@ -1073,5 +1104,5 @@ if [ "$TESTS_FAILED" -gt 0 ]; then
     echo -e "${RED}FAILED${NC}: $TESTS_FAILED of $TESTS_RUN checks failed"
     exit 1
 fi
-echo -e "${GREEN}PASSED${NC}: all $TESTS_RUN checks passed"
+echo -e "${GREEN}PASSED${NC}: all $TESTS_RUN checks passed, $TESTS_SKIPPED skipped"
 exit 0
