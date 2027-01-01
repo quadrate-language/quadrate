@@ -8,6 +8,25 @@
 namespace Qd {
 
 	/**
+	 * @brief Length in bytes of the UTF-8 sequence introduced by a lead byte
+	 *
+	 * Continuation and invalid bytes count as one-byte sequences, so callers
+	 * always make progress on malformed input.
+	 */
+	inline size_t utf8LeadLength(unsigned char lead) {
+		if ((lead & 0xE0) == 0xC0) {
+			return 2;
+		}
+		if ((lead & 0xF0) == 0xE0) {
+			return 3;
+		}
+		if ((lead & 0xF8) == 0xF0) {
+			return 4;
+		}
+		return 1;
+	}
+
+	/**
 	 * @brief Precomputed line offset table for O(log n) line/column lookup
 	 *
 	 * Build once at the start of parsing, then use for all position lookups.
@@ -52,17 +71,7 @@ namespace Qd {
 			size_t byteOffset = 0;
 			while (src[byteOffset] != '\0') {
 				mCharToByteOffset.push_back(byteOffset);
-				unsigned char c = static_cast<unsigned char>(src[byteOffset]);
-				size_t seqLen = 1;
-				if ((c & 0x80) == 0) {
-					seqLen = 1;
-				} else if ((c & 0xE0) == 0xC0) {
-					seqLen = 2;
-				} else if ((c & 0xF0) == 0xE0) {
-					seqLen = 3;
-				} else if ((c & 0xF8) == 0xF0) {
-					seqLen = 4;
-				}
+				size_t seqLen = utf8LeadLength(static_cast<unsigned char>(src[byteOffset]));
 				for (size_t i = 0; i < seqLen && src[byteOffset] != '\0'; i++) {
 					byteOffset++;
 				}
@@ -117,17 +126,7 @@ namespace Qd {
 		size_t currentCharIndex = 0;
 
 		while (currentCharIndex < charIndex && src[byteOffset] != '\0') {
-			unsigned char c = static_cast<unsigned char>(src[byteOffset]);
-			size_t seqLen = 1;
-			if ((c & 0x80) == 0) {
-				seqLen = 1;
-			} else if ((c & 0xE0) == 0xC0) {
-				seqLen = 2;
-			} else if ((c & 0xF0) == 0xE0) {
-				seqLen = 3;
-			} else if ((c & 0xF8) == 0xF0) {
-				seqLen = 4;
-			}
+			size_t seqLen = utf8LeadLength(static_cast<unsigned char>(src[byteOffset]));
 			// Safely advance, stopping at null terminator
 			for (size_t i = 0; i < seqLen && src[byteOffset] != '\0'; i++) {
 				byteOffset++;
@@ -149,17 +148,7 @@ namespace Qd {
 		size_t count = 0;
 		const char* p = start;
 		while (p < end && *p != '\0') {
-			unsigned char c = static_cast<unsigned char>(*p);
-			size_t seqLen = 1;
-			if ((c & 0x80) == 0) {
-				seqLen = 1;
-			} else if ((c & 0xE0) == 0xC0) {
-				seqLen = 2;
-			} else if ((c & 0xF0) == 0xE0) {
-				seqLen = 3;
-			} else if ((c & 0xF8) == 0xF0) {
-				seqLen = 4;
-			}
+			size_t seqLen = utf8LeadLength(static_cast<unsigned char>(*p));
 			// Safely advance, stopping at end or null terminator
 			for (size_t i = 0; i < seqLen && p < end && *p != '\0'; i++) {
 				p++;
