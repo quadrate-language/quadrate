@@ -36,7 +36,8 @@ Options: `--frozen` (with `install`), `--no-scripts`, and the usual `-h`, `-v`,
   Only a dependency that is new, or whose URL, version or `commit` in `qd.json` no
   longer matches its entry, is resolved afresh and recorded.
 - `install --frozen` never changes it, and fails if it does not cover `qd.json`
-  (for CI).
+  (for CI): a dependency has no entry, or its URL, version or `commit` no longer
+  matches it.
 - `update` moves installed modules to newer commits and records them.
 - `lock` regenerates it from what is installed.
 

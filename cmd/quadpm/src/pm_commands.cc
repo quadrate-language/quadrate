@@ -1140,6 +1140,13 @@ static bool lockEntryMatches(const LockedDependency& locked, const Dependency& d
 	return version.isValid() && range.isValid() && range.satisfies(version);
 }
 
+static void printOutdatedLock(const std::string& locked, const std::string& wanted) {
+	std::cout << COLOR_RED << "✗ qd.lock is outdated (frozen)" << COLOR_RESET << "\n";
+	std::cout << "  qd.lock:  " << locked << "\n";
+	std::cout << "  Manifest: " << wanted << "\n";
+	std::cout << "  Run 'quadpm install' to update the lockfile.\n";
+}
+
 // Install a single dependency (helper for installDependencies)
 // Returns the installed module path on success, empty string on failure
 // Sets installedRef to the actual ref that was installed
@@ -1154,9 +1161,15 @@ InstallResult installSingleDependency(const Dependency& dep, const std::string& 
 	}
 
 	std::string modulesDir = getModulesDir();
+	auto lockedIt = lockedByName.find(dep.name);
 
 	if (dep.isPath) {
 		// Local path dependency
+		if (frozen && lockedIt != lockedByName.end() && (!lockedIt->second.isPath || lockedIt->second.url != dep.url)) {
+			printOutdatedLock(lockedIt->second.url, dep.url);
+			return result;
+		}
+
 		std::string resolvedPath = resolveLocalPath(dep.url, basePath);
 
 		if (!fs::exists(resolvedPath)) {
@@ -1185,7 +1198,6 @@ InstallResult installSingleDependency(const Dependency& dep, const std::string& 
 
 	std::string versionSpec = dep.version;
 	std::string expectedCommit;
-	auto lockedIt = lockedByName.find(dep.name);
 	bool useLock = !frozen && lockedIt != lockedByName.end() && lockEntryMatches(lockedIt->second, dep);
 
 	if (frozen) {
@@ -1195,9 +1207,7 @@ InstallResult installSingleDependency(const Dependency& dep, const std::string& 
 			return result;
 		}
 		if (lockedIt->second.url != dep.url) {
-			std::cout << COLOR_RED << "✗ qd.lock is outdated (frozen)" << COLOR_RESET << "\n";
-			std::cout << "  qd.lock:  " << lockedIt->second.url << "\n";
-			std::cout << "  Manifest: " << dep.url << "\n";
+			printOutdatedLock(lockedIt->second.url, dep.url);
 			return result;
 		}
 		expectedCommit = lockedIt->second.resolvedRef;
@@ -1206,6 +1216,11 @@ InstallResult installSingleDependency(const Dependency& dep, const std::string& 
 			std::cout << COLOR_RED << "✗ qd.lock and qd.json pin different commits" << COLOR_RESET << "\n";
 			std::cout << "  qd.lock:  " << expectedCommit << "\n";
 			std::cout << "  qd.json:  " << dep.sha256 << "\n";
+			return result;
+		}
+		if (!lockEntryMatches(lockedIt->second, dep)) {
+			printOutdatedLock(gitRef.ref.empty() ? "the default branch" : gitRef.ref,
+					dep.version.empty() ? "the default branch" : dep.version);
 			return result;
 		}
 	} else if (useLock) {

@@ -344,7 +344,8 @@ or branch has moved off the pinned commit and that commit is not installed alrea
 before running or compiling anything from the module, and leaves `qd.lock` as it was. To
 accept the new commit, remove the module's entry from `qd.lock` and install again.
 `quadpm update` moves installed modules to newer commits and records them. `--frozen` also
-fails if `qd.lock` does not cover `qd.json`, and never writes it. If `qd.lock` exists but cannot
+fails if `qd.lock` does not cover `qd.json` (a dependency has no entry, or its URL, version or
+`commit` no longer matches it), and never writes it. If `qd.lock` exists but cannot
 be read, for example because it has merge conflict markers, `install` and `update` fail without
 changing anything.
 

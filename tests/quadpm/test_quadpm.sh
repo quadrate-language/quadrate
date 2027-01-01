@@ -2342,6 +2342,57 @@ fi
 unset QUADRATE_PATH
 cd - > /dev/null
 
+echo ""
+echo "Test 64: install --frozen fails when qd.json no longer matches qd.lock"
+mkdir -p "$REG/stale" "$REG/stale_path/a" "$REG/stale_path/b" "$REG/stale_proj"
+echo "fn f() {}" | tee "$REG/stale/stale.qd" "$REG/stale_path/a/a.qd" > "$REG/stale_path/b/b.qd"
+printf '{"name": "stale"}\n' > "$REG/stale/qd.json"
+make_repo "$REG/stale"
+git -C "$REG/stale" tag v1.0.0
+echo "// two" >> "$REG/stale/stale.qd"; commit_all "$REG/stale" two; git -C "$REG/stale" tag v2.0.0
+cd "$REG/stale_proj"
+export QUADRATE_PATH="$REG/stale_modules"
+stale_manifest() { # version
+    printf '{"name": "sp", "dependencies": {"stale": {"url": "file://%s", "version": "%s"}}}\n' "$REG/stale" "$1" > qd.json
+}
+stale_path_manifest() { # path
+    printf '{"name": "sp", "dependencies": {"stale": "%s"}}\n' "$1" > qd.json
+}
+check_frozen_stale() { # what changed
+    cp qd.lock qd.lock.before
+    rm -rf "$QUADRATE_PATH"
+    if output=$("$QUADPM" install --frozen 2>&1); then
+        fail "--frozen accepted $1" "$output"
+    elif echo "$output" | grep -q "qd.lock is outdated (frozen)" && cmp -s qd.lock qd.lock.before &&
+            [ -z "$(find "$QUADRATE_PATH" -name stale.qd 2>/dev/null)" ]; then
+        pass "--frozen rejects $1"
+    else
+        fail "--frozen did not stop cleanly on $1" "$output"
+    fi
+}
+stale_manifest v1.0.0
+"$QUADPM" install > /dev/null 2>&1
+stale_manifest v2.0.0
+check_frozen_stale "a changed version"
+stale_manifest "^2.0.0"
+check_frozen_stale "a range without the locked version"
+stale_manifest main
+check_frozen_stale "a version changed to a branch"
+stale_path_manifest "$REG/stale_path/a"
+check_frozen_stale "a git dependency changed to a path"
+stale_manifest "^1.0.0"
+if output=$("$QUADPM" install --frozen 2>&1) && echo "$output" | grep -q "installed @ v1.0.0"; then
+    pass "--frozen accepts a range that the locked version satisfies"
+else
+    fail "--frozen rejected a range that the locked version satisfies" "$output"
+fi
+stale_path_manifest "$REG/stale_path/a"
+"$QUADPM" install > /dev/null 2>&1
+stale_path_manifest "$REG/stale_path/b"
+check_frozen_stale "a changed path"
+unset QUADRATE_PATH
+cd - > /dev/null
+
 # Print summary
 echo ""
 echo "=========================================="
